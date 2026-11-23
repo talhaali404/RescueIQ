@@ -10,53 +10,60 @@ pipeline {
             }
         }
 
-stage('Install Dependencies') {
-    steps {
-        bat '''
-            python --version
-            python -m pip install --upgrade pip
-            if exist requirements.txt (
-                python -m pip install -r requirements.txt
-            )
-            python -m pip install pytest
-        '''
-    }
-}
+        stage('Install Dependencies') {
+            steps {
+                bat '''
+                    python --version
+                    python -m pip install --upgrade pip
+                    if exist requirements.txt (
+                        python -m pip install -r requirements.txt
+                    )
+                    python -m pip install pytest
+                '''
+            }
+        }
 
         stage('Validate Application') {
             steps {
-                bat '''
-                    python -m compileall -q .
-                '''
+                bat 'python -m compileall -q .'
             }
         }
 
         stage('Testing') {
             steps {
+                bat 'python -m pytest -q'
+            }
+        }
+
+        stage('Deploy RescueIQ') {
+            steps {
                 bat '''
-                    python -m pytest -q
+                    if not exist "D:\\RescueIQ-Deploy" mkdir "D:\\RescueIQ-Deploy"
+
+                    robocopy . "D:\\RescueIQ-Deploy" /E /XD .git .venv venv __pycache__ tests /XF rescueiq.db .env
+
+                    if %ERRORLEVEL% GEQ 8 exit /b 1
+                    exit /b 0
+                '''
+
+                bat '''
+                    cd /d D:\\RescueIQ-Deploy
+                    python -m pip install -r requirements.txt
                 '''
             }
         }
 
+        stage('Start RescueIQ') {
+            steps {
+                bat '''
+                    if not exist "D:\\RescueIQ-Deploy\\logs" mkdir "D:\\RescueIQ-Deploy\\logs"
 
-stage('Deploy RescueIQ') {
-    steps {
-        bat '''
-            if not exist "D:\\RescueIQ-Deploy" mkdir "D:\\RescueIQ-Deploy"
+                    powershell -NoProfile -Command "$p = Get-NetTCPConnection -LocalPort 5000 -State Listen -ErrorAction SilentlyContinue; if ($p) { $p | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id $_ -Force } }"
 
-            robocopy . "D:\\RescueIQ-Deploy" /E /XD .git .venv venv __pycache__ tests /XF rescueiq.db .env
-
-            if %ERRORLEVEL% GEQ 8 exit /b 1
-            exit /b 0
-        '''
-
-        bat '''
-            cd /d D:\\RescueIQ-Deploy
-            python -m pip install -r requirements.txt
-        '''
-    }
-}
+                    start "RescueIQ" /min cmd /c "cd /d D:\\RescueIQ-Deploy && python app.py > logs\\app.log 2>&1"
+                '''
+            }
+        }
 
         stage('Build Complete') {
             steps {
