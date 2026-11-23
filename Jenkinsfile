@@ -43,23 +43,20 @@ stage('Install Dependencies') {
 stage('Deploy RescueIQ') {
     steps {
         bat '''
-            if not exist "C:\\RescueIQ-Deploy" mkdir "C:\\RescueIQ-Deploy"
+            if not exist "D:\\RescueIQ-Deploy" mkdir "D:\\RescueIQ-Deploy"
 
-            robocopy . "C:\\RescueIQ-Deploy" /E /XD .git .venv venv __pycache__ tests /XF rescueiq.db .env
+            robocopy . "D:\\RescueIQ-Deploy" /E /XD .git .venv venv __pycache__ tests /XF rescueiq.db .env
 
             if %ERRORLEVEL% GEQ 8 exit /b 1
             exit /b 0
         '''
 
         bat '''
-            cd /d C:\\RescueIQ-Deploy
+            cd /d D:\\RescueIQ-Deploy
             python -m pip install -r requirements.txt
         '''
-
-        echo 'RescueIQ deployed successfully!'
     }
 }
-
 
         stage('Build Complete') {
             steps {
