@@ -28,7 +28,10 @@ from drone_rescue import drone_bp
 app.register_blueprint(butterfly_bp)
 app.register_blueprint(drone_bp)
 app.secret_key = os.environ.get("SECRET_KEY", "change-this-rescueiq-secret")
-DB_PATH = os.path.join(os.path.dirname(__file__), "rescueiq.db")
+DB_PATH = os.environ.get(
+    "RESCUEIQ_DB_PATH",
+    os.path.join(os.path.dirname(__file__), "rescueiq.db")
+)
 
 # Critical incidents that remain unassigned for this long are escalated.
 ESCALATION_SECONDS = 120
