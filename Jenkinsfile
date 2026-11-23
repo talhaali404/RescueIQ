@@ -47,14 +47,15 @@ stage('Deploy RescueIQ') {
 
             robocopy . "C:\\RescueIQ-Deploy" /E /XD .git .venv venv __pycache__ tests /XF rescueiq.db .env
 
-            if errorlevel 8 exit /b 1
+            if %ERRORLEVEL% GEQ 8 exit /b 1
+            exit /b 0
         '''
 
         bat '''
             cd /d C:\\RescueIQ-Deploy
             python -m pip install -r requirements.txt
         '''
-        
+
         echo 'RescueIQ deployed successfully!'
     }
 }
