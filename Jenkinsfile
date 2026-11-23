@@ -64,17 +64,24 @@ stage('Check Jenkins User') {
 }
 
 
+
 stage('Start RescueIQ') {
     steps {
         bat '''
-            if not exist "D:\\RescueIQ-Deploy\\logs" mkdir "D:\\RescueIQ-Deploy\\logs"
+            powershell -NoProfile -Command "$p = Get-NetTCPConnection -LocalPort 5000 -State Listen -ErrorAction SilentlyContinue; if ($p) { $p.OwningProcess | Sort-Object -Unique | ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue } }"
+            
+            timeout /t 3 /nobreak >nul
 
-            powershell -NoProfile -Command "$p = Get-NetTCPConnection -LocalPort 5000 -State Listen -ErrorAction SilentlyContinue; if ($p) { $p | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id $_ -Force } }"
+            schtasks /Run /TN "\\RescueIQ-AutoStart"
 
-            powershell -NoProfile -Command "Start-Process -FilePath 'C:\\Users\\hp\\AppData\\Local\\Python\\bin\\python.exe' -ArgumentList 'app.py' -WorkingDirectory 'D:\\RescueIQ-Deploy' -WindowStyle Hidden -RedirectStandardOutput 'D:\\RescueIQ-Deploy\\logs\\app.log' -RedirectStandardError 'D:\\RescueIQ-Deploy\\logs\\error.log'"
+            timeout /t 5 /nobreak >nul
+
+            powershell -NoProfile -Command "if (-not (Get-NetTCPConnection -LocalPort 5000 -State Listen -ErrorAction SilentlyContinue)) { exit 1 }"
         '''
+        echo 'RescueIQ restarted successfully!'
     }
 }
+
 
 
 
