@@ -1,0 +1,24 @@
+RESCUEIQ + BUTTERFLY EFFECT - INTEGRATION NOTES
+
+Integrated files:
+- app.py: latest supplied RescueIQ app with Butterfly blueprint registration
+- butterfly_engine.py: independent Butterfly Effect module
+- templates/butterfly_effect.html
+- static/js/butterfly.js
+- static/css/butterfly.css
+- templates/base.html: admin-only Butterfly navigation link
+
+Database separation:
+- RescueIQ continues to use rescueiq.db
+- Butterfly uses butterfly_effect.db in the project root
+
+Checks performed in the build environment:
+- Python syntax compilation for app.py and butterfly_engine.py
+- JavaScript syntax check for butterfly.js
+- Static route/endpoint and scenario-key consistency checks
+- SQLite schema creation and read/write smoke test for Butterfly database
+
+Not performed:
+- Full Flask browser/runtime test. Flask is not installed in the build environment and network access prevented installing it. Run the manual checks in README after installing requirements on your Windows machine.
+
+Important: Butterfly results are hypothetical rule-based simulations, not live warnings or validated predictions.

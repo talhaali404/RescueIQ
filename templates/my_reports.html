@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}My Reports | RescueIQ{% endblock %}
+{% block head %}
+<style>
+.myreports-head{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;margin:18px 0 26px;flex-wrap:wrap}
+.myreports-head h1{margin:6px 0;font-size:clamp(30px,4vw,42px)}
+.myreports-head p{color:var(--muted,#9aa8ba);margin:0}
+.myreports-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:22px}
+.myreports-stat,.report-card{background:var(--panel,#111d2c);border:1px solid var(--line,#29384b);border-radius:14px;padding:18px}
+.myreports-stat small{display:block;color:var(--muted,#9aa8ba);font-size:11px;letter-spacing:.08em}
+.myreports-stat strong{display:block;font-size:28px;margin-top:7px}
+.report-list{display:grid;gap:14px}
+.report-card-top{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.report-card h2{font-size:19px;margin:0 0 5px}
+.report-meta{color:var(--muted,#9aa8ba);font-size:13px;line-height:1.7}
+.report-badges{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
+.report-badge{font-size:11px;padding:5px 9px;border-radius:20px;background:var(--panel-2,#1a293b);border:1px solid var(--line,#29384b)}
+.report-badge.status-resolved{color:#4ed6ad}.report-badge.status-pending{color:#f6b94b}.report-badge.status-assigned,.report-badge.status-in-progress{color:#70aaff}
+.tracking{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:20px 0 8px}
+.track-step{position:relative;text-align:center;color:var(--muted,#8492a5);font-size:11px;padding-top:18px}
+.track-step:before{content:"";position:absolute;top:3px;left:50%;width:10px;height:10px;border-radius:50%;background:#405168;transform:translateX(-50%);z-index:1}
+.track-step:after{content:"";position:absolute;top:7px;left:0;width:100%;height:2px;background:#34445a}
+.track-step:first-child:after{left:50%;width:50%}.track-step:last-child:after{width:50%}
+.track-step.done{color:#dce8f5}.track-step.done:before,.track-step.done:after{background:#4ed6ad}
+.report-card-bottom{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line,#29384b);padding-top:12px;margin-top:12px;color:var(--muted,#9aa8ba);font-size:13px}
+.empty-reports{text-align:center;padding:44px 20px;background:var(--panel,#111d2c);border:1px dashed var(--line,#34445a);border-radius:14px}
+.empty-reports h2{margin:0 0 8px}.empty-reports p{color:var(--muted,#9aa8ba)}
+@media(max-width:650px){.myreports-stats{grid-template-columns:1fr}.tracking{font-size:9px}.report-card{padding:14px}}
+</style>
+{% endblock %}
+{% block content %}
+<div class="myreports-head">
+ <div><div class="eyebrow"><i class="live-dot"></i> CITIZEN PORTAL / MY REPORTS</div><h1>Track your <span>incidents.</span></h1><p>View the latest status and response information for reports submitted from your account.</p></div>
+ <a class="btn primary" href="{{ url_for('report') }}">＋ Report an incident</a>
+</div>
+<div class="myreports-stats">
+ <div class="myreports-stat"><small>MY TOTAL REPORTS</small><strong id="myReportsTotal">{{ counts.total }}</strong></div>
+ <div class="myreports-stat"><small>ACTIVE REPORTS</small><strong id="myReportsActive">{{ counts.active }}</strong></div>
+ <div class="myreports-stat"><small>RESOLVED REPORTS</small><strong id="myReportsResolved">{{ counts.resolved }}</strong></div>
+</div>
+<div id="myReportsLiveList">
+{% if reports %}
+<div class="report-list">
+ {% for r in reports %}
+ {% set stages = ['Pending','Assigned','In Progress','Resolved'] %}
+ {% set current = stages.index(r.status) if r.status in stages else 0 %}
+ <article class="report-card">
+  <div class="report-card-top">
+   <div><h2>{{ r.title }}</h2><div class="report-meta">Incident #RQ-{{ '%04d'|format(r.id) }} · {{ r.category }} · {{ r.location }}</div>
+    <div class="report-badges"><span class="report-badge status-{{ r.status|lower|replace(' ','-') }}">{{ r.status }}</span><span class="report-badge">{{ r.severity }} priority</span></div>
+   </div>
+   <div class="report-meta">Submitted: {{ r.created_at }}</div>
+  </div>
+  <div class="tracking" aria-label="Incident progress">
+   {% for stage in stages %}<div class="track-step {{ 'done' if loop.index0 <= current else '' }}">{{ stage }}</div>{% endfor %}
+  </div>
+  <div class="report-card-bottom">
+   <span>Assigned team: <strong>{{ r.assigned_to or 'Awaiting assignment' }}</strong></span>
+   <span>{% if r.estimated_time and r.status != 'Resolved' %}Estimated response: <strong>{{ r.estimated_time }} min</strong>{% elif r.status == 'Resolved' %}Incident marked resolved{% else %}Response estimate not available{% endif %}
+</div></span>
+  </div>
+ </article>
+ {% endfor %}
+</div>
+{% else %}
+<div class="empty-reports"><h2>No reports yet</h2><p>When you submit an incident, it will appear here so you can track its progress.</p><a class="btn primary" href="{{ url_for('report') }}">Report your first incident</a></div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='js/my_reports_refresh.js') }}"></script>{% endblock %}

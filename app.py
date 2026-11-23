@@ -1,0 +1,1085 @@
+import os
+import math
+import sqlite3
+import threading
+import time
+from datetime import datetime, timedelta
+from functools import wraps
+
+from flask import (
+    Flask, render_template, request, redirect,
+    url_for, session, flash, jsonify
+)
+from werkzeug.security import generate_password_hash, check_password_hash
+
+try:
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import Pipeline
+    ML_AVAILABLE = True
+except Exception:
+    ML_AVAILABLE = False
+
+app = Flask(__name__)
+
+# Separate Butterfly Effect module and database
+from butterfly_engine import butterfly_bp
+from drone_rescue import drone_bp
+app.register_blueprint(butterfly_bp)
+app.register_blueprint(drone_bp)
+app.secret_key = os.environ.get("SECRET_KEY", "change-this-rescueiq-secret")
+DB_PATH = os.path.join(os.path.dirname(__file__), "rescueiq.db")
+
+# Critical incidents that remain unassigned for this long are escalated.
+ESCALATION_SECONDS = 120
+ESCALATION_POLL_SECONDS = 5
+_escalation_worker_started = False
+_escalation_worker_lock = threading.Lock()
+
+
+# ==========================================
+# AI TRAINING DATA
+# ==========================================
+
+TRAINING = [
+    ("There is a fire in the kitchen with thick smoke", "Fire"),
+    ("Building is burning and people are trapped", "Fire"),
+    ("Smoke coming from an electrical panel", "Fire"),
+    ("A vehicle crashed and two people are injured", "Road Accident"),
+    ("Car collision at the main road", "Road Accident"),
+    ("Motorcycle accident with a bleeding person", "Road Accident"),
+    ("Someone is unconscious and not responding", "Medical"),
+    ("Person having severe chest pain and difficulty breathing", "Medical"),
+    ("A person collapsed and needs an ambulance", "Medical"),
+    ("Someone is threatening people with a weapon", "Security"),
+    ("A robbery is happening at a shop", "Security"),
+    ("Suspicious person trying to break into a house", "Security"),
+    ("Heavy rain has flooded the street", "Flood"),
+    ("Water is entering houses after river overflow", "Flood"),
+    ("Street is underwater after continuous rainfall", "Flood"),
+    ("A tree has fallen and blocked the road", "Other"),
+    ("Power line is down on the sidewalk", "Other"),
+    ("A road is blocked by fallen debris", "Other"),
+]
+
+classifier = None
+if ML_AVAILABLE:
+    try:
+        classifier = Pipeline([
+            ("tfidf", TfidfVectorizer(ngram_range=(1, 2), stop_words="english")),
+            ("model", LogisticRegression(max_iter=1000, class_weight="balanced"))
+        ])
+        classifier.fit([x[0] for x in TRAINING], [x[1] for x in TRAINING])
+    except Exception:
+        classifier = None
+        ML_AVAILABLE = False
+
+
+# ==========================================
+# DATABASE AND UTILITIES
+# ==========================================
+
+def connect():
+    conn = sqlite3.connect(DB_PATH, timeout=15)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout = 15000")
+    return conn
+
+
+def utc_now():
+    return datetime.utcnow().replace(microsecond=0)
+
+
+def utc_text(value=None):
+    return (value or utc_now()).isoformat(timespec="seconds")
+
+
+def calculate_distance_km(lat1, lon1, lat2, lon2):
+    earth_radius_km = 6371.0
+    lat1, lon1, lat2, lon2 = map(math.radians, [lat1, lon1, lat2, lon2])
+    dlat, dlon = lat2 - lat1, lon2 - lon1
+    a = (
+        math.sin(dlat / 2) ** 2
+        + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
+    )
+    return 2 * earth_radius_km * math.asin(math.sqrt(a))
+
+
+def estimate_response_time(distance_km, team_type):
+    average_speeds = {
+        "Ambulance": 35, "Medical Unit": 30,
+        "Fire Brigade": 30, "Police": 40
+    }
+    speed = average_speeds.get(team_type, 30)
+    estimated_road_distance = distance_km * 1.3
+    return max(1, math.ceil((estimated_road_distance / speed) * 60))
+
+
+def find_nearest_available_team(db, latitude, longitude, category):
+    suitable_types = {
+        "Fire": ["Fire Brigade"],
+        "Medical": ["Ambulance", "Medical Unit"],
+        "Road Accident": ["Ambulance", "Medical Unit"],
+        "Security": ["Police"],
+        "Flood": ["Fire Brigade"],
+        "Other": ["Ambulance", "Medical Unit", "Fire Brigade", "Police"]
+    }
+    preferred_teams = suitable_types.get(category, [])
+    if not preferred_teams:
+        return None
+
+    placeholders = ",".join("?" for _ in preferred_teams)
+    teams = db.execute(f"""
+        SELECT id, team_name, team_type, latitude, longitude
+        FROM response_teams
+        WHERE status='Available' AND team_type IN ({placeholders})
+    """, preferred_teams).fetchall()
+
+    if not teams:
+        return None
+
+    return min(
+        teams,
+        key=lambda team: calculate_distance_km(
+            latitude, longitude, team["latitude"], team["longitude"]
+        )
+    )
+
+
+def refresh_team_availability(db):
+    db.execute("""
+        UPDATE response_teams
+        SET status = CASE
+            WHEN team_name IN (
+                SELECT assigned_to FROM incidents
+                WHERE status != 'Resolved' AND assigned_to IS NOT NULL
+            )
+            THEN 'Busy' ELSE 'Available'
+        END
+    """)
+
+
+# ==========================================
+# CRITICAL AUTO-ESCALATION
+# ==========================================
+
+def process_escalations():
+    """Escalate Critical incidents that are still unassigned after 120 seconds."""
+    now = utc_now()
+    cutoff = utc_text(now - timedelta(seconds=ESCALATION_SECONDS))
+
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+
+        # Only Pending, Critical, unassigned incidents are eligible.
+        due = db.execute("""
+            SELECT id, title, category, location, created_at
+            FROM incidents
+            WHERE severity='Critical'
+              AND status='Pending'
+              AND (assigned_to IS NULL OR TRIM(assigned_to)='')
+              AND escalated_at IS NULL
+              AND escalation_started_at IS NOT NULL
+              AND escalation_started_at <= ?
+        """, (cutoff,)).fetchall()
+
+        for incident in due:
+            stamp = utc_text(now)
+            updated = db.execute("""
+                UPDATE incidents
+                SET escalated_at=?
+                WHERE id=? AND escalated_at IS NULL
+                  AND status='Pending'
+                  AND (assigned_to IS NULL OR TRIM(assigned_to)='')
+            """, (stamp, incident["id"]))
+
+            if updated.rowcount:
+                db.execute("""
+                    INSERT INTO escalation_history(
+                        incident_id, event_type, message, created_at
+                    )
+                    VALUES (?, 'ESCALATED', ?, ?)
+                """, (
+                    incident["id"],
+                    f"Critical incident #{incident['id']} was unassigned for at least 2 minutes.",
+                    stamp
+                ))
+
+        # Record when an escalated incident is no longer awaiting assignment.
+        cleared = db.execute("""
+            SELECT id FROM incidents
+            WHERE escalated_at IS NOT NULL
+              AND (assigned_to IS NOT NULL AND TRIM(assigned_to) != ''
+                   OR status != 'Pending')
+        """).fetchall()
+
+        for item in cleared:
+            stamp = utc_text(now)
+            db.execute("""
+                INSERT INTO escalation_history(
+                    incident_id, event_type, message, created_at
+                )
+                SELECT ?, 'CLEARED', ?, ?
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM escalation_history
+                    WHERE incident_id=? AND event_type='CLEARED'
+                )
+            """, (
+                item["id"],
+                f"Escalation for incident #{item['id']} was cleared after assignment or status change.",
+                stamp, item["id"]
+            ))
+
+        db.commit()
+
+
+def escalation_worker():
+    """Background worker; runs while the Flask server process is running."""
+    while True:
+        try:
+            process_escalations()
+        except Exception as exc:
+            app.logger.exception("Escalation worker error: %s", exc)
+        time.sleep(ESCALATION_POLL_SECONDS)
+
+
+def start_escalation_worker():
+    global _escalation_worker_started
+    with _escalation_worker_lock:
+        if _escalation_worker_started:
+            return
+        thread = threading.Thread(
+            target=escalation_worker,
+            name="rescueiq-escalation-worker",
+            daemon=True
+        )
+        thread.start()
+        _escalation_worker_started = True
+
+
+# ==========================================
+# DATABASE INITIALIZATION / MIGRATIONS
+# ==========================================
+
+def init_db():
+    with connect() as db:
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS users(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                email TEXT UNIQUE NOT NULL,
+                password TEXT NOT NULL,
+                role TEXT NOT NULL DEFAULT 'user'
+            )
+        """)
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS incidents(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                description TEXT NOT NULL,
+                category TEXT NOT NULL,
+                severity TEXT NOT NULL,
+                priority INTEGER NOT NULL,
+                location TEXT NOT NULL,
+                latitude REAL,
+                longitude REAL,
+                status TEXT NOT NULL DEFAULT 'Pending',
+                ai_reason TEXT,
+                assigned_to TEXT,
+                created_at TEXT NOT NULL,
+                estimated_time INTEGER
+            )
+        """)
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS response_teams(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                team_name TEXT UNIQUE NOT NULL,
+                team_type TEXT NOT NULL,
+                latitude REAL NOT NULL,
+                longitude REAL NOT NULL,
+                status TEXT NOT NULL DEFAULT 'Available'
+            )
+        """)
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS app_settings(
+                setting_key TEXT PRIMARY KEY,
+                setting_value TEXT NOT NULL
+            )
+        """)
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS escalation_history(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                incident_id INTEGER NOT NULL,
+                event_type TEXT NOT NULL,
+                message TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY(incident_id) REFERENCES incidents(id) ON DELETE CASCADE
+            )
+        """)
+
+        columns = {
+            row["name"] for row in db.execute("PRAGMA table_info(incidents)")
+        }
+        migrations = {
+            "estimated_time": "INTEGER",
+            "escalation_started_at": "TEXT",
+            "escalated_at": "TEXT",
+            # Links each public report to the account that submitted it.
+            # Nullable so existing incidents and admin-created records are preserved.
+            "reporter_id": "INTEGER"
+        }
+        for column, definition in migrations.items():
+            if column not in columns:
+                db.execute(f"ALTER TABLE incidents ADD COLUMN {column} {definition}")
+
+        # Existing unassigned Critical Pending records start their timer at migration.
+        db.execute("""
+            UPDATE incidents
+            SET escalation_started_at=?
+            WHERE severity='Critical' AND status='Pending'
+              AND assigned_to IS NULL AND escalation_started_at IS NULL
+        """, (utc_text(),))
+
+        team_count = db.execute("SELECT COUNT(*) FROM response_teams").fetchone()[0]
+        if team_count == 0:
+            teams = [
+                ("Response Team A", "Ambulance", 25.3960, 68.3578, "Available"),
+                ("Response Team B", "Fire Brigade", 25.3920, 68.3650, "Available"),
+                ("Response Team C", "Medical Unit", 25.4010, 68.3500, "Available"),
+                ("Response Team D", "Police", 25.4050, 68.3600, "Available")
+            ]
+            db.executemany("""
+                INSERT INTO response_teams(
+                    team_name, team_type, latitude, longitude, status
+                ) VALUES (?, ?, ?, ?, ?)
+            """, teams)
+
+        admin = db.execute(
+            "SELECT id FROM users WHERE email=?",
+            ("admin@rescueiq.local",)
+        ).fetchone()
+        if not admin:
+            db.execute("""
+                INSERT INTO users(name, email, password, role)
+                VALUES (?, ?, ?, ?)
+            """, (
+                "RescueIQ Admin", "admin@rescueiq.local",
+                generate_password_hash("RescueIQ@123"), "admin"
+            ))
+
+        seeded = db.execute("""
+            SELECT setting_value FROM app_settings
+            WHERE setting_key='demo_incidents_seeded'
+        """).fetchone()
+
+        if not seeded:
+            count = db.execute("SELECT COUNT(*) FROM incidents").fetchone()[0]
+            if count == 0:
+                samples = [
+                    (
+                        "Smoke reported near market",
+                        "Thick smoke is coming from a shop near the market.",
+                        "Fire", "High", 82, "City Market",
+                        25.3960, 68.3578, "Pending",
+                        "Smoke and fire-related terms detected.", None
+                    ),
+                    (
+                        "Road collision",
+                        "Two vehicles collided. One person says someone is injured.",
+                        "Road Accident", "High", 76, "Main Road",
+                        25.3920, 68.3650, "Assigned",
+                        "Collision and injury indicators detected.",
+                        "Response Team A"
+                    ),
+                    (
+                        "Water on street",
+                        "Heavy rain has caused water to collect across the street.",
+                        "Flood", "Medium", 55, "Central Street",
+                        25.4010, 68.3500, "Pending",
+                        "Flooding and water indicators detected.", None
+                    )
+                ]
+                for sample in samples:
+                    db.execute("""
+                        INSERT INTO incidents(
+                            title, description, category, severity, priority,
+                            location, latitude, longitude, status, ai_reason,
+                            assigned_to, created_at, escalation_started_at
+                        )
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+                    """, (*sample, datetime.now().strftime("%Y-%m-%d %H:%M")))
+
+            db.execute("""
+                INSERT OR REPLACE INTO app_settings(setting_key, setting_value)
+                VALUES ('demo_incidents_seeded', '1')
+            """)
+
+        refresh_team_availability(db)
+
+
+# ==========================================
+# AUTHENTICATION
+# ==========================================
+
+def login_required(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if "user_id" not in session:
+            return redirect(url_for("login"))
+        return fn(*args, **kwargs)
+    return wrapper
+
+
+def admin_required(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if session.get("role") != "admin":
+            flash("Admin access is required.", "error")
+            return redirect(url_for("dashboard"))
+        return fn(*args, **kwargs)
+    return wrapper
+
+
+# ==========================================
+# AI INCIDENT ANALYSIS
+# ==========================================
+
+def analyze_incident(description):
+    text = description.lower()
+
+    if classifier:
+        category = classifier.predict([description])[0]
+    else:
+        category = "Other"
+        rules = {
+            "Fire": ["fire", "smoke", "burning"],
+            "Medical": ["unconscious", "injured", "ambulance", "chest pain"],
+            "Road Accident": ["accident", "crash", "collision"],
+            "Flood": ["flood", "water", "rain"],
+            "Security": ["robbery", "weapon", "threat"]
+        }
+        for label, words in rules.items():
+            if any(word in text for word in words):
+                category = label
+                break
+
+    critical_terms = [
+        "unconscious", "trapped", "not breathing",
+        "severe bleeding", "weapon", "explosion"
+    ]
+    high_terms = [
+        "injured", "fire", "burning", "smoke",
+        "robbery", "crash", "collision", "flood"
+    ]
+    medium_terms = ["water", "blocked", "rain", "smell", "damage"]
+
+    if any(word in text for word in critical_terms):
+        severity, score = "Critical", 95
+        reason = "Critical danger indicator(s): " + ", ".join(
+            word for word in critical_terms if word in text
+        )
+    elif any(word in text for word in high_terms):
+        severity, score = "High", 78
+        reason = "High-priority indicator(s): " + ", ".join(
+            word for word in high_terms if word in text
+        )
+    elif any(word in text for word in medium_terms):
+        severity, score = "Medium", 55
+        reason = "Potential disruption indicators detected."
+    else:
+        severity, score = "Low", 25
+        reason = (
+            "No configured high-risk keywords detected; "
+            "human review is still required."
+        )
+
+    return category, severity, score, reason
+
+
+# ==========================================
+# HOME / REGISTER / LOGIN / LOGOUT
+# ==========================================
+
+@app.route("/")
+def index():
+    return render_template("index.html", ml_available=ML_AVAILABLE)
+
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if request.method == "POST":
+        name = request.form.get("name", "").strip()
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+
+        if not name or not email or len(password) < 8:
+            flash(
+                "Enter your name, valid email and a password of at least 8 characters.",
+                "error"
+            )
+            return render_template("register.html")
+
+        try:
+            with connect() as db:
+                db.execute("""
+                    INSERT INTO users(name, email, password, role)
+                    VALUES (?, ?, ?, 'user')
+                """, (name, email, generate_password_hash(password)))
+            flash("Account created. Please sign in.", "success")
+            return redirect(url_for("login"))
+        except sqlite3.IntegrityError:
+            flash("That email is already registered.", "error")
+
+    return render_template("register.html")
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+        with connect() as db:
+            user = db.execute(
+                "SELECT * FROM users WHERE email=?", (email,)
+            ).fetchone()
+
+        if user and check_password_hash(user["password"], password):
+            session.clear()
+            session.update(
+                user_id=user["id"], name=user["name"], role=user["role"]
+            )
+            return redirect(url_for("dashboard"))
+        flash("Incorrect email or password.", "error")
+
+    return render_template("login.html")
+
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("index"))
+
+
+# ==========================================
+# DASHBOARD
+# ==========================================
+
+@app.route("/dashboard")
+@login_required
+def dashboard():
+    if session.get("role") != "admin":
+        return redirect(url_for("my_reports"))
+
+    with connect() as db:
+        incidents = db.execute("""
+            SELECT * FROM incidents ORDER BY priority DESC, id DESC
+        """).fetchall()
+        stats = {
+            "total": db.execute("SELECT COUNT(*) FROM incidents").fetchone()[0],
+            "critical": db.execute(
+                "SELECT COUNT(*) FROM incidents WHERE severity='Critical'"
+            ).fetchone()[0],
+            "pending": db.execute(
+                "SELECT COUNT(*) FROM incidents WHERE status='Pending'"
+            ).fetchone()[0],
+            "resolved": db.execute(
+                "SELECT COUNT(*) FROM incidents WHERE status='Resolved'"
+            ).fetchone()[0]
+        }
+        teams = db.execute(
+            "SELECT * FROM response_teams ORDER BY team_name"
+        ).fetchall()
+
+    return render_template(
+        "dashboard.html", incidents=incidents, stats=stats,
+        ml_available=ML_AVAILABLE, teams=teams
+    )
+
+
+# ==========================================
+# REPORT INCIDENT
+# ==========================================
+
+@app.route("/report", methods=["GET", "POST"])
+@login_required
+def report():
+    if request.method == "POST":
+        title = request.form.get("title", "").strip()
+        description = request.form.get("description", "").strip()
+        location = request.form.get("location", "").strip()
+        category = request.form.get("category", "").strip()
+
+        allowed_categories = [
+            "Fire", "Medical", "Road Accident", "Security", "Flood", "Other"
+        ]
+        if category not in allowed_categories:
+            flash("Please select a valid incident category.", "error")
+            return render_template("report.html")
+
+        raw_lat = request.form.get("latitude", "").strip()
+        raw_lng = request.form.get("longitude", "").strip()
+        if not raw_lat or not raw_lng:
+            flash("GPS location is required to submit a report.", "error")
+            return render_template("report.html")
+
+        try:
+            latitude, longitude = float(raw_lat), float(raw_lng)
+            if not (
+                math.isfinite(latitude) and math.isfinite(longitude)
+                and -90 <= latitude <= 90 and -180 <= longitude <= 180
+            ):
+                raise ValueError
+        except (TypeError, ValueError):
+            flash(
+                "Invalid GPS coordinates. Please detect your location again.",
+                "error"
+            )
+            return render_template("report.html")
+
+        if not title or len(description) < 10 or not location:
+            flash(
+                "Please provide a title, description of at least 10 characters and location.",
+                "error"
+            )
+            return render_template("report.html")
+
+        _, severity, score, reason = analyze_incident(description)
+        assigned_team = None
+        incident_status = "Pending"
+        estimated_time = None
+        created_at = datetime.now().strftime("%Y-%m-%d %H:%M")
+        timer_start = utc_text()
+
+        with connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            team = find_nearest_available_team(
+                db, latitude, longitude, category
+            )
+
+            if team:
+                assigned_team = team["team_name"]
+                incident_status = "Assigned"
+                distance = calculate_distance_km(
+                    latitude, longitude,
+                    team["latitude"], team["longitude"]
+                )
+                estimated_time = estimate_response_time(
+                    distance, team["team_type"]
+                )
+
+            # Timer is only started for a Critical incident that has no team.
+            escalation_start = (
+                timer_start if severity == "Critical" and not assigned_team
+                else None
+            )
+
+            db.execute("""
+                INSERT INTO incidents(
+                    title, description, category, severity, priority,
+                    location, latitude, longitude, status, ai_reason,
+                    assigned_to, created_at, estimated_time,
+                    escalation_started_at, escalated_at, reporter_id
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
+            """, (
+                title, description, category, severity, score,
+                location, latitude, longitude, incident_status, reason,
+                assigned_team, created_at, estimated_time, escalation_start,
+                session.get("user_id")
+            ))
+
+            incident_id = db.execute(
+                "SELECT last_insert_rowid()"
+            ).fetchone()[0]
+
+            if assigned_team:
+                db.execute("""
+                    UPDATE response_teams SET status='Busy'
+                    WHERE team_name=?
+                """, (assigned_team,))
+
+            if escalation_start:
+                db.execute("""
+                    INSERT INTO escalation_history(
+                        incident_id, event_type, message, created_at
+                    )
+                    VALUES (?, 'TIMER_STARTED', ?, ?)
+                """, (
+                    incident_id,
+                    "Critical incident timer started because no suitable team was available.",
+                    timer_start
+                ))
+
+        if assigned_team:
+            flash(
+                f"Incident #{incident_id} submitted. Category: {category}. "
+                f"Assigned team: {assigned_team}. Estimated response time: "
+                f"{estimated_time} minutes. AI severity: {severity}. "
+                "Human verification is required.",
+                "success"
+            )
+        else:
+            extra = (
+                " Critical incident: 2-minute escalation timer started."
+                if severity == "Critical" else ""
+            )
+            flash(
+                f"Incident #{incident_id} submitted as Pending. "
+                f"Category: {category}. No suitable available team was found. "
+                "Administrator review is required." + extra,
+                "success"
+            )
+
+        return redirect(url_for("my_reports"))
+
+    return render_template("report.html")
+
+
+# ==========================================
+# PUBLIC INCIDENT TRACKING
+# ==========================================
+
+@app.route("/my-reports")
+@login_required
+def my_reports():
+    """Show only incidents submitted by the currently signed-in account."""
+    with connect() as db:
+        reports = db.execute("""
+            SELECT id, title, description, category, severity, priority,
+                   location, latitude, longitude, status, assigned_to,
+                   created_at, estimated_time, ai_reason
+            FROM incidents
+            WHERE reporter_id = ?
+            ORDER BY id DESC
+        """, (session["user_id"],)).fetchall()
+
+    counts = {
+        "total": len(reports),
+        "active": sum(1 for item in reports if item["status"] != "Resolved"),
+        "resolved": sum(1 for item in reports if item["status"] == "Resolved")
+    }
+    return render_template("my_reports.html", reports=reports, counts=counts)
+
+
+# ==========================================
+# INCIDENT DETAILS / UPDATE - ADMIN ONLY
+# ==========================================
+
+@app.route("/incident/<int:incident_id>")
+@login_required
+@admin_required
+def incident_detail(incident_id):
+    with connect() as db:
+        incident = db.execute(
+            "SELECT * FROM incidents WHERE id=?", (incident_id,)
+        ).fetchone()
+        history = db.execute("""
+            SELECT * FROM escalation_history
+            WHERE incident_id=? ORDER BY id DESC
+        """, (incident_id,)).fetchall()
+        teams = db.execute("""
+            SELECT team_name, team_type, status
+            FROM response_teams ORDER BY team_name
+        """).fetchall()
+
+    if not incident:
+        flash("Incident not found.", "error")
+        return redirect(url_for("dashboard"))
+
+    return render_template(
+        "incident.html", incident=incident,
+        escalation_history=history, teams=teams
+    )
+
+
+@app.route("/incident/<int:incident_id>/update", methods=["POST"])
+@login_required
+@admin_required
+def update_incident(incident_id):
+    status = request.form.get("status")
+    assigned = request.form.get("assigned_to", "").strip()
+
+    if status not in ["Pending", "Assigned", "In Progress", "Resolved"]:
+        flash("Invalid status.", "error")
+        return redirect(url_for("incident_detail", incident_id=incident_id))
+
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        incident = db.execute(
+            "SELECT * FROM incidents WHERE id=?", (incident_id,)
+        ).fetchone()
+
+        if not incident:
+            flash("Incident not found.", "error")
+            return redirect(url_for("dashboard"))
+
+        if assigned:
+            valid_team = db.execute("""
+                SELECT team_name FROM response_teams WHERE team_name=?
+            """, (assigned,)).fetchone()
+            if not valid_team:
+                flash("Invalid response team.", "error")
+                return redirect(url_for("incident_detail", incident_id=incident_id))
+
+        db.execute("""
+            UPDATE incidents
+            SET status=?, assigned_to=?
+            WHERE id=?
+        """, (status, assigned or None, incident_id))
+
+        # Clear escalation timestamp when assigned or no longer Pending.
+        if assigned or status != "Pending":
+            if incident["escalated_at"]:
+                db.execute("""
+                    INSERT INTO escalation_history(
+                        incident_id, event_type, message, created_at
+                    )
+                    SELECT ?, 'CLEARED', ?, ?
+                    WHERE NOT EXISTS (
+                        SELECT 1 FROM escalation_history
+                        WHERE incident_id=? AND event_type='CLEARED'
+                    )
+                """, (
+                    incident_id,
+                    f"Escalation for incident #{incident_id} cleared by administrator.",
+                    utc_text(), incident_id
+                ))
+            db.execute("""
+                UPDATE incidents
+                SET escalated_at=NULL, escalation_started_at=NULL
+                WHERE id=?
+            """, (incident_id,))
+        elif status == "Pending" and incident["severity"] == "Critical":
+            # If admin returns it to Pending and unassigned, start a fresh timer.
+            db.execute("""
+                UPDATE incidents SET escalation_started_at=?
+                WHERE id=? AND assigned_to IS NULL
+            """, (utc_text(), incident_id))
+
+        refresh_team_availability(db)
+
+    flash("Incident updated. Team availability refreshed.", "success")
+    return redirect(url_for("incident_detail", incident_id=incident_id))
+
+
+# ==========================================
+# DASHBOARD DATA API (ADMIN)
+# ==========================================
+
+@app.route("/api/dashboard-data")
+@login_required
+@admin_required
+def api_dashboard_data():
+    process_escalations()
+
+    with connect() as db:
+        incidents = db.execute("""
+            SELECT id, title, category, severity, priority, location,
+                   status, created_at, estimated_time, assigned_to, escalated_at
+            FROM incidents ORDER BY priority DESC, id DESC
+        """).fetchall()
+
+        stats = {
+            "total": db.execute("SELECT COUNT(*) FROM incidents").fetchone()[0],
+            "critical": db.execute(
+                "SELECT COUNT(*) FROM incidents WHERE severity='Critical'"
+            ).fetchone()[0],
+            "pending": db.execute(
+                "SELECT COUNT(*) FROM incidents WHERE status='Pending'"
+            ).fetchone()[0],
+            "resolved": db.execute(
+                "SELECT COUNT(*) FROM incidents WHERE status='Resolved'"
+            ).fetchone()[0]
+        }
+
+        status_counts = {
+            status: db.execute(
+                "SELECT COUNT(*) FROM incidents WHERE status=?", (status,)
+            ).fetchone()[0]
+            for status in ["Pending", "Assigned", "In Progress", "Resolved"]
+        }
+
+        alerts = db.execute("""
+            SELECT id, title, category, location, escalated_at, assigned_to
+            FROM incidents
+            WHERE severity='Critical' AND escalated_at IS NOT NULL
+              AND status='Pending'
+              AND (assigned_to IS NULL OR TRIM(assigned_to)='')
+            ORDER BY escalated_at DESC
+        """).fetchall()
+
+    return jsonify({
+        "incidents": [dict(i) for i in incidents],
+        "stats": stats,
+        "status_counts": status_counts,
+        "escalations": [dict(a) for a in alerts]
+    })
+
+
+@app.route("/api/incidents")
+@login_required
+@admin_required
+def api_incidents():
+    with connect() as db:
+        incidents = db.execute("""
+            SELECT * FROM incidents
+            WHERE latitude IS NOT NULL AND longitude IS NOT NULL
+              AND latitude BETWEEN -90 AND 90
+              AND longitude BETWEEN -180 AND 180
+            ORDER BY priority DESC, id DESC
+        """).fetchall()
+    return jsonify([dict(i) for i in incidents])
+
+
+@app.route("/api/escalations")
+@login_required
+@admin_required
+def api_escalations():
+    process_escalations()
+    with connect() as db:
+        alerts = db.execute("""
+            SELECT id, title, category, location, escalated_at
+            FROM incidents
+            WHERE severity='Critical' AND escalated_at IS NOT NULL
+              AND status='Pending'
+              AND (assigned_to IS NULL OR TRIM(assigned_to)='')
+            ORDER BY escalated_at DESC
+        """).fetchall()
+        history = db.execute("""
+            SELECT id, incident_id, event_type, message, created_at
+            FROM escalation_history
+            ORDER BY id DESC LIMIT 50
+        """).fetchall()
+    return jsonify({
+        "active_escalations": [dict(a) for a in alerts],
+        "history": [dict(h) for h in history]
+    })
+
+
+# ==========================================
+# RESPONSE TEAMS API
+# ==========================================
+
+@app.route("/api/teams")
+@login_required
+def api_teams():
+    with connect() as db:
+        teams = db.execute("""
+            SELECT id, team_name, team_type, latitude, longitude, status
+            FROM response_teams ORDER BY team_name
+        """).fetchall()
+    return jsonify([dict(team) for team in teams])
+
+# ==========================================
+# MY REPORTS LIVE DATA API
+# ==========================================
+
+@app.route("/api/my-reports")
+@login_required
+def api_my_reports():
+    """Return only the signed-in citizen's reports in the format used by the live UI."""
+    with connect() as db:
+        reports = db.execute("""
+            SELECT id, title, description, category, severity, priority,
+                   location, latitude, longitude, status, assigned_to,
+                   created_at, estimated_time, ai_reason
+            FROM incidents
+            WHERE reporter_id = ?
+            ORDER BY id DESC
+        """, (session["user_id"],)).fetchall()
+
+    report_items = [dict(report) for report in reports]
+    counts = {
+        "total": len(report_items),
+        "active": sum(1 for report in report_items if report["status"] != "Resolved"),
+        "resolved": sum(1 for report in report_items if report["status"] == "Resolved")
+    }
+    response = jsonify({"reports": report_items, "counts": counts})
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    return response
+
+# ==========================================
+# ADMIN ACTIONS
+# ==========================================
+
+@app.route("/admin/map/clear", methods=["POST"])
+@login_required
+@admin_required
+def clear_map():
+    flash("Map can be refreshed to show saved incidents again.", "success")
+    return redirect(url_for("dashboard"))
+
+
+@app.route("/admin/incidents/<int:incident_id>/delete", methods=["POST"])
+@login_required
+@admin_required
+def delete_incident(incident_id):
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+
+        incident = db.execute(
+            "SELECT id FROM incidents WHERE id=?", (incident_id,)
+        ).fetchone()
+
+        if not incident:
+            flash("Incident not found.", "error")
+            return redirect(url_for("dashboard"))
+
+        # Remove dependent history before deleting the incident.
+        db.execute(
+            "DELETE FROM escalation_history WHERE incident_id=?",
+            (incident_id,)
+        )
+        db.execute(
+            "DELETE FROM incidents WHERE id=?",
+            (incident_id,)
+        )
+
+        # Recalculate team availability after the incident is removed.
+        refresh_team_availability(db)
+
+    flash(f"Incident #{incident_id} deleted successfully.", "success")
+    return redirect(url_for("dashboard"))
+
+
+@app.route("/admin/incidents/delete-all", methods=["POST"])
+@login_required
+@admin_required
+def delete_all_incidents():
+    with connect() as db:
+        db.execute("DELETE FROM escalation_history")
+        db.execute("DELETE FROM incidents")
+        db.execute("UPDATE response_teams SET status='Available'")
+        db.execute("""
+            INSERT OR REPLACE INTO app_settings(setting_key, setting_value)
+            VALUES ('demo_incidents_seeded', '1')
+        """)
+    flash(
+        "All incidents have been permanently deleted. "
+        "All response teams are now Available.",
+        "success"
+    )
+    return redirect(url_for("dashboard"))
+
+
+@app.route("/admin/users")
+@login_required
+@admin_required
+def users():
+    with connect() as db:
+        people = db.execute("""
+            SELECT id, name, email, role FROM users ORDER BY id
+        """).fetchall()
+    return render_template("users.html", people=people)
+
+
+# ==========================================
+# START APPLICATION
+# ==========================================
+
+init_db()
+
+if __name__ == "__main__":
+    start_escalation_worker()
+    # Disable reloader so the background worker is not started twice.
+    app.run(debug=True, use_reloader=False)

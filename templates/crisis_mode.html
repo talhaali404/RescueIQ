@@ -1,0 +1,490 @@
+{% extends "base.html" %}
+
+{% block title %}Crisis Command Center | RescueIQ{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+<style>
+.crisis-page {
+    max-width: 1500px;
+    margin: auto;
+}
+
+.crisis-header {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:18px;
+    margin-bottom:25px;
+}
+
+.crisis-header h1 {
+    font-size:clamp(27px,4vw,38px);
+    font-weight:850;
+    letter-spacing:-1px;
+    margin:9px 0;
+}
+
+.crisis-header h1 span {
+    color:#35d7e9;
+}
+
+.crisis-header p {
+    color:#9cabc0;
+    margin:0;
+}
+
+.crisis-panel {
+    position:relative;
+    overflow:hidden;
+    background:linear-gradient(135deg,rgba(20,35,58,.98),rgba(12,22,39,.98));
+    border:1px solid rgba(69,205,230,.16);
+    border-radius:20px;
+    padding:24px;
+    margin-bottom:22px;
+    box-shadow:0 15px 45px rgba(0,0,0,.22);
+}
+
+.crisis-panel::before {
+    content:"";
+    position:absolute;
+    top:0;
+    left:0;
+    width:100%;
+    height:2px;
+    background:linear-gradient(90deg,#35d7e9,#ff405d,transparent);
+}
+
+.crisis-heading {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:15px;
+    flex-wrap:wrap;
+}
+
+.panel-kicker {
+    color:#43d7e8;
+    font-size:11px;
+    font-weight:800;
+    letter-spacing:2px;
+    margin-bottom:8px;
+}
+
+.crisis-heading h2 {
+    font-size:23px;
+    font-weight:800;
+    margin:0;
+}
+
+.mini-pill {
+    padding:9px 15px;
+    border-radius:30px;
+    font-size:11px;
+    font-weight:800;
+    letter-spacing:1px;
+    color:#ff647b;
+    background:rgba(255,55,85,.12);
+    border:1px solid rgba(255,55,85,.3);
+}
+
+.crisis-actions {
+    display:flex;
+    gap:12px;
+    flex-wrap:wrap;
+    margin:25px 0 15px;
+}
+
+.crisis-actions button {
+    min-height:46px;
+    padding:12px 20px;
+    border-radius:11px;
+    font-weight:800;
+    letter-spacing:.5px;
+    cursor:pointer;
+    transition:.25s ease;
+}
+
+.crisis-actions button:hover {
+    transform:translateY(-3px);
+    filter:brightness(1.15);
+}
+
+#startSimulationBtn {
+    color:#071c2c;
+    background:linear-gradient(120deg,#39e0d2,#36b8ed);
+    border:0;
+    box-shadow:0 5px 22px rgba(42,203,224,.22);
+}
+
+#stopSimulationBtn {
+    color:#ffb2be;
+    background:rgba(255,65,91,.12);
+    border:1px solid rgba(255,65,91,.4);
+}
+
+#resetSimulationBtn {
+    color:#c5d0df;
+    background:rgba(255,255,255,.06);
+    border:1px solid rgba(255,255,255,.13);
+}
+
+.crisis-message {
+    color:#aabbd0;
+    font-size:13px;
+    padding:12px 15px;
+    background:rgba(255,255,255,.035);
+    border-radius:9px;
+    border-left:3px solid #35d7e9;
+    margin:16px 0;
+}
+
+.crisis-stats {
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:15px;
+    margin:22px 0;
+}
+
+.crisis-stat {
+    position:relative;
+    overflow:hidden;
+    background:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.025));
+    border:1px solid rgba(255,255,255,.09);
+    border-radius:15px;
+    padding:20px;
+    transition:.25s;
+}
+
+.crisis-stat:hover {
+    border-color:rgba(53,215,233,.45);
+    transform:translateY(-3px);
+}
+
+.crisis-stat small {
+    display:block;
+    color:#9eafc4;
+    font-size:10px;
+    font-weight:800;
+    letter-spacing:1.2px;
+}
+
+.crisis-stat strong {
+    display:block;
+    font-size:35px;
+    font-weight:850;
+    margin-top:10px;
+    color:#f5f9ff;
+}
+
+.crisis-stat:nth-child(1) strong { color:#ff536d; }
+.crisis-stat:nth-child(2) strong { color:#39d8e9; }
+.crisis-stat:nth-child(3) strong { color:#49dfa0; }
+
+.crisis-map {
+    height:480px;
+    width:100%;
+    border-radius:15px;
+    overflow:hidden;
+    border:1px solid rgba(53,215,233,.2);
+    box-shadow:0 8px 30px rgba(0,0,0,.2);
+    z-index:1;
+}
+
+.crisis-map .leaflet-control-zoom {
+    border:0;
+}
+
+.crisis-map .leaflet-control-zoom a {
+    color:#15243a;
+}
+
+.crisis-list {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(230px,1fr));
+    gap:14px;
+}
+
+.crisis-item {
+    background:rgba(255,255,255,.035);
+    border:1px solid rgba(255,255,255,.09);
+    border-radius:13px;
+    padding:17px;
+    transition:.25s;
+}
+
+.crisis-item:hover {
+    border-color:rgba(53,215,233,.4);
+    transform:translateY(-3px);
+}
+
+.crisis-item strong {
+    display:block;
+    font-size:15px;
+    color:#f2f7ff;
+    margin-bottom:10px;
+}
+
+.crisis-item small {
+    display:inline-block;
+    color:#aabbd0;
+    font-size:12px;
+    margin-top:5px;
+}
+
+.crisis-empty {
+    color:#9eafc4;
+    padding:20px;
+}
+
+@media(max-width:650px) {
+    .crisis-panel { padding:17px; }
+    .crisis-stats { grid-template-columns:1fr; }
+    .crisis-map { height:360px; }
+    .crisis-actions button { width:100%; }
+}
+</style>
+{% endblock %}
+
+
+{% block content %}
+<div class="crisis-page">
+
+<div class="crisis-header">
+    <div>
+        <div class="eyebrow">RESCUEIQ / ADVANCED AI SYSTEM</div>
+        <h1>⚡ Crisis <span>Command Center.</span></h1>
+        <p>Simulate and analyze fictional emergency scenarios.</p>
+    </div>
+
+    <a href="{{ url_for('dashboard') }}" class="btn">
+        ← Back to Dashboard
+    </a>
+</div>
+
+<section class="panel crisis-panel">
+    <div class="crisis-heading">
+        <div>
+            <div class="panel-kicker">SIMULATION CONTROL</div>
+            <h2>Hyderabad Disaster Simulation</h2>
+        </div>
+
+        <span class="mini-pill" id="simulationStatus">
+            ● SIMULATION OFF
+        </span>
+    </div>
+
+    <div class="crisis-actions">
+        <button id="startSimulationBtn" type="button">
+            ▶ START SIMULATION
+        </button>
+
+        <button id="stopSimulationBtn" type="button">
+            ■ STOP SIMULATION
+        </button>
+
+        <button id="resetSimulationBtn" type="button">
+            ↻ RESET SIMULATION
+        </button>
+    </div>
+
+    <div class="crisis-message" id="simulationMessage">
+        System ready. Waiting for simulation launch.
+    </div>
+
+    <div class="crisis-stats">
+        <div class="crisis-stat">
+            <small>SIMULATED INCIDENTS</small>
+            <strong id="simIncidentCount">0</strong>
+        </div>
+
+        <div class="crisis-stat">
+            <small>SIMULATED TEAMS</small>
+            <strong id="simTeamCount">0</strong>
+        </div>
+
+        <div class="crisis-stat">
+            <small>SIMULATED ASSIGNMENTS</small>
+            <strong id="simAssignedCount">0</strong>
+        </div>
+    </div>
+
+    <div id="simulation-map" class="crisis-map"></div>
+</section>
+
+<section class="panel crisis-panel">
+    <div class="crisis-heading">
+        <div>
+            <div class="panel-kicker">LIVE SIMULATION FEED</div>
+            <h2>Emergency Incidents</h2>
+        </div>
+    </div>
+
+    <div class="crisis-list" id="simulationIncidentList">
+        <p class="crisis-empty">No active simulation.</p>
+    </div>
+</section>
+
+</div>
+{% endblock %}
+
+
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+const simMap = L.map('simulation-map').setView([25.396,68.358],13);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    attribution:'&copy; OpenStreetMap'
+}).addTo(simMap);
+
+const simMarkers = L.layerGroup().addTo(simMap);
+
+const startBtn = document.getElementById('startSimulationBtn');
+const stopBtn = document.getElementById('stopSimulationBtn');
+const resetBtn = document.getElementById('resetSimulationBtn');
+
+const simStatus = document.getElementById('simulationStatus');
+const simMessage = document.getElementById('simulationMessage');
+
+function escapeSimHTML(value) {
+    return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&':'&amp;','<':'&lt;','>':'&gt;',
+        '"':'&quot;',"'":'&#039;'
+    })[char]);
+}
+
+async function refreshSimulation() {
+    try {
+        const response = await fetch("{{ url_for('api_simulation') }}");
+        if (!response.ok) throw new Error("Could not load simulation data.");
+
+        const data = await response.json();
+        simMarkers.clearLayers();
+
+        const list = document.getElementById('simulationIncidentList');
+
+        if (!data.running) {
+            simStatus.textContent = "● SIMULATION OFF";
+            document.getElementById('simIncidentCount').textContent = 0;
+            document.getElementById('simTeamCount').textContent = 0;
+            document.getElementById('simAssignedCount').textContent = 0;
+            list.innerHTML = '<p class="crisis-empty">No active simulation.</p>';
+            return;
+        }
+
+        simStatus.textContent = "● SIMULATION RUNNING";
+
+        document.getElementById('simIncidentCount').textContent = data.incidents.length;
+        document.getElementById('simTeamCount').textContent = data.teams.length;
+        document.getElementById('simAssignedCount').textContent =
+            data.incidents.filter(i => i.assigned_to).length;
+
+        data.incidents.forEach(incident => {
+            const color =
+                incident.severity === 'Critical' ? '#ff334f' :
+                incident.severity === 'High' ? '#ff8c42' : '#f6b94b';
+
+            L.circleMarker([incident.latitude,incident.longitude],{
+                radius:10,color:color,fillColor:color,fillOpacity:.85
+            }).addTo(simMarkers).bindPopup(`
+                <b>${escapeSimHTML(incident.title)}</b><br>
+                ${escapeSimHTML(incident.category)}<br>
+                Severity: ${escapeSimHTML(incident.severity)}<br>
+                Status: ${escapeSimHTML(incident.status)}
+            `);
+        });
+
+        data.teams.forEach(team => {
+            L.marker([team.latitude,team.longitude])
+                .addTo(simMarkers)
+                .bindPopup(`
+                    <b>${escapeSimHTML(team.team_name)}</b><br>
+                    ${escapeSimHTML(team.team_type)}<br>
+                    Status: ${escapeSimHTML(team.status)}
+                `);
+        });
+
+        list.innerHTML = data.incidents.map(i => `
+            <div class="crisis-item">
+                <strong>${escapeSimHTML(i.title)}</strong>
+                <small>${escapeSimHTML(i.category)} · ${escapeSimHTML(i.severity)}</small><br>
+                <small>${escapeSimHTML(i.location)}</small><br>
+                <small>Status: ${escapeSimHTML(i.status)}</small>
+            </div>
+        `).join('');
+
+        if (!list.innerHTML) {
+            list.innerHTML = '<p class="crisis-empty">No incidents found.</p>';
+        }
+
+    } catch(error) {
+        console.error(error);
+        simMessage.textContent = error.message;
+    }
+}
+
+startBtn.addEventListener('click', async () => {
+    if (!confirm("Start fictional Hyderabad disaster simulation?")) return;
+
+    try {
+        const response = await fetch("{{ url_for('start_simulation') }}",{method:'POST'});
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || "Start failed.");
+        }
+
+        simMessage.textContent = data.message;
+        await refreshSimulation();
+        setTimeout(() => simMap.invalidateSize(),200);
+
+    } catch(error) {
+        simMessage.textContent = error.message;
+    }
+});
+
+stopBtn.addEventListener('click', async () => {
+    try {
+        const response = await fetch("{{ url_for('stop_simulation') }}",{method:'POST'});
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || "Stop failed.");
+        }
+
+        simMessage.textContent = data.message;
+        await refreshSimulation();
+
+    } catch(error) {
+        simMessage.textContent = error.message;
+    }
+});
+
+resetBtn.addEventListener('click', async () => {
+    if (!confirm("Delete all simulation data permanently?")) return;
+
+    try {
+        const response = await fetch("{{ url_for('reset_simulation') }}",{method:'POST'});
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || "Reset failed.");
+        }
+
+        simMessage.textContent = data.message;
+        await refreshSimulation();
+
+    } catch(error) {
+        simMessage.textContent = error.message;
+    }
+});
+
+refreshSimulation();
+setInterval(refreshSimulation,2000);
+setTimeout(() => simMap.invalidateSize(),500);
+</script>
+{% endblock %}

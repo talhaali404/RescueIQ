@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}Command Center | RescueIQ{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+.dashboard-map-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.dashboard-map-actions button{border:1px solid var(--line, #344054);border-radius:8px;padding:8px 12px;background:var(--panel-2, #182334);color:inherit;cursor:pointer}
+.dashboard-map-actions button:hover{filter:brightness(1.15)}
+.delete-incident-form{display:inline;margin-left:8px}
+.delete-incident-btn{border:0;background:transparent;color:#ff647c;cursor:pointer;font:inherit;padding:4px}
+.delete-incident-btn:hover{text-decoration:underline}
+</style>
+{% endblock %}
+{% block content %}
+<div class="section-head">
+ <div><div class="eyebrow"><i class="live-dot"></i> COMMAND CENTER / OVERVIEW</div><h1>Incident <span>overview.</span></h1><p>Monitor incoming reports, review AI assessments and coordinate response.</p></div>
+ <a class="btn primary" href="{{ url_for('report') }}">＋ New incident</a>
+</div>
+<div class="stat-grid">
+ <div class="stat-card"><small>TOTAL INCIDENTS</small><strong id="liveTotal">{{ stats.total }}</strong><span>All submitted reports</span></div>
+ <div class="stat-card"><small>CRITICAL CASES</small><strong class="red" id="liveCritical">{{ stats.critical }}</strong><span>Priority review required</span></div>
+ <div class="stat-card"><small>PENDING REVIEW</small><strong id="livePending">{{ stats.pending }}</strong><span>Awaiting action</span></div>
+ <div class="stat-card"><small>RESOLVED</small><strong class="green" id="liveResolved">{{ stats.resolved }}</strong><span>Marked complete</span></div>
+</div>
+<div class="dashboard-grid">
+ <section class="panel map-panel">
+  <div class="panel-heading"><div><div class="panel-kicker">GEOSPATIAL OVERVIEW</div><h2>Incident map</h2></div><span class="mini-pill">LOCATION DATA</span></div>
+  <div id="incident-map" style="height:390px;min-height:320px;border-radius:10px"></div>
+  <div class="dashboard-map-actions">
+   <button type="button" id="heatmapToggle" aria-pressed="true">Heatmap: ON</button>
+   <button type="button" id="markersToggle" aria-pressed="true">Markers: ON</button>
+   <button type="button" id="clearMapBtn">Clear Map</button>
+   <button type="button" id="restoreMapBtn">Restore Map</button>
+  </div>
+  <div class="map-legend"><span><i class="legend-dot critical"></i> Critical / High</span><span><i class="legend-dot medium"></i> Medium</span><span><i class="legend-dot low"></i> Low</span></div>
+ </section>
+ <section class="panel chart-panel"><div class="panel-heading"><div><div class="panel-kicker">SITUATION SNAPSHOT</div><h2>Incident status</h2></div></div><canvas id="statusChart"></canvas><div class="chart-note">Status distribution from the local incident database.</div></section>
+</div>
+<section class="panel table-panel">
+ <div class="panel-heading"><div><div class="panel-kicker">LIVE INCIDENT REGISTER</div><h2>Recent incidents</h2></div><span class="mini-pill">{{ incidents|length }} RECORDS</span></div>
+ <div class="table-wrap"><table><thead><tr><th>INCIDENT</th><th>CATEGORY</th><th>PRIORITY</th><th>STATUS</th><th>REPORTED</th><th>ACTIONS</th></tr></thead><tbody id="recentIncidentsBody">
+ {% for i in incidents %}
+ <tr>
+  <td><b>{{ i.title }}</b><small>#{{ i.id }} · {{ i.location }}</small></td>
+  <td>{{ i.category }}</td>
+  <td><span class="severity {{ i.severity|lower }}">{{ i.severity }} · {{ i.priority }}</span></td>
+  <td><span class="status">{{ i.status }}</span></td>
+  <td>{{ i.created_at }}</td>
+  <td><a class="table-link" href="{{ url_for('incident_detail', incident_id=i.id) }}">Open →</a>
+   <form class="delete-incident-form" method="post" action="{{ url_for('delete_incident', incident_id=i.id) }}" onsubmit="return confirm('Permanently delete incident #{{ i.id }}? This cannot be undone.');">
+    <button class="delete-incident-btn" type="submit">Delete</button>
+   </form>
+  </td>
+ </tr>
+ {% else %}<tr><td colspan="6" class="empty">No incidents yet. Submit the first report.</td></tr>{% endfor %}
+ </tbody></table></div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+(async function initDashboard() {
+ const map = L.map('incident-map').setView([25.396, 68.358], 13);
+ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution:'&copy; OpenStreetMap', maxZoom:19 }).addTo(map);
+ let markerLayer = L.layerGroup().addTo(map);
+ let heatLayer = null;
+ let allItems = [];
+ let heatOn = true;
+ let markersOn = true;
+ let mapCleared = false;
+
+ function drawMap() {
+  markerLayer.clearLayers();
+  if (heatLayer) { map.removeLayer(heatLayer); heatLayer = null; }
+  if (mapCleared) return;
+  const heatPoints = [];
+  allItems.forEach(i => {
+   const lat = Number(i.latitude), lng = Number(i.longitude);
+   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat)>90 || Math.abs(lng)>180) return;
+   const severity = (i.severity || '').toLowerCase();
+   const color = ['critical','high'].includes(severity) ? '#ff647c' : severity==='medium' ? '#f6b94b' : '#4ed6ad';
+   const marker = L.circleMarker([lat,lng], {radius:9,color,fillColor:color,fillOpacity:.85,weight:2});
+   marker.bindPopup(`<b>${i.title || 'Incident #'+i.id}</b><br>${i.category || 'Uncategorized'} · ${i.severity || 'Unknown'}<br>Status: ${i.status || 'Unknown'}<br>${i.location || ''}`);
+   markerLayer.addLayer(marker);
+   const weight = severity==='critical' ? 1 : severity==='high' ? .85 : severity==='medium' ? .6 : .35;
+   heatPoints.push([lat,lng,weight]);
+  });
+  if (heatOn && typeof L.heatLayer==='function' && heatPoints.length) {
+   heatLayer = L.heatLayer(heatPoints,{radius:30,blur:22,maxZoom:17,minOpacity:.35}).addTo(map);
+  }
+  if (!markersOn) map.removeLayer(markerLayer);
+  else if (!map.hasLayer(markerLayer)) markerLayer.addTo(map);
+ }
+
+ async function loadIncidents(fitMap=true) {
+  const response = await fetch("{{ url_for('api_incidents') }}", {headers:{'Accept':'application/json'}});
+  if (!response.ok) throw new Error('Incident API returned '+response.status);
+  allItems = await response.json();
+  const valid = allItems.filter(i => Number.isFinite(Number(i.latitude)) && Number.isFinite(Number(i.longitude)) && Math.abs(Number(i.latitude))<=90 && Math.abs(Number(i.longitude))<=180);
+  drawMap();
+  if (fitMap && valid.length) map.fitBounds(L.latLngBounds(valid.map(i=>[Number(i.latitude),Number(i.longitude)])),{padding:[25,25],maxZoom:14});
+  else if (!valid.length && !mapCleared) document.getElementById('incident-map').insertAdjacentHTML('beforeend','<div id="noGpsMsg" style="padding:8px;color:#aab7c8">No incidents with valid GPS coordinates yet.</div>');
+ }
+
+ document.getElementById('heatmapToggle').addEventListener('click', function(){
+  heatOn=!heatOn; this.textContent='Heatmap: '+(heatOn?'ON':'OFF'); this.setAttribute('aria-pressed',String(heatOn)); drawMap();
+ });
+ document.getElementById('markersToggle').addEventListener('click', function(){
+  markersOn=!markersOn; this.textContent='Markers: '+(markersOn?'ON':'OFF'); this.setAttribute('aria-pressed',String(markersOn)); drawMap();
+ });
+ document.getElementById('clearMapBtn').addEventListener('click', function(){
+  mapCleared=true; markerLayer.clearLayers(); if(heatLayer){map.removeLayer(heatLayer);heatLayer=null;}
+  const msg=document.getElementById('noGpsMsg'); if(msg) msg.remove();
+ });
+ document.getElementById('restoreMapBtn').addEventListener('click', function(){
+  mapCleared=false; loadIncidents().catch(err=>console.error('Map restore failed:',err));
+ });
+
+ try { await loadIncidents(); } catch(error) {
+  console.error('Incident map error:',error);
+  document.getElementById('incident-map').insertAdjacentHTML('beforeend','<div style="padding:8px;color:#ff9ba9">Map data unavailable. Check the incident API and GPS coordinates.</div>');
+ }
+ setTimeout(()=>map.invalidateSize(),150);
+
+ const chartCanvas=document.getElementById('statusChart');
+ const statusChart=new Chart(chartCanvas,{type:'doughnut',data:{labels:['Pending','Assigned','In Progress','Resolved'],datasets:[{data:[{{ incidents|selectattr('status','equalto','Pending')|list|length }},{{ incidents|selectattr('status','equalto','Assigned')|list|length }},{{ incidents|selectattr('status','equalto','In Progress')|list|length }},{{ stats.resolved }}],backgroundColor:['#ff647c','#5d9cff','#f6b94b','#4ed6ad'],borderWidth:0}]},options:{plugins:{legend:{position:'bottom',labels:{color:'#aab7c8',padding:18}}},cutout:'68%',maintainAspectRatio:false}});
+ async function refreshLiveData(){try{const r=await fetch("{{ url_for('api_dashboard_data') }}",{headers:{'Accept':'application/json'},cache:'no-store'});if(!r.ok)return;const d=await r.json();const c=d.status_counts||{}, st=d.stats||{};statusChart.data.datasets[0].data=[c.Pending||0,c.Assigned||0,c['In Progress']||0,c.Resolved||0];statusChart.update('none');
+  const put=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=Number(value||0).toLocaleString();};put('liveTotal',st.total);put('liveCritical',st.critical);put('livePending',st.pending);put('liveResolved',st.resolved);
+  const body=document.getElementById('recentIncidentsBody');if(body&&Array.isArray(d.incidents)){const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));body.innerHTML=d.incidents.length?d.incidents.map(i=>`<tr><td><b>${esc(i.title)}</b><small>#${i.id} · ${esc(i.location)}</small></td><td>${esc(i.category)}</td><td><span class="severity ${esc(i.severity).toLowerCase()}">${esc(i.severity)} · ${esc(i.priority)}</span></td><td><span class="status">${esc(i.status)}</span></td><td>${esc(i.created_at)}</td><td><a class="table-link" href="/incident/${i.id}">Open →</a><form class="delete-incident-form" method="post" action="/admin/incidents/${i.id}/delete" onsubmit="return confirm('Permanently delete incident #${i.id}? This cannot be undone.');"><button class="delete-incident-btn" type="submit">Delete</button></form></td></tr>`).join(''):'<tr><td colspan="6" class="empty">No incidents yet. Submit the first report.</td></tr>'; }
+  await loadIncidents(false);
+ }catch(e){console.warn('Live dashboard refresh failed:',e);}}
+ refreshLiveData(); setInterval(refreshLiveData,2000);
+})();
+</script>
+{% endblock %}

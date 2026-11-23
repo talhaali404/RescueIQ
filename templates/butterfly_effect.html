@@ -1,0 +1,148 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/butterfly.css') }}">
+
+<div class="butterfly-container">
+
+    <h1>🦋 Disaster Butterfly Effect Engine</h1>
+
+    <p class="subtitle">
+        Analyze how one disaster can trigger multiple emergency situations.
+    </p>
+
+    <!-- Disaster Selection -->
+    <div class="butterfly-panel scenario-selector-panel">
+        <h2>Select Disaster Scenario</h2>
+
+        <select id="scenario">
+            <option value="">Choose a disaster</option>
+            <option value="Flood">🌊 Flood</option>
+            <option value="Fire">🔥 Fire</option>
+            <option value="Earthquake">🌍 Earthquake</option>
+            <option value="Cyclone">🌪️ Cyclone</option>
+            <option value="Building Collapse">🏚️ Building Collapse</option>
+        </select>
+
+        <button id="analyzeBtn" onclick="analyzeScenario()">
+            Analyze Disaster Impact
+        </button>
+
+        <p id="message"></p>
+    </div>
+
+    <!-- All Analysis Results -->
+    <div id="results" style="display:none;">
+
+        <h2 id="resultTitle">Disaster Impact Chain</h2>
+
+        <p class="simulation-note">
+            Simulation-based analysis — not a real-world prediction.
+        </p>
+
+        <!-- Impact Chain -->
+        <div id="eventChain" class="event-chain"></div>
+
+        <!-- Impact Score -->
+        <div id="impactScore" class="butterfly-panel">
+            <h2>📊 Disaster Impact Score</h2>
+            <div id="scoreValue">0/100</div>
+            <p id="scoreLevel">Waiting for analysis...</p>
+        </div>
+
+        <!-- Risk Propagation Map -->
+        <div class="butterfly-panel" id="propagationPanel">
+            <h2>🗺️ Risk Propagation Map</h2>
+
+            <p>
+                Visual representation of how one disaster
+                can trigger secondary emergencies.
+            </p>
+
+            <div id="propagationMap" class="propagation-map"></div>
+
+            <p class="simulation-note">
+                Simulation-based visualization, not live geographic data.
+            </p>
+        </div>
+
+        <!-- Resource Impact Analysis -->
+        <div class="butterfly-panel" id="resourceImpactPanel">
+
+            <h2>🚑 Resource Impact Analysis</h2>
+
+            <p>
+                Estimated emergency resource demand based on the selected disaster.
+            </p>
+
+            <div id="resourceImpact" class="resource-grid"></div>
+
+            <p class="simulation-note">
+                Simulation-based estimates, not live resource availability.
+            </p>
+
+        </div>
+        <div class="butterfly-panel"><h2>⚠️ Early Warning System</h2><div id="earlyWarnings" class="feature-grid"></div><h2>🛡️ Prevention Recommendations</h2><div id="preventionList" class="feature-grid"></div></div>
+        <div class="butterfly-panel"><h2>🔗 Risk Dependency Graph</h2><p>Simulated sequence of cascading events.</p><div id="dependencyGraph" class="dependency-graph"></div></div>
+        <div class="butterfly-panel" id="exportPanel"><h2>📄 Simulation Report</h2><p>Print or save the report as PDF.</p><button type="button" onclick="exportButterflyPDF()">Export / Save as PDF</button></div>
+    </div>
+    <div class="butterfly-panel"><h2>⚖️ Compare Two Disasters</h2><div class="compare-controls"><select id="compareA"><option value="">First disaster</option></select><select id="compareB"><option value="">Second disaster</option></select><button type="button" onclick="compareScenarios()">Compare</button></div><div id="comparisonResults" class="feature-grid"></div></div>
+    <div class="butterfly-panel" id="analyticsPanel"><div class="history-header"><div><span class="history-label">ENGINE OVERVIEW</span><h2>📈 Admin Analytics</h2></div><button type="button" onclick="loadAnalytics()">Refresh Analytics</button></div><div id="analyticsSummary" class="feature-grid"></div><div id="analyticsBreakdown"></div></div>
+    <!-- Previous Simulations -->
+    
+<div class="butterfly-panel history-panel">
+
+    <div class="history-header">
+        <div>
+            <span class="history-label">SIMULATION REGISTER</span>
+            <h2>Previous Simulations</h2>
+        </div>
+
+        <span id="historyCount" class="history-count">
+            0 RECORDS
+        </span>
+    </div>
+
+    <div class="history-toolbar">
+        <input
+            type="text"
+            id="historySearch"
+            placeholder="Search disaster..."
+            oninput="filterHistory()"
+        >
+
+        <button onclick="loadHistory()">REFRESH</button>
+    </div>
+
+    <div class="history-info">
+        Showing latest 5 simulations
+    </div>
+
+    <div class="history-table-wrapper">
+        <table class="history-table">
+            <thead>
+                <tr>
+                    <th>SIMULATION</th>
+                    <th>DISASTER</th>
+                    <th>IMPACT SCORE</th>
+                    <th>DATE & TIME</th>
+                    <th>DETAILS</th>
+                </tr>
+            </thead>
+
+            <tbody id="history">
+                <tr>
+                    <td colspan="5">Loading simulations...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+
+<script>window.BUTTERFLY_SCENARIOS = {{ ["Flood", "Fire", "Earthquake", "Cyclone", "Building Collapse"] | tojson }};</script>
+<script src="{{ url_for('static', filename='js/butterfly.js') }}"></script>
+
+{% endblock %}
