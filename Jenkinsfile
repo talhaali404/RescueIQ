@@ -53,15 +53,19 @@ pipeline {
             }
         }
 
+
 stage('Start RescueIQ') {
     steps {
         bat '''
             if not exist "D:\\RescueIQ-Deploy\\logs" mkdir "D:\\RescueIQ-Deploy\\logs"
 
-            powershell -NoProfile -Command "Start-Process -FilePath 'python' -ArgumentList 'app.py' -WorkingDirectory 'D:\\RescueIQ-Deploy' -RedirectStandardOutput 'D:\\RescueIQ-Deploy\\logs\\app.log' -RedirectStandardError 'D:\\RescueIQ-Deploy\\logs\\error.log'"
+            powershell -NoProfile -Command "$p = Get-NetTCPConnection -LocalPort 5000 -State Listen -ErrorAction SilentlyContinue; if ($p) { $p | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id $_ -Force } }"
+
+            powershell -NoProfile -Command "Start-Process -FilePath 'C:\\Users\\hp\\AppData\\Local\\Python\\bin\\python.exe' -ArgumentList 'app.py' -WorkingDirectory 'D:\\RescueIQ-Deploy' -RedirectStandardOutput 'D:\\RescueIQ-Deploy\\logs\\app.log' -RedirectStandardError 'D:\\RescueIQ-Deploy\\logs\\error.log'"
         '''
     }
 }
+
 
         stage('Build Complete') {
             steps {
