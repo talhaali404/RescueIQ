@@ -53,6 +53,15 @@ pipeline {
             }
         }
 
+stage('Check Jenkins User') {
+    steps {
+        bat '''
+            whoami
+            echo %USERPROFILE%
+            where python
+        '''
+    }
+}
 
 stage('Start RescueIQ') {
     steps {
