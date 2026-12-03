@@ -1196,9 +1196,52 @@ def incident_detail(incident_id):
         flash("Incident not found.", "error")
         return redirect(url_for("dashboard"))
 
+    audit_events = []
+    audit_labels = {
+        "incident.created": "Incident created",
+        "incident.updated": "Incident updated",
+        "incident.deleted": "Incident deleted",
+    }
+    field_labels = {
+        "category": "Category",
+        "severity": "Priority",
+        "status": "Status",
+        "assigned_team": "Response team",
+        "reporter_user_id": "Reporter account",
+    }
+    for row in audit_history:
+        try:
+            details = json.loads(row["details_json"] or "{}")
+        except (TypeError, ValueError):
+            details = {}
+        changes = []
+        before = details.get("before") if isinstance(details, dict) else None
+        after = details.get("after") if isinstance(details, dict) else None
+        if isinstance(before, dict) and isinstance(after, dict):
+            for key in sorted(set(before) | set(after)):
+                if before.get(key) != after.get(key):
+                    label = field_labels.get(key, key.replace("_", " ").title())
+                    old_value = before.get(key) or "Not set"
+                    new_value = after.get(key) or "Not set"
+                    changes.append({"label": label, "value": f"{old_value} → {new_value}"})
+        elif isinstance(details, dict):
+            for key, value in details.items():
+                label = field_labels.get(key, key.replace("_", " ").title())
+                if key == "reporter_user_id":
+                    value = f"User #{value}" if value else "Unknown"
+                elif value in (None, ""):
+                    value = "Not set"
+                changes.append({"label": label, "value": str(value)})
+        audit_events.append({
+            "action": row["action"],
+            "label": audit_labels.get(row["action"], row["action"].replace(".", " ").replace("_", " ").title()),
+            "created_at": row["created_at"],
+            "changes": changes,
+        })
+
     return render_template(
         "incident.html", incident=incident,
-        escalation_history=history, audit_history=audit_history, teams=teams
+        escalation_history=history, audit_history=audit_events, teams=teams
     )
 
 
