@@ -48,3 +48,26 @@ function getLocation(){
     });
   });
 })();
+
+/* Keep the shared navigation unread badge current on every authenticated page. */
+(function initUnreadNotificationBadge() {
+  const badge = document.getElementById("navUnreadCount");
+  if (!badge) return;
+  async function refreshUnreadCount() {
+    try {
+      const response = await fetch("/api/notifications?after_id=0", {
+        headers: {"Accept":"application/json"}, cache:"no-store"
+      });
+      if (!response.ok) return;
+      const data = await response.json();
+      const count = Math.max(0, Number(data.unread_count) || 0);
+      badge.textContent = count > 99 ? "99+" : String(count);
+      badge.hidden = count === 0;
+      badge.setAttribute("aria-label", count + " unread notifications");
+    } catch (error) {
+      // Retain the server-rendered count when the network is temporarily unavailable.
+    }
+  }
+  refreshUnreadCount();
+  window.setInterval(refreshUnreadCount, 5000);
+})();
