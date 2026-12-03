@@ -29,7 +29,7 @@ def enhance_incident_analysis(
     if not key:
         return fallback_severity, fallback_score, fallback_reason
 
-    model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
     endpoint = (
         "https://generativelanguage.googleapis.com/v1beta/models/"
         f"{model}:generateContent"
