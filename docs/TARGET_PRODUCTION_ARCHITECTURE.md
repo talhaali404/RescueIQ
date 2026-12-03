@@ -48,8 +48,8 @@ The operational design must:
 Required before production:
 - Threat model and independent penetration test.
 - MFA for administrators and privileged dispatch roles.
-- Login and API rate limiting backed by a shared store.
-- Strong password recovery and account lifecycle controls.
+- Login and registration rate limiting backed by shared Redis storage (implemented on the hardening branch); add endpoint-specific API quotas and abuse monitoring before production.
+- Strong password recovery, verified email and account lifecycle controls.
 - Least-privilege roles and agency/district-level tenant isolation.
 - Encryption in transit and at rest; managed secret storage and key rotation.
 - Audit events exported to separately controlled append-only storage.
@@ -90,7 +90,9 @@ Do not stop an arbitrary process simply because it owns port 5000. Do not store 
 
 Implemented on the hardening branch:
 - Production secret and demo-mode guards.
-- Session cookie settings and CSRF protection.
+- Session cookie settings, CSRF protection and database-refreshed roles on every authenticated request.
+- Login and registration throttling with Redis-backed shared counters in production.
+- No-store caching policy for API responses containing incident/account data.
 - Separate WSGI entry point and escalation worker process.
 - Optional ML dependency profile and ML-enabled CI test job.
 - Append-only application audit events for incident lifecycle actions.
@@ -102,7 +104,7 @@ Implemented on the hardening branch:
 Still outstanding:
 - Replace SQLite for multi-instance production.
 - Replace single-process polling worker with durable, coordinated queue processing.
-- Implement shared-store rate limiting and privileged-user MFA.
+- Add privileged-user MFA, secure account recovery, verified email and API-specific abuse controls.
 - Inspect and clean tracked runtime SQLite files after preserving/assessing their contents.
 - Replace current Jenkins deployment process with immutable releases, service supervision, health-checked promotion and rollback.
 - Add independent penetration testing, load/failover tests and operational validation with emergency-service agencies.
