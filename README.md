@@ -167,3 +167,20 @@ All application responses include baseline browser security headers. Production 
 The primary RescueIQ database supports both SQLite (default) and optional PostgreSQL runtime mode. A guarded SQLite-to-PostgreSQL data-copy utility and the initial PostgreSQL schema are included. Install `requirements-postgres.txt` and follow [`docs/POSTGRESQL_MIGRATION.md`](docs/POSTGRESQL_MIGRATION.md) for backup, migration, verification, runtime configuration and rollback guidance.
 
 The migration utility never changes or deletes the SQLite source and refuses to copy into a non-empty target. Set `RESCUEIQ_DATABASE_URL` only after the copy has completed and row counts have been verified. Keep the original SQLite file and a separate backup until PostgreSQL runtime smoke tests and rollback checks have passed. Butterfly and Drone simulation databases remain separate SQLite stores.
+
+
+## Gemini cloud incident analysis
+
+The incident intake form's existing cloud-analysis consent option can use Google's
+hosted Gemini API. Add your key to a local `.env` file in the project root:
+
+```env
+GEMINI_API_KEY=your_google_ai_studio_key
+GEMINI_MODEL=gemini-3.5-flash-lite
+```
+
+Install dependencies with `python -m pip install -r requirements.txt`, then restart
+Flask. Do not commit `.env` or paste the key into GitHub. Gemini is used only when
+the reporter enables cloud analysis. If Gemini is unavailable, RescueIQ continues
+with its existing local incident-analysis fallback. AI output is a triage aid and
+must be reviewed by a human dispatcher.
