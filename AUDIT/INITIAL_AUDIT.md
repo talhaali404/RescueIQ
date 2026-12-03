@@ -50,9 +50,10 @@ Remediation: inspect the database contents and history for personal/sensitive da
 requirements.txt includes Flask, pytest and Flask-WTF, but not scikit-learn. app.py catches import errors and silently disables ML. Therefore a clean CI or local install may pass tests while using the fallback category rules rather than the advertised TF-IDF/Logistic Regression classifier.
 Remediation: define separate base and ML requirements, pin tested scikit-learn and compatible numerical dependencies for supported Python versions, and run CI in both ML-enabled and fallback modes. Expose the active mode clearly in health/diagnostic output.
 
-### P2 — Weak account protection beyond password hashing
-Passwords are hashed, but registration only enforces an eight-character minimum and no login throttling, lockout/risk controls, MFA, password reset or verified email flow was identified in this review.
-Remediation: introduce configurable password policy, login rate limiting and abuse monitoring, secure account recovery, MFA for administrators and audit events for privileged actions.
+### P2 — Account protection still needs additional controls
+Passwords are hashed. The hardening branch now limits login POSTs to 5 attempts per source IP per minute and registration POSTs to 5 per source IP per hour; production requires shared Redis storage. Authenticated requests also reload the current account role from the database so role changes and account deletion revoke existing access on the next protected request.
+Still outstanding: privileged-user MFA, verified email, secure account recovery, stronger configurable password policy, account-level risk detection, API-specific quotas and abuse monitoring. Source-IP throttling can affect users behind shared NAT and is not a complete identity protection system.
+Remediation: implement MFA for administrators, secure account recovery and verified email; add monitored account-level controls and endpoint-specific API limits; retain audit events for privileged actions.
 
 ### P2 — Limited auditability and operational observability
 Escalation history exists, but the review did not establish a complete append-only audit trail for report edits, assignments, status changes, user/admin actions or data deletion. Centralized structured logs, metrics, traces, uptime checks and operator alerts were not verified.
