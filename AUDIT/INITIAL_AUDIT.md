@@ -115,3 +115,18 @@ CI verification:
 - The test configuration was corrected to retain demo fixtures in tests while production-mode tests still explicitly disable them.
 - CI run 3 then completed successfully on Python 3.10, 3.11 and 3.12: 12 tests passed on each version.
 - A new CI run (run 7) is executing against the latest authorization and timestamp changes. Its final result is pending.
+
+
+Further security remediation completed:
+- Added Flask-WTF CSRF protection to browser form and JSON state-changing requests.
+- Added CSRF tokens to sign-in, registration, incident reporting, incident updates, incident deletion and sign-out forms.
+- Added CSRF headers to Butterfly Effect and Drone Rescue JSON POST requests.
+- Added CSRF tokens to dashboard delete forms that are dynamically rebuilt by JavaScript.
+- Changed sign-out from GET to POST.
+- Hid the published demo administrator credentials from the login page when demo mode is disabled.
+- Documented the CSRF requirement in the setup notes.
+
+Latest CI verification:
+- GitHub Actions run 22 completed its test steps successfully on Python 3.10, 3.11 and 3.12.
+- 13 tests passed on each Python version, including missing-CSRF rejection, authenticated admin access, citizen/admin access separation, and production refusal to start without SECRET_KEY.
+- This is a security smoke-test suite, not a penetration test or performance certification.
