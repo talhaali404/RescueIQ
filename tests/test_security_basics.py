@@ -85,6 +85,68 @@ def test_regular_user_cannot_access_admin_api():
     assert client.get("/api/teams").status_code == 302
 
 
+def test_report_uses_ai_category_when_citizen_leaves_category_blank():
+    client = app.test_client()
+    register_token = csrf_token(client, "/register")
+    client.post(
+        "/register",
+        data={
+            "csrf_token": register_token,
+            "name": "Report Test Citizen",
+            "email": "report-test@rescueiq.local",
+            "password": "Report-Test-Password-123!",
+        },
+    )
+
+    login_token = csrf_token(client, "/login")
+    client.post(
+        "/login",
+        data={
+            "csrf_token": login_token,
+            "email": "report-test@rescueiq.local",
+            "password": "Report-Test-Password-123!",
+        },
+    )
+
+    report_token = csrf_token(client, "/report")
+    response = client.post(
+        "/report",
+        data={
+            "csrf_token": report_token,
+            "title": "Shop fire report",
+            "description": "A fire is burning in a shop and thick smoke is visible.",
+            "location": "Test Street",
+            "category": "",
+            "latitude": "25.3960",
+            "longitude": "68.3578",
+        },
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+
+    with app.app_context():
+        from app import connect
+        with connect() as db:
+            user = db.execute(
+                "SELECT id FROM users WHERE email=?",
+                ("report-test@rescueiq.local",),
+            ).fetchone()
+            incident = db.execute(
+                """
+                SELECT category, reported_category, ai_category
+                FROM incidents
+                WHERE reporter_id=?
+                ORDER BY id DESC LIMIT 1
+                """,
+                (user["id"],),
+            ).fetchone()
+
+    assert incident is not None
+    assert incident["reported_category"] is None
+    assert incident["ai_category"] == "Fire"
+    assert incident["category"] == "Fire"
+
+
 def test_production_refuses_to_start_without_secret_key():
     repo_root = Path(__file__).resolve().parents[1]
     temp_dir = tempfile.mkdtemp(prefix="rescueiq-prod-config-")
