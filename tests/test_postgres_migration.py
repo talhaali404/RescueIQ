@@ -98,6 +98,17 @@ def create_legacy_sqlite(path):
                 9, 7, 'incident.created', 'incident', 12, '{}',
                 '2026-12-03T12:00:00'
             );
+            CREATE TABLE notifications (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL, incident_id INTEGER,
+                notification_type TEXT NOT NULL, title TEXT NOT NULL,
+                message TEXT NOT NULL, is_read INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            );
+            INSERT INTO notifications VALUES (
+                5, 7, 12, 'incident.updated', 'Status updated',
+                'Incident assigned', 0, '2026-12-03T12:01:00'
+            );
             """
         )
 
@@ -117,6 +128,7 @@ def test_migration_copies_data_preserves_ids_and_refuses_nonempty_target(
         "app_settings": 1,
         "escalation_history": 1,
         "audit_events": 1,
+        "notifications": 1,
     }
 
     with psycopg.connect(postgres_dsn) as db:
@@ -132,6 +144,9 @@ def test_migration_copies_data_preserves_ids_and_refuses_nonempty_target(
         assert db.execute(
             "SELECT id, action, entity_id FROM audit_events"
         ).fetchone() == (9, "incident.created", 12)
+        assert db.execute(
+            "SELECT id, user_id, incident_id, is_read FROM notifications"
+        ).fetchone() == (5, 7, 12, 0)
 
         # Identity sequences are advanced beyond preserved legacy IDs.
         inserted = db.execute(
