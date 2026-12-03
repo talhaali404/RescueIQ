@@ -351,7 +351,9 @@ def refresh_team_availability(db):
                 SELECT assigned_to FROM incidents
                 WHERE status != 'Resolved' AND assigned_to IS NOT NULL
             )
-            THEN 'Busy' ELSE 'Available'
+            THEN 'Busy'
+            WHEN status='Offline' THEN 'Offline'
+            ELSE 'Available'
         END
     """)
 
@@ -1531,6 +1533,146 @@ def users():
             SELECT id, name, email, role FROM users ORDER BY id
         """).fetchall()
     return render_template("users.html", people=people)
+
+
+# ==========================================
+# RESPONSE TEAM MANAGEMENT
+# ==========================================
+
+TEAM_TYPES = ("Ambulance", "Medical Unit", "Fire Brigade", "Police")
+TEAM_STATUSES = ("Available", "Offline")
+
+
+def _team_form_values():
+    name = request.form.get("team_name", "").strip()
+    team_type = request.form.get("team_type", "").strip()
+    status = request.form.get("status", "Available").strip()
+    try:
+        latitude = float(request.form.get("latitude", ""))
+        longitude = float(request.form.get("longitude", ""))
+    except (TypeError, ValueError):
+        raise ValueError("Enter valid numeric latitude and longitude.")
+    if not name or len(name) > 80:
+        raise ValueError("Team name is required and must be 80 characters or fewer.")
+    if team_type not in TEAM_TYPES:
+        raise ValueError("Select a valid response team type.")
+    if status not in TEAM_STATUSES:
+        raise ValueError("Select Available or Offline. Busy status is managed automatically.")
+    if not (
+        math.isfinite(latitude) and math.isfinite(longitude)
+        and -90 <= latitude <= 90 and -180 <= longitude <= 180
+    ):
+        raise ValueError("Coordinates must be valid latitude/longitude values.")
+    return name, team_type, latitude, longitude, status
+
+
+@app.route("/admin/teams", methods=["GET", "POST"])
+@login_required
+@admin_required
+def teams():
+    if request.method == "POST":
+        try:
+            name, team_type, latitude, longitude, status = _team_form_values()
+        except ValueError as exc:
+            flash(str(exc), "error")
+            return redirect(url_for("teams"))
+        try:
+            with connect() as db:
+                db.execute("BEGIN IMMEDIATE")
+                result = db.execute("""
+                    INSERT INTO response_teams(team_name, team_type, latitude, longitude, status)
+                    VALUES (?, ?, ?, ?, ?)
+                    RETURNING id
+                """, (name, team_type, latitude, longitude, status))
+                team_id = result.fetchone()[0]
+                record_audit_event(db, "team.created", "response_team", team_id,
+                    {"team_name": name, "team_type": team_type, "status": status})
+            flash(f"{name} added to the response fleet.", "success")
+        except DB_INTEGRITY_ERRORS:
+            flash("A response team with that name already exists.", "error")
+        return redirect(url_for("teams"))
+
+    with connect() as db:
+        team_rows = db.execute("""
+            SELECT t.*,
+              (SELECT COUNT(*) FROM incidents i
+               WHERE i.assigned_to=t.team_name AND i.status!='Resolved') AS active_incidents,
+              (SELECT COUNT(*) FROM incidents i
+               WHERE i.assigned_to=t.team_name) AS total_incidents
+            FROM response_teams t ORDER BY t.team_name
+        """).fetchall()
+    return render_template("teams.html", teams=team_rows, team_types=TEAM_TYPES)
+
+
+@app.route("/admin/teams/<int:team_id>/update", methods=["POST"])
+@login_required
+@admin_required
+def update_team(team_id):
+    try:
+        name, team_type, latitude, longitude, status = _team_form_values()
+    except ValueError as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("teams"))
+    try:
+        with connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            current = db.execute(
+                "SELECT * FROM response_teams WHERE id=?", (team_id,)
+            ).fetchone()
+            if not current:
+                flash("Response team not found.", "error")
+                return redirect(url_for("teams"))
+            if status == "Offline" and current["status"] == "Busy":
+                active = db.execute("""
+                    SELECT id FROM incidents WHERE assigned_to=?
+                    AND status!='Resolved' LIMIT 1
+                """, (current["team_name"],)).fetchone()
+                if active:
+                    flash("This team has an active incident. Resolve or reassign it before taking the team offline.", "error")
+                    return redirect(url_for("teams"))
+            db.execute("""
+                UPDATE response_teams
+                SET team_name=?, team_type=?, latitude=?, longitude=?, status=?
+                WHERE id=?
+            """, (name, team_type, latitude, longitude, status, team_id))
+            if name != current["team_name"]:
+                db.execute("UPDATE incidents SET assigned_to=? WHERE assigned_to=?",
+                    (name, current["team_name"]))
+            refresh_team_availability(db)
+            record_audit_event(db, "team.updated", "response_team", team_id, {
+                "before": {"team_name": current["team_name"], "team_type": current["team_type"], "status": current["status"]},
+                "after": {"team_name": name, "team_type": team_type, "status": status}
+            })
+        flash(f"{name} updated successfully.", "success")
+    except DB_INTEGRITY_ERRORS:
+        flash("Another response team already uses that name.", "error")
+    return redirect(url_for("teams"))
+
+
+@app.route("/admin/teams/<int:team_id>/delete", methods=["POST"])
+@login_required
+@admin_required
+def delete_team(team_id):
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        team = db.execute(
+            "SELECT id, team_name FROM response_teams WHERE id=?", (team_id,)
+        ).fetchone()
+        if not team:
+            flash("Response team not found.", "error")
+            return redirect(url_for("teams"))
+        active = db.execute("""
+            SELECT id FROM incidents
+            WHERE assigned_to=? AND status!='Resolved' LIMIT 1
+        """, (team["team_name"],)).fetchone()
+        if active:
+            flash("This team is assigned to an active incident. Reassign or resolve it before deletion.", "error")
+            return redirect(url_for("teams"))
+        record_audit_event(db, "team.deleted", "response_team", team_id,
+            {"team_name": team["team_name"]})
+        db.execute("DELETE FROM response_teams WHERE id=?", (team_id,))
+    flash(f"{team['team_name']} removed from the response fleet.", "success")
+    return redirect(url_for("teams"))
 
 
 # ==========================================
