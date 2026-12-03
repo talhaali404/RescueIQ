@@ -1,5 +1,6 @@
 import os
 import math
+import json
 import secrets
 import sqlite3
 import threading
@@ -124,6 +125,22 @@ def utc_text(value=None):
     return (value or utc_now()).astimezone(timezone.utc).replace(
         tzinfo=None
     ).isoformat(timespec="seconds")
+
+
+def record_audit_event(db, action, entity_type, entity_id=None, details=None):
+    """Write a minimal append-only audit event in the caller's transaction."""
+    db.execute("""
+        INSERT INTO audit_events(
+            actor_user_id, action, entity_type, entity_id, details_json, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?)
+    """, (
+        session.get("user_id"),
+        action,
+        entity_type,
+        entity_id,
+        json.dumps(details or {}, sort_keys=True, separators=(",", ":")),
+        utc_text(),
+    ))
 
 
 def calculate_distance_km(lat1, lon1, lat2, lon2):
@@ -347,6 +364,23 @@ def init_db():
                 created_at TEXT NOT NULL,
                 FOREIGN KEY(incident_id) REFERENCES incidents(id) ON DELETE CASCADE
             )
+        """)
+        # Append-only administrative and incident activity history. Deliberately
+        # no cascading FK: deleting an incident must not erase its audit record.
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS audit_events(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                actor_user_id INTEGER,
+                action TEXT NOT NULL,
+                entity_type TEXT NOT NULL,
+                entity_id INTEGER,
+                details_json TEXT NOT NULL DEFAULT '{}',
+                created_at TEXT NOT NULL
+            )
+        """)
+        db.execute("""
+            CREATE INDEX IF NOT EXISTS idx_audit_events_created
+            ON audit_events(created_at DESC, id DESC)
         """)
 
         columns = {
@@ -774,6 +808,16 @@ def report():
             incident_id = db.execute(
                 "SELECT last_insert_rowid()"
             ).fetchone()[0]
+            record_audit_event(
+                db, "incident.created", "incident", incident_id,
+                {
+                    "category": category,
+                    "severity": severity,
+                    "status": incident_status,
+                    "assigned_team": assigned_team,
+                    "reporter_user_id": session.get("user_id"),
+                },
+            )
 
             if assigned_team:
                 db.execute("""
@@ -919,6 +963,8 @@ def update_incident(incident_id):
                 )
                 return redirect(url_for("incident_detail", incident_id=incident_id))
 
+        old_status = incident["status"]
+        old_assigned = incident["assigned_to"]
         db.execute("""
             UPDATE incidents
             SET status=?, assigned_to=?
@@ -955,6 +1001,20 @@ def update_incident(incident_id):
             """, (utc_text(), incident_id))
 
         refresh_team_availability(db)
+        if old_status != status or old_assigned != (assigned or None):
+            record_audit_event(
+                db, "incident.updated", "incident", incident_id,
+                {
+                    "before": {
+                        "status": old_status,
+                        "assigned_team": old_assigned,
+                    },
+                    "after": {
+                        "status": status,
+                        "assigned_team": assigned or None,
+                    },
+                },
+            )
 
     flash("Incident updated. Team availability refreshed.", "success")
     return redirect(url_for("incident_detail", incident_id=incident_id))
@@ -1126,7 +1186,12 @@ def delete_incident(incident_id):
             flash("Incident not found.", "error")
             return redirect(url_for("dashboard"))
 
-        # Remove dependent history before deleting the incident.
+        # Preserve a minimal audit record before deleting dependent records.
+        record_audit_event(
+            db, "incident.deleted", "incident", incident_id,
+            {"deletion": "administrator_requested"},
+        )
+        # Remove dependent escalation history before deleting the incident.
         db.execute(
             "DELETE FROM escalation_history WHERE incident_id=?",
             (incident_id,)
@@ -1148,6 +1213,12 @@ def delete_incident(incident_id):
 @admin_required
 def delete_all_incidents():
     with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        deleted_count = db.execute("SELECT COUNT(*) FROM incidents").fetchone()[0]
+        record_audit_event(
+            db, "incident.bulk_deleted", "incident", None,
+            {"deleted_count": deleted_count, "deletion": "administrator_requested"},
+        )
         db.execute("DELETE FROM escalation_history")
         db.execute("DELETE FROM incidents")
         db.execute("UPDATE response_teams SET status='Available'")
