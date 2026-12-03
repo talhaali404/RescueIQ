@@ -1,10 +1,25 @@
 import os
+import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 from app import app
+
+
+def csrf_token(client, page="/login"):
+    html = client.get(page).get_data(as_text=True)
+    match = re.search(r'<meta name="csrf-token" content="([^"]+)"', html)
+    assert match, "CSRF token meta tag missing"
+    return match.group(1)
+
+
+def test_csrf_rejects_missing_token():
+    response = app.test_client().post(
+        "/login", data={"email": "nobody@example.org", "password": "bad"}
+    )
+    assert response.status_code == 400
 
 
 def test_session_cookie_security_defaults():
@@ -25,9 +40,11 @@ def test_dashboard_requires_login():
 
 def test_admin_can_access_dashboard_after_login():
     client = app.test_client()
+    token = csrf_token(client, "/login")
     response = client.post(
         "/login",
         data={
+            "csrf_token": token,
             "email": os.environ["RESCUEIQ_ADMIN_EMAIL"],
             "password": os.environ["RESCUEIQ_ADMIN_PASSWORD"],
         },
@@ -40,9 +57,11 @@ def test_admin_can_access_dashboard_after_login():
 
 def test_regular_user_cannot_access_admin_api():
     client = app.test_client()
+    register_token = csrf_token(client, "/register")
     register = client.post(
         "/register",
         data={
+            "csrf_token": register_token,
             "name": "Test Citizen",
             "email": "citizen-test@rescueiq.local",
             "password": "Citizen-Test-Password-123!",
@@ -51,9 +70,11 @@ def test_regular_user_cannot_access_admin_api():
     )
     assert register.status_code == 200
 
+    login_token = csrf_token(client, "/login")
     login = client.post(
         "/login",
         data={
+            "csrf_token": login_token,
             "email": "citizen-test@rescueiq.local",
             "password": "Citizen-Test-Password-123!",
         },
