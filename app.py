@@ -4,7 +4,7 @@ import secrets
 import sqlite3
 import threading
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from functools import wraps
 
 from flask import (
@@ -106,11 +106,15 @@ def connect():
 
 
 def utc_now():
-    return datetime.utcnow().replace(microsecond=0)
+    return datetime.now(timezone.utc).replace(microsecond=0)
 
 
 def utc_text(value=None):
-    return (value or utc_now()).isoformat(timespec="seconds")
+    # Preserve the existing naive-UTC database format while using aware UTC
+    # values internally. A future schema migration can standardize stored offsets.
+    return (value or utc_now()).astimezone(timezone.utc).replace(
+        tzinfo=None
+    ).isoformat(timespec="seconds")
 
 
 def calculate_distance_km(lat1, lon1, lat2, lon2):
