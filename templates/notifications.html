@@ -19,14 +19,19 @@
       <p>{{ item.message }}</p>
       <span class="notification-meta">{{ item.created_at }}{% if item.incident_id %} · Incident #{{ item.incident_id }}{% endif %}</span>
     </div>
-    {% if not item.is_read %}
     <div class="notification-actions">
+      {% if item.incident_id and session.get('role') == 'admin' %}
+      <a class="btn primary" href="{{ url_for('dashboard') }}?focus={{ item.incident_id }}">Locate on map</a>
+      {% elif item.incident_id %}
+      <a class="btn primary" href="{{ url_for('incident_detail', incident_id=item.incident_id) }}">Open incident</a>
+      {% endif %}
+      {% if not item.is_read %}
       <form method="post" action="{{ url_for('mark_notification_read', notification_id=item.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="btn secondary" type="submit">Mark read</button>
+        <button class="btn secondary" type="submit">Mark as read</button>
       </form>
+      {% else %}<span class="notification-meta">Read</span>{% endif %}
     </div>
-    {% else %}<span class="notification-meta">Read</span>{% endif %}
   </article>
   {% endfor %}
 </div>
