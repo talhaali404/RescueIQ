@@ -241,9 +241,17 @@ def test_notifications_are_private_to_the_signed_in_account(monkeypatch):
         session["name"] = "Notification User"
     visible = client.get("/notifications")
     assert b"Private update" in visible.data
-    client.post(f"/notifications/{notification_id}/read")
+    unread_before = client.get("/api/notifications").get_json()
+    assert unread_before["unread_count"] == 1
+    mark_response = client.post(
+        f"/notifications/{notification_id}/read", follow_redirects=False
+    )
+    assert mark_response.status_code == 302
+    assert mark_response.headers["Location"].endswith("/notifications")
     with rescueiq.connect() as db:
         row = db.execute(
             "SELECT is_read FROM notifications WHERE id=?", (notification_id,)
         ).fetchone()
     assert row["is_read"] == 1
+    unread_after = client.get("/api/notifications").get_json()
+    assert unread_after["unread_count"] == 0
