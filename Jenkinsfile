@@ -1,11 +1,27 @@
-
 pipeline {
     agent any
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        buildDiscarder(logRotator(numToKeepStr: '20'))
+    }
+
+    parameters {
+        booleanParam(
+            name: 'DEPLOY_TO_WINDOWS',
+            defaultValue: false,
+            description: 'Deploy only when an approved Windows deployment script is configured.'
+        )
+    }
+
+    environment {
+        VENV = '.venv'
+    }
 
     stages {
         stage('Checkout') {
             steps {
-                echo 'Getting RescueIQ source code...'
                 checkout scm
             }
         }
@@ -14,81 +30,56 @@ pipeline {
             steps {
                 bat '''
                     python --version
-                    python -m pip install --upgrade pip
-                    if exist requirements.txt (
-                        python -m pip install -r requirements.txt
-                    )
-                    python -m pip install pytest
+                    if not exist "%VENV%\\Scripts\\python.exe" python -m venv "%VENV%"
+                    "%VENV%\\Scripts\\python.exe" -m pip install --upgrade pip
+                    "%VENV%\\Scripts\\python.exe" -m pip install -r requirements.txt
                 '''
             }
         }
 
-        stage('Validate Application') {
+        stage('Validate') {
             steps {
-                bat 'python -m compileall -q .'
+                bat '"%VENV%\\Scripts\\python.exe" -m compileall -q app.py butterfly_engine.py drone_rescue.py worker.py wsgi.py'
             }
         }
 
-        stage('Testing') {
+        stage('Test') {
             steps {
-                bat 'python -m pytest -q'
+                bat '"%VENV%\\Scripts\\python.exe" -m pytest -q'
             }
         }
 
-        stage('Deploy RescueIQ') {
+        stage('Package') {
             steps {
                 bat '''
-                    if not exist "D:\\RescueIQ-Deploy" mkdir "D:\\RescueIQ-Deploy"
-
-                    robocopy . "D:\\RescueIQ-Deploy" /E /XD .git .venv venv __pycache__ tests /XF rescueiq.db .env
-
-                    if %ERRORLEVEL% GEQ 8 exit /b 1
-                    exit /b 0
+                    if exist dist rmdir /s /q dist
+                    mkdir dist
+                    powershell -NoProfile -Command "Compress-Archive -Path app.py,butterfly_engine.py,drone_rescue.py,worker.py,wsgi.py,templates,static,requirements.txt,requirements-ml.txt,requirements-postgres.txt,migrations,scripts,docs -DestinationPath ('dist\\RescueIQ-' + $env:BUILD_NUMBER + '.zip') -Force"
                 '''
-
-                bat '''
-                    cd /d D:\\RescueIQ-Deploy
-                    python -m pip install -r requirements.txt
-                '''
+                archiveArtifacts artifacts: 'dist/RescueIQ-*.zip', fingerprint: true
             }
         }
 
-stage('Check Jenkins User') {
-    steps {
-        bat '''
-            whoami
-            echo %USERPROFILE%
-            where python
-        '''
-    }
-}
-
-
-
-stage('Start RescueIQ') {
-    steps {
-        bat '''
-            powershell -NoProfile -Command "$p = Get-NetTCPConnection -LocalPort 5000 -State Listen -ErrorAction SilentlyContinue; if ($p) { $p.OwningProcess | Sort-Object -Unique | ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue } }"
-            
-            timeout /t 3 /nobreak >nul
-
-            schtasks /Run /TN "\\RescueIQ-AutoStart"
-
-            timeout /t 5 /nobreak >nul
-
-            powershell -NoProfile -Command "if (-not (Get-NetTCPConnection -LocalPort 5000 -State Listen -ErrorAction SilentlyContinue)) { exit 1 }"
-        '''
-        echo 'RescueIQ restarted successfully!'
-    }
-}
-
-
-
-
-        stage('Build Complete') {
-            steps {
-                echo 'RescueIQ pipeline completed successfully!'
+        stage('Optional Windows Deployment') {
+            when {
+                expression { return params.DEPLOY_TO_WINDOWS }
             }
+            steps {
+                script {
+                    if (!env.RESCUEIQ_DEPLOY_SCRIPT?.trim()) {
+                        error('Set RESCUEIQ_DEPLOY_SCRIPT in Jenkins credentials/environment to an approved deployment script. No process will be stopped automatically.')
+                    }
+                }
+                bat '''
+                    powershell -NoProfile -ExecutionPolicy Bypass -File "%RESCUEIQ_DEPLOY_SCRIPT%" -Artifact "%WORKSPACE%\\dist\\RescueIQ-%BUILD_NUMBER%.zip" -BuildNumber "%BUILD_NUMBER%"
+                '''
+            }
+        }
+    }
+
+    post {
+        always {
+            echo 'RescueIQ CI pipeline finished. Deployment is opt-in and delegated to an explicitly configured deployment script.'
         }
     }
 }
