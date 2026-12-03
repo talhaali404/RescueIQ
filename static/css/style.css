@@ -661,3 +661,46 @@ html::-webkit-scrollbar-thumb:hover{background:#3c6c88}
 .audit-change-list dd{margin:0;color:#c9d9e9;font-size:12px;line-height:1.5;overflow-wrap:anywhere;word-break:break-word}
 .audit-event-content>small{display:block;margin-top:10px;color:#8299af;font-size:10px}
 @media(max-width:600px){.audit-change-list>div{grid-template-columns:1fr;gap:4px}.audit-event-content>strong{font-size:14px}}
+
+
+/* Authentication screens: remove excess vertical whitespace and fit desktop viewport */
+.page:has(.auth-wrap){
+  min-height:0;
+  padding:clamp(12px,2vh,22px) 28px;
+  display:flex;
+  align-items:center;
+}
+.page:has(.auth-wrap) .auth-wrap{
+  width:100%;
+  margin:0 auto;
+  padding:0;
+  gap:clamp(30px,5vw,68px);
+}
+.page:has(.auth-wrap) .auth-visual{margin-top:22px;padding:14px 16px 12px}
+.page:has(.auth-wrap) .auth-map{height:145px;margin:9px 0 10px}
+.page:has(.auth-wrap) .auth-form{padding:25px}
+.page:has(.auth-wrap) .auth-form h2{margin-bottom:16px}
+.page:has(.auth-wrap) .auth-form label{margin:12px 0}
+.page:has(.auth-wrap) .auth-form input{min-height:45px}
+.page:has(.auth-wrap) .auth-form .btn{min-height:46px}
+body:has(.auth-wrap) footer{display:none}
+@media(max-height:820px) and (min-width:901px){
+  .page:has(.auth-wrap){padding-top:10px;padding-bottom:10px}
+  .page:has(.auth-wrap) .auth-aside h1{font-size:clamp(48px,5vw,62px);margin:12px 0}
+  .page:has(.auth-wrap) .auth-aside>p{font-size:14px;line-height:1.55}
+  .page:has(.auth-wrap) .auth-visual{margin-top:16px}
+  .page:has(.auth-wrap) .auth-map{height:118px}
+  .page:has(.auth-wrap) .auth-form{padding:20px}
+  .page:has(.auth-wrap) .auth-form h2{margin-bottom:12px}
+  .page:has(.auth-wrap) .auth-form label{margin:9px 0}
+}
+@media(max-width:900px){
+  .page:has(.auth-wrap){display:block;padding:22px 20px 36px}
+  .page:has(.auth-wrap) .auth-wrap{gap:24px}
+  body:has(.auth-wrap) footer{display:block}
+}
+@media(max-width:560px){
+  .page:has(.auth-wrap){padding:18px 14px 32px}
+  .page:has(.auth-wrap) .auth-visual{margin-top:18px}
+  .page:has(.auth-wrap) .auth-map{height:130px}
+}
