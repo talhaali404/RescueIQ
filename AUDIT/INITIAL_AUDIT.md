@@ -94,3 +94,16 @@ GitHub Actions run #64 completed successfully after adding the ML-enabled job. A
 - ML-enabled full test suite on Python 3.12, including the explicit classifier-availability assertion
 
 This confirms the optional scikit-learn installation path and current test suite work in CI. It does not validate the classifier for real-world triage.
+
+
+## Additional implementation — append-only audit trail
+
+Implemented on the hardening branch:
+- Added an `audit_events` table and index through the normal schema initialization/migration path.
+- Added a transaction-aware helper that records the authenticated actor, action, entity, entity ID, minimal JSON details and UTC timestamp.
+- Incident creation, meaningful status/assignment changes, single-incident deletion and bulk deletion now write audit events in the same database transaction as the action.
+- Incident deletion no longer erases its audit event. Escalation history retains its existing incident lifecycle behavior.
+- Added an administrator-only `GET /api/audit-events` endpoint with a bounded 1–200 result limit and no-store response headers.
+- Added regression tests for create/update/delete audit persistence, admin-only access and limit validation.
+
+This is an initial application audit trail, not a tamper-proof compliance ledger. A production deployment should export events to a separately controlled append-only log service or immutable storage, define retention and access controls, and monitor audit-write failures.
