@@ -353,7 +353,9 @@ def init_db():
             "escalated_at": "TEXT",
             # Links each public report to the account that submitted it.
             # Nullable so existing incidents and admin-created records are preserved.
-            "reporter_id": "INTEGER"
+            "reporter_id": "INTEGER",
+            "reported_category": "TEXT",
+            "ai_category": "TEXT"
         }
         for column, definition in migrations.items():
             if column not in columns:
@@ -656,12 +658,12 @@ def report():
         title = request.form.get("title", "").strip()
         description = request.form.get("description", "").strip()
         location = request.form.get("location", "").strip()
-        category = request.form.get("category", "").strip()
+        reported_category = request.form.get("category", "").strip()
 
         allowed_categories = [
             "Fire", "Medical", "Road Accident", "Security", "Flood", "Other"
         ]
-        if category not in allowed_categories:
+        if reported_category and reported_category not in allowed_categories:
             flash("Please select a valid incident category.", "error")
             return render_template("report.html")
 
@@ -692,7 +694,10 @@ def report():
             )
             return render_template("report.html")
 
-        _, severity, score, reason = analyze_incident(description)
+        ai_category, severity, score, reason = analyze_incident(description)
+        # A citizen may leave the category blank; in that case use the AI
+        # suggestion as a starting value, while retaining both values for review.
+        category = reported_category or ai_category
         assigned_team = None
         incident_status = "Pending"
         estimated_time = None
@@ -724,17 +729,17 @@ def report():
 
             db.execute("""
                 INSERT INTO incidents(
-                    title, description, category, severity, priority,
-                    location, latitude, longitude, status, ai_reason,
-                    assigned_to, created_at, estimated_time,
+                    title, description, category, reported_category, ai_category,
+                    severity, priority, location, latitude, longitude, status,
+                    ai_reason, assigned_to, created_at, estimated_time,
                     escalation_started_at, escalated_at, reporter_id
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
             """, (
-                title, description, category, severity, score,
-                location, latitude, longitude, incident_status, reason,
-                assigned_team, created_at, estimated_time, escalation_start,
-                session.get("user_id")
+                title, description, category, reported_category or None,
+                ai_category, severity, score, location, latitude, longitude,
+                incident_status, reason, assigned_team, created_at,
+                estimated_time, escalation_start, session.get("user_id")
             ))
 
             incident_id = db.execute(
@@ -794,9 +799,10 @@ def my_reports():
     """Show only incidents submitted by the currently signed-in account."""
     with connect() as db:
         reports = db.execute("""
-            SELECT id, title, description, category, severity, priority,
-                   location, latitude, longitude, status, assigned_to,
-                   created_at, estimated_time, ai_reason
+            SELECT id, title, description, category, reported_category,
+                   ai_category, severity, priority, location, latitude,
+                   longitude, status, assigned_to, created_at,
+                   estimated_time, ai_reason
             FROM incidents
             WHERE reporter_id = ?
             ORDER BY id DESC
@@ -923,8 +929,9 @@ def api_dashboard_data():
 
     with connect() as db:
         incidents = db.execute("""
-            SELECT id, title, category, severity, priority, location,
-                   status, created_at, estimated_time, assigned_to, escalated_at
+            SELECT id, title, category, reported_category, ai_category,
+                   severity, priority, location, status, created_at,
+                   estimated_time, assigned_to, escalated_at
             FROM incidents ORDER BY priority DESC, id DESC
         """).fetchall()
 
@@ -1030,9 +1037,10 @@ def api_my_reports():
     """Return only the signed-in citizen's reports in the format used by the live UI."""
     with connect() as db:
         reports = db.execute("""
-            SELECT id, title, description, category, severity, priority,
-                   location, latitude, longitude, status, assigned_to,
-                   created_at, estimated_time, ai_reason
+            SELECT id, title, description, category, reported_category,
+                   ai_category, severity, priority, location, latitude,
+                   longitude, status, assigned_to, created_at,
+                   estimated_time, ai_reason
             FROM incidents
             WHERE reporter_id = ?
             ORDER BY id DESC
