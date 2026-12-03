@@ -163,3 +163,16 @@ Added Flask-Limiter controls to the public authentication endpoints:
 - Added tests for login throttling and production refusal when shared Redis storage is not configured.
 
 Operational caveats: production must provide a secured, monitored Redis service and a correctly configured trusted-proxy boundary. Source-IP limits can cause false positives when many legitimate users share a NAT address; account-oriented controls, alerting, MFA and abuse-response procedures remain necessary. The limiter is not a complete identity protection system.
+
+
+## Additional implementation — bounded inputs and private API caching
+
+- Set a 1 MiB maximum request-body size.
+- Added server-side bounds for registration names, email addresses and passwords, plus basic email-format validation.
+- Added login-side upper bounds for email and password values before database/password-hash work.
+- Added server-side incident title, description and location limits; aligned the registration, login and incident forms with those limits.
+- Added regression tests for invalid email, oversized incident title and the global request-body limit.
+- All `/api/` responses now receive `Cache-Control: no-store, max-age=0`, including dashboard, incident, team and citizen-report data.
+- Fixed the dashboard's initial incident-delete form so its confirmation handler is attached to the form submission rather than the hidden CSRF input.
+
+These controls reduce oversized-input and accidental cache exposure risks. They do not replace WAF controls, endpoint-specific API quotas, content moderation or a privacy review.
