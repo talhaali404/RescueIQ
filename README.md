@@ -79,3 +79,21 @@ engine provides hypothetical disaster chains, warnings, prevention guidance,
 scenario comparison, history, analytics, and browser print-to-PDF.
 
 These are rule-based academic simulations, not real-world disaster forecasts.
+
+
+## Gemini cloud incident analysis
+
+RescueIQ can optionally use Google's hosted Gemini API to enhance incident
+severity assessment and explanation. The Flask application still works without
+a Gemini key by using its existing local ML/rule-based classifier.
+
+1. Copy `.env.example` to `.env`.
+2. Set `GEMINI_API_KEY` in `.env` (never commit the real key).
+3. Install dependencies with `python -m pip install -r requirements.txt`.
+4. Restart the Flask application.
+
+The default model is `gemini-2.5-flash`; override it with `GEMINI_MODEL`.
+Gemini requests have a short timeout. If the key, network, or API is unavailable,
+incident reporting continues with the existing fallback. Gemini cannot lower
+a severity level already detected by the local safety rules. AI output is
+decision support and does not replace a human emergency dispatcher.
