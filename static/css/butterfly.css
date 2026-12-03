@@ -605,3 +605,17 @@
 .history-toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
 .history-toolbar input{flex:1;min-width:180px}
 @media(max-width:600px){.butterfly-container{padding:0}.butterfly-container>h1{font-size:29px}.butterfly-panel{padding:16px}.compare-controls{display:grid;grid-template-columns:1fr}.history-toolbar>*{width:100%}}
+
+@media(max-width:640px){
+ .butterfly-container{padding:0 0 18px}
+ .butterfly-container>h1{font-size:clamp(27px,8vw,34px);line-height:1.12}
+ .butterfly-container>.subtitle{font-size:12px;margin-bottom:18px}
+ .butterfly-panel,.scenario-selector-panel,.history-panel{padding:14px;margin-bottom:12px}
+ .event-chain,.resource-grid,.feature-grid,.dependency-graph{grid-template-columns:minmax(0,1fr)!important}
+ .compare-controls{display:grid;grid-template-columns:minmax(0,1fr)}
+ .compare-controls select,.compare-controls button,.history-toolbar>*{width:100%;min-width:0}
+ .history-header{align-items:flex-start}
+ .history-table{min-width:620px}
+ #impactScore{padding:18px}
+ #scoreValue,.analytics-number{font-size:36px}
+}
