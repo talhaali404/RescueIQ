@@ -1155,6 +1155,11 @@ def users():
 init_db()
 
 if __name__ == "__main__":
+    if IS_PRODUCTION:
+        raise RuntimeError(
+            "Do not use Flask's development server in production. "
+            "Serve the app through a production WSGI server and run worker.py separately."
+        )
     start_escalation_worker()
     # Disable reloader so the background worker is not started twice.
     app.run(debug=DEBUG_MODE, use_reloader=False)
