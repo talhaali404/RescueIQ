@@ -135,3 +135,6 @@ The app exposes two minimal health endpoints for a reverse proxy or service supe
 Both endpoints return `Cache-Control: no-store`. These checks are basic process/database probes, not a complete monitoring or disaster-recovery system.
 
 Administrators can inspect recent incident lifecycle events through the authenticated `GET /api/audit-events?limit=50` endpoint. The limit is restricted to 1–200 events.
+
+
+All application responses include baseline browser security headers. Production responses also include HSTS; only enable production mode when HTTPS is correctly configured at the reverse proxy or hosting layer.
