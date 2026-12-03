@@ -176,3 +176,8 @@ Operational caveats: production must provide a secured, monitored Redis service 
 - Fixed the dashboard's initial incident-delete form so its confirmation handler is attached to the form submission rather than the hidden CSRF input.
 
 These controls reduce oversized-input and accidental cache exposure risks. They do not replace WAF controls, endpoint-specific API quotas, content moderation or a privacy review.
+
+
+## Additional implementation — Redis readiness dependency
+
+Production readiness now checks both the primary application database and the configured Redis rate-limit store. A Redis connectivity failure returns HTTP 503 from `/health/ready`, matching the fail-closed dependency required by production login throttling. The Redis client uses bounded connect/read timeouts; it is created without an eager connection and is pinged by the readiness probe. Added a regression test for simulated Redis outage.
