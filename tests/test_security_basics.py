@@ -675,6 +675,28 @@ def test_login_endpoint_rate_limits_repeated_failed_attempts():
     assert "Retry-After" in responses[5].headers
 
 
+def test_registration_endpoint_rate_limits_repeated_attempts():
+    client = app.test_client()
+    isolated_ip = {"REMOTE_ADDR": "203.0.113.78"}
+    token = csrf_token(client, "/register", environ_base=isolated_ip)
+    responses = [
+        client.post(
+            "/register",
+            data={
+                "csrf_token": token,
+                "name": f"Rate Limit User {index}",
+                "email": f"rate-limit-user-{index}@example.org",
+                "password": "Rate-Limit-Password-123!",
+            },
+            environ_base=isolated_ip,
+        )
+        for index in range(6)
+    ]
+    assert all(response.status_code != 429 for response in responses[:5])
+    assert responses[5].status_code == 429
+    assert "Retry-After" in responses[5].headers
+
+
 def test_production_requires_shared_redis_rate_limit_storage():
     repo_root = Path(__file__).resolve().parents[1]
     temp_dir = tempfile.mkdtemp(prefix="rescueiq-rate-limit-storage-")
