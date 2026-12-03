@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Account Settings | RescueIQ{% endblock %}
+{% block content %}
+<div class="section-head"><div><div class="eyebrow">ACCOUNT / PREFERENCES</div><h1>Account <span>settings.</span></h1><p>Update your profile details and secure your RescueIQ account.</p></div></div>
+<form class="panel profile-form" method="post">
+ <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+ <div class="panel-heading"><div><div class="panel-kicker">PROFILE</div><h2>Personal information</h2></div></div>
+ <div class="profile-grid">
+  <label class="wide">DISPLAY NAME<input name="name" required maxlength="80" autocomplete="name" value="{{ user.name }}"></label>
+  <label class="wide">EMAIL ADDRESS<input value="{{ user.email }}" readonly aria-readonly="true"><small>Email changes are managed by an administrator.</small></label>
+  <label class="wide">ACCOUNT ROLE<input value="{{ user.role|title }}" readonly aria-readonly="true"></label>
+ </div>
+ <div class="panel-heading" style="margin-top:22px"><div><div class="panel-kicker">SECURITY</div><h2>Change password</h2></div></div>
+ <label>CURRENT PASSWORD<input type="password" name="current_password" autocomplete="current-password" maxlength="128"></label>
+ <label>NEW PASSWORD<input type="password" name="new_password" autocomplete="new-password" minlength="12" maxlength="128"><small>Leave password fields empty if you only want to update your display name. New passwords must be at least 12 characters.</small></label>
+ <label>CONFIRM NEW PASSWORD<input type="password" name="confirm_password" autocomplete="new-password" maxlength="128"></label>
+ <button class="btn primary" type="submit">Save account settings</button>
+</form>
+{% endblock %}
