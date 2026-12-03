@@ -135,7 +135,7 @@
   const body=document.getElementById('recentIncidentsBody');if(body&&Array.isArray(d.incidents)){const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));body.innerHTML=d.incidents.length?d.incidents.map(i=>`<tr><td><b>${esc(i.title)}</b><small>#${i.id} · ${esc(i.location)}</small></td><td>${esc(i.category)}</td><td><span class="severity ${esc(i.severity).toLowerCase()}">${esc(i.severity)} · ${esc(i.priority)}</span></td><td><span class="status">${esc(i.status)}</span></td><td>${esc(i.created_at)}</td><td><a class="table-link" href="/incident/${i.id}">Open →</a><form class="delete-incident-form" method="post" action="/admin/incidents/${i.id}/delete" onsubmit="return confirm('Permanently delete incident #${i.id}? This cannot be undone.');"><input type="hidden" name="csrf_token" value="${csrfToken}"><button class="delete-incident-btn" type="submit">Delete</button></form></td></tr>`).join(''):'<tr><td colspan="6" class="empty">No incidents yet. Submit the first report.</td></tr>'; }
   await loadIncidents(false);
  }catch(e){console.warn('Live dashboard refresh failed:',e);}}
- refreshLiveData(); setInterval(refreshLiveData,2000);
+ refreshLiveData(); setInterval(refreshLiveData,5000);
 })();
 </script>
 {% endblock %}
