@@ -25,6 +25,7 @@ TABLE_ORDER = (
     "app_settings",
     "escalation_history",
     "audit_events",
+    "notifications",
 )
 REQUIRED_SOURCE_TABLES = {"users", "incidents", "response_teams"}
 VERSION = "001_initial_schema"
@@ -144,7 +145,7 @@ def migrate(
                     continue
                 copied_counts[table] = _copy_table(source, destination, table)
 
-            for table in ("users", "response_teams", "incidents", "escalation_history", "audit_events"):
+            for table in ("users", "response_teams", "incidents", "escalation_history", "audit_events", "notifications"):
                 destination.execute(
                     sql.SQL(
                         """
