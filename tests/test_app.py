@@ -106,3 +106,94 @@ def test_health_readiness_returns_503_when_rate_limit_storage_is_unavailable(mon
     response = rescueiq.app.test_client().get("/health/ready")
     assert response.status_code == 503
     assert response.get_json() == {"status": "not_ready"}
+
+
+def test_admin_can_create_update_and_delete_response_team(monkeypatch):
+    monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
+    client = rescueiq.app.test_client()
+    with client.session_transaction() as session:
+        session["user_id"] = 1
+        session["role"] = "admin"
+        session["name"] = "Test Admin"
+
+    created = client.post("/admin/teams", data={
+        "team_name": "Test Ambulance 99",
+        "team_type": "Ambulance",
+        "latitude": "25.3960",
+        "longitude": "68.3578",
+        "status": "Available",
+    }, follow_redirects=True)
+    assert created.status_code == 200
+    assert b"Test Ambulance 99" in created.data
+
+    with rescueiq.connect() as db:
+        team = db.execute(
+            "SELECT * FROM response_teams WHERE team_name=?",
+            ("Test Ambulance 99",)
+        ).fetchone()
+    assert team is not None
+
+    updated = client.post(f"/admin/teams/{team['id']}/update", data={
+        "team_name": "Test Ambulance 100",
+        "team_type": "Medical Unit",
+        "latitude": "25.3970",
+        "longitude": "68.3590",
+        "status": "Offline",
+    }, follow_redirects=True)
+    assert updated.status_code == 200
+    assert b"Test Ambulance 100" in updated.data
+
+    with rescueiq.connect() as db:
+        changed = db.execute(
+            "SELECT * FROM response_teams WHERE id=?", (team["id"],)
+        ).fetchone()
+    assert changed["team_name"] == "Test Ambulance 100"
+    assert changed["team_type"] == "Medical Unit"
+    assert changed["status"] == "Offline"
+
+    deleted = client.post(
+        f"/admin/teams/{team['id']}/delete", follow_redirects=True
+    )
+    assert deleted.status_code == 200
+    with rescueiq.connect() as db:
+        assert db.execute(
+            "SELECT id FROM response_teams WHERE id=?", (team["id"],)
+        ).fetchone() is None
+
+
+def test_response_team_delete_is_blocked_while_active(monkeypatch):
+    monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
+    client = rescueiq.app.test_client()
+    with client.session_transaction() as session:
+        session["user_id"] = 1
+        session["role"] = "admin"
+        session["name"] = "Test Admin"
+
+    with rescueiq.connect() as db:
+        db.execute("""
+            INSERT INTO incidents(
+                title, description, category, severity, priority, location,
+                status, assigned_to, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            "Active team protection test", "Test incident description",
+            "Medical", "High", 78, "Test Location", "Assigned",
+            "Response Team A", "2026-12-03 12:00"
+        ))
+        team = db.execute(
+            "SELECT id FROM response_teams WHERE team_name=?",
+            ("Response Team A",)
+        ).fetchone()
+
+    response = client.post(
+        f"/admin/teams/{team['id']}/delete", follow_redirects=True
+    )
+    assert response.status_code == 200
+    with rescueiq.connect() as db:
+        assert db.execute(
+            "SELECT id FROM response_teams WHERE id=?", (team["id"],)
+        ).fetchone() is not None
+        db.execute(
+            "DELETE FROM incidents WHERE title=?",
+            ("Active team protection test",)
+        )
