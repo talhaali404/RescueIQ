@@ -33,6 +33,8 @@ app.register_blueprint(drone_bp)
 # through its environment/secret manager; local development gets an ephemeral key.
 IS_PRODUCTION = os.environ.get("RESCUEIQ_ENV", "development").strip().lower() == "production"
 DEMO_MODE = os.environ.get("RESCUEIQ_DEMO_MODE", "1" if not IS_PRODUCTION else "0").strip().lower() in {"1", "true", "yes"}
+if IS_PRODUCTION and DEMO_MODE:
+    raise RuntimeError("RESCUEIQ_DEMO_MODE must be disabled in production.")
 _secret_key = os.environ.get("SECRET_KEY")
 if IS_PRODUCTION and not _secret_key:
     raise RuntimeError("SECRET_KEY must be configured before starting RescueIQ in production.")
