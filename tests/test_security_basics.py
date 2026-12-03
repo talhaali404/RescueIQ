@@ -147,6 +147,79 @@ def test_report_uses_ai_category_when_citizen_leaves_category_blank():
     assert incident["category"] == "Fire"
 
 
+def test_busy_response_team_cannot_be_assigned_twice():
+    client = app.test_client()
+    login_token = csrf_token(client, "/login")
+    client.post(
+        "/login",
+        data={
+            "csrf_token": login_token,
+            "email": os.environ["RESCUEIQ_ADMIN_EMAIL"],
+            "password": os.environ["RESCUEIQ_ADMIN_PASSWORD"],
+        },
+    )
+
+    with app.app_context():
+        from app import connect
+        with connect() as db:
+            team = db.execute(
+                "SELECT team_name FROM response_teams WHERE team_name=?",
+                ("Response Team C",),
+            ).fetchone()
+            assert team is not None
+            first_id = db.execute(
+                """
+                INSERT INTO incidents(
+                    title, description, category, severity, priority,
+                    location, status, assigned_to, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    "Existing active medical incident",
+                    "Test fixture for team allocation.",
+                    "Medical", "High", 78, "Test Area",
+                    "Assigned", team["team_name"], "2026-12-03 10:00",
+                ),
+            ).lastrowid
+            second_id = db.execute(
+                """
+                INSERT INTO incidents(
+                    title, description, category, severity, priority,
+                    location, status, assigned_to, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    "Second medical incident",
+                    "Test fixture for duplicate assignment.",
+                    "Medical", "High", 78, "Another Test Area",
+                    "Pending", None, "2026-12-03 10:01",
+                ),
+            ).lastrowid
+
+    update_token = csrf_token(client, f"/incident/{second_id}")
+    response = client.post(
+        f"/incident/{second_id}/update",
+        data={
+            "csrf_token": update_token,
+            "status": "Assigned",
+            "assigned_to": "Response Team C",
+        },
+    )
+    assert response.status_code == 302
+
+    with app.app_context():
+        from app import connect
+        with connect() as db:
+            first = db.execute(
+                "SELECT assigned_to FROM incidents WHERE id=?", (first_id,)
+            ).fetchone()
+            second = db.execute(
+                "SELECT assigned_to FROM incidents WHERE id=?", (second_id,)
+            ).fetchone()
+    assert first["assigned_to"] == "Response Team C"
+    assert second["assigned_to"] is None
+
+
 def test_production_refuses_to_start_without_secret_key():
     repo_root = Path(__file__).resolve().parents[1]
     temp_dir = tempfile.mkdtemp(prefix="rescueiq-prod-config-")
