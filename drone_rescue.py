@@ -21,6 +21,7 @@ def db_connect():
     db = sqlite3.connect(DB_PATH, timeout=15)
     db.row_factory = sqlite3.Row
     db.execute('PRAGMA busy_timeout=15000')
+    db.execute('PRAGMA foreign_keys=ON')
     return db
 
 
