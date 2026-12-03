@@ -728,3 +728,11 @@ body:has(.auth-wrap) footer{display:none}
  .page:has(.auth-wrap) .auth-form h2{margin-bottom:16px}
  .page:has(.auth-wrap) .auth-form label{margin:12px 0}
 }
+
+
+/* Dashboard: prevent the status chart card stretching to the map column height */
+.dashboard-grid{align-items:start}
+.dashboard-grid>.chart-panel{align-self:start;height:auto;min-height:0;}
+.dashboard-grid>.chart-panel .chart-visual{height:250px;min-height:0;max-height:250px;}
+.dashboard-grid>.chart-panel .chart-note{margin:10px 0 0;}
+@media(max-width:560px){.dashboard-grid>.chart-panel .chart-visual{height:220px;max-height:220px}}
