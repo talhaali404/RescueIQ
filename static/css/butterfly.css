@@ -552,3 +552,31 @@
 
 /* Additional Butterfly Effect modules */
 .feature-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:18px}.feature-card{background:#101e32;border:1px solid #2b405a;border-radius:12px;padding:18px;color:#dbeafe}.feature-card h3{margin:8px 0;color:#f8fafc}.feature-card p,.feature-card small{color:#b8c7d9;line-height:1.55}.warning-card{border-left:4px solid #f59e0b}.warning-card strong{color:#fbbf24}.dependency-graph{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:20px}.dependency-item{display:flex;align-items:center;gap:14px;width:min(100%,680px);padding:15px 18px;background:#101e32;border:1px solid #34516e;border-radius:12px;color:#f8fafc}.dependency-index{display:grid;place-items:center;min-width:34px;height:34px;border-radius:50%;background:#1d4ed8;color:white;font-weight:700}.dependency-item small{display:block;color:#b8c7d9;margin-top:5px;line-height:1.45}.dependency-link{color:#22d3ee;font-weight:700;font-size:13px}.compare-controls{display:flex;gap:12px;flex-wrap:wrap}.compare-controls select{flex:1;min-width:170px;padding:12px;background:#0c192b;color:#e2e8f0;border:1px solid #344b66;border-radius:9px}.compare-controls button,.history-header button,.history-detail-btn,#exportPanel button{padding:11px 16px;background:#1d4ed8;color:white;border:0;border-radius:8px;cursor:pointer;font-weight:700}.analytics-number{font-size:30px;font-weight:800;color:#22d3ee;margin-top:10px}.analytics-row{display:flex;justify-content:space-between;padding:10px 12px;border-bottom:1px solid #2b405a;color:#dbeafe}.history-detail-btn{padding:7px 12px;font-size:12px}@media(max-width:650px){.compare-controls{flex-direction:column}.compare-controls select,.compare-controls button{width:100%}}
+
+
+/* ── Shared RescueIQ component language ── */
+.butterfly-container{max-width:1240px;margin:8px auto 30px;padding:12px 0 30px}
+.butterfly-container>h1{font:700 clamp(30px,4vw,42px)/1.15 'Space Grotesk';letter-spacing:-1.5px}
+.butterfly-container .subtitle{font-size:14px;line-height:1.7;max-width:700px;color:#9aacc1}
+.butterfly-panel,.scenario-selector-panel,.history-panel{background:linear-gradient(145deg,rgba(19,36,56,.97),rgba(10,23,39,.97));border:1px solid rgba(130,173,214,.18);border-radius:17px;padding:clamp(18px,2.5vw,28px);box-shadow:0 12px 34px #0002}
+.butterfly-panel h2,.scenario-selector-panel h2{font:600 20px 'Space Grotesk';letter-spacing:-.4px}
+.scenario-selector-panel{padding:clamp(22px,3vw,34px)}
+#scenario,.scenario-selector-panel select,.compare-controls select,.history-toolbar input{min-height:48px;border-radius:11px;border:1px solid #304760;background:#091727;color:#edf5ff;padding:12px 15px}
+#analyzeBtn,.history-panel button,.scenario-selector-panel button,.butterfly-panel button,.compare-controls button{min-height:43px;border-radius:10px;background:linear-gradient(115deg,#50d4df,#6daeff);color:#071521;font-weight:800;border:0;padding:11px 17px;cursor:pointer;transition:transform .18s,filter .18s,box-shadow .18s}
+#analyzeBtn:hover,.history-panel button:hover,.scenario-selector-panel button:hover,.butterfly-panel button:hover,.compare-controls button:hover{transform:translateY(-2px);filter:brightness(1.08);box-shadow:0 9px 24px #4bc6df2b}
+.event-card,.case-card,.propagation-card,.feature-card,.resource-card,.history-item{background:#0b1a2b;border:1px solid #2a4058;border-radius:13px;padding:20px;box-shadow:0 8px 22px #0001}
+.event-card{border-left:3px solid var(--cyan,#53d9e8)}
+.event-card h3,.feature-card h3,.case-card h3{font:600 16px 'Space Grotesk'}
+.event-card p,.feature-card p,.case-card p,.propagation-card p{line-height:1.7;color:#b7c7d8}
+#impactScore{border-radius:15px}
+#scoreValue,.analytics-number{font:700 42px 'Space Grotesk';color:#64dce7}
+.compare-controls{display:flex;gap:12px;flex-wrap:wrap}
+.compare-controls select{flex:1;min-width:180px}
+.history-panel{margin-top:25px}
+.history-header{gap:16px;flex-wrap:wrap}
+.history-count{border-radius:999px;background:#103044;border-color:#27667b;color:#72e1eb}
+.history-toolbar input{flex:1}
+.history-table-wrapper{border-radius:12px}
+.history-table th{background:#0b192a}
+.history-table td{padding:15px}
+@media(max-width:620px){.butterfly-container{padding:4px 0 20px}.butterfly-panel,.scenario-selector-panel,.history-panel{padding:17px}.compare-controls{flex-direction:column}.compare-controls select,.compare-controls button{width:100%}.history-header{align-items:flex-start}}
