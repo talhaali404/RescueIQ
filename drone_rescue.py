@@ -11,7 +11,10 @@ from flask import Blueprint, jsonify, render_template, request, session, redirec
 
 
 drone_bp = Blueprint('drone', __name__)
-DB_PATH = os.path.join(os.path.dirname(__file__), 'drone_rescue.db')
+DB_PATH = os.environ.get(
+    'RESCUEIQ_DRONE_DB_PATH',
+    os.path.join(os.path.dirname(__file__), 'drone_rescue.db')
+)
 
 
 def db_connect():
