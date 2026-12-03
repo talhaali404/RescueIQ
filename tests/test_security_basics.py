@@ -300,6 +300,33 @@ def test_production_direct_script_entrypoint_refuses_dev_server():
     assert "Do not use Flask's development server in production" in result.stderr
 
 
+def test_drone_mission_rejects_unknown_disaster_type():
+    client = app.test_client()
+    login_token = csrf_token(client, "/login")
+    client.post(
+        "/login",
+        data={
+            "csrf_token": login_token,
+            "email": os.environ["RESCUEIQ_ADMIN_EMAIL"],
+            "password": os.environ["RESCUEIQ_ADMIN_PASSWORD"],
+        },
+    )
+    token = csrf_token(client, "/drone-rescue")
+    response = client.post(
+        "/api/drone/mission",
+        json={
+            "title": "Invalid category test",
+            "disaster": "<script>alert(1)</script>",
+            "lat": 25.3960,
+            "lng": 68.3578,
+            "radius_m": 500,
+        },
+        headers={"X-CSRFToken": token},
+    )
+    assert response.status_code == 400
+    assert "valid simulation disaster" in response.get_json()["message"]
+
+
 def test_production_refuses_demo_mode():
     repo_root = Path(__file__).resolve().parents[1]
     temp_dir = tempfile.mkdtemp(prefix="rescueiq-demo-mode-")
