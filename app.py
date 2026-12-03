@@ -2,6 +2,7 @@ import os
 import math
 import json
 import secrets
+import re
 import sqlite3
 import threading
 import time
@@ -48,6 +49,7 @@ app.config.update(
     SESSION_COOKIE_SAMESITE="Lax",
     PERMANENT_SESSION_LIFETIME=8 * 60 * 60,
     WTF_CSRF_TIME_LIMIT=60 * 60,
+    MAX_CONTENT_LENGTH=1 * 1024 * 1024,
     RESCUEIQ_DEMO_MODE=DEMO_MODE,
 )
 csrf = CSRFProtect(app)
@@ -684,9 +686,16 @@ def register():
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
 
-        if not name or not email or len(password) < 8:
+        valid_email = (
+            len(email) <= 254
+            and re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", email) is not None
+        )
+        if (
+            not name or len(name) > 80 or not valid_email
+            or len(password) < 8 or len(password) > 128
+        ):
             flash(
-                "Enter your name, valid email and a password of at least 8 characters.",
+                "Enter a name (maximum 80 characters), valid email and a password between 8 and 128 characters.",
                 "error"
             )
             return render_template("register.html")
@@ -711,6 +720,9 @@ def login():
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
+        if len(email) > 254 or len(password) > 128:
+            flash("Incorrect email or password.", "error")
+            return render_template("login.html")
         with connect() as db:
             user = db.execute(
                 "SELECT * FROM users WHERE email=?", (email,)
@@ -812,9 +824,13 @@ def report():
                 )
                 return render_template("report.html")
 
-        if not title or len(description) < 10 or not location:
+        if (
+            not title or len(title) > 100
+            or len(description) < 10 or len(description) > 5000
+            or not location or len(location) > 250
+        ):
             flash(
-                "Please provide a title, description of at least 10 characters and location.",
+                "Provide a title (maximum 100 characters), description (10–5000 characters) and location (maximum 250 characters).",
                 "error"
             )
             return render_template("report.html")
