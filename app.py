@@ -1115,6 +1115,42 @@ def api_escalations():
     })
 
 
+@app.route("/api/audit-events")
+@login_required
+@admin_required
+def api_audit_events():
+    """Return recent append-only audit events to authorized administrators."""
+    try:
+        limit = int(request.args.get("limit", "50"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "limit must be an integer"}), 400
+    if not 1 <= limit <= 200:
+        return jsonify({"error": "limit must be between 1 and 200"}), 400
+
+    with connect() as db:
+        rows = db.execute("""
+            SELECT id, actor_user_id, action, entity_type, entity_id,
+                   details_json, created_at
+            FROM audit_events
+            ORDER BY id DESC
+            LIMIT ?
+        """, (limit,)).fetchall()
+
+    events = []
+    for row in rows:
+        event = dict(row)
+        try:
+            event["details"] = json.loads(event.pop("details_json"))
+        except (TypeError, ValueError):
+            event["details"] = {}
+            event.pop("details_json", None)
+        events.append(event)
+
+    response = jsonify({"events": events})
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    return response
+
+
 # ==========================================
 # RESPONSE TEAMS API
 # ==========================================
