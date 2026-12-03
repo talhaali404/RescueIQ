@@ -862,6 +862,34 @@ def admin_required(fn):
 # AI INCIDENT ANALYSIS
 # ==========================================
 
+def _gemini_cloud_text(system_guidance, user_context):
+    """Shared text generation helper for Gemini-powered product features."""
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return None
+    import requests
+    model = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    payload = {
+        "systemInstruction": {"parts": [{"text": system_guidance}]},
+        "contents": [{"parts": [{"text": user_context[:12000]}]}],
+        "generationConfig": {"temperature": 0.3, "maxOutputTokens": 1200}
+    }
+    try:
+        response = requests.post(
+            endpoint,
+            headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
+            json=payload,
+            timeout=20
+        )
+        response.raise_for_status()
+        body = response.json()
+        return body["candidates"][0]["content"]["parts"][0]["text"].strip()[:12000]
+    except Exception:
+        app.logger.exception("Shared Gemini assistant request failed")
+        return None
+
+
 def _gemini_cloud_analyze_incident(description):
     """Use hosted Gemini for multilingual incident understanding when configured."""
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -1695,6 +1723,52 @@ def update_incident(incident_id):
 
     flash("Incident updated. Team availability refreshed.", "success")
     return redirect(url_for("incident_detail", incident_id=incident_id))
+
+
+@app.route("/api/ai/assist", methods=["POST"])
+@login_required
+@limiter.limit("20 per hour", methods=["POST"])
+def ai_assist():
+    """Shared Gemini intelligence endpoint for authorized RescueIQ modules."""
+    data = request.get_json(silent=True) or {}
+    feature = data.get("feature", "")
+    prompt_text = data.get("context", "")
+    allowed_features = {
+        "command_center", "incident", "dispatch", "butterfly",
+        "drone", "crisis", "analytics", "citizen_report"
+    }
+    if feature not in allowed_features or not isinstance(prompt_text, str):
+        return jsonify({"success": False, "message": "Invalid AI request."}), 400
+    prompt_text = prompt_text.strip()
+    if not prompt_text or len(prompt_text) > 12000:
+        return jsonify({"success": False, "message": "Provide context up to 12,000 characters."}), 400
+
+    with connect() as db:
+        preference = db.execute(
+            "SELECT cloud_ai_consent FROM users WHERE id=?",
+            (session["user_id"],)
+        ).fetchone()
+    if not preference or not bool(preference["cloud_ai_consent"]):
+        return jsonify({
+            "success": False,
+            "message": "Enable and save Cloud AI consent in your profile before using Gemini features."
+        }), 403
+
+    system_guidance = (
+        "You are RescueIQ's AI intelligence assistant. Understand English, Urdu "
+        "and Pakistani Roman Urdu. Analyze only the supplied application context. "
+        "Do not invent live facts, locations, team availability, ETA, victim identities, "
+        "weather, or actions. Clearly label assumptions and simulated data. For "
+        "Butterfly, Drone and Crisis modules, treat all scenario data as fictional "
+        "academic simulation, not a real-world prediction. Recommend human review. "
+        "Never claim that emergency services, teams, or drones were actually contacted "
+        "or controlled. Do not provide medical treatment instructions. Be concise, "
+        "structured, practical, and explain uncertainty."
+    )
+    result = _gemini_cloud_text(system_guidance, prompt_text)
+    if not result:
+        return jsonify({"success": False, "message": "Gemini is temporarily unavailable. Please try again."}), 503
+    return jsonify({"success": True, "feature": feature, "answer": result})
 
 
 @app.route("/health/live")
