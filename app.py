@@ -1491,11 +1491,14 @@ def api_notifications():
 def notifications_page():
     with connect() as db:
         items = db.execute("""
-            SELECT id, incident_id, notification_type, title, message,
-                   is_read, created_at
-            FROM notifications
-            WHERE user_id=?
-            ORDER BY id DESC LIMIT 100
+            SELECT n.id, n.incident_id, n.notification_type, n.title,
+                   n.message, n.is_read, n.created_at,
+                   i.status AS incident_status, i.latitude, i.longitude,
+                   i.location AS incident_location
+            FROM notifications n
+            LEFT JOIN incidents i ON i.id=n.incident_id
+            WHERE n.user_id=?
+            ORDER BY n.id DESC LIMIT 100
         """, (session["user_id"],)).fetchall()
         unread_count = db.execute(
             "SELECT COUNT(*) FROM notifications WHERE user_id=? AND is_read=0",
@@ -1515,6 +1518,30 @@ def mark_notification_read(notification_id):
             UPDATE notifications SET is_read=1
             WHERE id=? AND user_id=?
         """, (notification_id, session["user_id"]))
+    return redirect(url_for("notifications_page"))
+
+
+@app.route("/notifications/<int:notification_id>/delete", methods=["POST"])
+@login_required
+def delete_notification(notification_id):
+    with connect() as db:
+        db.execute(
+            "DELETE FROM notifications WHERE id=? AND user_id=?",
+            (notification_id, session["user_id"])
+        )
+    flash("Notification deleted.", "success")
+    return redirect(url_for("notifications_page"))
+
+
+@app.route("/notifications/delete-all", methods=["POST"])
+@login_required
+def delete_all_notifications():
+    with connect() as db:
+        db.execute(
+            "DELETE FROM notifications WHERE user_id=?",
+            (session["user_id"],)
+        )
+    flash("Notification history cleared.", "success")
     return redirect(url_for("notifications_page"))
 
 
