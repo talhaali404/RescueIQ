@@ -152,3 +152,16 @@ Authentication abuse protection:
 - If deployed behind a reverse proxy, configure trusted proxy handling carefully before relying on client IP-based limits. Do not blindly trust arbitrary forwarded-IP headers.
 
 All application responses include baseline browser security headers. Production responses also include HSTS; only enable production mode when HTTPS is correctly configured at the reverse proxy or hosting layer.
+
+
+## PostgreSQL migration foundation
+
+A guarded SQLite-to-PostgreSQL data-copy utility and the initial PostgreSQL
+schema are available for the primary incident database. Install
+`requirements-postgres.txt` and follow
+[`docs/POSTGRESQL_MIGRATION.md`](docs/POSTGRESQL_MIGRATION.md) for backup,
+preparation, migration and verification steps.
+
+Important: this is phase 1 only. The Flask runtime still uses SQLite; do not
+switch production traffic to PostgreSQL yet. The migration tool never changes
+or deletes the SQLite source and refuses to write into a non-empty target.
