@@ -71,3 +71,19 @@ function getLocation(){
   refreshUnreadCount();
   window.setInterval(refreshUnreadCount, 5000);
 })();
+
+document.addEventListener('DOMContentLoaded',()=>{
+ const bar=document.getElementById('pageLoading');
+ document.querySelectorAll('a[href]').forEach(link=>{
+  const href=link.getAttribute('href')||'';
+  if(!bar||link.target==='_blank'||href.startsWith('#')||href.startsWith('javascript:')||link.hasAttribute('download'))return;
+  link.addEventListener('click',()=>bar.classList.add('active'));
+ });
+ document.querySelectorAll('form').forEach(form=>{
+  form.addEventListener('submit',()=>{
+   const submit=form.querySelector('button[type="submit"],button:not([type]),input[type="submit"]');
+   if(submit&&!submit.disabled){submit.disabled=true;submit.setAttribute('aria-busy','true');}
+   bar?.classList.add('active');
+  });
+ });
+});
