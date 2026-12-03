@@ -22,19 +22,27 @@ A hardware-free exhibition MVP built with Flask, SQLite, scikit-learn, Leaflet a
    If PowerShell blocks activation, use Command Prompt and run:
    `venv\Scripts\activate.bat`
 
-5. Install dependencies:
+5. Install the base dependencies:
 
    ```powershell
    python -m pip install -r requirements.txt
    ```
 
-6. Start the application:
+6. To enable the optional TF-IDF + Logistic Regression classifier, install the ML extra:
+
+   ```powershell
+   python -m pip install -r requirements-ml.txt
+   ```
+
+   Without this optional file, the app uses its built-in keyword fallback for category suggestions. The fallback is not an equivalent ML model.
+
+7. Start the application:
 
    ```powershell
    python app.py
    ```
 
-7. Open `http://127.0.0.1:5000` in your browser.
+8. Open `http://127.0.0.1:5000` in your browser.
 
 ## Demo admin account
 - Email: `admin@rescueiq.local`
