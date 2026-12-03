@@ -117,3 +117,8 @@ This is an initial application audit trail, not a tamper-proof compliance ledger
 - Added automated tests for successful liveness/readiness responses and documented their intended use.
 
 These are basic probes only. Production monitoring still needs external uptime checks, structured logs, metrics, alerting, dependency checks and tested recovery procedures.
+
+
+## Additional implementation — browser security headers
+
+Added baseline response headers for MIME sniffing protection, clickjacking protection, referrer handling and browser feature restrictions. HSTS is emitted only in production mode and assumes TLS is correctly terminated in front of the Flask application. Automated tests assert the baseline headers.
