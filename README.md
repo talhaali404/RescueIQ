@@ -92,7 +92,7 @@ a Gemini key by using its existing local ML/rule-based classifier.
 3. Install dependencies with `python -m pip install -r requirements.txt`.
 4. Restart the Flask application.
 
-The default model is `gemini-2.5-flash`; override it with `GEMINI_MODEL`.
+The default model is `gemini-3.5-flash-lite`; override it with `GEMINI_MODEL`.
 Gemini requests have a short timeout. If the key, network, or API is unavailable,
 incident reporting continues with the existing fallback. Gemini cannot lower
 a severity level already detected by the local safety rules. AI output is
