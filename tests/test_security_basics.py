@@ -65,6 +65,11 @@ def test_admin_can_access_dashboard_after_login():
         assert session_data.permanent is True
     assert client.get("/api/dashboard-data").status_code == 200
     assert client.get("/api/teams").status_code == 200
+    audit_response = client.get("/api/audit-events")
+    assert audit_response.status_code == 200
+    assert audit_response.headers["Cache-Control"] == "no-store, max-age=0"
+    assert isinstance(audit_response.get_json()["events"], list)
+    assert client.get("/api/audit-events?limit=201").status_code == 400
 
 
 def test_regular_user_cannot_access_admin_api():
@@ -95,6 +100,7 @@ def test_regular_user_cannot_access_admin_api():
     response = client.get("/api/dashboard-data")
     assert response.status_code == 302
     assert client.get("/api/teams").status_code == 302
+    assert client.get("/api/audit-events").status_code == 302
 
 
 def test_report_uses_ai_category_when_citizen_leaves_category_blank():
