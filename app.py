@@ -5,6 +5,7 @@ import secrets
 import re
 import sqlite3
 import threading
+from pathlib import Path
 import time
 from datetime import datetime, timedelta, timezone
 from functools import wraps
@@ -15,6 +16,85 @@ from flask import (
 )
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_wtf.csrf import CSRFProtect
+
+# PostgreSQL is an optional runtime backend. SQLite remains the local-demo default.
+DATABASE_URL = os.environ.get("RESCUEIQ_DATABASE_URL", "").strip()
+USE_POSTGRES = bool(DATABASE_URL)
+if USE_POSTGRES and not DATABASE_URL.startswith(("postgresql://", "postgres://")):
+    raise RuntimeError("RESCUEIQ_DATABASE_URL must be a PostgreSQL connection URL.")
+
+try:
+    import psycopg
+except ImportError:
+    psycopg = None
+
+if USE_POSTGRES and psycopg is None:
+    raise RuntimeError(
+        "PostgreSQL runtime selected but psycopg is not installed. "
+        "Install requirements-postgres.txt."
+    )
+
+
+class HybridRow(dict):
+    """Psycopg row supporting both SQLite-style name and positional access."""
+    def __init__(self, columns, values):
+        super().__init__(zip(columns, values))
+        self._values = tuple(values)
+
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return self._values[key]
+        return super().__getitem__(key)
+
+
+def postgres_row_factory(cursor):
+    columns = [column.name for column in cursor.description]
+    return lambda values: HybridRow(columns, values)
+
+
+class PostgresConnection:
+    """Small connection adapter for the app's existing execute/fetch API."""
+    def __init__(self, database_url):
+        self.connection = psycopg.connect(
+            database_url, row_factory=postgres_row_factory, connect_timeout=5
+        )
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        try:
+            if exc_type is None:
+                self.connection.commit()
+            else:
+                self.connection.rollback()
+        finally:
+            self.connection.close()
+        return False
+
+    @staticmethod
+    def _sql(statement):
+        if statement.strip().upper() == "BEGIN IMMEDIATE":
+            return "BEGIN"
+        return statement.replace("?", "%s")
+
+    def execute(self, statement, parameters=None):
+        return self.connection.execute(
+            self._sql(statement), () if parameters is None else parameters
+        )
+
+    def executemany(self, statement, parameters):
+        return self.connection.cursor().executemany(
+            self._sql(statement), parameters
+        )
+
+    def commit(self):
+        self.connection.commit()
+
+
+DB_INTEGRITY_ERRORS = (sqlite3.IntegrityError,) + (
+    (psycopg.IntegrityError,) if psycopg is not None else ()
+)
 
 try:
     from sklearn.feature_extraction.text import TfidfVectorizer
@@ -167,6 +247,8 @@ if ML_AVAILABLE:
 # ==========================================
 
 def connect():
+    if USE_POSTGRES:
+        return PostgresConnection(DATABASE_URL)
     conn = sqlite3.connect(DB_PATH, timeout=15)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA busy_timeout = 15000")
@@ -237,10 +319,12 @@ def find_nearest_available_team(db, latitude, longitude, category):
         return None
 
     placeholders = ",".join("?" for _ in preferred_teams)
+    lock_clause = " FOR UPDATE" if USE_POSTGRES else ""
     teams = db.execute(f"""
         SELECT id, team_name, team_type, latitude, longitude
         FROM response_teams
         WHERE status='Available' AND team_type IN ({placeholders})
+        {lock_clause}
     """, preferred_teams).fetchall()
 
     if not teams:
@@ -280,7 +364,8 @@ def process_escalations():
         db.execute("BEGIN IMMEDIATE")
 
         # Only Pending, Critical, unassigned incidents are eligible.
-        due = db.execute("""
+        lock_clause = " FOR UPDATE SKIP LOCKED" if USE_POSTGRES else ""
+        due = db.execute(f"""
             SELECT id, title, category, location, created_at
             FROM incidents
             WHERE severity='Critical'
@@ -289,6 +374,7 @@ def process_escalations():
               AND escalated_at IS NULL
               AND escalation_started_at IS NOT NULL
               AND escalation_started_at <= ?
+            {lock_clause}
         """, (cutoff,)).fetchall()
 
         for incident in due:
@@ -371,80 +457,96 @@ def start_escalation_worker():
 
 def init_db():
     with connect() as db:
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS users(
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL,
-                email TEXT UNIQUE NOT NULL,
-                password TEXT NOT NULL,
-                role TEXT NOT NULL DEFAULT 'user'
-            )
-        """)
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS incidents(
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                title TEXT NOT NULL,
-                description TEXT NOT NULL,
-                category TEXT NOT NULL,
-                severity TEXT NOT NULL,
-                priority INTEGER NOT NULL,
-                location TEXT NOT NULL,
-                latitude REAL,
-                longitude REAL,
-                status TEXT NOT NULL DEFAULT 'Pending',
-                ai_reason TEXT,
-                assigned_to TEXT,
-                created_at TEXT NOT NULL,
-                estimated_time INTEGER
-            )
-        """)
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS response_teams(
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                team_name TEXT UNIQUE NOT NULL,
-                team_type TEXT NOT NULL,
-                latitude REAL NOT NULL,
-                longitude REAL NOT NULL,
-                status TEXT NOT NULL DEFAULT 'Available'
-            )
-        """)
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS app_settings(
-                setting_key TEXT PRIMARY KEY,
-                setting_value TEXT NOT NULL
-            )
-        """)
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS escalation_history(
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                incident_id INTEGER NOT NULL,
-                event_type TEXT NOT NULL,
-                message TEXT NOT NULL,
-                created_at TEXT NOT NULL,
-                FOREIGN KEY(incident_id) REFERENCES incidents(id) ON DELETE CASCADE
-            )
-        """)
-        # Append-only administrative and incident activity history. Deliberately
-        # no cascading FK: deleting an incident must not erase its audit record.
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS audit_events(
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                actor_user_id INTEGER,
-                action TEXT NOT NULL,
-                entity_type TEXT NOT NULL,
-                entity_id INTEGER,
-                details_json TEXT NOT NULL DEFAULT '{}',
-                created_at TEXT NOT NULL
-            )
-        """)
-        db.execute("""
-            CREATE INDEX IF NOT EXISTS idx_audit_events_created
-            ON audit_events(created_at DESC, id DESC)
-        """)
+        if USE_POSTGRES:
+            schema_path = Path(__file__).resolve().parent / "migrations" / "postgresql" / "001_initial_schema.sql"
+            schema_sql = schema_path.read_text(encoding="utf-8")
+            for statement in schema_sql.split(";"):
+                if statement.strip():
+                    db.execute(statement)
+        else:
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS users(
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL,
+                    email TEXT UNIQUE NOT NULL,
+                    password TEXT NOT NULL,
+                    role TEXT NOT NULL DEFAULT 'user'
+                )
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS incidents(
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    title TEXT NOT NULL,
+                    description TEXT NOT NULL,
+                    category TEXT NOT NULL,
+                    severity TEXT NOT NULL,
+                    priority INTEGER NOT NULL,
+                    location TEXT NOT NULL,
+                    latitude REAL,
+                    longitude REAL,
+                    status TEXT NOT NULL DEFAULT 'Pending',
+                    ai_reason TEXT,
+                    assigned_to TEXT,
+                    created_at TEXT NOT NULL,
+                    estimated_time INTEGER
+                )
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS response_teams(
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    team_name TEXT UNIQUE NOT NULL,
+                    team_type TEXT NOT NULL,
+                    latitude REAL NOT NULL,
+                    longitude REAL NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'Available'
+                )
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS app_settings(
+                    setting_key TEXT PRIMARY KEY,
+                    setting_value TEXT NOT NULL
+                )
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS escalation_history(
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    incident_id INTEGER NOT NULL,
+                    event_type TEXT NOT NULL,
+                    message TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY(incident_id) REFERENCES incidents(id) ON DELETE CASCADE
+                )
+            """)
+            # Append-only administrative and incident activity history. Deliberately
+            # no cascading FK: deleting an incident must not erase its audit record.
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS audit_events(
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    actor_user_id INTEGER,
+                    action TEXT NOT NULL,
+                    entity_type TEXT NOT NULL,
+                    entity_id INTEGER,
+                    details_json TEXT NOT NULL DEFAULT '{}',
+                    created_at TEXT NOT NULL
+                )
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_audit_events_created
+                ON audit_events(created_at DESC, id DESC)
+            """)
 
-        columns = {
-            row["name"] for row in db.execute("PRAGMA table_info(incidents)")
-        }
+
+        if USE_POSTGRES:
+            columns = {
+                row["column_name"] for row in db.execute("""
+                    SELECT column_name FROM information_schema.columns
+                    WHERE table_schema = current_schema() AND table_name = 'incidents'
+                """)
+            }
+        else:
+            columns = {
+                row["name"] for row in db.execute("PRAGMA table_info(incidents)")
+            }
         migrations = {
             "estimated_time": "INTEGER",
             "escalation_started_at": "TEXT",
@@ -457,7 +559,10 @@ def init_db():
         }
         for column, definition in migrations.items():
             if column not in columns:
-                db.execute(f"ALTER TABLE incidents ADD COLUMN {column} {definition}")
+                suffix = " IF NOT EXISTS" if USE_POSTGRES else ""
+                db.execute(
+                    f"ALTER TABLE incidents ADD COLUMN{suffix} {column} {definition}"
+                )
 
         # Existing unassigned Critical Pending records start their timer at migration.
         db.execute("""
@@ -578,8 +683,10 @@ def init_db():
                     """, (*sample, datetime.now().strftime("%Y-%m-%d %H:%M")))
 
             db.execute("""
-                INSERT OR REPLACE INTO app_settings(setting_key, setting_value)
+                INSERT INTO app_settings(setting_key, setting_value)
                 VALUES ('demo_incidents_seeded', '1')
+                ON CONFLICT(setting_key) DO UPDATE
+                SET setting_value=excluded.setting_value
             """)
 
         refresh_team_availability(db)
@@ -721,7 +828,7 @@ def register():
                 """, (name, email, generate_password_hash(password)))
             flash("Account created. Please sign in.", "success")
             return redirect(url_for("login"))
-        except sqlite3.IntegrityError:
+        except DB_INTEGRITY_ERRORS:
             flash("That email is already registered.", "error")
 
     return render_template("register.html")
@@ -899,7 +1006,7 @@ def report():
             ))
 
             incident_id = db.execute(
-                "SELECT last_insert_rowid()"
+                "SELECT id FROM incidents ORDER BY id DESC LIMIT 1"
             ).fetchone()[0]
             record_audit_event(
                 db, "incident.created", "incident", incident_id,
@@ -991,8 +1098,9 @@ def my_reports():
 @admin_required
 def incident_detail(incident_id):
     with connect() as db:
+        lock_clause = " FOR UPDATE" if USE_POSTGRES else ""
         incident = db.execute(
-            "SELECT * FROM incidents WHERE id=?", (incident_id,)
+            f"SELECT * FROM incidents WHERE id=?{lock_clause}", (incident_id,)
         ).fetchone()
         history = db.execute("""
             SELECT * FROM escalation_history
@@ -1035,8 +1143,9 @@ def update_incident(incident_id):
             return redirect(url_for("dashboard"))
 
         if assigned:
-            valid_team = db.execute("""
-                SELECT team_name FROM response_teams WHERE team_name=?
+            lock_clause = " FOR UPDATE" if USE_POSTGRES else ""
+            valid_team = db.execute(f"""
+                SELECT team_name FROM response_teams WHERE team_name=?{lock_clause}
             """, (assigned,)).fetchone()
             if not valid_team:
                 flash("Invalid response team.", "error")
@@ -1130,12 +1239,21 @@ def health_ready():
             if rate_limit_redis is not None:
                 rate_limit_redis.ping()
             required_tables = {"users", "incidents", "response_teams", "audit_events"}
-            existing_tables = {
-                row["name"]
-                for row in db.execute(
-                    "SELECT name FROM sqlite_master WHERE type='table'"
-                ).fetchall()
-            }
+            if USE_POSTGRES:
+                existing_tables = {
+                    row["table_name"]
+                    for row in db.execute("""
+                        SELECT table_name FROM information_schema.tables
+                        WHERE table_schema = current_schema()
+                    """).fetchall()
+                }
+            else:
+                existing_tables = {
+                    row["name"]
+                    for row in db.execute(
+                        "SELECT name FROM sqlite_master WHERE type='table'"
+                    ).fetchall()
+                }
             missing = sorted(required_tables - existing_tables)
             if missing:
                 raise RuntimeError("Required database tables are missing.")
@@ -1388,8 +1506,10 @@ def delete_all_incidents():
         db.execute("DELETE FROM incidents")
         db.execute("UPDATE response_teams SET status='Available'")
         db.execute("""
-            INSERT OR REPLACE INTO app_settings(setting_key, setting_value)
+            INSERT INTO app_settings(setting_key, setting_value)
             VALUES ('demo_incidents_seeded', '1')
+            ON CONFLICT(setting_key) DO UPDATE
+            SET setting_value=excluded.setting_value
         """)
     flash(
         "All incidents have been permanently deleted. "
