@@ -158,3 +158,14 @@ Dispatch, simulation and deployment hardening:
 Latest CI verification:
 - GitHub Actions run 55 passed on Python 3.10, 3.11 and 3.12.
 - 22 tests passed on each version, including CSRF checks, production startup guards, role boundaries, AI category persistence, duplicate team assignment prevention, drone mission-boundary validation, and GPS-optional incident reporting.
+
+
+Production bootstrap and reporting usability:
+- Production startup now refuses to continue if no administrator account exists, and it refuses databases that still contain the published demo administrator account.
+- Production secrets are required to be at least 32 characters long; operators must still generate them with a cryptographically secure generator.
+- Citizen incident reporting no longer fails solely because GPS permission is unavailable. Reports with a manually entered location can be saved as Pending for administrator review; no automatic team assignment or ETA is fabricated without coordinates.
+- Added regression coverage for no-GPS reporting, production admin bootstrap, weak secrets and production server startup behavior.
+
+Latest CI verification:
+- GitHub Actions run 58 passed on Python 3.10, 3.11 and 3.12.
+- 23 tests passed on each Python version.
