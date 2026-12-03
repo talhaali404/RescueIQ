@@ -6,7 +6,7 @@ import math
 import os
 import random
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timezone
 from flask import Blueprint, jsonify, render_template, request, session, redirect, url_for
 
 
@@ -94,7 +94,7 @@ def drone_mission():
         return jsonify({'success': False, 'message': 'Coordinates or search radius are outside allowed limits.'}), 400
     disaster = str(data.get('disaster', 'Building Collapse'))[:60]
     title = str(data.get('title') or f'{disaster} Search Mission')[:100]
-    now = datetime.utcnow().replace(microsecond=0).isoformat() + 'Z'
+    now = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace('+00:00', 'Z')
     rng = random.Random(f'{lat:.5f}:{lng:.5f}:{now}')
     # Create fictional victim coordinates inside the selected search radius.
     victims = []
@@ -151,7 +151,7 @@ def drone_complete():
     try: mid = int(data.get('mission_id'))
     except (TypeError, ValueError): return jsonify({'success': False, 'message': 'Invalid mission.'}), 400
     with db_connect() as db:
-        db.execute("UPDATE drone_missions SET status='Completed',completed_at=? WHERE id=? AND status='Active'", (datetime.utcnow().replace(microsecond=0).isoformat()+'Z', mid))
+        db.execute("UPDATE drone_missions SET status='Completed',completed_at=? WHERE id=? AND status='Active'", (datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace('+00:00', 'Z'), mid))
         db.execute("UPDATE rescue_drones SET status='Landed' WHERE mission_id=?", (mid,))
         mission = db.execute('SELECT * FROM drone_missions WHERE id=?', (mid,)).fetchone()
         if not mission: return jsonify({'success': False, 'message': 'Mission not found.'}), 404
