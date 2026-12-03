@@ -124,3 +124,14 @@ engine provides hypothetical disaster chains, warnings, prevention guidance,
 scenario comparison, history, analytics, and browser print-to-PDF.
 
 These are rule-based academic simulations, not real-world disaster forecasts.
+
+
+## Operational health checks
+
+The app exposes two minimal health endpoints for a reverse proxy or service supervisor:
+- `GET /health/live` confirms the Flask process is responding.
+- `GET /health/ready` confirms the primary SQLite database is reachable and the required core tables exist.
+
+Both endpoints return `Cache-Control: no-store`. These checks are basic process/database probes, not a complete monitoring or disaster-recovery system.
+
+Administrators can inspect recent incident lifecycle events through the authenticated `GET /api/audit-events?limit=50` endpoint. The limit is restricted to 1–200 events.
