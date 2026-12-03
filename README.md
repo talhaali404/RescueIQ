@@ -134,7 +134,7 @@ These are rule-based academic simulations, not real-world disaster forecasts.
 
 The app exposes two minimal health endpoints for a reverse proxy or service supervisor:
 - `GET /health/live` confirms the Flask process is responding.
-- `GET /health/ready` confirms the primary SQLite database is reachable and the required core tables exist.
+- `GET /health/ready` confirms the primary database is reachable, required core tables exist, and production Redis rate-limit storage responds.
 
 Both endpoints return `Cache-Control: no-store`. These checks are basic process/database probes, not a complete monitoring or disaster-recovery system.
 
