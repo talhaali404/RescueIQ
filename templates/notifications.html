@@ -1,5 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Notifications | RescueIQ{% endblock %}
+{% block scripts %}<script>
+document.getElementById('notificationFilter')?.addEventListener('change',function(){
+ let count=0;document.querySelectorAll('#notificationList .notification-item').forEach(card=>{
+  const show=this.value==='all'||card.dataset.read===this.value;card.hidden=!show;if(show)count++;
+ });
+ document.getElementById('notificationFilterCount').textContent=count+' notifications';
+});
+</script>{% endblock %}
 {% block content %}
 <div class="section-head">
   <div><div class="eyebrow">ACCOUNT / ACTIVITY</div><h1>Notifications<span>.</span></h1>
@@ -17,9 +25,10 @@
   </div>
 </div>
 {% if notifications %}
-<div class="notification-list">
+<div class="notification-filters"><select id="notificationFilter" aria-label="Filter notifications"><option value="all">All notifications</option><option value="unread">Unread only</option><option value="read">Read only</option></select><span class="filter-count" id="notificationFilterCount">{{ notifications|length }} notifications</span></div>
+<div class="notification-list" id="notificationList">
   {% for item in notifications %}
-  <article class="notification-item {{ 'unread' if not item.is_read else 'read' }}">
+  <article class="notification-item {{ 'unread' if not item.is_read else 'read' }}" data-read="{{ 'read' if item.is_read else 'unread' }}">
     <div class="notification-content">
       <div class="notification-card-top">
         <span class="notification-type">{{ item.notification_type|replace('.', ' ')|replace('_', ' ')|title }}</span>
