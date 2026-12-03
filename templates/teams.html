@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Response Teams | RescueIQ{% endblock %}
+{% block content %}
+<div class="section-head">
+ <div><div class="eyebrow">RESCUEIQ / RESOURCE OPERATIONS</div><h1>Response <span>teams.</span></h1><p>Manage responder units, operational availability and dispatch locations.</p></div>
+ <a class="btn secondary" href="{{ url_for('dashboard') }}">← Command Center</a>
+</div>
+<div class="stat-grid">
+ <div class="stat-card"><small>TOTAL UNITS</small><strong>{{ teams|length }}</strong><span>Registered response resources</span></div>
+ <div class="stat-card"><small>AVAILABLE</small><strong class="green">{{ teams|selectattr('status','equalto','Available')|list|length }}</strong><span>Eligible for automatic dispatch</span></div>
+ <div class="stat-card"><small>BUSY</small><strong class="red">{{ teams|selectattr('status','equalto','Busy')|list|length }}</strong><span>Assigned to active incidents</span></div>
+ <div class="stat-card"><small>OFFLINE</small><strong>{{ teams|selectattr('status','equalto','Offline')|list|length }}</strong><span>Not eligible for dispatch</span></div>
+</div>
+<div class="team-management">
+ <section class="panel team-form">
+  <div class="panel-heading"><div><div class="panel-kicker">FLEET CONFIGURATION</div><h2>Add response unit</h2></div></div>
+  <form method="post" action="{{ url_for('teams') }}">
+   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+   <div class="field"><label for="team_name">TEAM NAME</label><input id="team_name" name="team_name" required maxlength="80" placeholder="e.g. Ambulance Unit 05"></div>
+   <div class="field"><label for="team_type">TEAM TYPE</label><select id="team_type" name="team_type" required>{% for kind in team_types %}<option value="{{ kind }}">{{ kind }}</option>{% endfor %}</select></div>
+   <div class="team-edit-grid">
+    <div class="field"><label for="latitude">LATITUDE</label><input id="latitude" name="latitude" type="number" step="any" min="-90" max="90" required placeholder="25.3960"></div>
+    <div class="field"><label for="longitude">LONGITUDE</label><input id="longitude" name="longitude" type="number" step="any" min="-180" max="180" required placeholder="68.3578"></div>
+   </div>
+   <div class="field"><label for="status">INITIAL STATUS</label><select id="status" name="status"><option>Available</option><option>Offline</option></select></div>
+   <button class="btn primary" type="submit">＋ Add response team</button>
+  </form>
+  <p class="chart-note">Busy status is controlled automatically by active incident assignments. Only verified operational units should be added to a live deployment.</p>
+ </section>
+ <section class="panel table-panel">
+  <div class="panel-heading"><div><div class="panel-kicker">REGISTERED FLEET</div><h2>Response units</h2></div><span class="mini-pill">{{ teams|length }} UNITS</span></div>
+  <div class="team-grid">
+  {% for t in teams %}
+   <article class="team-card">
+    <div class="team-card-head"><div><h3>{{ t.team_name }}</h3><p>{{ t.team_type }}</p></div><span class="team-status {{ t.status|lower }}">{{ t.status|upper }}</span></div>
+    <div class="team-metrics"><span>ACTIVE INCIDENTS<b>{{ t.active_incidents }}</b></span><span>ASSIGNMENT HISTORY<b>{{ t.total_incidents }}</b></span><span>LAT / LNG<b>{{ "%.4f"|format(t.latitude) }}, {{ "%.4f"|format(t.longitude) }}</b></span></div>
+    <div class="team-card-actions">
+     <button type="button" class="btn secondary" onclick="toggleTeamEdit({{ t.id }})">Edit unit</button>
+     <form method="post" action="{{ url_for('delete_team',team_id=t.id) }}" onsubmit="return confirm('Remove {{ t.team_name|e }} from the response fleet?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn secondary" type="submit" {% if t.active_incidents %}disabled title="Resolve or reassign active incidents first"{% endif %}>Remove</button></form>
+    </div>
+    <form class="team-edit" id="team-edit-{{ t.id }}" method="post" action="{{ url_for('update_team',team_id=t.id) }}">
+     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+     <div class="field"><label>TEAM NAME</label><input name="team_name" required maxlength="80" value="{{ t.team_name }}"></div>
+     <div class="field"><label>TEAM TYPE</label><select name="team_type">{% for kind in team_types %}<option value="{{ kind }}" {% if t.team_type==kind %}selected{% endif %}>{{ kind }}</option>{% endfor %}</select></div>
+     <div class="team-edit-grid">
+      <div class="field"><label>LATITUDE</label><input name="latitude" type="number" step="any" min="-90" max="90" required value="{{ t.latitude }}"></div>
+      <div class="field"><label>LONGITUDE</label><input name="longitude" type="number" step="any" min="-180" max="180" required value="{{ t.longitude }}"></div>
+     </div>
+     <div class="field"><label>AVAILABILITY</label><select name="status"><option value="Available" {% if t.status=='Available' %}selected{% endif %}>Available</option><option value="Offline" {% if t.status=='Offline' %}selected{% endif %}>Offline</option>{% if t.status=='Busy' %}<option value="Busy" selected disabled>Busy (automatic)</option>{% endif %}</select></div>
+     <button class="btn primary" type="submit">Save changes</button>
+    </form>
+   </article>
+  {% else %}<p class="empty">No response units registered. Add your first verified team.</p>{% endfor %}
+  </div>
+ </section>
+</div>
+{% endblock %}
+{% block scripts %}<script>
+function toggleTeamEdit(id){const form=document.getElementById('team-edit-'+id);form.classList.toggle('open');}
+</script>{% endblock %}
