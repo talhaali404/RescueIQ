@@ -89,6 +89,7 @@ def enhance_incident_analysis(
             reason = f"Gemini AI assessment: {reason}"
         return severity, score, reason
 
-    except (requests.RequestException, KeyError, IndexError, TypeError, ValueError) as exc:
+    except Exception:
         # Do not expose API keys or fail incident reporting when Gemini is down.
+        # This also covers malformed provider responses and unexpected client errors.
         return fallback_severity, fallback_score, fallback_reason
