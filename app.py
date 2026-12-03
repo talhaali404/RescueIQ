@@ -876,6 +876,20 @@ def update_incident(incident_id):
                 flash("Invalid response team.", "error")
                 return redirect(url_for("incident_detail", incident_id=incident_id))
 
+            # A response unit cannot actively serve two incidents at once.
+            # Re-selecting the unit already assigned to this incident is allowed.
+            conflicting_assignment = db.execute("""
+                SELECT id FROM incidents
+                WHERE assigned_to=? AND status!='Resolved' AND id!=?
+                LIMIT 1
+            """, (assigned, incident_id)).fetchone()
+            if conflicting_assignment:
+                flash(
+                    "This response team is already assigned to another active incident.",
+                    "error"
+                )
+                return redirect(url_for("incident_detail", incident_id=incident_id))
+
         db.execute("""
             UPDATE incidents
             SET status=?, assigned_to=?
