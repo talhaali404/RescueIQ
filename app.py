@@ -43,6 +43,7 @@ app.config.update(
     SESSION_COOKIE_SAMESITE="Lax",
     PERMANENT_SESSION_LIFETIME=8 * 60 * 60,
     WTF_CSRF_TIME_LIMIT=60 * 60,
+    RESCUEIQ_DEMO_MODE=DEMO_MODE,
 )
 csrf = CSRFProtect(app)
 DEBUG_MODE = (os.environ.get("FLASK_DEBUG", "0").strip().lower() in {"1", "true", "yes"}) and not IS_PRODUCTION
