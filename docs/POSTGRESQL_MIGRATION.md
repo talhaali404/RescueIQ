@@ -18,6 +18,7 @@ The migration covers these primary application tables:
 - `app_settings`
 - `escalation_history`
 - `audit_events`
+- `notifications`
 
 Butterfly Effect and Drone Rescue remain separate simulation modules with their
 own SQLite databases. They are intentionally not mixed into the primary
@@ -108,7 +109,7 @@ command.
 
 Independently verify:
 
-- user, incident, response-team, audit and escalation row counts;
+- user, incident, response-team, audit, escalation and notification row counts;
 - preserved IDs and foreign-key relationships;
 - password hashes and login behavior using test accounts;
 - incident creation, assignment contention, status changes and escalation;
