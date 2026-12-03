@@ -675,23 +675,25 @@ def report():
 
         raw_lat = request.form.get("latitude", "").strip()
         raw_lng = request.form.get("longitude", "").strip()
-        if not raw_lat or not raw_lng:
-            flash("GPS location is required to submit a report.", "error")
+        if bool(raw_lat) != bool(raw_lng):
+            flash("Enter both GPS coordinates, or leave both blank.", "error")
             return render_template("report.html")
 
-        try:
-            latitude, longitude = float(raw_lat), float(raw_lng)
-            if not (
-                math.isfinite(latitude) and math.isfinite(longitude)
-                and -90 <= latitude <= 90 and -180 <= longitude <= 180
-            ):
-                raise ValueError
-        except (TypeError, ValueError):
-            flash(
-                "Invalid GPS coordinates. Please detect your location again.",
-                "error"
-            )
-            return render_template("report.html")
+        latitude = longitude = None
+        if raw_lat and raw_lng:
+            try:
+                latitude, longitude = float(raw_lat), float(raw_lng)
+                if not (
+                    math.isfinite(latitude) and math.isfinite(longitude)
+                    and -90 <= latitude <= 90 and -180 <= longitude <= 180
+                ):
+                    raise ValueError
+            except (TypeError, ValueError):
+                flash(
+                    "Invalid GPS coordinates. Please detect your location again.",
+                    "error"
+                )
+                return render_template("report.html")
 
         if not title or len(description) < 10 or not location:
             flash(
@@ -712,8 +714,10 @@ def report():
 
         with connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            team = find_nearest_available_team(
-                db, latitude, longitude, category
+            team = (
+                find_nearest_available_team(db, latitude, longitude, category)
+                if latitude is not None and longitude is not None
+                else None
             )
 
             if team:
@@ -785,7 +789,7 @@ def report():
             )
             flash(
                 f"Incident #{incident_id} submitted as Pending. "
-                f"Category: {category}. No suitable available team was found. "
+                f"Category: {category}. No team was auto-assigned; GPS may be unavailable or no suitable team may be free. "
                 "Administrator review is required." + extra,
                 "success"
             )
