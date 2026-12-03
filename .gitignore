@@ -6,3 +6,10 @@ __pycache__/
 rescueiq.db
 instance/
 .pytest_cache/
+
+# Runtime databases and SQLite journal files (never commit operational records)
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
