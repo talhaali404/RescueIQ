@@ -30,9 +30,9 @@ GitHub Actions run #59 for the current reviewed head completed successfully on P
 The project README and UI identify this as an academic prototype. The classifier has only 18 short training examples across six classes. Severity is based on keyword matching. Neither model output nor priority score is validated for real emergency triage. The response teams and locations are demo records; ETA is a straight-line distance multiplier with assumed average speeds, not road-network routing or live fleet telemetry.
 Required before any real use: validated multilingual and regional datasets, clinical/operational triage protocols, human dispatcher approval, real verified resource registries, road-network routing, agency integration, legal/privacy review, operational exercises and explicit service ownership.
 
-### P1 — SQLite remains the persistence layer
-The main incident system, Butterfly simulation and Drone simulation use separate SQLite databases. This is acceptable for a single-instance academic demonstration, but not a national multi-region, multi-writer dispatch platform. SQLite file locking, shared storage and backup/restore semantics need to be addressed before horizontal scaling.
-Remediation: design a PostgreSQL-backed schema and migration plan; use managed database HA, connection pooling, tested backups, point-in-time recovery and regional disaster-recovery procedures. Keep demo simulation data isolated from operational records.
+### P1 — PostgreSQL runtime is optional; deployment cutover remains outstanding
+The primary application now has an optional PostgreSQL runtime backend and a guarded SQLite-to-PostgreSQL copy utility. SQLite remains the default when RESCUEIQ_DATABASE_URL is absent. The PostgreSQL adapter has smoke coverage against PostgreSQL 16, including schema initialization, readiness, row access, rollback and generated IDs. Butterfly and Drone remain separate SQLite simulation stores.
+Remediation before national scale: deploy a managed PostgreSQL HA service, configure TLS and connection pooling, verify backups/PITR and regional disaster recovery, run concurrency/load/failover tests, and execute a controlled data cutover with rollback. No production environment was migrated by this code change.
 
 ### P1 — Escalation worker is single-instance SQLite design
 A standalone worker exists, which is better than relying on a web worker thread in production. However, worker.py explicitly requires exactly one process for the current SQLite deployment. Escalation state is updated in the same database and polling loop; no distributed scheduler/queue or multi-worker coordination is implemented.
@@ -196,3 +196,15 @@ Added on `production-hardening`:
 **Runtime status:** the Flask application still uses SQLite. This commit does not switch the runtime or the escalation worker to PostgreSQL. The existing application contains SQLite-specific schema inspection, transaction and generated-ID behavior. A separate runtime-adapter phase, route/worker integration tests, concurrency testing and a tested rollback are required before cutover. Butterfly and Drone simulation databases remain separate SQLite stores.
 
 The source SQLite file is never deleted or changed by the copy utility. Do not expose the platform to real emergency dispatch based on this migration foundation.
+
+
+## Additional implementation — optional PostgreSQL runtime
+
+- Added an optional Psycopg 3 connection adapter selected through `RESCUEIQ_DATABASE_URL`; SQLite remains the default for local demos.
+- PostgreSQL startup applies the checked-in primary schema and uses PostgreSQL catalog queries for schema/readiness checks.
+- Added compatible row access, transaction context handling, parameter binding, portable settings upserts and atomic `INSERT ... RETURNING id` for incident creation.
+- Response-team selection and administrator assignment acquire PostgreSQL row locks to prevent two concurrent requests from claiming the same available team. Escalation selection uses `FOR UPDATE SKIP LOCKED` to avoid duplicate work across workers.
+- Kept Butterfly and Drone as separate simulation-only SQLite stores.
+- Added PostgreSQL 16 runtime tests for application startup/readiness, mapping and positional row access, rollback on exception and generated ID persistence.
+
+The PostgreSQL path is optional and not enabled in any existing deployment automatically. A successful smoke-test suite is not proof of nationwide capacity, failover readiness or suitability for live emergency dispatch.
