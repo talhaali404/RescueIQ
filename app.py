@@ -174,6 +174,25 @@ rate_limit_redis = (
 )
 
 
+@app.context_processor
+def inject_unread_notification_count():
+    """Expose the current account's unread count to the shared navigation."""
+    user_id = session.get("user_id")
+    if not user_id:
+        return {"nav_unread_notifications": 0}
+    try:
+        with connect() as db:
+            count = db.execute(
+                "SELECT COUNT(*) FROM notifications WHERE user_id=? AND is_read=0",
+                (user_id,)
+            ).fetchone()[0]
+        return {"nav_unread_notifications": count}
+    except Exception:
+        # Keep public/auth pages renderable during initial setup or DB recovery.
+        app.logger.exception("Unable to load navigation notification count")
+        return {"nav_unread_notifications": 0}
+
+
 @app.after_request
 def add_security_headers(response):
     """Set baseline browser security headers on every application response."""
@@ -1443,6 +1462,10 @@ def api_notifications():
             "SELECT COALESCE(MAX(id), 0) FROM notifications WHERE user_id=?",
             (session["user_id"],)
         ).fetchone()[0]
+        unread_count = db.execute(
+            "SELECT COUNT(*) FROM notifications WHERE user_id=? AND is_read=0",
+            (session["user_id"],)
+        ).fetchone()[0]
         rows = db.execute("""
             SELECT n.id, n.incident_id, n.notification_type, n.title,
                    n.message, n.created_at,
@@ -1456,6 +1479,7 @@ def api_notifications():
 
     response = jsonify({
         "latest_id": latest_id,
+        "unread_count": unread_count,
         "items": [dict(row) for row in rows]
     })
     response.headers["Cache-Control"] = "no-store, max-age=0"
