@@ -181,3 +181,18 @@ These controls reduce oversized-input and accidental cache exposure risks. They 
 ## Additional implementation — Redis readiness dependency
 
 Production readiness now checks both the primary application database and the configured Redis rate-limit store. A Redis connectivity failure returns HTTP 503 from `/health/ready`, matching the fail-closed dependency required by production login throttling. The Redis client uses bounded connect/read timeouts; it is created without an eager connection and is pinged by the readiness probe. Added a regression test for simulated Redis outage.
+
+
+## PostgreSQL migration — phase 1 foundation
+
+Added on `production-hardening`:
+
+- Added `migrations/postgresql/001_initial_schema.sql` for the primary application tables, identity columns, foreign keys and operational indexes.
+- Added the optional `requirements-postgres.txt` dependency profile using Psycopg 3.
+- Added `scripts/migrate_sqlite_to_postgres.py`, a read-only-source, non-destructive copy utility. It preserves primary keys, advances identity sequences, copies tables in dependency order, verifies row counts and refuses non-empty targets.
+- Added `docs/POSTGRESQL_MIGRATION.md` with backup, stop-the-writers, copy, verification and rollback guidance.
+- Added PostgreSQL 16 CI service coverage for successful migration, preserved IDs and relationships, identity sequences, non-empty-target refusal and incomplete-source refusal.
+
+**Runtime status:** the Flask application still uses SQLite. This commit does not switch the runtime or the escalation worker to PostgreSQL. The existing application contains SQLite-specific schema inspection, transaction and generated-ID behavior. A separate runtime-adapter phase, route/worker integration tests, concurrency testing and a tested rollback are required before cutover. Butterfly and Drone simulation databases remain separate SQLite stores.
+
+The source SQLite file is never deleted or changed by the copy utility. Do not expose the platform to real emergency dispatch based on this migration foundation.
