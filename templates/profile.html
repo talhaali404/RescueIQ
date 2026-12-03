@@ -14,6 +14,11 @@
    </div>
    <div class="profile-account-note"><span class="note-icon">✓</span><span><strong>Account information protected</strong><small>Your account details are only available to authorized RescueIQ users.</small></span></div>
   </section>
+  <section class="panel profile-panel">
+   <div class="profile-panel-head"><div class="profile-avatar">✳</div><div><div class="panel-kicker">AI &amp; PRIVACY</div><h2>Cloud AI consent</h2><p>Choose whether incident descriptions may be sent to OpenAI for multilingual analysis.</p></div></div>
+   <label style="display:flex;gap:10px;align-items:flex-start;color:#dce9f7;font-size:13px;line-height:1.6"><input type="checkbox" name="cloud_ai_consent" style="margin-top:3px;width:auto" {% if user.cloud_ai_consent %}checked{% endif %}> Remember my consent and use OpenAI analysis by default when I submit incident reports.</label>
+   <div class="profile-account-note"><span class="note-icon">i</span><span><strong>Privacy control</strong><small>When enabled, incident descriptions are sent to OpenAI. Uncheck and save to revoke consent. If disabled, RescueIQ uses its local assessment.</small></span></div>
+  </section>
   <section class="panel profile-panel security-panel">
    <div class="profile-panel-head"><div class="profile-avatar security-avatar">⌑</div><div><div class="panel-kicker">ACCOUNT SECURITY</div><h2>Change password</h2><p>Use a strong password you don't use elsewhere.</p></div></div>
    <div class="security-fields">
