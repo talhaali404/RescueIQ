@@ -1,0 +1,84 @@
+# RescueIQ — Initial Production-Hardening Audit
+
+Date: 2026-12-03
+Branch: production-hardening
+Baseline: main
+Scope: Static review of app.py, requirements.txt, butterfly_engine.py, drone_rescue.py and README.md.
+
+## Status
+This is an initial static audit, not a production-readiness certification. No live deployment, penetration test, load test, or automated test suite has been executed yet. Findings are based on source inspection and require verification with tests.
+
+## Findings
+
+### P0 — Not ready for real emergency dispatch
+The README correctly identifies this as an academic demonstration prototype. Training data, team records and response estimates are not evidence of operational readiness. Real deployment requires validated data, human dispatch authority, operational procedures, disaster recovery and approval from emergency-service stakeholders.
+
+### P1 — Insecure fallback Flask secret key
+File: app.py. The application falls back to the literal SECRET_KEY value "change-this-rescueiq-secret". If the environment variable is absent, signed sessions use a publicly known key.
+Remediation: fail startup outside explicit development/test mode when SECRET_KEY is missing; use a high-entropy secret manager value and rotate any exposed key.
+
+### P1 — Debug mode enabled
+File: app.py. The direct entry point starts Flask with debug=True. Debug mode and the development server must not be exposed to untrusted networks.
+Remediation: default debug off; use a production WSGI server behind HTTPS and a correctly configured reverse proxy.
+
+### P1 — Known demo administrator created automatically
+File: app.py. init_db() inserts admin@rescueiq.local with the known password RescueIQ@123 whenever the account is absent. README publishes these demo credentials.
+Remediation: seed only in explicit demo mode; production admin bootstrap must use a one-time secure process and never publish production credentials.
+
+### P1 — No CSRF protection visible in reviewed routes
+Files: app.py, butterfly_engine.py, drone_rescue.py. State-changing operations use cookie-backed sessions and POST routes, but no CSRF middleware or token validation is visible in the reviewed Python files.
+Remediation: add CSRF protection to browser forms and cookie-authenticated state-changing requests; define and test a deliberate strategy for JSON APIs.
+
+### P1 — Session cookie flags not explicitly configured
+File: app.py. SESSION_COOKIE_SECURE, SESSION_COOKIE_HTTPONLY and SESSION_COOKIE_SAMESITE are not explicitly configured.
+Remediation: set secure cookie flags in production, enforce HTTPS, and define session lifetime.
+
+### P1 — SQLite and in-process worker are not national-scale architecture
+Files: app.py, butterfly_engine.py, drone_rescue.py. The app uses SQLite and starts a daemon escalation thread inside the web process. Multiple WSGI workers or replicas create lifecycle and duplicate-work risks; SQLite write contention and shared-file storage are constraints.
+Remediation: use a managed relational database such as PostgreSQL and a separately deployed, idempotent escalation worker with distributed coordination, retries, monitoring, backups and recovery.
+
+### P1 — Escalation worker does not start under imported WSGI app
+File: app.py. start_escalation_worker() is called only in the direct script entry point. A WSGI server importing app will not start it. Starting it in every web worker instead risks duplicate processing.
+Remediation: operate escalation as a separately managed worker process.
+
+### P1 — AI category prediction is computed but discarded
+File: app.py, report(). The handler calls analyze_incident(description) but discards its returned category using an underscore assignment. The user-selected form category is saved and used for dispatch. Therefore the ML category prediction is not controlling the stored category in this workflow.
+Remediation: store user-reported and AI-suggested categories separately, show evidence/confidence, and require trained human confirmation before dispatch.
+
+### P1 — Severity scoring is keyword-based
+File: app.py, analyze_incident(). Severity is assigned through substring keyword matching. It does not reliably understand negation, language variation, misspellings, multiple victims or operational context. The model is not used for severity scoring.
+Remediation: label this as decision support only, validate multilingual test sets, require human review and prevent low scores from suppressing urgent reports.
+
+### P2 — Dependencies do not guarantee ML capability
+File: requirements.txt. Only Flask and pytest are declared. scikit-learn is imported optionally and silently disabled if unavailable, so a normal requirements install may run without the advertised ML feature.
+Remediation: decide whether ML is required; split base and ML requirements or pin a tested scikit-learn version compatible with the chosen Python version; add clean-install CI tests.
+
+### P2 — Separate modules use fixed database paths
+Files: butterfly_engine.py and drone_rescue.py. These modules create SQLite files beside source code and ignore the configurable main database path.
+Remediation: centralize persistence configuration and use a managed shared database in production.
+
+### P2 — Time handling is inconsistent
+Files: app.py and drone_rescue.py. The code mixes naive UTC timestamps, local datetime.now() values and UTC strings with a Z suffix.
+Remediation: use timezone-aware UTC consistently, store in UTC and convert only for display.
+
+### P2 — Drone scan coordinates are not constrained to mission radius
+File: drone_rescue.py, /api/drone/scan. Numeric conversion and mission/drone ownership are checked, but submitted scan coordinates are not checked against the mission center and radius.
+Remediation: validate scan points against the mission boundary and test edge cases. Keep outputs clearly labelled simulated.
+
+### P2 — Admin authorization needs route-wide regression tests
+File: butterfly_engine.py. A blueprint before_request guard is present, which is positive. Add tests proving every page and API route rejects unauthenticated and non-admin sessions, including future routes.
+
+## Test plan
+1. Clean install on the declared supported Python version.
+2. Import/startup tests with ML dependencies present and absent.
+3. Authentication, registration, logout, role and session tests.
+4. CSRF tests for every state-changing route.
+5. Incident validation and report ownership tests.
+6. Dispatch concurrency, team-state, escalation idempotency and restart tests.
+7. Butterfly and drone authorization, validation and mission-boundary tests.
+8. Database migration, backup/restore and concurrent-write tests.
+9. Load tests with realistic request mixes and explicit service targets.
+10. Deployment smoke tests behind HTTPS and a production WSGI server.
+
+## Current verdict
+Not production-ready for nationwide emergency operations. Highest-priority work: secure configuration and admin bootstrap, CSRF/session protection, separate escalation worker, database architecture, and trustworthy triage with human oversight.
