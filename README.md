@@ -1,7 +1,7 @@
 # RescueIQ
 AI-Powered Emergency Intelligence & Response Platform
 
-A hardware-free exhibition MVP built with Flask, SQLite, scikit-learn, Leaflet and Chart.js.
+A hardware-free exhibition MVP built with Flask, SQLite/PostgreSQL, scikit-learn, Leaflet and Chart.js.
 
 ## Requirements
 - Python 3.10 or newer
@@ -72,7 +72,7 @@ For PostgreSQL runtime support, install the optional database driver profile bef
 python -m pip install -r requirements-postgres.txt
 ```
 
-Set `RESCUEIQ_DATABASE_URL` only after completing the SQLite-to-PostgreSQL copy and verification procedure in [docs/POSTGRESQL_MIGRATION.md](docs/POSTGRESQL_MIGRATION.md). When this variable is absent, the app continues to use SQLite for local demos. The optional PostgreSQL backend is covered by a PostgreSQL 16 CI smoke test; it is not by itself a nationwide production certification.
+Set `RESCUEIQ_DATABASE_URL` only after completing the SQLite-to-PostgreSQL copy and verification procedure in [docs/POSTGRESQL_MIGRATION.md](docs/POSTGRESQL_MIGRATION.md). When this variable is absent, the app continues to use SQLite for local demos. When it contains a PostgreSQL URL, the primary RescueIQ database uses PostgreSQL. Butterfly and Drone simulation modules continue to use their separate SQLite databases. PostgreSQL runtime behavior is covered by a PostgreSQL 16 CI smoke test; this is not by itself a nationwide production certification.
 
 On Linux, install Gunicorn separately and run the web server and escalation worker as separate managed processes:
 ```bash
@@ -139,7 +139,6 @@ scenario comparison, history, analytics, and browser print-to-PDF.
 
 These are rule-based academic simulations, not real-world disaster forecasts.
 
-
 ## Operational health checks
 
 The app exposes two minimal health endpoints for a reverse proxy or service supervisor:
@@ -149,9 +148,6 @@ The app exposes two minimal health endpoints for a reverse proxy or service supe
 Both endpoints return `Cache-Control: no-store`. These checks are basic process/database probes, not a complete monitoring or disaster-recovery system.
 
 Administrators can inspect recent incident lifecycle events through the authenticated `GET /api/audit-events?limit=50` endpoint. The limit is restricted to 1–200 events.
-
-
-
 
 Authentication abuse protection:
 - Login accepts at most 5 POST attempts per source IP per minute.
@@ -163,15 +159,8 @@ Authentication abuse protection:
 
 All application responses include baseline browser security headers. Production responses also include HSTS; only enable production mode when HTTPS is correctly configured at the reverse proxy or hosting layer.
 
+## PostgreSQL migration and runtime
 
-## PostgreSQL migration foundation
+The primary RescueIQ database supports both SQLite (default) and optional PostgreSQL runtime mode. A guarded SQLite-to-PostgreSQL data-copy utility and the initial PostgreSQL schema are included. Install `requirements-postgres.txt` and follow [`docs/POSTGRESQL_MIGRATION.md`](docs/POSTGRESQL_MIGRATION.md) for backup, migration, verification, runtime configuration and rollback guidance.
 
-A guarded SQLite-to-PostgreSQL data-copy utility and the initial PostgreSQL
-schema are available for the primary incident database. Install
-`requirements-postgres.txt` and follow
-[`docs/POSTGRESQL_MIGRATION.md`](docs/POSTGRESQL_MIGRATION.md) for backup,
-preparation, migration and verification steps.
-
-Important: this is phase 1 only. The Flask runtime still uses SQLite; do not
-switch production traffic to PostgreSQL yet. The migration tool never changes
-or deletes the SQLite source and refuses to write into a non-empty target.
+The migration utility never changes or deletes the SQLite source and refuses to copy into a non-empty target. Set `RESCUEIQ_DATABASE_URL` only after the copy has completed and row counts have been verified. Keep the original SQLite file and a separate backup until PostgreSQL runtime smoke tests and rollback checks have passed. Butterfly and Drone simulation databases remain separate SQLite stores.
