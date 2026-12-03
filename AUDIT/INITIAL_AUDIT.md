@@ -127,3 +127,15 @@ Added baseline response headers for MIME sniffing protection, clickjacking prote
 ## Nationwide deployment architecture
 
 Added `docs/TARGET_PRODUCTION_ARCHITECTURE.md` with the target topology, Pakistan-wide agency/region onboarding requirements, dispatch and escalation safeguards, security/privacy controls, reliability objectives, deployment/rollback gates and go-live rule. This is a design document, not deployed infrastructure or a claim of nationwide readiness.
+
+
+## CI verification for recent changes
+
+The following GitHub Actions runs were checked at the time of this audit:
+- Run #71: audit trail lifecycle tests and admin-only audit API checks — all four jobs passed.
+- Run #74: liveness/readiness endpoint tests — all four jobs passed.
+- Run #78: baseline HTTP security-header tests — all four jobs passed.
+- Run #81: adds the simulated database-outage readiness test; this run was still in progress/queued when last checked.
+- Later documentation-only architecture and CI-concurrency commits have their own workflow runs pending.
+
+A passing CI matrix means the automated tests pass in the hosted test environment. It does not establish security certification, national capacity or operational suitability.
