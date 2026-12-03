@@ -95,3 +95,14 @@ def test_health_readiness_returns_503_when_database_is_unavailable(monkeypatch):
     response = rescueiq.app.test_client().get("/health/ready")
     assert response.status_code == 503
     assert response.get_json() == {"status": "not_ready"}
+
+
+def test_health_readiness_returns_503_when_rate_limit_storage_is_unavailable(monkeypatch):
+    class UnavailableRedis:
+        def ping(self):
+            raise RuntimeError("simulated Redis outage")
+
+    monkeypatch.setattr(rescueiq, "rate_limit_redis", UnavailableRedis())
+    response = rescueiq.app.test_client().get("/health/ready")
+    assert response.status_code == 503
+    assert response.get_json() == {"status": "not_ready"}
