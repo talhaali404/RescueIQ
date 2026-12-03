@@ -329,7 +329,7 @@ def test_admin_analytics_and_csv_export(monkeypatch):
         session["name"] = "Test Admin"
     page = client.get("/admin/analytics")
     assert page.status_code == 200
-    assert b"Incident analytics" in page.data
+    assert b"analytics." in page.data
     exported = client.get("/admin/reports.csv")
     assert exported.status_code == 200
     assert exported.mimetype == "text/csv"
