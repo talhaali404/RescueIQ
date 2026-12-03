@@ -8,8 +8,13 @@ from pathlib import Path
 from app import app
 
 
-def csrf_token(client, page="/login"):
-    html = client.get(page).get_data(as_text=True)
+# The ordinary auth tests exercise authorization, not shared-IP throttling.
+# The dedicated rate-limit test below re-enables the limiter with an isolated IP.
+app.config["RATELIMIT_ENABLED"] = False
+
+
+def csrf_token(client, page="/login", environ_base=None):
+    html = client.get(page, environ_base=environ_base).get_data(as_text=True)
     match = re.search(r'<meta name="csrf-token" content="([^"]+)"', html)
     assert match, "CSRF token meta tag missing"
     return match.group(1)
@@ -312,6 +317,7 @@ def test_production_direct_script_entrypoint_refuses_dev_server():
     env.update(
         {
             "RESCUEIQ_ENV": "production",
+            "RESCUEIQ_RATE_LIMIT_STORAGE_URI": "redis://localhost:6379/0",
             "RESCUEIQ_DEMO_MODE": "0",
             "SECRET_KEY": "test-production-secret-key-for-entrypoint-check",
             "RESCUEIQ_ADMIN_EMAIL": "bootstrap@example.org",
@@ -367,6 +373,7 @@ def test_production_requires_an_administrator_account():
     env.update(
         {
             "RESCUEIQ_ENV": "production",
+            "RESCUEIQ_RATE_LIMIT_STORAGE_URI": "redis://localhost:6379/0",
             "RESCUEIQ_DEMO_MODE": "0",
             "SECRET_KEY": "test-production-secret-key-for-admin-check",
             "RESCUEIQ_DB_PATH": str(Path(temp_dir) / "main.db"),
@@ -395,6 +402,7 @@ def test_production_rejects_short_secret_key():
     env.update(
         {
             "RESCUEIQ_ENV": "production",
+            "RESCUEIQ_RATE_LIMIT_STORAGE_URI": "redis://localhost:6379/0",
             "RESCUEIQ_DEMO_MODE": "0",
             "SECRET_KEY": "too-short",
             "RESCUEIQ_ADMIN_EMAIL": "bootstrap@example.org",
@@ -423,6 +431,7 @@ def test_production_refuses_demo_mode():
     env.update(
         {
             "RESCUEIQ_ENV": "production",
+            "RESCUEIQ_RATE_LIMIT_STORAGE_URI": "redis://localhost:6379/0",
             "RESCUEIQ_DEMO_MODE": "1",
             "SECRET_KEY": "test-production-secret-key-for-config-check",
             "RESCUEIQ_DB_PATH": str(Path(temp_dir) / "main.db"),
@@ -449,6 +458,7 @@ def test_production_refuses_to_start_without_secret_key():
     env.update(
         {
             "RESCUEIQ_ENV": "production",
+            "RESCUEIQ_RATE_LIMIT_STORAGE_URI": "redis://localhost:6379/0",
             "RESCUEIQ_DEMO_MODE": "0",
             "FLASK_DEBUG": "0",
             "RESCUEIQ_DB_PATH": str(Path(temp_dir) / "main.db"),
@@ -632,3 +642,57 @@ def test_deleted_account_session_is_invalidated():
     assert "/login" in response.headers["Location"]
     with client.session_transaction() as session_data:
         assert "user_id" not in session_data
+
+
+def test_login_endpoint_rate_limits_repeated_failed_attempts():
+    client = app.test_client()
+    isolated_ip = {"REMOTE_ADDR": "203.0.113.77"}
+    token = csrf_token(client, environ_base=isolated_ip)
+    app.config["RATELIMIT_ENABLED"] = True
+    try:
+        responses = [
+            client.post(
+                "/login",
+                data={
+                    "csrf_token": token,
+                    "email": "unknown-rate-limit@example.org",
+                    "password": "incorrect-password",
+                },
+                environ_base=isolated_ip,
+            )
+            for _ in range(6)
+        ]
+        assert [response.status_code for response in responses[:5]] == [200] * 5
+        assert responses[5].status_code == 429
+        assert "Retry-After" in responses[5].headers
+    finally:
+        app.config["RATELIMIT_ENABLED"] = False
+
+
+def test_production_requires_shared_redis_rate_limit_storage():
+    repo_root = Path(__file__).resolve().parents[1]
+    temp_dir = tempfile.mkdtemp(prefix="rescueiq-rate-limit-storage-")
+    env = os.environ.copy()
+    env.update(
+        {
+            "RESCUEIQ_ENV": "production",
+            "RESCUEIQ_DEMO_MODE": "0",
+            "SECRET_KEY": "test-production-secret-key-for-rate-limit-check",
+            "RESCUEIQ_ADMIN_EMAIL": "bootstrap@example.org",
+            "RESCUEIQ_ADMIN_PASSWORD": "Long-Test-Password-123!",
+            "RESCUEIQ_DB_PATH": str(Path(temp_dir) / "main.db"),
+            "RESCUEIQ_BUTTERFLY_DB_PATH": str(Path(temp_dir) / "butterfly.db"),
+            "RESCUEIQ_DRONE_DB_PATH": str(Path(temp_dir) / "drone.db"),
+        }
+    )
+    env.pop("RESCUEIQ_RATE_LIMIT_STORAGE_URI", None)
+    result = subprocess.run(
+        [sys.executable, "-c", "import app"],
+        cwd=repo_root,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode != 0
+    assert "requires RESCUEIQ_RATE_LIMIT_STORAGE_URI" in result.stderr
