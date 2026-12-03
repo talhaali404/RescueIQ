@@ -98,6 +98,7 @@
  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution:'&copy; OpenStreetMap', maxZoom:19 }).addTo(map);
  let markerLayer = L.layerGroup().addTo(map);
  let heatLayer = null;
+ let heatFallbackLayer = null;
  let allItems = [];
  const markersByIncident = new Map();
  let notificationCursor = 0;
@@ -112,6 +113,7 @@
   markerLayer.clearLayers();
   markersByIncident.clear();
   if (heatLayer) { map.removeLayer(heatLayer); heatLayer = null; }
+  if (heatFallbackLayer) { map.removeLayer(heatFallbackLayer); heatFallbackLayer = null; }
   if (mapCleared) return;
   const heatPoints = [];
   allItems.forEach(i => {
@@ -126,8 +128,29 @@
    const weight = severity==='critical' ? 1 : severity==='high' ? .85 : severity==='medium' ? .6 : .35;
    heatPoints.push([lat,lng,weight]);
   });
-  if (heatOn && typeof L.heatLayer==='function' && heatPoints.length) {
-   heatLayer = L.heatLayer(heatPoints,{radius:30,blur:22,maxZoom:17,minOpacity:.35}).addTo(map);
+  if (heatOn && heatPoints.length) {
+   if (typeof L.heatLayer === 'function') {
+    heatLayer = L.heatLayer(heatPoints,{
+     radius:42, blur:30, maxZoom:17, minOpacity:.48,
+     gradient:{0.2:'#36c9a5',0.45:'#a8d94d',0.7:'#ffbd4a',1:'#ff536f'}
+    }).addTo(map);
+   } else {
+    // Visible fallback if the external Leaflet.heat CDN is blocked or unavailable.
+    heatFallbackLayer = L.layerGroup();
+    heatPoints.forEach(([lat,lng,weight]) => {
+     const color = weight>=1 ? '#ff536f' : weight>=.8 ? '#ff914d' : weight>=.55 ? '#ffc857' : '#39d6b0';
+     L.circle([lat,lng],{
+      radius:Math.round(180+weight*170),color,weight:1,opacity:.45,
+      fillColor:color,fillOpacity:.24,interactive:false
+     }).addTo(heatFallbackLayer);
+     L.circle([lat,lng],{
+      radius:Math.round(75+weight*65),stroke:false,
+      fillColor:color,fillOpacity:.30,interactive:false
+     }).addTo(heatFallbackLayer);
+    });
+    heatFallbackLayer.addTo(map);
+    console.warn('Leaflet.heat is unavailable; using visible incident-density fallback.');
+   }
   }
   if (!markersOn) map.removeLayer(markerLayer);
   else if (!map.hasLayer(markerLayer)) markerLayer.addTo(map);
@@ -151,6 +174,7 @@
  });
  document.getElementById('clearMapBtn').addEventListener('click', function(){
   mapCleared=true; markerLayer.clearLayers(); if(heatLayer){map.removeLayer(heatLayer);heatLayer=null;}
+  if(heatFallbackLayer){map.removeLayer(heatFallbackLayer);heatFallbackLayer=null;}
   const msg=document.getElementById('noGpsMsg'); if(msg) msg.remove();
  });
  document.getElementById('restoreMapBtn').addEventListener('click', function(){
