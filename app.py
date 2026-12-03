@@ -1007,6 +1007,7 @@ def api_escalations():
 
 @app.route("/api/teams")
 @login_required
+@admin_required
 def api_teams():
     with connect() as db:
         teams = db.execute("""
