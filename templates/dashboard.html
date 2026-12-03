@@ -47,7 +47,7 @@
   <td><span class="status">{{ i.status }}</span></td>
   <td>{{ i.created_at }}</td>
   <td><a class="table-link" href="{{ url_for('incident_detail', incident_id=i.id) }}">Open →</a>
-   <form class="delete-incident-form" method="post" action="{{ url_for('delete_incident', incident_id=i.id) }}" onsubmit="return confirm('Permanently delete incident #{{ i.id }}? This cannot be undone.');">
+   <form class="delete-incident-form" method="post" action="{{ url_for('delete_incident', incident_id=i.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}" onsubmit="return confirm('Permanently delete incident #{{ i.id }}? This cannot be undone.');">
     <button class="delete-incident-btn" type="submit">Delete</button>
    </form>
   </td>
