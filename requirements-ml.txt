@@ -1,0 +1,4 @@
+# Optional machine-learning dependencies for the TF-IDF + Logistic Regression classifier.
+# Install after requirements.txt when the ML classifier should be enabled.
+-r requirements.txt
+scikit-learn>=1.5,<2
