@@ -422,6 +422,25 @@ def init_db():
                 "RESCUEIQ_ADMIN_EMAIL and RESCUEIQ_ADMIN_PASSWORD before first startup."
             )
 
+        if IS_PRODUCTION:
+            demo_admin = db.execute(
+                "SELECT id FROM users WHERE email=?",
+                ("admin@rescueiq.local",)
+            ).fetchone()
+            if demo_admin:
+                raise RuntimeError(
+                    "The published demo administrator still exists in this database. "
+                    "Use a clean production database or remove that demo account securely."
+                )
+            admin_count = db.execute(
+                "SELECT COUNT(*) FROM users WHERE role='admin'"
+            ).fetchone()[0]
+            if admin_count == 0:
+                raise RuntimeError(
+                    "Production startup requires at least one administrator account. "
+                    "Set RESCUEIQ_ADMIN_EMAIL and RESCUEIQ_ADMIN_PASSWORD."
+                )
+
         seeded = db.execute("""
             SELECT setting_value FROM app_settings
             WHERE setting_key='demo_incidents_seeded'
