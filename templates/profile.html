@@ -1,19 +1,29 @@
 {% extends "base.html" %}
 {% block title %}Account Settings | RescueIQ{% endblock %}
 {% block content %}
-<div class="section-head"><div><div class="eyebrow">ACCOUNT / PREFERENCES</div><h1>Account <span>settings.</span></h1><p>Update your profile details and secure your RescueIQ account.</p></div></div>
-<form class="panel profile-form" method="post">
- <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
- <div class="panel-heading"><div><div class="panel-kicker">PROFILE</div><h2>Personal information</h2></div></div>
- <div class="profile-grid">
-  <label class="wide">DISPLAY NAME<input name="name" required maxlength="80" autocomplete="name" value="{{ user.name }}"></label>
-  <label class="wide">EMAIL ADDRESS<input value="{{ user.email }}" readonly aria-readonly="true"><small>Email changes are managed by an administrator.</small></label>
-  <label class="wide">ACCOUNT ROLE<input value="{{ user.role|title }}" readonly aria-readonly="true"></label>
- </div>
- <div class="panel-heading" style="margin-top:22px"><div><div class="panel-kicker">SECURITY</div><h2>Change password</h2></div></div>
- <label>CURRENT PASSWORD<input type="password" name="current_password" autocomplete="current-password" maxlength="128"></label>
- <label>NEW PASSWORD<input type="password" name="new_password" autocomplete="new-password" minlength="12" maxlength="128"><small>Leave password fields empty if you only want to update your display name. New passwords must be at least 12 characters.</small></label>
- <label>CONFIRM NEW PASSWORD<input type="password" name="confirm_password" autocomplete="new-password" maxlength="128"></label>
- <button class="btn primary" type="submit">Save account settings</button>
-</form>
+<div class="profile-page">
+ <div class="section-head profile-heading"><div><div class="eyebrow">ACCOUNT / PREFERENCES</div><h1>Account <span>settings.</span></h1><p>Manage your personal information and keep your RescueIQ account secure.</p></div><div class="profile-heading-chip"><span class="online-dot"></span> ACCOUNT ACTIVE</div></div>
+ <form class="profile-form" method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <section class="panel profile-panel">
+   <div class="profile-panel-head"><div class="profile-avatar">{{ (user.name or 'U')[:1]|upper }}</div><div><div class="panel-kicker">YOUR PROFILE</div><h2>Personal information</h2><p>These details identify your account across RescueIQ.</p></div></div>
+   <div class="profile-fields">
+    <label>DISPLAY NAME<input name="name" required maxlength="80" autocomplete="name" value="{{ user.name }}"></label>
+    <label>EMAIL ADDRESS<input value="{{ user.email }}" readonly aria-readonly="true"><small>Email changes are managed by an administrator.</small></label>
+    <label>ACCOUNT ROLE<input value="{{ user.role|title }}" readonly aria-readonly="true"></label>
+   </div>
+   <div class="profile-account-note"><span class="note-icon">✓</span><span><strong>Account information protected</strong><small>Your account details are only available to authorized RescueIQ users.</small></span></div>
+  </section>
+  <section class="panel profile-panel security-panel">
+   <div class="profile-panel-head"><div class="profile-avatar security-avatar">⌑</div><div><div class="panel-kicker">ACCOUNT SECURITY</div><h2>Change password</h2><p>Use a strong password you don't use elsewhere.</p></div></div>
+   <div class="security-fields">
+    <label>CURRENT PASSWORD<input type="password" name="current_password" autocomplete="current-password" maxlength="128" placeholder="Enter current password"></label>
+    <label>NEW PASSWORD<input type="password" name="new_password" autocomplete="new-password" minlength="12" maxlength="128" placeholder="At least 12 characters"><small>Leave password fields empty if you only want to update your display name.</small></label>
+    <label>CONFIRM NEW PASSWORD<input type="password" name="confirm_password" autocomplete="new-password" maxlength="128" placeholder="Re-enter new password"></label>
+   </div>
+   <div class="password-hint"><span>i</span><span><strong>Password tip</strong><small>Use 12+ characters with a mix of words, numbers and symbols.</small></span></div>
+  </section>
+  <div class="profile-actions"><span>Changes are saved securely to your account.</span><button class="btn primary" type="submit">Save changes <span aria-hidden="true">→</span></button></div>
+ </form>
+</div>
 {% endblock %}
