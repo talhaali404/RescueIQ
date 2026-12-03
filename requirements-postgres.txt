@@ -1,0 +1,3 @@
+# Optional dependency profile for the SQLite-to-PostgreSQL migration utility.
+-r requirements.txt
+psycopg[binary]>=3.2,<4
