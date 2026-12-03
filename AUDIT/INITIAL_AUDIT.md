@@ -82,3 +82,24 @@ File: butterfly_engine.py. A blueprint before_request guard is present, which is
 
 ## Current verdict
 Not production-ready for nationwide emergency operations. Highest-priority work: secure configuration and admin bootstrap, CSRF/session protection, separate escalation worker, database architecture, and trustworthy triage with human oversight.
+
+
+## Remediation progress — 2026-12-03
+
+Completed on `production-hardening`:
+- Replaced the predictable fallback session-signing key with a cryptographically random local-development key; production now refuses startup unless `SECRET_KEY` is configured.
+- Added HttpOnly, SameSite=Lax and production Secure session-cookie settings.
+- Made debug mode opt-in and disabled it in production.
+- Restricted automatic demo administrator creation to demo mode. Production bootstrap requires explicit admin email and a password of at least 16 characters.
+- Prevented fictional sample incidents and sample response teams from being seeded when demo mode is disabled.
+- Made Butterfly and Drone simulation database paths configurable through environment variables so tests and deployments can isolate their data.
+- Documented production environment configuration and the requirement to use a fresh production database.
+- Added an initial pytest security smoke-test suite and a GitHub Actions workflow for Python 3.10, 3.11 and 3.12.
+
+Not yet verified:
+- The GitHub Actions workflow has been committed, but no successful workflow run has been observed in this audit.
+- CSRF protection is still outstanding.
+- The in-process escalation thread, SQLite production architecture, operational dispatch validation, audit logging, rate limiting, monitoring and disaster recovery remain outstanding.
+- No penetration, load, failover or real-world operational tests have been performed.
+
+The changes above are a first security-hardening pass, not approval for live emergency-service use.
