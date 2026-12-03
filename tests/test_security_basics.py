@@ -549,3 +549,12 @@ def test_incident_lifecycle_writes_persistent_audit_events():
     assert "incident.created" in actions
     assert "incident.updated" in actions
     assert "incident.deleted" in actions
+
+
+def test_baseline_http_security_headers_are_present():
+    response = app.test_client().get("/health/live")
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert response.headers["X-Frame-Options"] == "DENY"
+    assert response.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+    assert "geolocation=(self)" in response.headers["Permissions-Policy"]
+    assert "camera=()" in response.headers["Permissions-Policy"]
