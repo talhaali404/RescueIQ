@@ -75,6 +75,19 @@ limiter = Limiter(
     headers_enabled=True,
 )
 
+from redis import Redis
+
+# Constructing the client is lazy; readiness performs the actual connectivity check.
+rate_limit_redis = (
+    Redis.from_url(
+        RATE_LIMIT_STORAGE_URI,
+        socket_connect_timeout=2,
+        socket_timeout=2,
+        health_check_interval=30,
+    )
+    if IS_PRODUCTION else None
+)
+
 
 @app.after_request
 def add_security_headers(response):
@@ -1114,6 +1127,8 @@ def health_ready():
     try:
         with connect() as db:
             db.execute("SELECT 1").fetchone()
+            if rate_limit_redis is not None:
+                rate_limit_redis.ping()
             required_tables = {"users", "incidents", "response_teams", "audit_events"}
             existing_tables = {
                 row["name"]
