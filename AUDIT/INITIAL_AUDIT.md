@@ -74,3 +74,12 @@ Remediation: add integration and property tests, concurrent dispatch tests, work
 ## Current verdict
 
 The hardening branch has passed its current automated CI matrix. It is materially safer than the initial prototype, but it is still not production-ready for nationwide emergency operations. Do not use it to make or automate real dispatch decisions.
+
+## Work completed in this pass
+
+- Added `requirements-ml.txt` as an optional installation profile so the core install remains lightweight while the advertised scikit-learn classifier can be deliberately enabled.
+- Added an ML smoke test that verifies known Fire and Medical examples when the ML dependency is installed.
+- Added a dedicated GitHub Actions ML-enabled job that installs the optional dependencies, asserts the classifier is active, and runs the full suite.
+- Updated README setup instructions to distinguish the base keyword fallback from the optional ML classifier.
+- Added ignore patterns for SQLite database files and SQLite WAL/SHM journals. Note: this does not remove the two database files already tracked in Git; those remain a pending cleanup item until their contents and history are inspected.
+- Verified the existing pre-change workflow run #59 passed on Python 3.10, 3.11 and 3.12. New CI runs for the ML-enabled job and documentation/config changes are pending at the time of this update.
