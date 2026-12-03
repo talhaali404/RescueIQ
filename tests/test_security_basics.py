@@ -272,6 +272,34 @@ def test_drone_scan_rejects_coordinates_outside_mission_boundary():
     assert "mission boundary" in scan_response.get_json()["message"]
 
 
+def test_production_direct_script_entrypoint_refuses_dev_server():
+    repo_root = Path(__file__).resolve().parents[1]
+    temp_dir = tempfile.mkdtemp(prefix="rescueiq-prod-server-")
+    env = os.environ.copy()
+    env.update(
+        {
+            "RESCUEIQ_ENV": "production",
+            "RESCUEIQ_DEMO_MODE": "0",
+            "SECRET_KEY": "test-production-secret-key-for-entrypoint-check",
+            "RESCUEIQ_ADMIN_EMAIL": "bootstrap@example.org",
+            "RESCUEIQ_ADMIN_PASSWORD": "Long-Test-Password-123!",
+            "RESCUEIQ_DB_PATH": str(Path(temp_dir) / "main.db"),
+            "RESCUEIQ_BUTTERFLY_DB_PATH": str(Path(temp_dir) / "butterfly.db"),
+            "RESCUEIQ_DRONE_DB_PATH": str(Path(temp_dir) / "drone.db"),
+        }
+    )
+    result = subprocess.run(
+        [sys.executable, "app.py"],
+        cwd=repo_root,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode != 0
+    assert "Do not use Flask's development server in production" in result.stderr
+
+
 def test_production_refuses_demo_mode():
     repo_root = Path(__file__).resolve().parents[1]
     temp_dir = tempfile.mkdtemp(prefix="rescueiq-demo-mode-")
