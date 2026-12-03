@@ -56,6 +56,37 @@
   {% block content %}{% endblock %}
 </main>
 <footer>RESCUEIQ <span>•</span> AI-ASSISTED EMERGENCY COORDINATION <span class="footer-note">Academic prototype — human verification required</span></footer>
+{% if session.get('user_id') %}
+<style>
+#rescueiq-ai-panel{position:fixed;right:22px;bottom:22px;z-index:1000;width:min(390px,calc(100vw - 28px));background:#101c2b;border:1px solid rgba(53,215,233,.35);border-radius:16px;padding:16px;box-shadow:0 18px 55px #0008;color:#e8f2fb}
+#rescueiq-ai-panel[hidden]{display:none}#rescueiq-ai-panel textarea{width:100%;min-height:90px;margin:8px 0;padding:10px;border-radius:9px;background:#17283b;color:#fff;border:1px solid #3b526a}
+#rescueiq-ai-panel button{cursor:pointer;border:1px solid #35d7e9;border-radius:9px;padding:9px 12px;background:#123b4a;color:#fff;margin:3px}
+#rescueiq-ai-answer{white-space:pre-wrap;max-height:240px;overflow:auto;margin-top:10px;font-size:13px;line-height:1.55}
+#rescueiq-ai-launch{position:fixed;right:22px;bottom:22px;z-index:999;border:0;border-radius:999px;padding:13px 18px;background:#123b4a;color:#fff;box-shadow:0 8px 30px #0006;cursor:pointer}
+</style>
+<button id="rescueiq-ai-launch" type="button">✦ RescueIQ AI</button>
+<section id="rescueiq-ai-panel" hidden aria-label="RescueIQ AI assistant">
+ <div style="display:flex;justify-content:space-between;align-items:center"><b>RescueIQ Intelligence</b><button type="button" id="rescueiq-ai-close">Close</button></div>
+ <small>Gemini-powered assistant · Human verification required</small>
+ <select id="rescueiq-ai-feature" style="width:100%;margin-top:10px;padding:8px;border-radius:8px">
+  <option value="command_center">Command Center</option><option value="incident">Incident analysis</option>
+  <option value="dispatch">Dispatch recommendations</option><option value="butterfly">Butterfly simulation</option>
+  <option value="drone">Drone simulation</option><option value="crisis">Crisis simulation</option>
+  <option value="analytics">Analytics</option>
+ </select>
+ <textarea id="rescueiq-ai-context" maxlength="12000" placeholder="Paste or describe the incident, simulation results, or operational question..."></textarea>
+ <button type="button" id="rescueiq-ai-send">Ask Gemini</button>
+ <div id="rescueiq-ai-answer" aria-live="polite"></div>
+</section>
+<script>
+(()=>{const panel=document.getElementById('rescueiq-ai-panel'),launch=document.getElementById('rescueiq-ai-launch');if(!panel||!launch)return;
+launch.addEventListener('click',()=>{panel.hidden=false;launch.hidden=true});
+document.getElementById('rescueiq-ai-close').addEventListener('click',()=>{panel.hidden=true;launch.hidden=false});
+document.getElementById('rescueiq-ai-send').addEventListener('click',async()=>{const answer=document.getElementById('rescueiq-ai-answer'),btn=document.getElementById('rescueiq-ai-send');const context=document.getElementById('rescueiq-ai-context').value.trim();if(!context){answer.textContent='Enter some context first.';return;}btn.disabled=true;answer.textContent='Gemini is analyzing...';try{const response=await fetch('{{ url_for("ai_assist") }}',{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':document.querySelector('meta[name="csrf-token"]').content},body:JSON.stringify({feature:document.getElementById('rescueiq-ai-feature').value,context})});const data=await response.json();answer.textContent=data.success?data.answer:(data.message||'AI request failed.');}catch(e){answer.textContent='Could not reach RescueIQ AI. Please try again.';}finally{btn.disabled=false;}});
+})();
+</script>
+{% endif %}
+
 <script src="{{ url_for('static', filename='js/main.js', v='product-polish-3') }}"></script>
 {% block scripts %}{% endblock %}
 </body></html>
