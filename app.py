@@ -1141,16 +1141,13 @@ def report():
         ]
         if reported_category and reported_category not in allowed_categories:
             flash("Please select a valid incident category.", "error")
-            return render_template(
-        "report.html",
-        saved_cloud_consent=saved_cloud_consent
-    )
+            return render_template("report.html", saved_cloud_consent=saved_cloud_consent)
 
         raw_lat = request.form.get("latitude", "").strip()
         raw_lng = request.form.get("longitude", "").strip()
         if bool(raw_lat) != bool(raw_lng):
             flash("Enter both GPS coordinates, or leave both blank.", "error")
-            return render_template("report.html")
+            return render_template("report.html", saved_cloud_consent=saved_cloud_consent)
 
         latitude = longitude = None
         if raw_lat and raw_lng:
@@ -1166,7 +1163,7 @@ def report():
                     "Invalid GPS coordinates. Please detect your location again.",
                     "error"
                 )
-                return render_template("report.html")
+                return render_template("report.html", saved_cloud_consent=saved_cloud_consent)
 
         if (
             not title or len(title) > 100
@@ -1177,7 +1174,7 @@ def report():
                 "Provide a title (maximum 100 characters), description (10–5000 characters) and location (maximum 250 characters).",
                 "error"
             )
-            return render_template("report.html")
+            return render_template("report.html", saved_cloud_consent=saved_cloud_consent)
 
         # A saved account preference is the default; users can still opt out
         # for an individual report by unchecking the report-page consent box.
@@ -1297,7 +1294,7 @@ def report():
 
         return redirect(url_for("my_reports"))
 
-    return render_template("report.html")
+    return render_template("report.html", saved_cloud_consent=saved_cloud_consent)
 
 
 # ==========================================
