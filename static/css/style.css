@@ -391,3 +391,12 @@ button:disabled{opacity:.48;cursor:not-allowed;transform:none!important}
  .notification-actions{justify-content:flex-start;flex-wrap:wrap}
  .notification-toolbar{width:100%}
 }
+
+/* Friendly first-run state for the incident status chart */
+.chart-visual{position:relative;height:250px;width:100%;display:grid;place-items:center}
+.chart-panel canvas[hidden],.chart-empty-state[hidden]{display:none!important}
+.chart-empty-state{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:18px}
+.chart-empty-icon{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:#17384a;border:1px solid #28576b;color:#70dce7;font-size:25px;margin-bottom:12px}
+.chart-empty-state h3{font-size:15px;color:#e5f1fc;margin:0 0 7px}
+.chart-empty-state p{max-width:270px;font-size:11px;line-height:1.6;color:#8fa5ba;margin:0 0 15px}
+.chart-empty-state .btn{font-size:11px;padding:9px 14px}
