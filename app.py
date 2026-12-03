@@ -1179,6 +1179,12 @@ def incident_detail(incident_id):
             SELECT * FROM escalation_history
             WHERE incident_id=? ORDER BY id DESC
         """, (incident_id,)).fetchall()
+        audit_history = db.execute("""
+            SELECT action, details_json, created_at
+            FROM audit_events
+            WHERE entity_type='incident' AND entity_id=?
+            ORDER BY id DESC LIMIT 50
+        """, (incident_id,)).fetchall()
         teams = db.execute("""
             SELECT team_name, team_type, status
             FROM response_teams ORDER BY team_name
@@ -1190,7 +1196,7 @@ def incident_detail(incident_id):
 
     return render_template(
         "incident.html", incident=incident,
-        escalation_history=history, teams=teams
+        escalation_history=history, audit_history=audit_history, teams=teams
     )
 
 
@@ -1718,11 +1724,93 @@ def delete_all_incidents():
 @login_required
 @admin_required
 def users():
+    search = request.args.get("q", "").strip()[:100]
     with connect() as db:
-        people = db.execute("""
-            SELECT id, name, email, role FROM users ORDER BY id
+        if search:
+            like = "%" + search + "%"
+            people = db.execute("""
+                SELECT id, name, email, role FROM users
+                WHERE name LIKE ? OR email LIKE ?
+                ORDER BY id LIMIT 250
+            """, (like, like)).fetchall()
+        else:
+            people = db.execute("""
+                SELECT id, name, email, role FROM users ORDER BY id LIMIT 250
+            """).fetchall()
+        total_users = db.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    return render_template("users.html", people=people, search=search, total_users=total_users)
+
+
+@app.route("/profile", methods=["GET", "POST"])
+@login_required
+def profile():
+    with connect() as db:
+        user = db.execute(
+            "SELECT id, name, email, role, password FROM users WHERE id=?",
+            (session["user_id"],)
+        ).fetchone()
+    if not user:
+        session.clear()
+        flash("Your account could not be found. Please sign in again.", "error")
+        return redirect(url_for("login"))
+    if request.method == "POST":
+        name = request.form.get("name", "").strip()
+        current_password = request.form.get("current_password", "")
+        new_password = request.form.get("new_password", "")
+        confirm_password = request.form.get("confirm_password", "")
+        if not name or len(name) > 80:
+            flash("Name is required and must be 80 characters or fewer.", "error")
+            return redirect(url_for("profile"))
+        if new_password:
+            if not check_password_hash(user["password"], current_password):
+                flash("Current password is incorrect.", "error")
+                return redirect(url_for("profile"))
+            if len(new_password) < 12 or len(new_password) > 128:
+                flash("New password must be between 12 and 128 characters.", "error")
+                return redirect(url_for("profile"))
+            if new_password != confirm_password:
+                flash("New password confirmation does not match.", "error")
+                return redirect(url_for("profile"))
+        with connect() as db:
+            if new_password:
+                db.execute(
+                    "UPDATE users SET name=?, password=? WHERE id=?",
+                    (name, generate_password_hash(new_password), session["user_id"])
+                )
+            else:
+                db.execute(
+                    "UPDATE users SET name=? WHERE id=?",
+                    (name, session["user_id"])
+                )
+            record_audit_event(db, "profile.updated", "user", session["user_id"],
+                {"name_changed": name != user["name"], "password_changed": bool(new_password)})
+        session["name"] = name
+        flash("Account settings updated.", "success")
+        return redirect(url_for("profile"))
+    return render_template("profile.html", user=user)
+
+
+@app.route("/admin/audit")
+@login_required
+@admin_required
+def audit_log():
+    with connect() as db:
+        events = db.execute("""
+            SELECT a.id, a.actor_user_id, a.action, a.entity_type, a.entity_id,
+                   a.details_json, a.created_at, u.name AS actor_name
+            FROM audit_events a LEFT JOIN users u ON u.id=a.actor_user_id
+            ORDER BY a.id DESC LIMIT 200
         """).fetchall()
-    return render_template("users.html", people=people)
+    parsed = []
+    for row in events:
+        item = dict(row)
+        try:
+            item["details"] = json.loads(item.pop("details_json"))
+        except (TypeError, ValueError):
+            item["details"] = {}
+            item.pop("details_json", None)
+        parsed.append(item)
+    return render_template("audit.html", events=parsed)
 
 
 # ==========================================
