@@ -12,6 +12,7 @@
 </style>
 {% endblock %}
 {% block content %}
+<div id="live-alerts" class="live-alerts" aria-live="polite" aria-atomic="false"></div>
 <div class="section-head">
  <div><div class="eyebrow"><i class="live-dot"></i> COMMAND CENTER / OVERVIEW</div><h1>Incident <span>overview.</span></h1><p>Monitor incoming reports, review AI assessments and coordinate response.</p></div>
  <a class="btn primary" href="{{ url_for('report') }}">＋ New incident</a>
@@ -71,12 +72,18 @@
  let markerLayer = L.layerGroup().addTo(map);
  let heatLayer = null;
  let allItems = [];
+ const markersByIncident = new Map();
+ let notificationCursor = 0;
+ let notificationBootstrapped = false;
+ let toastQueue = [];
+ let toastActive = false;
  let heatOn = true;
  let markersOn = true;
  let mapCleared = false;
 
  function drawMap() {
   markerLayer.clearLayers();
+  markersByIncident.clear();
   if (heatLayer) { map.removeLayer(heatLayer); heatLayer = null; }
   if (mapCleared) return;
   const heatPoints = [];
@@ -86,8 +93,9 @@
    const severity = (i.severity || '').toLowerCase();
    const color = ['critical','high'].includes(severity) ? '#ff647c' : severity==='medium' ? '#f6b94b' : '#4ed6ad';
    const marker = L.circleMarker([lat,lng], {radius:9,color,fillColor:color,fillOpacity:.85,weight:2});
-   marker.bindPopup(`<b>${escapeHTML(i.title || 'Incident #'+i.id)}</b><br>${escapeHTML(i.category || 'Uncategorized')} · ${escapeHTML(i.severity || 'Unknown')}<br>Status: ${escapeHTML(i.status || 'Unknown')}<br>${escapeHTML(i.location || '')}`);
+   marker.bindPopup(`<b>${escapeHTML(i.title || 'Incident #'+i.id)}</b><br>${escapeHTML(i.category || 'Uncategorized')} · ${escapeHTML(i.severity || 'Unknown')}<br>Status: ${escapeHTML(i.status || 'Unknown')}<br>${escapeHTML(i.location || '')}<br><a href="/incident/${Number(i.id)}">Open incident details →</a>`);
    markerLayer.addLayer(marker);
+   markersByIncident.set(Number(i.id), marker);
    const weight = severity==='critical' ? 1 : severity==='high' ? .85 : severity==='medium' ? .6 : .35;
    heatPoints.push([lat,lng,weight]);
   });
@@ -135,6 +143,78 @@
   const body=document.getElementById('recentIncidentsBody');if(body&&Array.isArray(d.incidents)){const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));body.innerHTML=d.incidents.length?d.incidents.map(i=>`<tr><td><b>${esc(i.title)}</b><small>#${i.id} · ${esc(i.location)}</small></td><td>${esc(i.category)}</td><td><span class="severity ${esc(i.severity).toLowerCase()}">${esc(i.severity)} · ${esc(i.priority)}</span></td><td><span class="status">${esc(i.status)}</span></td><td>${esc(i.created_at)}</td><td><a class="table-link" href="/incident/${i.id}">Open →</a><form class="delete-incident-form" method="post" action="/admin/incidents/${i.id}/delete" onsubmit="return confirm('Permanently delete incident #${i.id}? This cannot be undone.');"><input type="hidden" name="csrf_token" value="${csrfToken}"><button class="delete-incident-btn" type="submit">Delete</button></form></td></tr>`).join(''):'<tr><td colspan="6" class="empty">No incidents yet. Submit the first report.</td></tr>'; }
   await loadIncidents(false);
  }catch(e){console.warn('Live dashboard refresh failed:',e);}}
+
+ function focusIncident(incidentId) {
+  const id=Number(incidentId);
+  const incident=allItems.find(item=>Number(item.id)===id);
+  const lat=Number(incident?.latitude), lng=Number(incident?.longitude);
+  const mapPanel=document.querySelector('.map-panel');
+  if(mapPanel) mapPanel.scrollIntoView({behavior:'smooth',block:'center'});
+  if(!incident || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat)>90 || Math.abs(lng)>180) {
+   showToast({title:'Location unavailable',message:'This report has no valid GPS coordinates. Open the incident to review its address.',incidentId:id,locationAvailable:false});
+   return;
+  }
+  mapCleared=false;
+  loadIncidents(false).then(()=>{
+   map.setView([lat,lng],16,{animate:true});
+   const marker=markersByIncident.get(id);
+   if(marker){
+    marker.setStyle({radius:15,weight:4,color:'#ffffff',fillColor:'#ff647c',fillOpacity:1});
+    marker.openPopup();
+    window.setTimeout(()=>drawMap(),6500);
+   }
+  }).catch(error=>console.warn('Could not focus incident:',error));
+ }
+
+ function showToast(item) {
+  toastQueue.push(item);
+  if(!toastActive) renderNextToast();
+ }
+ function renderNextToast() {
+  const item=toastQueue.shift();
+  if(!item){toastActive=false;return;}
+  toastActive=true;
+  const host=document.getElementById('live-alerts');
+  if(!host){toastActive=false;return;}
+  const toast=document.createElement('div');
+  toast.className='live-alert-toast';
+  toast.innerHTML=`<div class="live-alert-symbol">!</div><div class="live-alert-copy"><strong>${escapeHTML(item.title||'New RescueIQ alert')}</strong><p>${escapeHTML(item.message||'A new update is available.')}</p><small>${item.incidentId?'Incident #'+Number(item.incidentId):'RescueIQ update'}</small></div><button type="button" class="live-alert-close" aria-label="Dismiss">×</button>`;
+  const close=()=>{toast.classList.add('leaving');window.setTimeout(()=>{toast.remove();toastActive=false;renderNextToast();},180);};
+  toast.querySelector('.live-alert-close').addEventListener('click',close);
+  toast.addEventListener('click',event=>{
+   if(event.target.closest('.live-alert-close'))return;
+   if(item.incidentId) focusIncident(item.incidentId);
+   close();
+  });
+  host.appendChild(toast);
+  window.setTimeout(()=>{if(toast.isConnected)close();},12000);
+ }
+ async function pollNotifications() {
+  try {
+   const url=new URL("{{ url_for('api_notifications') }}",window.location.origin);
+   if(notificationBootstrapped)url.searchParams.set('after_id',String(notificationCursor));
+   const response=await fetch(url,{headers:{'Accept':'application/json'},cache:'no-store'});
+   if(!response.ok)return;
+   const data=await response.json();
+   if(!notificationBootstrapped){
+    notificationCursor=Number(data.latest_id||0);
+    notificationBootstrapped=true;
+    return;
+   }
+   (data.items||[]).forEach(item=>{
+    notificationCursor=Math.max(notificationCursor,Number(item.id)||0);
+    showToast({
+     title:item.title,
+     message:item.message,
+     incidentId:item.incident_id,
+     locationAvailable:Number.isFinite(Number(item.latitude))&&Number.isFinite(Number(item.longitude))
+    });
+   });
+   notificationCursor=Math.max(notificationCursor,Number(data.latest_id)||0);
+  }catch(error){console.warn('Live notification check failed:',error);}
+ }
+ pollNotifications();
+ setInterval(pollNotifications,4000);
  refreshLiveData(); setInterval(refreshLiveData,5000);
 })();
 </script>
