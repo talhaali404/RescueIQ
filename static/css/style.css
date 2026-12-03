@@ -280,3 +280,11 @@ button:disabled{opacity:.48;cursor:not-allowed;transform:none!important}
 .notification-actions{display:flex;gap:8px;align-items:center;flex-shrink:0}
 .notification-empty{padding:38px;text-align:center;border:1px dashed var(--line);border-radius:13px;color:var(--muted)}
 @media(max-width:640px){.notification-item{display:block}.notification-actions{margin-top:12px}}
+
+.incident-timeline{margin-top:26px;padding-top:22px;border-top:1px solid var(--line)}
+.incident-timeline h2{margin:7px 0 16px}
+.timeline-list{list-style:none;padding:0;margin:0 0 0 7px;border-left:1px solid var(--line)}
+.timeline-list li{position:relative;padding:0 0 20px 20px}
+.timeline-list li:before{content:"";position:absolute;left:-5px;top:5px;width:9px;height:9px;border-radius:50%;background:var(--cyan,#35c9e8)}
+.timeline-list p{margin:5px 0;color:var(--muted);line-height:1.5}
+.timeline-list small{color:var(--muted);font-size:11px}
