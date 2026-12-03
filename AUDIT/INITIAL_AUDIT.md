@@ -122,3 +122,8 @@ These are basic probes only. Production monitoring still needs external uptime c
 ## Additional implementation — browser security headers
 
 Added baseline response headers for MIME sniffing protection, clickjacking protection, referrer handling and browser feature restrictions. HSTS is emitted only in production mode and assumes TLS is correctly terminated in front of the Flask application. Automated tests assert the baseline headers.
+
+
+## Nationwide deployment architecture
+
+Added `docs/TARGET_PRODUCTION_ARCHITECTURE.md` with the target topology, Pakistan-wide agency/region onboarding requirements, dispatch and escalation safeguards, security/privacy controls, reliability objectives, deployment/rollback gates and go-live rule. This is a design document, not deployed infrastructure or a claim of nationwide readiness.
