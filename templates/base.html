@@ -6,7 +6,7 @@
   <title>{% block title %}RescueIQ{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='product-polish-2') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='product-polish-3') }}">
   {% block head %}{% endblock %}
 </head>
 <body data-role="{{ session.get('role', '') }}">
@@ -41,7 +41,7 @@
       </details>
       {% endif %}
       <div class="nav-account"><a class="nav-user" href="{{ url_for('profile') }}" title="Account settings">{{ session.get('name') }} · Profile</a>
-        <span class="nav-user">{{ session.get('name') }}</span>
+        <span class="nav-role">{{ session.get('role')|title }}</span>
         <form method="post" action="{{ url_for('logout') }}" class="nav-logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="nav-logout" type="submit">Sign out</button></form>
       </div>
     {% else %}
@@ -56,6 +56,6 @@
   {% block content %}{% endblock %}
 </main>
 <footer>RESCUEIQ <span>•</span> AI-ASSISTED EMERGENCY COORDINATION <span class="footer-note">Academic prototype — human verification required</span></footer>
-<script src="{{ url_for('static', filename='js/main.js', v='nav-fix-2') }}"></script>
+<script src="{{ url_for('static', filename='js/main.js', v='product-polish-3') }}"></script>
 {% block scripts %}{% endblock %}
 </body></html>
