@@ -353,3 +353,9 @@ button:disabled{opacity:.48;cursor:not-allowed;transform:none!important}
 .notification-actions form{margin:0}
 .notification-actions .btn{white-space:nowrap}
 @media(max-width:640px){.notification-actions{margin-top:12px}}
+
+/* Notifications are a first-class navigation destination, not nested in Operations. */
+.main-nav .nav-notifications-link{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;color:#b8c5d4;font:600 13px 'DM Sans'}
+.main-nav .nav-notifications-link:hover{color:#69dce8}
+.main-nav .nav-notifications-link .notification-count{margin-left:0}
+@media(max-width:600px){.main-nav .nav-notifications-link{font-size:12px}}
