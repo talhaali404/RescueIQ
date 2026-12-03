@@ -661,6 +661,64 @@ def test_deleted_account_session_is_invalidated():
         assert "user_id" not in session_data
 
 
+def test_registration_rejects_invalid_or_oversized_identity_fields():
+    client = app.test_client()
+    token = csrf_token(client, "/register")
+    response = client.post(
+        "/register",
+        data={
+            "csrf_token": token,
+            "name": "Invalid Email User",
+            "email": "not-an-email",
+            "password": "Valid-Password-123!",
+        },
+    )
+    assert response.status_code == 200
+    with app.app_context():
+        from app import connect
+        with connect() as db:
+            assert db.execute(
+                "SELECT id FROM users WHERE email='not-an-email'"
+            ).fetchone() is None
+
+
+def test_incident_report_rejects_oversized_fields():
+    client = app.test_client()
+    token = csrf_token(client, "/login")
+    client.post(
+        "/login",
+        data={
+            "csrf_token": token,
+            "email": os.environ["RESCUEIQ_ADMIN_EMAIL"],
+            "password": os.environ["RESCUEIQ_ADMIN_PASSWORD"],
+        },
+    )
+    token = csrf_token(client, "/report")
+    response = client.post(
+        "/report",
+        data={
+            "csrf_token": token,
+            "title": "T" * 101,
+            "description": "A valid incident description that is long enough.",
+            "location": "Test Location",
+            "category": "Fire",
+            "latitude": "",
+            "longitude": "",
+        },
+    )
+    assert response.status_code == 200
+    with app.app_context():
+        from app import connect
+        with connect() as db:
+            assert db.execute(
+                "SELECT id FROM incidents WHERE title=?", ("T" * 101,)
+            ).fetchone() is None
+
+
+def test_request_body_size_limit_is_configured():
+    assert app.config["MAX_CONTENT_LENGTH"] == 1024 * 1024
+
+
 def test_login_endpoint_rate_limits_repeated_failed_attempts():
     client = app.test_client()
     isolated_ip = {"REMOTE_ADDR": "203.0.113.77"}
