@@ -400,3 +400,175 @@ button:disabled{opacity:.48;cursor:not-allowed;transform:none!important}
 .chart-empty-state h3{font-size:15px;color:#e5f1fc;margin:0 0 7px}
 .chart-empty-state p{max-width:270px;font-size:11px;line-height:1.6;color:#8fa5ba;margin:0 0 15px}
 .chart-empty-state .btn{font-size:11px;padding:9px 14px}
+
+
+/* =========================================================
+   RESCUEIQ — mobile-first usability pass (all browser pages)
+   ========================================================= */
+html{width:100%;max-width:100%;overflow-x:hidden;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{width:100%;max-width:100%;overflow-x:hidden}
+img,svg,video,canvas,iframe{max-width:100%}
+button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
+button,a,.btn,select{touch-action:manipulation}
+.page{width:100%;min-width:0}
+.panel,.card,.stat-card,.team-card,.report-card,.notification-item{min-width:0}
+:where(input,select,textarea){font-size:16px}
+.table-wrap,.table-scroll,.history-table-wrapper,.table-responsive{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.table-wrap table,.table-scroll table,.history-table-wrapper table{min-width:620px}
+.map-panel,.chart-panel,.detail-main,.update-form{min-width:0}
+.leaflet-container{width:100%;max-width:100%}
+.nav-dropdown{max-height:min(70vh,520px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.nav-menu>summary{min-height:42px;display:flex;align-items:center}
+.nav-dropdown>a{min-height:48px}
+.btn,.nav-logout,.nav-notifications-link,.dashboard-map-actions button{min-height:44px}
+.auth-form input,.report-form input,.report-form textarea,.report-form select,
+.update-form input,.update-form select,.intake-panel input,.intake-panel select,
+.intake-panel textarea,.team-form input,.team-form select,.team-edit input,
+.team-edit select,.controls input,.controls select,.butterfly-panel input,
+.butterfly-panel select,.drone-panel input,.drone-panel select{min-height:46px;font-size:16px}
+.report-form textarea,.intake-panel textarea{min-height:130px}
+.coord-row{flex-wrap:wrap}
+.coord-row label{min-width:0}
+.notification-item,.team-card,.report-card{overflow-wrap:anywhere}
+footer{overflow-wrap:anywhere}
+
+/* Tablet and compact laptop */
+@media(max-width:900px){
+ .topbar{position:relative;align-items:flex-start;flex-direction:column;gap:10px;padding:12px 20px}
+ .brand{min-height:42px}
+ .main-nav{width:100%;justify-content:flex-start;gap:5px 9px}
+ .main-nav>a,.main-nav .nav-menu>summary{font-size:12px}
+ .nav-account{margin-left:0;padding-left:10px}
+ .nav-dropdown{z-index:100;top:calc(100% + 7px)}
+ .page{padding:30px 20px 58px}
+ .auth-wrap{grid-template-columns:minmax(0,1fr) minmax(300px,.9fr);gap:24px}
+ .dashboard-grid{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}
+ .detail-grid{grid-template-columns:minmax(0,1fr) 290px}
+ .team-management{grid-template-columns:minmax(0,1fr)}
+ .team-form{position:static}
+}
+
+/* Phones */
+@media(max-width:640px){
+ .topbar{padding:11px 14px;gap:8px}
+ .brand{font-size:17px;gap:9px}
+ .brand-mark{width:36px;height:36px;font-size:19px}
+ .brand small{font-size:7px;letter-spacing:1.2px}
+ .main-nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+ .main-nav>a,.main-nav .nav-menu>summary{font-size:11px;padding:8px 9px;min-height:40px}
+ .main-nav .nav-notifications-link{gap:5px}
+ .notification-count{min-width:19px;height:19px;font-size:9px}
+ .nav-account{gap:7px;padding-left:7px}
+ .nav-user{max-width:105px;font-size:10px}
+ .nav-logout{min-height:38px;padding:7px 10px;font-size:10px}
+ .nav-dropdown{position:fixed;left:10px;right:10px;top:var(--mobile-menu-top,118px);width:auto;max-width:none;max-height:65vh;margin:0;border-radius:14px}
+ .nav-dropdown:before{display:none}
+ .nav-dropdown-sim{width:auto}
+ .page{padding:23px 13px 42px;min-height:calc(100vh - 180px)}
+ footer{padding:18px 14px;font-size:9px;letter-spacing:1px}
+ .footer-note{display:block;margin-top:6px}
+ .section-head{display:flex;flex-direction:column;align-items:stretch;gap:12px;margin-bottom:19px}
+ .section-head h1{font-size:clamp(27px,8vw,33px);line-height:1.12}
+ .section-head p{font-size:12px;line-height:1.6}
+ .section-head>.btn,.section-head>.notification-toolbar{width:100%}
+ .notification-toolbar{display:grid;grid-template-columns:1fr}
+ .notification-toolbar form,.notification-toolbar button{width:100%}
+ .panel{padding:15px;border-radius:13px}
+ .panel h2{font-size:19px}
+ .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .stat-card{padding:12px;min-width:0}
+ .stat-card small{font-size:8px;letter-spacing:.7px;line-height:1.4}
+ .stat-card strong{font-size:27px;overflow-wrap:anywhere}
+ .stat-card span{font-size:9px;line-height:1.4}
+ .dashboard-grid,.detail-grid{grid-template-columns:minmax(0,1fr);gap:11px}
+ .map-panel,.chart-panel{padding:14px}
+ #incident-map{height:310px!important;min-height:270px}
+ .dashboard-map-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .dashboard-map-actions button{width:100%;padding:9px 7px;font-size:10px}
+ .map-legend{gap:9px;flex-wrap:wrap;font-size:9px}
+ .chart-visual{height:230px}
+ .table-panel{padding:14px 11px 7px}
+ .table-wrap,.table-scroll,.history-table-wrapper{overflow-x:auto}
+ table{white-space:nowrap}
+ .table-wrap table,.table-scroll table,.history-table-wrapper table{min-width:650px}
+ th{font-size:8px;padding:11px 9px}
+ td{font-size:10px;padding:12px 9px}
+ .form-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+ .form-grid .wide{grid-column:auto}
+ .report-form,.intake-wrap{width:100%;max-width:100%}
+ .report-form label,.intake-field{margin:13px 0}
+ .coord-row{display:grid;grid-template-columns:minmax(0,1fr)}
+ .coord-row label{width:100%;margin-bottom:5px}
+ .coord-row .btn,.locate-btn{width:100%;margin:4px 0 10px}
+ .detail-facts{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:14px 0}
+ .detail-facts>div{min-width:0;padding:10px}
+ .detail-facts b{font-size:11px;overflow-wrap:anywhere}
+ .description{font-size:13px;padding:12px 0 20px}
+ .update-form{position:static}
+ .notification-item{display:flex;flex-direction:column;align-items:stretch;padding:15px;gap:12px}
+ .notification-actions{display:flex;flex-wrap:wrap;justify-content:flex-start;width:100%;gap:7px}
+ .notification-actions form{display:flex;flex:0 0 auto}
+ .notification-actions .btn{min-height:40px;padding:8px 11px;font-size:10px}
+ .notification-actions .icon-danger{width:40px;min-width:40px;height:40px}
+ .notification-content{width:100%}
+ .notification-item h3{font-size:15px}
+ .notification-item p{font-size:12px}
+ .team-management{grid-template-columns:minmax(0,1fr);gap:12px}
+ .team-grid{grid-template-columns:minmax(0,1fr)}
+ .team-form{position:static}
+ .team-edit-grid{grid-template-columns:minmax(0,1fr)}
+ .team-card-actions{gap:6px}
+ .team-card-actions .btn{min-height:40px}
+ .auth-wrap{grid-template-columns:minmax(0,1fr);gap:16px;margin:12px auto}
+ .auth-aside h1{font-size:clamp(37px,10vw,52px)}
+ .auth-aside>p{font-size:13px}
+ .auth-visual{min-height:190px}
+ .auth-form{padding:19px}
+ .auth-form h2{font-size:22px}
+ .hero{grid-template-columns:minmax(0,1fr);gap:22px;padding:12px 0 35px}
+ .hero h1{font-size:clamp(42px,12vw,58px);letter-spacing:-2px}
+ .hero-copy>p{font-size:13px}
+ .hero-actions{display:grid;grid-template-columns:1fr;gap:9px;margin:20px 0}
+ .hero-actions .btn{width:100%}
+ .hero-visual{padding:13px;transform:none}
+ .mock-map{height:180px}
+ .feature-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;padding:18px 0}
+ .feature-strip>div{gap:8px;align-items:flex-start}
+ .feature-strip>div>b{font-size:18px}
+ .feature-strip strong{font-size:11px}
+ .feature-strip small{font-size:9px;line-height:1.4}
+ .bottom-cta{padding:36px 0 10px;gap:14px}
+ .bottom-cta h2{font-size:29px}
+ .crisis-header{align-items:flex-start;flex-direction:column;gap:10px}
+ .crisis-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .crisis-actions{display:grid;grid-template-columns:1fr}
+ .crisis-actions button{width:100%}
+ .crisis-map{height:300px}
+ .myreports-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .report-card{padding:15px}
+ .report-card-bottom{gap:10px;flex-wrap:wrap}
+ .live-alerts{top:12px;right:10px;width:calc(100vw - 20px)}
+ .live-alert-toast{padding:12px}
+}
+
+/* Very narrow phones */
+@media(max-width:380px){
+ .topbar{padding-left:11px;padding-right:11px}
+ .main-nav{gap:3px}
+ .main-nav>a,.main-nav .nav-menu>summary{font-size:10px;padding:7px}
+ .nav-user{max-width:82px}
+ .page{padding-left:10px;padding-right:10px}
+ .stat-card{padding:10px}
+ .stat-card strong{font-size:24px}
+ .panel{padding:12px}
+ .detail-facts{grid-template-columns:1fr}
+ .feature-strip{grid-template-columns:1fr 1fr}
+ .myreports-stats{grid-template-columns:1fr 1fr}
+}
+
+/* Landscape phones: preserve usable map and form space */
+@media(max-height:500px) and (orientation:landscape){
+ .topbar{position:relative}
+ .nav-dropdown{max-height:70vh}
+ #incident-map,#droneMap,.crisis-map{height:260px!important}
+}
