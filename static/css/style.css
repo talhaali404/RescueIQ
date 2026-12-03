@@ -603,3 +603,10 @@ tr[hidden]{display:none!important}
 .report-review p{color:#9fb5ca;font-size:11px;margin:5px 0 0}
 .team-card[hidden],.notification-item[hidden]{display:none!important}
 @media(max-width:600px){.dashboard-head-actions{width:100%;display:grid;grid-template-columns:1fr 1fr}.dashboard-head-actions .btn:last-child{grid-column:1/-1}}
+
+.analytics-filter{display:grid;gap:14px;margin-bottom:16px;padding:18px}
+.analytics-filter label{display:grid;gap:7px;color:#b9cadd;font-size:10px;font-weight:800;letter-spacing:.8px}
+.analytics-filter input{min-height:42px;padding:10px 12px;border:1px solid #2b4057;border-radius:9px;background:#091525;color:#edf5ff;font:13px 'DM Sans'}
+.analytics-filter .profile-grid{margin-bottom:4px}
+.grid-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(max-width:640px){.grid-two{grid-template-columns:1fr}.analytics-filter .dashboard-head-actions>*{flex:1}}
