@@ -1027,7 +1027,9 @@ def is_emergency_related(description, title=""):
         return False
     emergency_signals = (
         "aag lag", "aag lagi", "fire broke", "fire started", "on fire",
-        "building is burning", "smoke coming", "heavy smoke", "dhuaan", "dhuan",
+        "fire is burning", "burning in a", "building is burning",
+        "smoke coming", "heavy smoke", "smoke is visible", "smoke visible",
+        "smoke near", "visible smoke", "dhuaan", "dhuan",
         "unconscious", "not breathing", "cannot breathe", "can't breathe",
         "saans nahi", "saans nahin", "behosh", "khoon beh", "bleeding",
         "heart attack", "chest pain", "seizure", "stroke", "ambulance",
