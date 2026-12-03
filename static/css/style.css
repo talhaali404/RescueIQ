@@ -594,3 +594,12 @@ tr[hidden]{display:none!important}
 :focus-visible{outline:2px solid #66dce8!important;outline-offset:3px}
 @media(max-width:850px){.dashboard-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-filters input{grid-column:1/-1}}
 @media(max-width:600px){.dashboard-filters{grid-template-columns:1fr 1fr}.dashboard-filters input{grid-column:1/-1}.filter-count{grid-column:1/-1}.profile-grid{grid-template-columns:1fr}.profile-grid .wide{grid-column:auto}.notification-filters>*{max-width:none;width:100%}}
+
+.dashboard-head-actions{display:flex;gap:8px;flex-wrap:wrap}
+.form-progress{width:min(280px,60vw);height:5px;background:#26394f;border-radius:99px;overflow:hidden;margin-top:9px}
+.form-progress span{display:block;width:0;height:100%;background:linear-gradient(90deg,#43d3df,#579cff);transition:width .2s}
+.report-review{margin-top:18px;padding:14px 16px;border:1px solid #2b5368;background:#10263a;border-radius:12px}
+.report-review strong{display:block;color:#eaf5ff;margin-top:6px}
+.report-review p{color:#9fb5ca;font-size:11px;margin:5px 0 0}
+.team-card[hidden],.notification-item[hidden]{display:none!important}
+@media(max-width:600px){.dashboard-head-actions{width:100%;display:grid;grid-template-columns:1fr 1fr}.dashboard-head-actions .btn:last-child{grid-column:1/-1}}
