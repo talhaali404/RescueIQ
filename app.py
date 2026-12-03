@@ -12,6 +12,7 @@ from flask import (
     url_for, session, flash, jsonify
 )
 from werkzeug.security import generate_password_hash, check_password_hash
+from flask_wtf.csrf import CSRFProtect
 
 try:
     from sklearn.feature_extraction.text import TfidfVectorizer
@@ -41,7 +42,9 @@ app.config.update(
     SESSION_COOKIE_SECURE=IS_PRODUCTION,
     SESSION_COOKIE_SAMESITE="Lax",
     PERMANENT_SESSION_LIFETIME=8 * 60 * 60,
+    WTF_CSRF_TIME_LIMIT=60 * 60,
 )
+csrf = CSRFProtect(app)
 DEBUG_MODE = (os.environ.get("FLASK_DEBUG", "0").strip().lower() in {"1", "true", "yes"}) and not IS_PRODUCTION
 
 DB_PATH = os.environ.get(
@@ -599,7 +602,7 @@ def login():
     return render_template("login.html")
 
 
-@app.route("/logout")
+@app.route("/logout", methods=["POST"])
 def logout():
     session.clear()
     return redirect(url_for("index"))
