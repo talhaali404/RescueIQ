@@ -572,3 +572,25 @@ footer{overflow-wrap:anywhere}
  .nav-dropdown{max-height:70vh}
  #incident-map,#droneMap,.crisis-map{height:260px!important}
 }
+
+/* Site-wide workflow, filters, audit and profile polish */
+.dashboard-filters{display:grid;grid-template-columns:minmax(180px,1.7fr) repeat(3,minmax(130px,1fr)) auto;gap:9px;margin:0 0 14px}
+.dashboard-filters input,.dashboard-filters select,.users-search input,.team-filters input,.team-filters select,.notification-filters select{min-width:0;width:100%;min-height:42px;padding:10px 12px;border:1px solid #2b4057;border-radius:9px;background:#0b1929;color:#eaf4ff;font:12px 'DM Sans'}
+.filter-count{font-size:10px;color:#91a8bd;align-self:center;white-space:nowrap}
+tr[hidden]{display:none!important}
+.notification-filters,.team-filters,.users-search{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:0 0 14px}
+.notification-filters select,.team-filters input,.team-filters select,.users-search input{max-width:230px}
+.audit-list{display:grid;gap:10px}
+.audit-item{padding:14px 16px;border:1px solid #2b4057;border-radius:12px;background:#112034;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.audit-item strong{color:#e8f2ff;font-size:13px}.audit-item p{color:#9fb2c7;font-size:11px;margin:5px 0 0;overflow-wrap:anywhere}
+.audit-item small{color:#8298ae;font-size:10px}
+.profile-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.profile-grid .wide{grid-column:1/-1}
+.profile-form{max-width:720px}
+.profile-form label{display:grid;gap:7px;margin:13px 0;color:#c9d9e9;font-size:11px}
+.profile-form input{width:100%;min-height:44px;padding:11px 12px;border:1px solid #2b4057;border-radius:9px;background:#091525;color:#edf5ff;font:13px 'DM Sans'}
+.page-loading{position:fixed;inset:0 0 auto;height:3px;z-index:9999;pointer-events:none;background:linear-gradient(90deg,#43d3df,#579cff);transform:scaleX(0);transform-origin:left;transition:transform .2s}
+.page-loading.active{transform:scaleX(.72)}
+:focus-visible{outline:2px solid #66dce8!important;outline-offset:3px}
+@media(max-width:850px){.dashboard-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-filters input{grid-column:1/-1}}
+@media(max-width:600px){.dashboard-filters{grid-template-columns:1fr 1fr}.dashboard-filters input{grid-column:1/-1}.filter-count{grid-column:1/-1}.profile-grid{grid-template-columns:1fr}.profile-grid .wide{grid-column:auto}.notification-filters>*{max-width:none;width:100%}}
