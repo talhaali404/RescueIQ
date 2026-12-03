@@ -35,7 +35,7 @@
   </div>
   <div class="map-legend"><span><i class="legend-dot critical"></i> Critical / High</span><span><i class="legend-dot medium"></i> Medium</span><span><i class="legend-dot low"></i> Low</span></div>
  </section>
- <section class="panel chart-panel"><div class="panel-heading"><div><div class="panel-kicker">SITUATION SNAPSHOT</div><h2>Incident status</h2></div></div><canvas id="statusChart"></canvas><div class="chart-note">Status distribution from the local incident database.</div></section>
+ <section class="panel chart-panel"><div class="panel-heading"><div><div class="panel-kicker">SITUATION SNAPSHOT</div><h2>Incident status</h2></div></div><div class="chart-visual"><canvas id="statusChart"></canvas><div id="statusChartEmpty" class="chart-empty-state" {% if incidents|length %}hidden{% endif %}><div class="chart-empty-icon">◎</div><h3>No incidents yet</h3><p>When emergency reports arrive, their status breakdown will appear here.</p><a class="btn primary" href="{{ url_for('report') }}">＋ Report first incident</a></div></div><div class="chart-note" id="chartNote">{% if incidents|length %}Status distribution from the local incident database.{% else %}Waiting for the first emergency report.{% endif %}</div></section>
 </div>
 <section class="panel table-panel">
  <div class="panel-heading"><div><div class="panel-kicker">LIVE INCIDENT REGISTER</div><h2>Recent incidents</h2></div><span class="mini-pill">{{ incidents|length }} RECORDS</span></div>
@@ -143,8 +143,21 @@
  setTimeout(()=>map.invalidateSize(),150);
 
  const chartCanvas=document.getElementById('statusChart');
+ const chartEmpty=document.getElementById('statusChartEmpty');
+ const chartNote=document.getElementById('chartNote');
  const statusChart=new Chart(chartCanvas,{type:'doughnut',data:{labels:['Pending','Assigned','In Progress','Resolved'],datasets:[{data:[{{ incidents|selectattr('status','equalto','Pending')|list|length }},{{ incidents|selectattr('status','equalto','Assigned')|list|length }},{{ incidents|selectattr('status','equalto','In Progress')|list|length }},{{ stats.resolved }}],backgroundColor:['#ff647c','#5d9cff','#f6b94b','#4ed6ad'],borderWidth:0}]},options:{plugins:{legend:{position:'bottom',labels:{color:'#aab7c8',padding:18}}},cutout:'68%',maintainAspectRatio:false}});
- async function refreshLiveData(){try{const r=await fetch("{{ url_for('api_dashboard_data') }}",{headers:{'Accept':'application/json'},cache:'no-store'});if(!r.ok)return;const d=await r.json();const c=d.status_counts||{}, st=d.stats||{};statusChart.data.datasets[0].data=[c.Pending||0,c.Assigned||0,c['In Progress']||0,c.Resolved||0];statusChart.update('none');
+ function updateStatusChart(counts){
+  const values=[Number(counts.Pending||0),Number(counts.Assigned||0),Number(counts['In Progress']||0),Number(counts.Resolved||0)];
+  const hasIncidents=values.some(value=>value>0);
+  chartCanvas.hidden=!hasIncidents;
+  chartEmpty.hidden=hasIncidents;
+  chartNote.textContent=hasIncidents?'Status distribution from the local incident database.':'Waiting for the first emergency report.';
+  statusChart.data.datasets[0].data=values;
+  statusChart.update('none');
+  if(hasIncidents)statusChart.resize();
+ }
+ updateStatusChart({Pending:{{ incidents|selectattr('status','equalto','Pending')|list|length }},Assigned:{{ incidents|selectattr('status','equalto','Assigned')|list|length }},'In Progress':{{ incidents|selectattr('status','equalto','In Progress')|list|length }},Resolved:{{ stats.resolved }}});
+ async function refreshLiveData(){try{const r=await fetch("{{ url_for('api_dashboard_data') }}",{headers:{'Accept':'application/json'},cache:'no-store'});if(!r.ok)return;const d=await r.json();const c=d.status_counts||{}, st=d.stats||{};updateStatusChart(c);
   const put=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=Number(value||0).toLocaleString();};put('liveTotal',st.total);put('liveCritical',st.critical);put('livePending',st.pending);put('liveResolved',st.resolved);
   const body=document.getElementById('recentIncidentsBody');if(body&&Array.isArray(d.incidents)){const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));body.innerHTML=d.incidents.length?d.incidents.map(i=>`<tr><td><b>${esc(i.title)}</b><small>#${i.id} · ${esc(i.location)}</small></td><td>${esc(i.category)}</td><td><span class="severity ${esc(i.severity).toLowerCase()}">${esc(i.severity)} · ${esc(i.priority)}</span></td><td><span class="status">${esc(i.status)}</span></td><td>${esc(i.created_at)}</td><td><a class="table-link" href="/incident/${i.id}">Open →</a><form class="delete-incident-form" method="post" action="/admin/incidents/${i.id}/delete" onsubmit="return confirm('Permanently delete incident #${i.id}? This cannot be undone.');"><input type="hidden" name="csrf_token" value="${csrfToken}"><button class="delete-incident-btn" type="submit">Delete</button></form></td></tr>`).join(''):'<tr><td colspan="6" class="empty">No incidents yet. Submit the first report.</td></tr>'; }
   await loadIncidents(false);
