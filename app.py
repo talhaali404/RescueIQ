@@ -1019,6 +1019,34 @@ def _cloud_analyze_incident(description):
         return None
 
 
+
+def is_emergency_related(description, title=""):
+    """Conservative first-pass filter for emergency intake text."""
+    text = f"{title} {description}".lower()
+    if not text.strip():
+        return False
+    emergency_signals = (
+        "aag lag", "aag lagi", "fire broke", "fire started", "on fire",
+        "building is burning", "smoke coming", "heavy smoke", "dhuaan", "dhuan",
+        "unconscious", "not breathing", "cannot breathe", "can't breathe",
+        "saans nahi", "saans nahin", "behosh", "khoon beh", "bleeding",
+        "heart attack", "chest pain", "seizure", "stroke", "ambulance",
+        "medical emergency", "tabiyat bohat kharab", "zakhmi", "injured",
+        "road accident", "car accident", "bike accident", "accident hua",
+        "accident ho", "hadsa", "crash", "collision", "gaari takra",
+        "bike takra", "vehicle hit", "hit by a car",
+        "flood", "flooding", "sailab", "pani bhar", "water entered",
+        "water is rising", "trapped in water",
+        "robbery", "being attacked", "under attack", "someone is attacking",
+        "weapon", "gun threat", "armed", "dhamki", "chor ghus",
+        "chori ho rahi", "maar peet", "kidnap", "kidnapping",
+        "people trapped", "person trapped", "stuck under", "building collapsed",
+        "building collapse", "need rescue", "rescue needed", "emergency rescue",
+        "bachao", "jaan ko khatra",
+    )
+    return any(signal in text for signal in emergency_signals)
+
+
 def analyze_incident(description, use_cloud=False):
     if use_cloud:
         cloud_result = _cloud_analyze_incident(description)
@@ -1244,6 +1272,14 @@ def report():
         ):
             flash(
                 "Provide a title (maximum 100 characters), description (10–5000 characters) and location (maximum 250 characters).",
+                "error"
+            )
+            return render_template("report.html", saved_cloud_consent=saved_cloud_consent)
+
+        # Reject unrelated reports before calling AI or writing to the database.
+        if not is_emergency_related(description, title):
+            flash(
+                "This form only accepts emergency reports (fire, medical, road accident, flood, security or rescue). Please describe the emergency clearly.",
                 "error"
             )
             return render_template("report.html", saved_cloud_consent=saved_cloud_consent)
