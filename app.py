@@ -52,6 +52,27 @@ app.config.update(
 )
 csrf = CSRFProtect(app)
 
+# Login throttling must use shared storage in production so limits remain
+# effective across multiple WSGI processes and application instances.
+RATE_LIMIT_STORAGE_URI = os.environ.get(
+    "RESCUEIQ_RATE_LIMIT_STORAGE_URI", "memory://"
+).strip()
+if IS_PRODUCTION and not RATE_LIMIT_STORAGE_URI.startswith(("redis://", "rediss://")):
+    raise RuntimeError(
+        "Production requires RESCUEIQ_RATE_LIMIT_STORAGE_URI to use Redis "
+        "(redis:// or rediss://) for shared rate-limit storage."
+    )
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
+
+limiter = Limiter(
+    get_remote_address,
+    app=app,
+    storage_uri=RATE_LIMIT_STORAGE_URI,
+    strategy="fixed-window",
+    headers_enabled=True,
+)
+
 
 @app.after_request
 def add_security_headers(response):
@@ -651,6 +672,7 @@ def index():
 
 
 @app.route("/register", methods=["GET", "POST"])
+@limiter.limit("5 per hour", methods=["POST"])
 def register():
     if request.method == "POST":
         name = request.form.get("name", "").strip()
@@ -679,6 +701,7 @@ def register():
 
 
 @app.route("/login", methods=["GET", "POST"])
+@limiter.limit("5 per minute", methods=["POST"])
 def login():
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
