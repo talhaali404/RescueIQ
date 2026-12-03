@@ -35,9 +35,11 @@ IS_PRODUCTION = os.environ.get("RESCUEIQ_ENV", "development").strip().lower() ==
 DEMO_MODE = os.environ.get("RESCUEIQ_DEMO_MODE", "1" if not IS_PRODUCTION else "0").strip().lower() in {"1", "true", "yes"}
 if IS_PRODUCTION and DEMO_MODE:
     raise RuntimeError("RESCUEIQ_DEMO_MODE must be disabled in production.")
-_secret_key = os.environ.get("SECRET_KEY")
-if IS_PRODUCTION and not _secret_key:
-    raise RuntimeError("SECRET_KEY must be configured before starting RescueIQ in production.")
+_secret_key = os.environ.get("SECRET_KEY", "").strip() or None
+if IS_PRODUCTION and (not _secret_key or len(_secret_key) < 32):
+    raise RuntimeError(
+        "SECRET_KEY must be configured with at least 32 characters before starting RescueIQ in production."
+    )
 app.secret_key = _secret_key or secrets.token_hex(32)
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
