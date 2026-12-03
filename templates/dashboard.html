@@ -15,7 +15,7 @@
 <div id="live-alerts" class="live-alerts" aria-live="polite" aria-atomic="false"></div>
 <div class="section-head">
  <div><div class="eyebrow"><i class="live-dot"></i> COMMAND CENTER / OVERVIEW</div><h1>Incident <span>overview.</span></h1><p>Monitor incoming reports, review AI assessments and coordinate response.</p></div>
- <a class="btn primary" href="{{ url_for('report') }}">＋ New incident</a>
+ <div class="dashboard-head-actions"><a class="btn secondary" href="{{ url_for('analytics') }}">Analytics</a><a class="btn secondary" href="{{ url_for('export_incidents_csv') }}">Export CSV</a><a class="btn primary" href="{{ url_for('report') }}">＋ New incident</a></div>
 </div>
 <div class="stat-grid">
  <div class="stat-card"><small>TOTAL INCIDENTS</small><strong id="liveTotal">{{ stats.total }}</strong><span>All submitted reports</span></div>
