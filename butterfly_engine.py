@@ -10,9 +10,9 @@ from flask import (
 
 butterfly_bp = Blueprint("butterfly", __name__)
 
-DB_PATH = os.path.join(
-    os.path.dirname(__file__),
-    "butterfly_effect.db"
+DB_PATH = os.environ.get(
+    "RESCUEIQ_BUTTERFLY_DB_PATH",
+    os.path.join(os.path.dirname(__file__), "butterfly_effect.db")
 )
 
 
