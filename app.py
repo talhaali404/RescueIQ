@@ -282,6 +282,36 @@ def connect():
     return conn
 
 
+@app.before_request
+def refresh_signed_in_account():
+    """Refresh account identity and privileges for every authenticated route.
+
+    Blueprint routes (including simulation APIs) do not use the main app's
+    login_required decorator, so refresh the signed session before any
+    blueprint-level authorization checks run.
+    """
+    user_id = session.get("user_id")
+    if user_id is None:
+        return None
+    try:
+        with connect() as db:
+            user = db.execute(
+                "SELECT id, name, role FROM users WHERE id=?",
+                (user_id,),
+            ).fetchone()
+    except Exception:
+        # Do not silently grant access when the identity store is unavailable.
+        app.logger.exception("Unable to refresh authenticated session")
+        session.clear()
+        return jsonify({"error": "Authentication service temporarily unavailable."}), 503
+    if user is None:
+        session.clear()
+        return redirect(url_for("login"))
+    session["name"] = user["name"]
+    session["role"] = user["role"]
+    return None
+
+
 def utc_now():
     return datetime.now(timezone.utc).replace(microsecond=0)
 
