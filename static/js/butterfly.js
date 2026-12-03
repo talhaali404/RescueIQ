@@ -1,3 +1,4 @@
+const rescueIqCsrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
 
 async function analyzeScenario() {
     const scenario = document.getElementById("scenario").value;
@@ -19,7 +20,8 @@ async function analyzeScenario() {
         const response = await fetch("/api/butterfly/analyze", {
             method: "POST",
             headers: {
-                "Content-Type": "application/json"
+                "Content-Type": "application/json",
+                "X-CSRFToken": rescueIqCsrfToken
             },
             body: JSON.stringify({ scenario })
         });
@@ -467,7 +469,7 @@ function renderDependencyGraph(events) { document.getElementById("dependencyGrap
 async function compareScenarios() {
  const a=document.getElementById("compareA").value,b=document.getElementById("compareB").value,out=document.getElementById("comparisonResults");
  if(!a||!b||a===b){out.textContent="Select two different disasters.";return;}
- try {const r=await fetch("/api/butterfly/compare",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({scenario_a:a,scenario_b:b})});const d=await r.json();if(!r.ok||!d.success)throw Error(d.message||"Comparison failed.");out.innerHTML=d.comparison.map(x=>`<div class="feature-card"><h3>${escapeHTML(x.scenario)}</h3><div class="analytics-number">${x.score}/100</div><p>Impact score</p><p>${x.stages} stages · ${x.critical} critical stages</p></div>`).join("");}catch(e){out.textContent=e.message;}
+ try {const r=await fetch("/api/butterfly/compare",{method:"POST",headers:{"Content-Type":"application/json","X-CSRFToken":rescueIqCsrfToken},body:JSON.stringify({scenario_a:a,scenario_b:b})});const d=await r.json();if(!r.ok||!d.success)throw Error(d.message||"Comparison failed.");out.innerHTML=d.comparison.map(x=>`<div class="feature-card"><h3>${escapeHTML(x.scenario)}</h3><div class="analytics-number">${x.score}/100</div><p>Impact score</p><p>${x.stages} stages · ${x.critical} critical stages</p></div>`).join("");}catch(e){out.textContent=e.message;}
 }
 async function viewSimulation(id) {
  try {const r=await fetch(`/api/butterfly/history/${id}`),d=await r.json();if(!r.ok||!d.success)throw Error(d.message||"Could not open simulation.");const x=d.record;
