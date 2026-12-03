@@ -108,3 +108,40 @@ tbody tr:last-child td{border-bottom:0}
 .feature-strip{border-color:#253b52}
 .feature-strip>div>b{color:#56c5d7}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+/* Login page: ambient emergency-response network visual */
+.auth-wrap{max-width:1240px;grid-template-columns:minmax(0,1.08fr) minmax(420px,.92fr);gap:clamp(44px,7vw,110px);align-items:center}
+.auth-aside{position:relative;min-width:0}
+.auth-aside h1{font-size:clamp(54px,5.4vw,76px);line-height:1.04;margin:18px 0}
+.auth-aside>p{max-width:470px;font-size:16px}
+.auth-visual{position:relative;max-width:560px;margin-top:42px;padding:17px 18px 15px;border:1px solid #29435b;border-radius:18px;background:linear-gradient(145deg,rgba(18,43,64,.82),rgba(7,20,35,.58));box-shadow:0 24px 65px #0003;overflow:hidden}
+.auth-visual:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 48%,#42c9df18,transparent 55%);pointer-events:none}
+.auth-visual-top,.auth-visual-footer{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between}
+.auth-visual-top{font-size:9px;letter-spacing:1.5px;color:#a8c3d7;font-weight:700}
+.auth-visual-top span{display:flex;align-items:center;gap:8px}
+.auth-visual-top i{width:7px;height:7px;border-radius:50%;background:#54e2bd;box-shadow:0 0 12px #54e2bd;display:inline-block}
+.auth-visual-top small{font-size:8px;color:#5bd9e7;border:1px solid #3dbbc54d;border-radius:99px;padding:5px 8px}
+.auth-map{height:188px;position:relative;margin:12px 0 13px;border-radius:12px;overflow:hidden;background-color:#0b1d30;background-image:linear-gradient(#29445b40 1px,transparent 1px),linear-gradient(90deg,#29445b40 1px,transparent 1px),radial-gradient(ellipse at 50% 50%,#1b4960aa,transparent 70%);background-size:28px 28px,28px 28px,100% 100%}
+.auth-map:after{content:"";position:absolute;inset:0;background:linear-gradient(135deg,transparent 48%,#53d9e80a 49%,transparent 50%);pointer-events:none}
+.map-road{position:absolute;height:1px;background:#5b829455;transform-origin:left center}
+.road-one{width:120%;left:-5%;top:28%;transform:rotate(22deg)}
+.road-two{width:110%;left:0;top:76%;transform:rotate(-18deg)}
+.road-three{width:90%;left:27%;top:0;transform:rotate(72deg)}
+.map-route{position:absolute;height:2px;background:linear-gradient(90deg,#54dce8,#68aaff);transform-origin:left center;box-shadow:0 0 10px #53d9e888;z-index:1}
+.route-one{width:38%;left:19%;top:66%;transform:rotate(-28deg)}
+.route-two{width:28%;left:51%;top:48%;transform:rotate(31deg)}
+.map-node{position:absolute;width:13px;height:13px;border:1px solid #64e0e9;border-radius:50%;background:#0d3041;display:grid;place-items:center;z-index:2;box-shadow:0 0 14px #53d9e866}
+.map-node i{width:4px;height:4px;border-radius:50%;background:#70f1f0}
+.node-one{left:17%;top:61%}.node-two{left:48%;top:35%}.node-three{left:76%;top:53%}.node-four{left:63%;top:78%}
+.map-pulse{position:absolute;width:28px;height:28px;border:1px solid #53d9e888;border-radius:50%;z-index:1;animation:authPulse 3s ease-out infinite}
+.pulse-one{left:13%;top:55%}.pulse-two{left:72%;top:47%;animation-delay:1.4s}
+@keyframes authPulse{0%{transform:scale(.55);opacity:.8}100%{transform:scale(1.8);opacity:0}}
+.map-center{position:absolute;left:50%;top:51%;transform:translate(-50%,-50%);width:58px;height:58px;border:1px solid #62dce877;border-radius:17px;background:#102d42dd;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 0 30px #43cddd22;z-index:3}
+.map-center b{font:700 22px 'Space Grotesk';color:#59dce8}.map-center small{font-size:6px;letter-spacing:1px;color:#a4c5d5}
+.auth-visual-footer{gap:8px;border-top:1px solid #29435b;padding-top:13px}
+.auth-visual-footer div{display:flex;flex-direction:column;gap:4px}
+.auth-visual-footer b{font-size:10px;letter-spacing:.4px;color:#d8edf8}
+.auth-visual-footer span{font-size:7px;letter-spacing:1px;color:#7894aa}
+@media(max-width:900px){.auth-wrap{grid-template-columns:1fr;max-width:600px;gap:30px}.auth-visual{margin-top:28px}.auth-form{width:100%}}
+@media(max-width:560px){.auth-wrap{gap:24px}.auth-aside h1{font-size:48px}.auth-visual{padding:13px}.auth-map{height:155px}.auth-visual-footer span{font-size:6px}}
