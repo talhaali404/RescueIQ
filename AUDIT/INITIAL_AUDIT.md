@@ -139,3 +139,12 @@ The following GitHub Actions runs were checked at the time of this audit:
 - Later documentation-only architecture and CI-concurrency commits have their own workflow runs pending.
 
 A passing CI matrix means the automated tests pass in the hosted test environment. It does not establish security certification, national capacity or operational suitability.
+
+
+## Additional implementation — live session permission checks
+
+A focused authentication review found that the signed browser session cached the user's role for its full lifetime. A role change or account deletion would therefore not revoke already-issued access immediately.
+
+Updated the shared `login_required` guard to reload the account's current identity and role from the database on every protected request. Deleted accounts now have their session cleared and are redirected to sign in; role changes take effect on the next protected request, including administrator API access. Added regression tests for immediate administrator-role revocation and deleted-account session invalidation.
+
+This does not replace login throttling, MFA, verified account recovery, or a server-side session store. Per-request account lookup also adds a database read to protected requests and should be revisited as part of the planned PostgreSQL/Redis architecture.
