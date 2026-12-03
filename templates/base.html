@@ -23,7 +23,7 @@
           {% if session.get('role') != 'admin' %}
           <a href="{{ url_for('my_reports') }}"><span class="nav-icon">▤</span><span><b>My Reports</b><small>Track your submissions</small></span></a>
           {% endif %}
-          <a href="{{ url_for('notifications_page') }}"><span class="nav-icon">◉</span><span><b>Notifications</b><small>Updates and activity</small></span></a>
+          <a href="{{ url_for('notifications_page') }}" class="notification-nav-link"><span class="nav-icon">◉</span><span><b>Notifications</b><small>Updates and activity</small></span><span class="notification-count" id="navUnreadCount" {% if not nav_unread_notifications %}hidden{% endif %}>{{ nav_unread_notifications if nav_unread_notifications < 100 else '99+' }}</span></a>
           {% if session.get('role') == 'admin' %}
           <span class="nav-group-label">MANAGEMENT</span>
           <a href="{{ url_for('teams') }}"><span class="nav-icon">⌖</span><span><b>Response Teams</b><small>Manage response units</small></span></a>
