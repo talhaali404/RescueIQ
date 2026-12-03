@@ -142,3 +142,19 @@ AI category workflow correction:
 Latest CI verification after the category workflow change:
 - GitHub Actions run 28 passed its test steps on Python 3.10, 3.11 and 3.12.
 - The 3.10 job log reports 14 passed. The other matrix jobs also completed successfully.
+
+
+Dispatch, simulation and deployment hardening:
+- Admin assignment now rejects a response team already assigned to a different active incident; reusing the current incident's team remains allowed.
+- Drone scan requests now validate geographic coordinate ranges and enforce the active mission radius. Victim-distance calculations use a shared local-distance helper.
+- Drone mission creation validates disaster types and title values; mission content is HTML-escaped before being rendered in the simulation UI.
+- Incident map popups now escape citizen-submitted incident content to reduce stored-XSS risk.
+- Main and drone SQLite connections explicitly enable foreign-key enforcement.
+- Emergency reports can now be submitted with a manually entered location even when GPS permission or coordinates are unavailable. Such reports remain Pending for administrator review and are not auto-dispatched.
+- Production mode now rejects demo mode, requires a production SECRET_KEY of at least 32 characters, and refuses to launch through the Flask development-server entry point.
+- Added `wsgi.py` for WSGI servers and `worker.py` for the separate escalation worker. The current SQLite deployment should run one escalation worker only; this is not yet a horizontally scaled worker architecture.
+- Login sessions are now marked permanent so the configured eight-hour lifetime applies.
+
+Latest CI verification:
+- GitHub Actions run 55 passed on Python 3.10, 3.11 and 3.12.
+- 22 tests passed on each version, including CSRF checks, production startup guards, role boundaries, AI category persistence, duplicate team assignment prevention, drone mission-boundary validation, and GPS-optional incident reporting.
