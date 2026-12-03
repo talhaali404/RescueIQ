@@ -10,7 +10,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn secondary" type="submit">Mark all as read</button>
     </form>{% endif %}
-    {% if notifications %}<form method="post" action="{{ url_for('delete_all_notifications') }}" onsubmit="return confirm('Delete your entire notification history? This cannot be undone.')">
+    {% if notifications %}<form method="post" action="{{ url_for('delete_all_notifications') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn danger" type="submit">Clear history</button>
     </form>{% endif %}
@@ -43,7 +43,7 @@
         <button class="btn secondary" type="submit">Mark read</button>
       </form>
       {% endif %}
-      <form method="post" action="{{ url_for('delete_notification', notification_id=item.id) }}" onsubmit="return confirm('Delete this notification?')">
+      <form method="post" action="{{ url_for('delete_notification', notification_id=item.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="btn icon-danger" type="submit" aria-label="Delete notification" title="Delete notification">×</button>
       </form>
