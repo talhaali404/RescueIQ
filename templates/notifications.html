@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Notifications | RescueIQ{% endblock %}
+{% block content %}
+<div class="section-head">
+  <div><div class="eyebrow">ACCOUNT / ACTIVITY</div><h1>Notifications<span>.</span></h1>
+    <p>{{ unread_count }} unread update{{ '' if unread_count == 1 else 's' }} for your account.</p>
+  </div>
+  {% if unread_count %}<form method="post" action="{{ url_for('mark_all_notifications_read') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn secondary" type="submit">Mark all as read</button>
+  </form>{% endif %}
+</div>
+{% if notifications %}
+<div class="notification-list">
+  {% for item in notifications %}
+  <article class="notification-item {{ 'unread' if not item.is_read else '' }}">
+    <div>
+      <h3>{{ item.title }}</h3>
+      <p>{{ item.message }}</p>
+      <span class="notification-meta">{{ item.created_at }}{% if item.incident_id %} · Incident #{{ item.incident_id }}{% endif %}</span>
+    </div>
+    {% if not item.is_read %}
+    <div class="notification-actions">
+      <form method="post" action="{{ url_for('mark_notification_read', notification_id=item.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn secondary" type="submit">Mark read</button>
+      </form>
+    </div>
+    {% else %}<span class="notification-meta">Read</span>{% endif %}
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="notification-empty"><h2>No notifications yet</h2><p>Incident submissions and response updates will appear here.</p></div>
+{% endif %}
+{% endblock %}
