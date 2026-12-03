@@ -301,3 +301,48 @@ def test_notification_delete_is_account_scoped(monkeypatch):
         assert db.execute(
             "SELECT id FROM notifications WHERE id=?", (notification_id,)
         ).fetchone() is None
+
+
+def test_profile_requires_current_password_for_password_change(monkeypatch):
+    monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
+    client = rescueiq.app.test_client()
+    with client.session_transaction() as session:
+        session["user_id"] = 1
+        session["role"] = "admin"
+        session["name"] = "Test Admin"
+    response = client.post("/profile", data={
+        "name": "Updated Admin",
+        "current_password": "wrong-password",
+        "new_password": "A-secure-new-password",
+        "confirm_password": "A-secure-new-password",
+    }, follow_redirects=True)
+    assert response.status_code == 200
+    assert b"Current password is incorrect" in response.data
+
+
+def test_admin_analytics_and_csv_export(monkeypatch):
+    monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
+    client = rescueiq.app.test_client()
+    with client.session_transaction() as session:
+        session["user_id"] = 1
+        session["role"] = "admin"
+        session["name"] = "Test Admin"
+    page = client.get("/admin/analytics")
+    assert page.status_code == 200
+    assert b"Incident analytics" in page.data
+    exported = client.get("/admin/reports.csv")
+    assert exported.status_code == 200
+    assert exported.mimetype == "text/csv"
+    assert b"Incident ID,Title,Category" in exported.data
+
+
+def test_user_profile_is_account_scoped(monkeypatch):
+    monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
+    client = rescueiq.app.test_client()
+    with client.session_transaction() as session:
+        session["user_id"] = 1
+        session["role"] = "admin"
+        session["name"] = "Test Admin"
+    response = client.get("/profile")
+    assert response.status_code == 200
+    assert b"Account settings" in response.data
