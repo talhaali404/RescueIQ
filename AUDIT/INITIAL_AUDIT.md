@@ -1,171 +1,76 @@
-# RescueIQ — Initial Production-Hardening Audit
+# RescueIQ — Production-Hardening Audit
 
-Date: 2026-12-03
+Audit date: 2026-12-03
 Branch: production-hardening
-Baseline: main
-Scope: Static review of app.py, requirements.txt, butterfly_engine.py, drone_rescue.py and README.md.
+Current reviewed head: 92335fece7c7b28ff017faefd390ed20d07c9d0c
+Scope: Static review of application, auth/session/CSRF configuration, DB setup, test suite, templates, CI workflow, worker/WSGI entry points and Jenkins deployment pipeline.
 
-## Status
-This is an initial static audit, not a production-readiness certification. No live deployment, penetration test, load test, or automated test suite has been executed yet. Findings are based on source inspection and require verification with tests.
+## Executive result
 
-## Findings
+The branch already contains a meaningful first security-hardening pass. The earlier draft of this report incorrectly listed several controls as missing; those items are corrected here. The current branch has explicit production secret-key checks, secure session-cookie settings, CSRF protection, production/demo separation, a separate WSGI entry point and a standalone escalation worker.
 
-### P0 — Not ready for real emergency dispatch
-The README correctly identifies this as an academic demonstration prototype. Training data, team records and response estimates are not evidence of operational readiness. Real deployment requires validated data, human dispatch authority, operational procedures, disaster recovery and approval from emergency-service stakeholders.
+GitHub Actions run #59 for the current reviewed head completed successfully on Python 3.10, 3.11 and 3.12. This confirms the existing automated test suite passes in those CI jobs; it is not a penetration test, load test or production-readiness certification.
 
-### P1 — Insecure fallback Flask secret key
-File: app.py. The application falls back to the literal SECRET_KEY value "change-this-rescueiq-secret". If the environment variable is absent, signed sessions use a publicly known key.
-Remediation: fail startup outside explicit development/test mode when SECRET_KEY is missing; use a high-entropy secret manager value and rotate any exposed key.
+## Controls verified as present
 
-### P1 — Debug mode enabled
-File: app.py. The direct entry point starts Flask with debug=True. Debug mode and the development server must not be exposed to untrusted networks.
-Remediation: default debug off; use a production WSGI server behind HTTPS and a correctly configured reverse proxy.
+- Production refuses to start when SECRET_KEY is absent or shorter than 32 characters.
+- Development gets a random ephemeral key rather than a predictable hardcoded fallback.
+- Production mode refuses demo mode; secure cookie settings are configured (HttpOnly, SameSite=Lax, Secure in production) and debug mode is disabled in production.
+- Flask-WTF CSRFProtect is enabled; templates include CSRF tokens and the security tests check missing-token rejection.
+- Demo admin credentials and fictional seed records are restricted to demo mode. Production admin bootstrap uses environment variables, enforces a 16-character minimum password and refuses the published demo admin account in the production DB.
+- Response-team API access is admin-restricted; tests cover this boundary.
+- Butterfly and Drone DB paths are configurable through environment variables.
+- Drone scan coordinates are checked against mission bounds; tests cover out-of-bound scans.
+- WSGI entry point exists (wsgi.py) and a separate worker process exists (worker.py).
+- CI workflow runs pytest across Python 3.10, 3.11 and 3.12.
 
-### P1 — Known demo administrator created automatically
-File: app.py. init_db() inserts admin@rescueiq.local with the known password RescueIQ@123 whenever the account is absent. README publishes these demo credentials.
-Remediation: seed only in explicit demo mode; production admin bootstrap must use a one-time secure process and never publish production credentials.
+## Remaining findings
 
-### P1 — No CSRF protection visible in reviewed routes
-Files: app.py, butterfly_engine.py, drone_rescue.py. State-changing operations use cookie-backed sessions and POST routes, but no CSRF middleware or token validation is visible in the reviewed Python files.
-Remediation: add CSRF protection to browser forms and cookie-authenticated state-changing requests; define and test a deliberate strategy for JSON APIs.
+### P0 — Not suitable for real emergency-service dispatch
+The project README and UI identify this as an academic prototype. The classifier has only 18 short training examples across six classes. Severity is based on keyword matching. Neither model output nor priority score is validated for real emergency triage. The response teams and locations are demo records; ETA is a straight-line distance multiplier with assumed average speeds, not road-network routing or live fleet telemetry.
+Required before any real use: validated multilingual and regional datasets, clinical/operational triage protocols, human dispatcher approval, real verified resource registries, road-network routing, agency integration, legal/privacy review, operational exercises and explicit service ownership.
 
-### P1 — Session cookie flags not explicitly configured
-File: app.py. SESSION_COOKIE_SECURE, SESSION_COOKIE_HTTPONLY and SESSION_COOKIE_SAMESITE are not explicitly configured.
-Remediation: set secure cookie flags in production, enforce HTTPS, and define session lifetime.
+### P1 — SQLite remains the persistence layer
+The main incident system, Butterfly simulation and Drone simulation use separate SQLite databases. This is acceptable for a single-instance academic demonstration, but not a national multi-region, multi-writer dispatch platform. SQLite file locking, shared storage and backup/restore semantics need to be addressed before horizontal scaling.
+Remediation: design a PostgreSQL-backed schema and migration plan; use managed database HA, connection pooling, tested backups, point-in-time recovery and regional disaster-recovery procedures. Keep demo simulation data isolated from operational records.
 
-### P1 — SQLite and in-process worker are not national-scale architecture
-Files: app.py, butterfly_engine.py, drone_rescue.py. The app uses SQLite and starts a daemon escalation thread inside the web process. Multiple WSGI workers or replicas create lifecycle and duplicate-work risks; SQLite write contention and shared-file storage are constraints.
-Remediation: use a managed relational database such as PostgreSQL and a separately deployed, idempotent escalation worker with distributed coordination, retries, monitoring, backups and recovery.
+### P1 — Escalation worker is single-instance SQLite design
+A standalone worker exists, which is better than relying on a web worker thread in production. However, worker.py explicitly requires exactly one process for the current SQLite deployment. Escalation state is updated in the same database and polling loop; no distributed scheduler/queue or multi-worker coordination is implemented.
+Remediation: make escalation idempotent under multiple workers, add lease/locking or a durable queue, retries, dead-letter handling, metrics and alerting. Test worker crash/restart and duplicate delivery.
 
-### P1 — Escalation worker does not start under imported WSGI app
-File: app.py. start_escalation_worker() is called only in the direct script entry point. A WSGI server importing app will not start it. Starting it in every web worker instead risks duplicate processing.
-Remediation: operate escalation as a separately managed worker process.
+### P1 — Jenkins deployment pipeline is not production-safe yet
+Jenkinsfile copies the working tree to a fixed Windows deployment directory, installs packages directly into the runtime Python environment, stops whatever process listens on port 5000, and triggers a preconfigured Windows scheduled task. It does not demonstrate immutable releases, a health-checked atomic switch, rollback, environment/secret provisioning, service supervision, or a production WSGI/worker lifecycle. The scheduled task's actual command and environment were not available in the repository review.
+Remediation: separate CI from CD; deploy versioned release directories, pin/install dependencies in a dedicated virtual environment, use a managed Windows service or approved process supervisor for WSGI and worker, inject secrets securely, health-check before switching traffic, retain rollback and never kill an unrelated listener by port alone.
 
-### P1 — AI category prediction is computed but discarded
-File: app.py, report(). The handler calls analyze_incident(description) but discards its returned category using an underscore assignment. The user-selected form category is saved and used for dispatch. Therefore the ML category prediction is not controlling the stored category in this workflow.
-Remediation: store user-reported and AI-suggested categories separately, show evidence/confidence, and require trained human confirmation before dispatch.
+### P1 — SQLite database files are committed to the repository
+The repository root contains tracked binary files butterfly_effect.db and drone_rescue.db. The current .gitignore excludes rescueiq.db but not these two database files. Their contents have not been inspected as part of this audit, so they may contain demo records or other persisted data.
+Remediation: inspect the database contents and history for personal/sensitive data; preserve a backup if needed, remove runtime database artifacts from version control, add all SQLite DB/WAL/SHM patterns to .gitignore, and rotate any credentials or sensitive values if discovered. Do not assume adding .gitignore alone untracks files already committed.
 
-### P1 — Severity scoring is keyword-based
-File: app.py, analyze_incident(). Severity is assigned through substring keyword matching. It does not reliably understand negation, language variation, misspellings, multiple victims or operational context. The model is not used for severity scoring.
-Remediation: label this as decision support only, validate multilingual test sets, require human review and prevent low scores from suppressing urgent reports.
+### P2 — ML capability is optional but not installed by requirements
+requirements.txt includes Flask, pytest and Flask-WTF, but not scikit-learn. app.py catches import errors and silently disables ML. Therefore a clean CI or local install may pass tests while using the fallback category rules rather than the advertised TF-IDF/Logistic Regression classifier.
+Remediation: define separate base and ML requirements, pin tested scikit-learn and compatible numerical dependencies for supported Python versions, and run CI in both ML-enabled and fallback modes. Expose the active mode clearly in health/diagnostic output.
 
-### P2 — Dependencies do not guarantee ML capability
-File: requirements.txt. Only Flask and pytest are declared. scikit-learn is imported optionally and silently disabled if unavailable, so a normal requirements install may run without the advertised ML feature.
-Remediation: decide whether ML is required; split base and ML requirements or pin a tested scikit-learn version compatible with the chosen Python version; add clean-install CI tests.
+### P2 — Weak account protection beyond password hashing
+Passwords are hashed, but registration only enforces an eight-character minimum and no login throttling, lockout/risk controls, MFA, password reset or verified email flow was identified in this review.
+Remediation: introduce configurable password policy, login rate limiting and abuse monitoring, secure account recovery, MFA for administrators and audit events for privileged actions.
 
-### P2 — Separate modules use fixed database paths
-Files: butterfly_engine.py and drone_rescue.py. These modules create SQLite files beside source code and ignore the configurable main database path.
-Remediation: centralize persistence configuration and use a managed shared database in production.
+### P2 — Limited auditability and operational observability
+Escalation history exists, but the review did not establish a complete append-only audit trail for report edits, assignments, status changes, user/admin actions or data deletion. Centralized structured logs, metrics, traces, uptime checks and operator alerts were not verified.
+Remediation: add append-only actor/action/timestamp records, correlation IDs, privacy-safe structured logging, service metrics and alerting. Define retention and access policy.
 
-### P2 — Time handling is inconsistent
-Files: app.py and drone_rescue.py. The code mixes naive UTC timestamps, local datetime.now() values and UTC strings with a Z suffix.
-Remediation: use timezone-aware UTC consistently, store in UTC and convert only for display.
+### P2 — Automated tests are useful but still narrow
+Current tests cover basic startup, AI classification, distance, schema, nearest-team selection, CSRF, cookie flags, role boundaries, duplicate team assignment, drone boundary checks and production configuration. The CI matrix is green, but the suite does not yet demonstrate load capacity, concurrency under realistic contention, backup restoration, worker recovery, deployment rollback, browser workflows or security penetration coverage.
+Remediation: add integration and property tests, concurrent dispatch tests, worker restart/idempotency tests, migration/restore tests, browser end-to-end tests and load tests with measurable SLOs.
 
-### P2 — Drone scan coordinates are not constrained to mission radius
-File: drone_rescue.py, /api/drone/scan. Numeric conversion and mission/drone ownership are checked, but submitted scan coordinates are not checked against the mission center and radius.
-Remediation: validate scan points against the mission boundary and test edge cases. Keep outputs clearly labelled simulated.
+## Immediate next work sequence
 
-### P2 — Admin authorization needs route-wide regression tests
-File: butterfly_engine.py. A blueprint before_request guard is present, which is positive. Add tests proving every page and API route rejects unauthenticated and non-admin sessions, including future routes.
-
-## Test plan
-1. Clean install on the declared supported Python version.
-2. Import/startup tests with ML dependencies present and absent.
-3. Authentication, registration, logout, role and session tests.
-4. CSRF tests for every state-changing route.
-5. Incident validation and report ownership tests.
-6. Dispatch concurrency, team-state, escalation idempotency and restart tests.
-7. Butterfly and drone authorization, validation and mission-boundary tests.
-8. Database migration, backup/restore and concurrent-write tests.
-9. Load tests with realistic request mixes and explicit service targets.
-10. Deployment smoke tests behind HTTPS and a production WSGI server.
+1. Inspect tracked SQLite databases and remove runtime DB artifacts from source control safely.
+2. Make the Jenkins deployment process reproducible and rollback-capable without changing the user's live task until its configuration is understood.
+3. Split ML and base dependencies; add CI coverage for both modes.
+4. Add login throttling, administrator MFA design, append-only audit events and monitoring.
+5. Plan the PostgreSQL migration and multi-worker escalation design.
+6. Run integration, failure-recovery, security and load tests against declared targets.
 
 ## Current verdict
-Not production-ready for nationwide emergency operations. Highest-priority work: secure configuration and admin bootstrap, CSRF/session protection, separate escalation worker, database architecture, and trustworthy triage with human oversight.
 
-
-## Remediation progress — 2026-12-03
-
-Completed on `production-hardening`:
-- Replaced the predictable fallback session-signing key with a cryptographically random local-development key; production now refuses startup unless `SECRET_KEY` is configured.
-- Added HttpOnly, SameSite=Lax and production Secure session-cookie settings.
-- Made debug mode opt-in and disabled it in production.
-- Restricted automatic demo administrator creation to demo mode. Production bootstrap requires explicit admin email and a password of at least 16 characters.
-- Prevented fictional sample incidents and sample response teams from being seeded when demo mode is disabled.
-- Made Butterfly and Drone simulation database paths configurable through environment variables so tests and deployments can isolate their data.
-- Documented production environment configuration and the requirement to use a fresh production database.
-- Added an initial pytest security smoke-test suite and a GitHub Actions workflow for Python 3.10, 3.11 and 3.12.
-
-Not yet verified:
-- The GitHub Actions workflow has been committed, but no successful workflow run has been observed in this audit.
-- CSRF protection is still outstanding.
-- The in-process escalation thread, SQLite production architecture, operational dispatch validation, audit logging, rate limiting, monitoring and disaster recovery remain outstanding.
-- No penetration, load, failover or real-world operational tests have been performed.
-
-The changes above are a first security-hardening pass, not approval for live emergency-service use.
-
-
-Additional remediation:
-- Restricted `GET /api/teams` to administrators. It previously exposed response-team names, types, coordinates and availability to any signed-in user.
-- Added a regression assertion for this authorization boundary.
-- Replaced deprecated naive UTC generation with timezone-aware UTC internally in the main app and drone simulation. The main app temporarily preserves its existing naive-UTC database string format for compatibility.
-
-CI verification:
-- The first CI run exposed one regression: the test environment disabled demo team fixtures, causing the existing nearest-fire-team test to fail.
-- The test configuration was corrected to retain demo fixtures in tests while production-mode tests still explicitly disable them.
-- CI run 3 then completed successfully on Python 3.10, 3.11 and 3.12: 12 tests passed on each version.
-- A new CI run (run 7) is executing against the latest authorization and timestamp changes. Its final result is pending.
-
-
-Further security remediation completed:
-- Added Flask-WTF CSRF protection to browser form and JSON state-changing requests.
-- Added CSRF tokens to sign-in, registration, incident reporting, incident updates, incident deletion and sign-out forms.
-- Added CSRF headers to Butterfly Effect and Drone Rescue JSON POST requests.
-- Added CSRF tokens to dashboard delete forms that are dynamically rebuilt by JavaScript.
-- Changed sign-out from GET to POST.
-- Hid the published demo administrator credentials from the login page when demo mode is disabled.
-- Documented the CSRF requirement in the setup notes.
-
-Latest CI verification:
-- GitHub Actions run 22 completed its test steps successfully on Python 3.10, 3.11 and 3.12.
-- 13 tests passed on each Python version, including missing-CSRF rejection, authenticated admin access, citizen/admin access separation, and production refusal to start without SECRET_KEY.
-- This is a security smoke-test suite, not a penetration test or performance certification.
-
-
-AI category workflow correction:
-- The incident form previously advertised an AI-suggested category but required a manual category selection; the report handler also discarded the model's category prediction.
-- Category selection is now optional. When the citizen leaves it blank, the model/rule-based category suggestion is used as the initial dispatch category.
-- Both the citizen-provided category and AI-suggested category are persisted separately (`reported_category` and `ai_category`), with additive SQLite migrations that preserve existing rows.
-- Incident detail now distinguishes the dispatch category, AI suggestion and citizen-reported category.
-- Added a regression test proving a blank category can be submitted and the AI category is stored.
-
-Latest CI verification after the category workflow change:
-- GitHub Actions run 28 passed its test steps on Python 3.10, 3.11 and 3.12.
-- The 3.10 job log reports 14 passed. The other matrix jobs also completed successfully.
-
-
-Dispatch, simulation and deployment hardening:
-- Admin assignment now rejects a response team already assigned to a different active incident; reusing the current incident's team remains allowed.
-- Drone scan requests now validate geographic coordinate ranges and enforce the active mission radius. Victim-distance calculations use a shared local-distance helper.
-- Drone mission creation validates disaster types and title values; mission content is HTML-escaped before being rendered in the simulation UI.
-- Incident map popups now escape citizen-submitted incident content to reduce stored-XSS risk.
-- Main and drone SQLite connections explicitly enable foreign-key enforcement.
-- Emergency reports can now be submitted with a manually entered location even when GPS permission or coordinates are unavailable. Such reports remain Pending for administrator review and are not auto-dispatched.
-- Production mode now rejects demo mode, requires a production SECRET_KEY of at least 32 characters, and refuses to launch through the Flask development-server entry point.
-- Added `wsgi.py` for WSGI servers and `worker.py` for the separate escalation worker. The current SQLite deployment should run one escalation worker only; this is not yet a horizontally scaled worker architecture.
-- Login sessions are now marked permanent so the configured eight-hour lifetime applies.
-
-Latest CI verification:
-- GitHub Actions run 55 passed on Python 3.10, 3.11 and 3.12.
-- 22 tests passed on each version, including CSRF checks, production startup guards, role boundaries, AI category persistence, duplicate team assignment prevention, drone mission-boundary validation, and GPS-optional incident reporting.
-
-
-Production bootstrap and reporting usability:
-- Production startup now refuses to continue if no administrator account exists, and it refuses databases that still contain the published demo administrator account.
-- Production secrets are required to be at least 32 characters long; operators must still generate them with a cryptographically secure generator.
-- Citizen incident reporting no longer fails solely because GPS permission is unavailable. Reports with a manually entered location can be saved as Pending for administrator review; no automatic team assignment or ETA is fabricated without coordinates.
-- Added regression coverage for no-GPS reporting, production admin bootstrap, weak secrets and production server startup behavior.
-
-Latest CI verification:
-- GitHub Actions run 58 passed on Python 3.10, 3.11 and 3.12.
-- 23 tests passed on each Python version.
+The hardening branch has passed its current automated CI matrix. It is materially safer than the initial prototype, but it is still not production-ready for nationwide emergency operations. Do not use it to make or automate real dispatch decisions.
