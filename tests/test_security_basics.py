@@ -587,6 +587,15 @@ def test_admin_role_revocation_takes_effect_without_relogin():
     with client.session_transaction() as session_data:
         assert session_data["role"] == "user"
 
+    # Restore the shared test administrator for later tests in this module.
+    with app.app_context():
+        from app import connect
+        with connect() as db:
+            db.execute(
+                "UPDATE users SET role='admin' WHERE email=?",
+                (os.environ["RESCUEIQ_ADMIN_EMAIL"],),
+            )
+
 
 def test_deleted_account_session_is_invalidated():
     client = app.test_client()
