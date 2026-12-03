@@ -1728,7 +1728,7 @@ def delete_all_incidents():
 def analytics():
     date_from = request.args.get("from", "").strip()
     date_to = request.args.get("to", "").strip()
-    date_pattern = re.compile(r"^\\d{4}-\\d{2}-\\d{2}$")
+    date_pattern = re.compile(r"^\d{4}-\d{2}-\d{2}$")
     if date_from and not date_pattern.fullmatch(date_from):
         flash("Invalid start date.", "error")
         return redirect(url_for("analytics"))
