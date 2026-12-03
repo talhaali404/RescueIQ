@@ -1020,6 +1020,40 @@ def update_incident(incident_id):
     return redirect(url_for("incident_detail", incident_id=incident_id))
 
 
+@app.route("/health/live")
+def health_live():
+    """Process liveness probe; intentionally does not depend on database health."""
+    response = jsonify({"status": "alive"})
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    return response
+
+
+@app.route("/health/ready")
+def health_ready():
+    """Readiness probe verifies that the primary application database responds."""
+    try:
+        with connect() as db:
+            db.execute("SELECT 1").fetchone()
+            required_tables = {"users", "incidents", "response_teams", "audit_events"}
+            existing_tables = {
+                row["name"]
+                for row in db.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                ).fetchall()
+            }
+            missing = sorted(required_tables - existing_tables)
+            if missing:
+                raise RuntimeError("Required database tables are missing.")
+    except Exception:
+        app.logger.exception("RescueIQ readiness check failed.")
+        response = jsonify({"status": "not_ready"})
+        response.status_code = 503
+    else:
+        response = jsonify({"status": "ready"})
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    return response
+
+
 # ==========================================
 # DASHBOARD DATA API (ADMIN)
 # ==========================================
