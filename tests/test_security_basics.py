@@ -558,3 +558,68 @@ def test_baseline_http_security_headers_are_present():
     assert response.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
     assert "geolocation=(self)" in response.headers["Permissions-Policy"]
     assert "camera=()" in response.headers["Permissions-Policy"]
+
+
+def test_admin_role_revocation_takes_effect_without_relogin():
+    client = app.test_client()
+    token = csrf_token(client, "/login")
+    login = client.post(
+        "/login",
+        data={
+            "csrf_token": token,
+            "email": os.environ["RESCUEIQ_ADMIN_EMAIL"],
+            "password": os.environ["RESCUEIQ_ADMIN_PASSWORD"],
+        },
+    )
+    assert login.status_code == 302
+    assert client.get("/api/dashboard-data").status_code == 200
+
+    with app.app_context():
+        from app import connect
+        with connect() as db:
+            db.execute(
+                "UPDATE users SET role='user' WHERE email=?",
+                (os.environ["RESCUEIQ_ADMIN_EMAIL"],),
+            )
+
+    response = client.get("/api/dashboard-data")
+    assert response.status_code == 302
+    with client.session_transaction() as session_data:
+        assert session_data["role"] == "user"
+
+
+def test_deleted_account_session_is_invalidated():
+    client = app.test_client()
+    token = csrf_token(client, "/register")
+    client.post(
+        "/register",
+        data={
+            "csrf_token": token,
+            "name": "Session Revocation Test",
+            "email": "session-revocation@rescueiq.local",
+            "password": "Session-Revocation-Password-123!",
+        },
+    )
+    token = csrf_token(client, "/login")
+    client.post(
+        "/login",
+        data={
+            "csrf_token": token,
+            "email": "session-revocation@rescueiq.local",
+            "password": "Session-Revocation-Password-123!",
+        },
+    )
+
+    with app.app_context():
+        from app import connect
+        with connect() as db:
+            db.execute(
+                "DELETE FROM users WHERE email=?",
+                ("session-revocation@rescueiq.local",),
+            )
+
+    response = client.get("/my-reports")
+    assert response.status_code == 302
+    assert "/login" in response.headers["Location"]
+    with client.session_transaction() as session_data:
+        assert "user_id" not in session_data
