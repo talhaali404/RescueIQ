@@ -62,6 +62,7 @@ Generate the secret with a secure password manager or a cryptographically secure
 In production mode:
 - Debug mode is disabled.
 - Secure, HttpOnly and SameSite=Lax session cookie settings are applied; HTTPS is still required.
+- CSRF tokens are checked for HTML form submissions and JSON state-changing API requests.
 - The published demo administrator is not automatically created.
 - Fictional sample incidents and sample response teams are not seeded.
 - On first startup, an administrator is created only when both production admin environment variables are supplied. If no admin exists, configure these values and restart.
