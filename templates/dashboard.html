@@ -130,7 +130,13 @@
   mapCleared=false; loadIncidents().catch(err=>console.error('Map restore failed:',err));
  });
 
- try { await loadIncidents(); } catch(error) {
+ try {
+  await loadIncidents();
+  const requestedFocusId = new URLSearchParams(window.location.search).get('focus');
+  if (requestedFocusId && /^\\d+$/.test(requestedFocusId)) {
+   window.setTimeout(() => focusIncident(Number(requestedFocusId)), 180);
+  }
+ } catch(error) {
   console.error('Incident map error:',error);
   document.getElementById('incident-map').insertAdjacentHTML('beforeend','<div style="padding:8px;color:#ff9ba9">Map data unavailable. Check the incident API and GPS coordinates.</div>');
  }
