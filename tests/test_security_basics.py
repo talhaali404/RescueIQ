@@ -789,3 +789,32 @@ def test_production_requires_shared_redis_rate_limit_storage():
     )
     assert result.returncode != 0
     assert "requires RESCUEIQ_RATE_LIMIT_STORAGE_URI" in result.stderr
+
+
+
+def test_role_revocation_blocks_simulation_blueprint_routes_immediately():
+    client = app.test_client()
+    token = csrf_token(client, "/login")
+    login = client.post(
+        "/login",
+        data={
+            "csrf_token": token,
+            "email": os.environ["RESCUEIQ_ADMIN_EMAIL"],
+            "password": os.environ["RESCUEIQ_ADMIN_PASSWORD"],
+        },
+    )
+    assert login.status_code == 302
+
+    with app.app_context():
+        from app import connect
+        with connect() as db:
+            admin_id = db.execute(
+                "SELECT id FROM users WHERE email=?",
+                (os.environ["RESCUEIQ_ADMIN_EMAIL"],),
+            ).fetchone()["id"]
+            db.execute("UPDATE users SET role='user' WHERE id=?", (admin_id,))
+
+    assert client.get("/drone-rescue").status_code == 302
+    assert client.get("/butterfly-effect").status_code == 302
+    assert client.get("/api/drone/history").status_code == 302
+    assert client.get("/api/butterfly/history").status_code == 302
