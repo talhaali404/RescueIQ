@@ -39,6 +39,13 @@
 </div>
 <section class="panel table-panel">
  <div class="panel-heading"><div><div class="panel-kicker">LIVE INCIDENT REGISTER</div><h2>Recent incidents</h2></div><span class="mini-pill">{{ incidents|length }} RECORDS</span></div>
+ <div class="dashboard-filters" role="search" aria-label="Filter incidents">
+  <input id="incidentSearch" type="search" placeholder="Search title, location or ID" aria-label="Search incidents">
+  <select id="incidentStatusFilter" aria-label="Filter by status"><option value="">All statuses</option><option>Pending</option><option>Assigned</option><option>In Progress</option><option>Resolved</option></select>
+  <select id="incidentSeverityFilter" aria-label="Filter by severity"><option value="">All priorities</option><option>Critical</option><option>High</option><option>Medium</option><option>Low</option></select>
+  <select id="incidentCategoryFilter" aria-label="Filter by category"><option value="">All categories</option><option>Fire</option><option>Medical</option><option>Road Accident</option><option>Security</option><option>Flood</option><option>Other</option></select>
+  <span id="incidentFilterCount" class="filter-count" aria-live="polite"></span>
+ </div>
  <div class="table-wrap"><table><thead><tr><th>INCIDENT</th><th>CATEGORY</th><th>PRIORITY</th><th>STATUS</th><th>REPORTED</th><th>ACTIONS</th></tr></thead><tbody id="recentIncidentsBody">
  {% for i in incidents %}
  <tr>
@@ -64,6 +71,26 @@
 <script>
 (async function initDashboard() {
  const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+ function applyIncidentFilters(){
+  const query=(document.getElementById('incidentSearch')?.value||'').trim().toLowerCase();
+  const status=document.getElementById('incidentStatusFilter')?.value||'';
+  const severity=document.getElementById('incidentSeverityFilter')?.value||'';
+  const category=document.getElementById('incidentCategoryFilter')?.value||'';
+  let visible=0,total=0;
+  document.querySelectorAll('#recentIncidentsBody tr').forEach(row=>{
+   if(row.querySelector('.empty')) return;
+   total++;
+   const cells=row.cells, text=row.textContent.toLowerCase();
+   const ok=(!query||text.includes(query))&&(!status||cells[3]?.textContent.trim()===status)&&(!severity||cells[2]?.textContent.includes(severity))&&(!category||cells[1]?.textContent.trim()===category);
+   row.hidden=!ok;if(ok)visible++;
+  });
+  const count=document.getElementById('incidentFilterCount');
+  if(count)count.textContent=visible+' of '+total+' incidents';
+ }
+ ['incidentSearch','incidentStatusFilter','incidentSeverityFilter','incidentCategoryFilter'].forEach(id=>{
+  document.getElementById(id)?.addEventListener(id==='incidentSearch'?'input':'change',applyIncidentFilters);
+ });
+ applyIncidentFilters();
  const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
  }[ch]));
