@@ -555,7 +555,8 @@ def init_db():
                     name TEXT NOT NULL,
                     email TEXT UNIQUE NOT NULL,
                     password TEXT NOT NULL,
-                    role TEXT NOT NULL DEFAULT 'user'
+                    role TEXT NOT NULL DEFAULT 'user',
+                    cloud_ai_consent INTEGER NOT NULL DEFAULT 0
                 )
             """)
             db.execute("""
@@ -665,6 +666,25 @@ def init_db():
                 db.execute(
                     f"ALTER TABLE incidents ADD COLUMN{suffix} {column} {definition}"
                 )
+
+        # Persist explicit per-account consent for sending incident descriptions
+        # to OpenAI. Existing accounts default to local-only assessment.
+        if USE_POSTGRES:
+            user_columns = {
+                row["column_name"] for row in db.execute("""
+                    SELECT column_name FROM information_schema.columns
+                    WHERE table_schema = current_schema() AND table_name = 'users'
+                """)
+            }
+        else:
+            user_columns = {
+                row["name"] for row in db.execute("PRAGMA table_info(users)")
+            }
+        if "cloud_ai_consent" not in user_columns:
+            suffix = " IF NOT EXISTS" if USE_POSTGRES else ""
+            db.execute(
+                f"ALTER TABLE users ADD COLUMN{suffix} cloud_ai_consent INTEGER NOT NULL DEFAULT 0"
+            )
 
         # Existing unassigned Critical Pending records start their timer at migration.
         db.execute("""
@@ -1103,6 +1123,13 @@ def dashboard():
 @app.route("/report", methods=["GET", "POST"])
 @login_required
 def report():
+    with connect() as db:
+        preference = db.execute(
+            "SELECT cloud_ai_consent FROM users WHERE id=?",
+            (session["user_id"],)
+        ).fetchone()
+    saved_cloud_consent = bool(preference and preference["cloud_ai_consent"])
+
     if request.method == "POST":
         title = request.form.get("title", "").strip()
         description = request.form.get("description", "").strip()
@@ -1114,7 +1141,10 @@ def report():
         ]
         if reported_category and reported_category not in allowed_categories:
             flash("Please select a valid incident category.", "error")
-            return render_template("report.html")
+            return render_template(
+        "report.html",
+        saved_cloud_consent=saved_cloud_consent
+    )
 
         raw_lat = request.form.get("latitude", "").strip()
         raw_lng = request.form.get("longitude", "").strip()
@@ -1149,7 +1179,17 @@ def report():
             )
             return render_template("report.html")
 
+        # A saved account preference is the default; users can still opt out
+        # for an individual report by unchecking the report-page consent box.
         cloud_ai_consent = request.form.get("cloud_ai_consent") == "on"
+        remember_consent = request.form.get("remember_cloud_ai_consent") == "on"
+        if cloud_ai_consent and remember_consent and not saved_cloud_consent:
+            with connect() as db:
+                db.execute(
+                    "UPDATE users SET cloud_ai_consent=1 WHERE id=?",
+                    (session["user_id"],)
+                )
+            saved_cloud_consent = True
         ai_category, severity, score, reason = analyze_incident(description, use_cloud=cloud_ai_consent)
         # A citizen may leave the category blank; in that case use the AI
         # suggestion as a starting value, while retaining both values for review.
@@ -1976,7 +2016,7 @@ def users():
 def profile():
     with connect() as db:
         user = db.execute(
-            "SELECT id, name, email, role, password FROM users WHERE id=?",
+            "SELECT id, name, email, role, password, cloud_ai_consent FROM users WHERE id=?",
             (session["user_id"],)
         ).fetchone()
     if not user:
@@ -2001,19 +2041,24 @@ def profile():
             if new_password != confirm_password:
                 flash("New password confirmation does not match.", "error")
                 return redirect(url_for("profile"))
+        cloud_ai_consent = request.form.get("cloud_ai_consent") == "on"
         with connect() as db:
             if new_password:
                 db.execute(
-                    "UPDATE users SET name=?, password=? WHERE id=?",
-                    (name, generate_password_hash(new_password), session["user_id"])
+                    "UPDATE users SET name=?, password=?, cloud_ai_consent=? WHERE id=?",
+                    (name, generate_password_hash(new_password), int(cloud_ai_consent), session["user_id"])
                 )
             else:
                 db.execute(
-                    "UPDATE users SET name=? WHERE id=?",
-                    (name, session["user_id"])
+                    "UPDATE users SET name=?, cloud_ai_consent=? WHERE id=?",
+                    (name, int(cloud_ai_consent), session["user_id"])
                 )
             record_audit_event(db, "profile.updated", "user", session["user_id"],
-                {"name_changed": name != user["name"], "password_changed": bool(new_password)})
+                {
+                    "name_changed": name != user["name"],
+                    "password_changed": bool(new_password),
+                    "cloud_ai_consent": cloud_ai_consent
+                })
         session["name"] = name
         flash("Account settings updated.", "success")
         return redirect(url_for("profile"))
