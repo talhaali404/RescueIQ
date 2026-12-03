@@ -463,3 +463,83 @@ def test_production_refuses_to_start_without_secret_key():
     )
     assert result.returncode != 0
     assert "SECRET_KEY must be configured" in result.stderr
+
+
+def test_incident_lifecycle_writes_persistent_audit_events():
+    client = app.test_client()
+    token = csrf_token(client, "/login")
+    login = client.post(
+        "/login",
+        data={
+            "csrf_token": token,
+            "email": os.environ["RESCUEIQ_ADMIN_EMAIL"],
+            "password": os.environ["RESCUEIQ_ADMIN_PASSWORD"],
+        },
+    )
+    assert login.status_code == 302
+
+    token = csrf_token(client, "/report")
+    report = client.post(
+        "/report",
+        data={
+            "csrf_token": token,
+            "title": "Audit trail test incident",
+            "description": "Smoke is visible near the test building.",
+            "location": "Audit Test Street",
+            "category": "Fire",
+            "latitude": "",
+            "longitude": "",
+        },
+    )
+    assert report.status_code == 302
+
+    with app.app_context():
+        from app import connect
+        with connect() as db:
+            incident = db.execute(
+                "SELECT id FROM incidents WHERE title=? ORDER BY id DESC LIMIT 1",
+                ("Audit trail test incident",),
+            ).fetchone()
+            assert incident is not None
+            incident_id = incident["id"]
+            created_event = db.execute(
+                """SELECT action, entity_id FROM audit_events
+                   WHERE action='incident.created' AND entity_id=?""",
+                (incident_id,),
+            ).fetchone()
+            assert created_event is not None
+
+    token = csrf_token(client, f"/incident/{incident_id}")
+    update = client.post(
+        f"/incident/{incident_id}/update",
+        data={
+            "csrf_token": token,
+            "status": "In Progress",
+            "assigned_to": "",
+        },
+    )
+    assert update.status_code == 302
+
+    token = csrf_token(client, f"/incident/{incident_id}")
+    delete = client.post(
+        f"/admin/incidents/{incident_id}/delete",
+        data={"csrf_token": token},
+    )
+    assert delete.status_code == 302
+
+    with app.app_context():
+        from app import connect
+        with connect() as db:
+            assert db.execute(
+                "SELECT id FROM incidents WHERE id=?", (incident_id,)
+            ).fetchone() is None
+            actions = {
+                row["action"]
+                for row in db.execute(
+                    "SELECT action FROM audit_events WHERE entity_id=?",
+                    (incident_id,),
+                ).fetchall()
+            }
+    assert "incident.created" in actions
+    assert "incident.updated" in actions
+    assert "incident.deleted" in actions
