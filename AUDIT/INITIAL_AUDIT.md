@@ -148,3 +148,17 @@ A focused authentication review found that the signed browser session cached the
 Updated the shared `login_required` guard to reload the account's current identity and role from the database on every protected request. Deleted accounts now have their session cleared and are redirected to sign in; role changes take effect on the next protected request, including administrator API access. Added regression tests for immediate administrator-role revocation and deleted-account session invalidation.
 
 This does not replace login throttling, MFA, verified account recovery, or a server-side session store. Per-request account lookup also adds a database read to protected requests and should be revisited as part of the planned PostgreSQL/Redis architecture.
+
+
+## Additional implementation — authentication rate limiting
+
+Added Flask-Limiter controls to the public authentication endpoints:
+- Login POST requests are limited to 5 per source IP per minute.
+- Registration POST requests are limited to 5 per source IP per hour.
+- Exceeded limits return HTTP 429; rate-limit response headers are enabled.
+- Local development uses in-memory storage for convenience.
+- Production startup now requires a Redis-backed storage URI (redis:// or rediss://) so counters can be shared across WSGI processes and instances. The Redis client extra is included in the base requirements.
+- README documents Redis setup and warns against trusting arbitrary forwarded-IP headers behind proxies.
+- Added tests for login throttling and production refusal when shared Redis storage is not configured.
+
+Operational caveats: production must provide a secured, monitored Redis service and a correctly configured trusted-proxy boundary. Source-IP limits can cause false positives when many legitimate users share a NAT address; account-oriented controls, alerting, MFA and abuse-response procedures remain necessary. The limiter is not a complete identity protection system.
