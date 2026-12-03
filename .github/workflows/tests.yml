@@ -49,3 +49,34 @@ jobs:
         run: python -c "import app; assert app.ML_AVAILABLE and app.classifier is not None"
       - name: Run full test suite with ML enabled
         run: python -m pytest -q
+
+  postgres-migration-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: rescueiq_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d rescueiq_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      RESCUEIQ_POSTGRES_TEST_DSN: postgresql://postgres:postgres@localhost:5432/rescueiq_test
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install PostgreSQL migration dependencies
+        run: python -m pip install -r requirements-postgres.txt
+      - name: Test SQLite-to-PostgreSQL migration
+        run: python -m pytest -q tests/test_postgres_migration.py
