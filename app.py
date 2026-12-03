@@ -551,8 +551,26 @@ def init_db():
 def login_required(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
-        if "user_id" not in session:
+        user_id = session.get("user_id")
+        if user_id is None:
             return redirect(url_for("login"))
+
+        # Do not trust a role copied into the signed client-side session forever.
+        # Refresh identity and permissions from the database on every protected
+        # request so deleted accounts and role changes take effect immediately.
+        with connect() as db:
+            user = db.execute(
+                "SELECT id, name, role FROM users WHERE id=?",
+                (user_id,),
+            ).fetchone()
+
+        if user is None:
+            session.clear()
+            flash("Your session is no longer valid. Please sign in again.", "error")
+            return redirect(url_for("login"))
+
+        session["name"] = user["name"]
+        session["role"] = user["role"]
         return fn(*args, **kwargs)
     return wrapper
 
