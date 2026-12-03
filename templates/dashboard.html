@@ -63,6 +63,9 @@
 <script>
 (async function initDashboard() {
  const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+ const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
+  '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+ }[ch]));
  const map = L.map('incident-map').setView([25.396, 68.358], 13);
  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution:'&copy; OpenStreetMap', maxZoom:19 }).addTo(map);
  let markerLayer = L.layerGroup().addTo(map);
@@ -83,7 +86,7 @@
    const severity = (i.severity || '').toLowerCase();
    const color = ['critical','high'].includes(severity) ? '#ff647c' : severity==='medium' ? '#f6b94b' : '#4ed6ad';
    const marker = L.circleMarker([lat,lng], {radius:9,color,fillColor:color,fillOpacity:.85,weight:2});
-   marker.bindPopup(`<b>${i.title || 'Incident #'+i.id}</b><br>${i.category || 'Uncategorized'} · ${i.severity || 'Unknown'}<br>Status: ${i.status || 'Unknown'}<br>${i.location || ''}`);
+   marker.bindPopup(`<b>${escapeHTML(i.title || 'Incident #'+i.id)}</b><br>${escapeHTML(i.category || 'Uncategorized')} · ${escapeHTML(i.severity || 'Unknown')}<br>Status: ${escapeHTML(i.status || 'Unknown')}<br>${escapeHTML(i.location || '')}`);
    markerLayer.addLayer(marker);
    const weight = severity==='critical' ? 1 : severity==='high' ? .85 : severity==='medium' ? .6 : .35;
    heatPoints.push([lat,lng,weight]);
