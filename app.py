@@ -990,7 +990,7 @@ def report():
                 else None
             )
 
-            db.execute("""
+            inserted = db.execute("""
                 INSERT INTO incidents(
                     title, description, category, reported_category, ai_category,
                     severity, priority, location, latitude, longitude, status,
@@ -998,16 +998,14 @@ def report():
                     escalation_started_at, escalated_at, reporter_id
                 )
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
+                RETURNING id
             """, (
                 title, description, category, reported_category or None,
                 ai_category, severity, score, location, latitude, longitude,
                 incident_status, reason, assigned_team, created_at,
                 estimated_time, escalation_start, session.get("user_id")
             ))
-
-            incident_id = db.execute(
-                "SELECT id FROM incidents ORDER BY id DESC LIMIT 1"
-            ).fetchone()[0]
+            incident_id = inserted.fetchone()[0]
             record_audit_event(
                 db, "incident.created", "incident", incident_id,
                 {
