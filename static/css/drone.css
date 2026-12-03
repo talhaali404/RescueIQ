@@ -30,3 +30,28 @@
 .table-scroll{border:1px solid #263d56;border-radius:12px}
 @media(max-width:850px){.drone-layout{grid-template-columns:1fr}.drone-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.drone-head{gap:14px}.drone-panel,.drone-stat{padding:16px}.drone-stats{gap:9px}.drone-stat strong{font-size:27px}.map-top{flex-direction:column}.map-top>span{align-self:flex-start}#droneMap{height:340px}}
+
+
+/* Full-site visual alignment */
+.drone-head{padding:5px 0 12px}
+.drone-head h1{font-size:clamp(32px,4.5vw,48px);letter-spacing:-1.8px}
+.drone-head p{font-size:14px;line-height:1.7;max-width:650px}
+.sim-badge{border-radius:99px;background:#0c302e55;box-shadow:0 0 25px #43d6ae12}
+.drone-warning{border-radius:12px;background:linear-gradient(90deg,#3a2c1b66,#2a241b66);border:1px solid #92713c55;padding:14px 17px;line-height:1.65}
+.drone-panel{background:linear-gradient(145deg,#14263b,#0b1a2b);border:1px solid #2a435d;border-radius:16px;box-shadow:0 16px 40px #0003;padding:clamp(16px,2.2vw,24px);margin-bottom:18px}
+.drone-panel h2{font:600 19px 'Space Grotesk';letter-spacing:-.3px}
+.drone-panel label{color:#aebfd0;font-size:12px}
+.drone-panel input,.drone-panel select{background:#091a2b;border:1px solid #304a64;border-radius:9px;color:#eaf4ff;min-height:42px;padding:9px 11px}
+.drone-btn{border-radius:10px;min-height:42px;transition:transform .18s,filter .18s}
+.drone-btn:hover{transform:translateY(-1px);filter:brightness(1.1)}
+.drone-stats{gap:13px;margin:18px 0}
+.drone-stat{background:linear-gradient(145deg,#14283e,#0c1a2b);border:1px solid #2c435d;border-radius:14px;padding:18px}
+.drone-stat strong{font:700 30px 'Space Grotesk';color:#eff8ff}
+.drone-panel #droneMap{border:1px solid #2b435b;border-radius:12px;overflow:hidden}
+.fleet-grid{gap:13px}
+.fleet-grid>*{border-radius:12px}
+.table-scroll{overflow-x:auto;border:1px solid #2a4059;border-radius:11px}
+.drone-table{min-width:620px}
+.drone-table th{background:#0d1d30;color:#91abc2}
+.drone-table tbody tr:hover{background:#ffffff08}
+@media(max-width:700px){.drone-head{align-items:flex-start;flex-direction:column}.drone-layout{grid-template-columns:1fr}.drone-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.drone-stat{padding:13px}.drone-stat strong{font-size:24px}}
