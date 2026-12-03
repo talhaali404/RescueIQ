@@ -36,7 +36,7 @@
     <div><div class="eyebrow">RESCUEIQ / INCIDENT INTAKE</div><h1>Report an <span>emergency.</span></h1><p>Share accurate details so the response team can assess and coordinate assistance.</p></div>
     <a class="btn secondary" href="{{ url_for('dashboard') }}">← Dashboard</a>
   </div>
-  <form class="intake-panel" method="post">
+  <form class="intake-panel" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="intake-top"><div class="intake-icon">🚨</div><div><strong>Incident information</strong><small>Fields marked required must be completed</small></div></div>
     <div class="intake-grid">
       <div class="intake-field"><label for="title">INCIDENT TITLE *</label><input id="title" name="title" required maxlength="100" placeholder="e.g. Road accident near university"></div>
