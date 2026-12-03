@@ -346,3 +346,28 @@ def test_user_profile_is_account_scoped(monkeypatch):
     response = client.get("/profile")
     assert response.status_code == 200
     assert b"Account settings" in response.data
+
+def test_emergency_relevance_gate_accepts_supported_emergency_reports():
+    examples = [
+        ("Building mein aag lag gai hai", "Fire in building"),
+        ("A person is unconscious and not breathing", "Medical emergency"),
+        ("Road par accident hua hai aur log zakhmi hain", "Road accident"),
+        ("Ghar mein flood ka pani bhar raha hai", "Flood"),
+        ("Someone is threatening people with a weapon", "Security threat"),
+        ("People trapped after building collapsed", "Rescue needed"),
+    ]
+    for description, title in examples:
+        assert rescueiq.is_emergency_related(description, title)
+
+
+def test_emergency_relevance_gate_rejects_unrelated_or_gibberish_text():
+    examples = [
+        ("Mujhe yeh movie pasand hai", "Movie"),
+        ("abcdefg", "Random"),
+        ("What is your favourite football team?", "Question"),
+        ("Today is a beautiful sunny day", "Weather"),
+    ]
+    for description, title in examples:
+        assert not rescueiq.is_emergency_related(description, title)
+
+
