@@ -354,6 +354,34 @@ def test_drone_mission_rejects_unknown_disaster_type():
     assert "valid simulation disaster" in response.get_json()["message"]
 
 
+def test_production_requires_an_administrator_account():
+    repo_root = Path(__file__).resolve().parents[1]
+    temp_dir = tempfile.mkdtemp(prefix="rescueiq-no-admin-")
+    env = os.environ.copy()
+    env.update(
+        {
+            "RESCUEIQ_ENV": "production",
+            "RESCUEIQ_DEMO_MODE": "0",
+            "SECRET_KEY": "test-production-secret-key-for-admin-check",
+            "RESCUEIQ_DB_PATH": str(Path(temp_dir) / "main.db"),
+            "RESCUEIQ_BUTTERFLY_DB_PATH": str(Path(temp_dir) / "butterfly.db"),
+            "RESCUEIQ_DRONE_DB_PATH": str(Path(temp_dir) / "drone.db"),
+        }
+    )
+    env.pop("RESCUEIQ_ADMIN_EMAIL", None)
+    env.pop("RESCUEIQ_ADMIN_PASSWORD", None)
+    result = subprocess.run(
+        [sys.executable, "-c", "import app"],
+        cwd=repo_root,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode != 0
+    assert "requires at least one administrator account" in result.stderr
+
+
 def test_production_rejects_short_secret_key():
     repo_root = Path(__file__).resolve().parents[1]
     temp_dir = tempfile.mkdtemp(prefix="rescueiq-short-secret-")
