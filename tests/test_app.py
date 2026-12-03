@@ -71,3 +71,17 @@ def test_invalid_category_has_no_team():
         )
 
     assert team is None
+
+
+def test_health_liveness_and_readiness_endpoints():
+    client = rescueiq.app.test_client()
+
+    live = client.get("/health/live")
+    assert live.status_code == 200
+    assert live.get_json() == {"status": "alive"}
+    assert live.headers["Cache-Control"] == "no-store, max-age=0"
+
+    ready = client.get("/health/ready")
+    assert ready.status_code == 200
+    assert ready.get_json() == {"status": "ready"}
+    assert ready.headers["Cache-Control"] == "no-store, max-age=0"
