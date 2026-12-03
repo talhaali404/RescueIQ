@@ -24,6 +24,14 @@ def db_connect():
     return db
 
 
+def distance_meters(lat1, lng1, lat2, lng2):
+    """Approximate local distance in metres for mission-boundary checks."""
+    mean_lat = math.radians((lat1 + lat2) / 2)
+    north_m = (lat2 - lat1) * 111320
+    east_m = (lng2 - lng1) * 111320 * math.cos(mean_lat)
+    return math.hypot(north_m, east_m)
+
+
 def init_drone_db():
     with db_connect() as db:
         db.executescript('''
@@ -124,18 +132,32 @@ def drone_scan():
         lat, lng = float(data.get('lat')), float(data.get('lng'))
     except (TypeError, ValueError):
         return jsonify({'success': False, 'message': 'Invalid scan request.'}), 400
+    if not (math.isfinite(lat) and math.isfinite(lng)
+            and -90 <= lat <= 90 and -180 <= lng <= 180):
+        return jsonify({'success': False, 'message': 'Scan coordinates are outside valid geographic limits.'}), 400
+
     with db_connect() as db:
         mission = db.execute("SELECT * FROM drone_missions WHERE id=? AND status='Active'", (mission_id,)).fetchone()
         drone = db.execute('SELECT * FROM rescue_drones WHERE id=? AND mission_id=?', (drone_id, mission_id)).fetchone()
         if not mission or not drone:
             return jsonify({'success': False, 'message': 'Active mission or drone not found.'}), 404
+        mission_distance = distance_meters(
+            mission['center_lat'], mission['center_lng'], lat, lng
+        )
+        if mission_distance > mission['radius_m']:
+            return jsonify({
+                'success': False,
+                'message': 'Scan waypoint must be inside the active mission boundary.'
+            }), 400
         if drone['battery'] <= 0:
             return jsonify({'success': False, 'message': 'Drone battery depleted. Return or end mission.'}), 409
         # Detection radius is a simulated 90m sensor range.
         rows = db.execute("SELECT * FROM simulated_victims WHERE mission_id=? AND status='Unlocated'", (mission_id,)).fetchall()
         found = []
         for victim in rows:
-            distance = math.hypot((victim['latitude']-lat)*111320, (victim['longitude']-lng)*111320*math.cos(math.radians(lat)))
+            distance = distance_meters(
+                lat, lng, victim['latitude'], victim['longitude']
+            )
             if distance <= 90:
                 db.execute("UPDATE simulated_victims SET status='Located',detected_by=? WHERE id=?", (drone_id, victim['id']))
                 found.append(victim['id'])
