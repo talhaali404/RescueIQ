@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Audit Log | RescueIQ{% endblock %}
+{% block content %}
+<div class="section-head"><div><div class="eyebrow">ADMINISTRATION / SECURITY</div><h1>Activity <span>audit.</span></h1><p>Recent administrative and account activity recorded by RescueIQ.</p></div><a class="btn secondary" href="{{ url_for('dashboard') }}">← Command Center</a></div>
+<div class="panel table-panel"><div class="panel-heading"><div><div class="panel-kicker">APPEND-ONLY EVENT RECORDS</div><h2>Latest activity</h2></div><span class="mini-pill">{{ events|length }} EVENTS</span></div>
+{% if events %}<div class="audit-list">{% for event in events %}<article class="audit-item"><div><strong>{{ event.action|replace('.',' ')|replace('_',' ')|title }}</strong><p>{{ event.entity_type|replace('_',' ')|title }}{% if event.entity_id %} #{{ event.entity_id }}{% endif %} · {{ event.details|tojson }}</p><small>By {{ event.actor_name or 'System' }} · {{ event.created_at }}</small></div><small>Event #{{ event.id }}</small></article>{% endfor %}</div>{% else %}<div class="notification-empty"><h2>No activity recorded yet</h2><p>Administrative changes will appear here.</p></div>{% endif %}
+</div>
+{% endblock %}
