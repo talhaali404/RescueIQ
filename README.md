@@ -107,7 +107,10 @@ Important: use a fresh, access-controlled production database. If a database alr
 - ML-based incident category prediction (TF-IDF + Logistic Regression)
 - Transparent keyword-based priority scoring
 - Admin dashboard with incident statistics
-- Incident detail and status/assignment management
+- Incident detail, response activity timeline, and status/assignment management
+- Account-scoped notifications for new incidents and citizen status/assignment updates
+- Notification inbox with unread/read controls
+- Admin response team management
 - Map markers for incidents with coordinates
 - Sample incidents for immediate demonstration
 
