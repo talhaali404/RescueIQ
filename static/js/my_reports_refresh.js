@@ -33,5 +33,5 @@
     } catch (error) { console.warn('My Reports refresh failed:', error); }
   }
   refresh();
-  window.setInterval(refresh, 2000);
+  window.setInterval(refresh, 5000);
 })();
