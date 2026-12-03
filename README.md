@@ -63,7 +63,16 @@ $env:SECRET_KEY = "<generate-and-store-a-long-random-secret>"
 $env:RESCUEIQ_ADMIN_EMAIL = "admin@example.org"
 $env:RESCUEIQ_ADMIN_PASSWORD = "<unique-password-at-least-16-characters>"
 $env:RESCUEIQ_RATE_LIMIT_STORAGE_URI = "redis://127.0.0.1:6379/0"
+$env:RESCUEIQ_DATABASE_URL = "postgresql://USER:PASSWORD@HOST:5432/DATABASE"
 ```
+
+For PostgreSQL runtime support, install the optional database driver profile before startup:
+
+```powershell
+python -m pip install -r requirements-postgres.txt
+```
+
+Set `RESCUEIQ_DATABASE_URL` only after completing the SQLite-to-PostgreSQL copy and verification procedure in [docs/POSTGRESQL_MIGRATION.md](docs/POSTGRESQL_MIGRATION.md). When this variable is absent, the app continues to use SQLite for local demos. The optional PostgreSQL backend is covered by a PostgreSQL 16 CI smoke test; it is not by itself a nationwide production certification.
 
 On Linux, install Gunicorn separately and run the web server and escalation worker as separate managed processes:
 ```bash
@@ -84,6 +93,7 @@ In production mode:
 - CSRF tokens are checked for HTML form submissions and JSON state-changing API requests.
 - Login and registration requests are rate-limited; production requires shared Redis storage for consistent limits across application processes.
 - Request bodies are limited to 1 MiB. Account names, email addresses, passwords and incident fields have server-side length/format bounds.
+- The primary application database can use PostgreSQL when `RESCUEIQ_DATABASE_URL` is configured and the optional Psycopg dependency is installed. Butterfly and Drone simulation stores remain separate SQLite databases.
 - Authenticated API responses use `Cache-Control: no-store` to reduce exposure through browser and intermediary caches.
 - The published demo administrator is not automatically created.
 - Fictional sample incidents and sample response teams are not seeded.
