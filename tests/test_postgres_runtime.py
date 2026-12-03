@@ -1,0 +1,93 @@
+import os
+import tempfile
+
+import pytest
+
+psycopg = pytest.importorskip("psycopg")
+TEST_DSN = os.environ.get("RESCUEIQ_POSTGRES_TEST_DSN")
+if not TEST_DSN:
+    pytest.skip("PostgreSQL test DSN is not configured.", allow_module_level=True)
+
+# Configure PostgreSQL before importing app.py, whose module import initializes
+# the application schema. Simulation modules keep their own isolated SQLite files.
+os.environ["RESCUEIQ_DATABASE_URL"] = TEST_DSN
+os.environ["RESCUEIQ_ENV"] = "development"
+os.environ["RESCUEIQ_DEMO_MODE"] = "1"
+os.environ["RESCUEIQ_BUTTERFLY_DB_PATH"] = os.path.join(
+    tempfile.gettempdir(), f"rescueiq_butterfly_pg_test_{os.getpid()}.db"
+)
+os.environ["RESCUEIQ_DRONE_DB_PATH"] = os.path.join(
+    tempfile.gettempdir(), f"rescueiq_drone_pg_test_{os.getpid()}.db"
+)
+
+import app as rescueiq
+
+
+def test_application_starts_and_readiness_uses_postgresql():
+    assert rescueiq.USE_POSTGRES is True
+    response = rescueiq.app.test_client().get("/health/ready")
+    assert response.status_code == 200
+    assert response.get_json() == {"status": "ready"}
+
+
+def test_postgres_rows_support_name_and_positional_access():
+    with rescueiq.connect() as db:
+        row = db.execute(
+            "SELECT id, email, role FROM users WHERE email=?",
+            ("admin@rescueiq.local",),
+        ).fetchone()
+
+    assert row is not None
+    assert row["email"] == "admin@rescueiq.local"
+    assert row[1] == "admin@rescueiq.local"
+    assert row["role"] == "admin"
+    assert row[2] == "admin"
+
+
+def test_postgres_connection_context_rolls_back_on_exception():
+    email = "rollback-check@example.test"
+
+    with pytest.raises(RuntimeError, match="force rollback"):
+        with rescueiq.connect() as db:
+            db.execute(
+                "INSERT INTO users(name, email, password, role) VALUES (?, ?, ?, ?)",
+                ("Rollback", email, "not-a-real-password-hash", "user"),
+            )
+            raise RuntimeError("force rollback")
+
+    with rescueiq.connect() as db:
+        count = db.execute(
+            "SELECT COUNT(*) FROM users WHERE email=?", (email,)
+        ).fetchone()[0]
+    assert count == 0
+
+
+def test_postgres_generated_ids_use_returning_and_are_committed():
+    with rescueiq.connect() as db:
+        inserted = db.execute(
+            """
+            INSERT INTO incidents(
+                title, description, category, severity, priority, location,
+                status, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            RETURNING id
+            """,
+            (
+                "PostgreSQL smoke test",
+                "This record verifies the PostgreSQL runtime path.",
+                "Other",
+                "Low",
+                10,
+                "Test location",
+                "Pending",
+                "2026-12-03 13:00",
+            ),
+        )
+        incident_id = inserted.fetchone()[0]
+
+    with rescueiq.connect() as db:
+        saved = db.execute(
+            "SELECT id, title FROM incidents WHERE id=?", (incident_id,)
+        ).fetchone()
+    assert saved["id"] == incident_id
+    assert saved["title"] == "PostgreSQL smoke test"
