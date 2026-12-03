@@ -62,6 +62,7 @@ $env:RESCUEIQ_DEMO_MODE = "0"
 $env:SECRET_KEY = "<generate-and-store-a-long-random-secret>"
 $env:RESCUEIQ_ADMIN_EMAIL = "admin@example.org"
 $env:RESCUEIQ_ADMIN_PASSWORD = "<unique-password-at-least-16-characters>"
+$env:RESCUEIQ_RATE_LIMIT_STORAGE_URI = "redis://127.0.0.1:6379/0"
 ```
 
 On Linux, install Gunicorn separately and run the web server and escalation worker as separate managed processes:
@@ -136,5 +137,15 @@ Both endpoints return `Cache-Control: no-store`. These checks are basic process/
 
 Administrators can inspect recent incident lifecycle events through the authenticated `GET /api/audit-events?limit=50` endpoint. The limit is restricted to 1–200 events.
 
+
+
+
+Authentication abuse protection:
+- Login accepts at most 5 POST attempts per source IP per minute.
+- Registration accepts at most 5 POST attempts per source IP per hour.
+- A 429 response is returned when a limit is exceeded.
+- Local development defaults to in-memory counters; these reset on restart and are not shared between processes.
+- Production refuses to start unless `RESCUEIQ_RATE_LIMIT_STORAGE_URI` uses Redis (`redis://` or `rediss://`). Use an authenticated, network-restricted Redis service; prefer TLS (`rediss://`) when traffic crosses an untrusted network. Do not commit Redis credentials.
+- If deployed behind a reverse proxy, configure trusted proxy handling carefully before relying on client IP-based limits. Do not blindly trust arbitrary forwarded-IP headers.
 
 All application responses include baseline browser security headers. Production responses also include HSTS; only enable production mode when HTTPS is correctly configured at the reverse proxy or hosting layer.
