@@ -4,12 +4,11 @@ Run one worker for a SQLite deployment. PostgreSQL deployments may run more
 than one worker because due incidents are claimed with row-level locking.
 The web application must be served separately through a production WSGI server.
 """
-import logging
 import signal
 import threading
 import time
 
-from app import app, process_escalations, ESCALATION_POLL_SECONDS
+from app import app, process_escalations, ESCALATION_POLL_SECONDS, USE_POSTGRES
 
 _STOP = threading.Event()
 _MAX_BACKOFF_SECONDS = 60
@@ -31,7 +30,7 @@ def main():
     app.logger.info(
         "RescueIQ escalation worker started (poll=%ss, backend=%s).",
         ESCALATION_POLL_SECONDS,
-        "PostgreSQL" if app.config.get("RESCUEIQ_USE_POSTGRES") else "SQLite",
+        "PostgreSQL" if USE_POSTGRES else "SQLite",
     )
     failure_backoff = max(1, int(ESCALATION_POLL_SECONDS))
 
