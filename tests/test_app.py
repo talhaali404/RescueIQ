@@ -85,3 +85,13 @@ def test_health_liveness_and_readiness_endpoints():
     assert ready.status_code == 200
     assert ready.get_json() == {"status": "ready"}
     assert ready.headers["Cache-Control"] == "no-store, max-age=0"
+
+
+def test_health_readiness_returns_503_when_database_is_unavailable(monkeypatch):
+    def unavailable_database():
+        raise RuntimeError("simulated database outage")
+
+    monkeypatch.setattr(rescueiq, "connect", unavailable_database)
+    response = rescueiq.app.test_client().get("/health/ready")
+    assert response.status_code == 503
+    assert response.get_json() == {"status": "not_ready"}
