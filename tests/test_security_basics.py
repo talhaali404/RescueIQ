@@ -78,8 +78,15 @@ def test_admin_can_access_dashboard_after_login():
     assert response.status_code == 200
     with client.session_transaction() as session_data:
         assert session_data.permanent is True
-    assert client.get("/api/dashboard-data").status_code == 200
-    assert client.get("/api/teams").status_code == 200
+    dashboard_response = client.get("/api/dashboard-data")
+    assert dashboard_response.status_code == 200
+    assert dashboard_response.headers["Cache-Control"] == "no-store, max-age=0"
+    teams_response = client.get("/api/teams")
+    assert teams_response.status_code == 200
+    assert teams_response.headers["Cache-Control"] == "no-store, max-age=0"
+    incidents_response = client.get("/api/incidents")
+    assert incidents_response.status_code == 200
+    assert incidents_response.headers["Cache-Control"] == "no-store, max-age=0"
     audit_response = client.get("/api/audit-events")
     assert audit_response.status_code == 200
     assert audit_response.headers["Cache-Control"] == "no-store, max-age=0"
