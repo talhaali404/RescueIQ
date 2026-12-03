@@ -240,3 +240,32 @@ button:disabled{opacity:.48;cursor:not-allowed;transform:none!important}
  footer{padding:20px 16px}
 }
 @media(prefers-reduced-motion:reduce){body:before{display:none}}
+
+
+/* Response fleet management */
+.team-management{display:grid;grid-template-columns:minmax(280px,.78fr) minmax(0,1.5fr);gap:20px;align-items:start}
+.team-form{position:sticky;top:100px}
+.team-form .field{display:flex;flex-direction:column;gap:7px;margin:13px 0}
+.team-form label{font-size:11px;font-weight:700;color:#dce9f7}
+.team-form input,.team-form select{width:100%;box-sizing:border-box;min-height:43px;padding:10px 12px;border:1px solid #304a64;border-radius:9px;background:#091a2b;color:#edf5ff}
+.team-form .btn{width:100%;margin-top:8px}
+.team-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:13px}
+.team-card{padding:17px;border:1px solid #2a435d;border-radius:14px;background:linear-gradient(145deg,#14283e,#0c1a2b);min-width:0}
+.team-card-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.team-card h3{font-size:15px;margin:0 0 5px;overflow-wrap:anywhere}
+.team-card p{font-size:11px;color:#9db0c5;margin:0}
+.team-status{font-size:9px;font-weight:800;letter-spacing:.8px;padding:6px 9px;border-radius:99px;background:#173d34;color:#80e2b6;white-space:nowrap}
+.team-status.busy{background:#49351d;color:#ffd18a}.team-status.offline{background:#303a48;color:#aab7c8}
+.team-metrics{display:flex;gap:15px;margin:17px 0;padding:12px 0;border-top:1px solid #ffffff12;border-bottom:1px solid #ffffff12}
+.team-metrics span{display:flex;flex-direction:column;gap:4px;font-size:9px;color:#91a8bd;letter-spacing:.5px}
+.team-metrics b{font-size:17px;color:#edf6ff}
+.team-card-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.team-card-actions form{margin:0}
+.team-card-actions .btn{min-height:34px;padding:7px 10px;font-size:11px}
+.team-edit{display:none;margin-top:14px;padding-top:13px;border-top:1px solid #ffffff18}
+.team-edit.open{display:block}
+.team-edit .field{display:flex;flex-direction:column;gap:5px;margin:9px 0}
+.team-edit label{font-size:10px;color:#9db0c5}
+.team-edit input,.team-edit select{width:100%;box-sizing:border-box;min-height:37px;padding:8px 10px;border:1px solid #304a64;border-radius:8px;background:#091a2b;color:#edf5ff}
+.team-edit-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:850px){.team-management{grid-template-columns:1fr}.team-form{position:static}}
