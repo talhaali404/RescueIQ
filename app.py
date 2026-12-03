@@ -1,5 +1,6 @@
 import os
 import math
+import secrets
 import sqlite3
 import threading
 import time
@@ -27,7 +28,22 @@ from butterfly_engine import butterfly_bp
 from drone_rescue import drone_bp
 app.register_blueprint(butterfly_bp)
 app.register_blueprint(drone_bp)
-app.secret_key = os.environ.get("SECRET_KEY", "change-this-rescueiq-secret")
+# Never use a predictable signing key. Production must provide a secret
+# through its environment/secret manager; local development gets an ephemeral key.
+IS_PRODUCTION = os.environ.get("RESCUEIQ_ENV", "development").strip().lower() == "production"
+DEMO_MODE = os.environ.get("RESCUEIQ_DEMO_MODE", "1" if not IS_PRODUCTION else "0").strip().lower() in {"1", "true", "yes"}
+_secret_key = os.environ.get("SECRET_KEY")
+if IS_PRODUCTION and not _secret_key:
+    raise RuntimeError("SECRET_KEY must be configured before starting RescueIQ in production.")
+app.secret_key = _secret_key or secrets.token_hex(32)
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SECURE=IS_PRODUCTION,
+    SESSION_COOKIE_SAMESITE="Lax",
+    PERMANENT_SESSION_LIFETIME=8 * 60 * 60,
+)
+DEBUG_MODE = (os.environ.get("FLASK_DEBUG", "0").strip().lower() in {"1", "true", "yes"}) and not IS_PRODUCTION
+
 DB_PATH = os.environ.get(
     "RESCUEIQ_DB_PATH",
     os.path.join(os.path.dirname(__file__), "rescueiq.db")
@@ -357,18 +373,38 @@ def init_db():
                 ) VALUES (?, ?, ?, ?, ?)
             """, teams)
 
-        admin = db.execute(
-            "SELECT id FROM users WHERE email=?",
-            ("admin@rescueiq.local",)
-        ).fetchone()
-        if not admin:
+        # Demo credentials are created only in explicit demo mode.
+        # Production bootstrap credentials must be supplied securely via env vars.
+        admin_email = (
+            "admin@rescueiq.local" if DEMO_MODE
+            else os.environ.get("RESCUEIQ_ADMIN_EMAIL", "").strip().lower()
+        )
+        admin_password = (
+            "RescueIQ@123" if DEMO_MODE
+            else os.environ.get("RESCUEIQ_ADMIN_PASSWORD", "")
+        )
+        admin = None
+        if admin_email:
+            admin = db.execute(
+                "SELECT id FROM users WHERE email=?", (admin_email,)
+            ).fetchone()
+        if not admin and admin_email and admin_password:
+            if not DEMO_MODE and len(admin_password) < 16:
+                raise RuntimeError(
+                    "RESCUEIQ_ADMIN_PASSWORD must contain at least 16 characters."
+                )
             db.execute("""
                 INSERT INTO users(name, email, password, role)
                 VALUES (?, ?, ?, ?)
             """, (
-                "RescueIQ Admin", "admin@rescueiq.local",
-                generate_password_hash("RescueIQ@123"), "admin"
+                "RescueIQ Admin", admin_email,
+                generate_password_hash(admin_password), "admin"
             ))
+        elif not admin and IS_PRODUCTION:
+            app.logger.warning(
+                "No administrator account was bootstrapped. Set "
+                "RESCUEIQ_ADMIN_EMAIL and RESCUEIQ_ADMIN_PASSWORD before first startup."
+            )
 
         seeded = db.execute("""
             SELECT setting_value FROM app_settings
@@ -1085,4 +1121,4 @@ init_db()
 if __name__ == "__main__":
     start_escalation_worker()
     # Disable reloader so the background worker is not started twice.
-    app.run(debug=True, use_reloader=False)
+    app.run(debug=DEBUG_MODE, use_reloader=False)
