@@ -269,3 +269,14 @@ button:disabled{opacity:.48;cursor:not-allowed;transform:none!important}
 .team-edit input,.team-edit select{width:100%;box-sizing:border-box;min-height:37px;padding:8px 10px;border:1px solid #304a64;border-radius:8px;background:#091a2b;color:#edf5ff}
 .team-edit-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 @media(max-width:850px){.team-management{grid-template-columns:1fr}.team-form{position:static}}
+
+/* Notification center */
+.notification-list{display:grid;gap:12px}
+.notification-item{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:13px}
+.notification-item.unread{border-left:3px solid var(--cyan,#35c9e8)}
+.notification-item h3{margin:0 0 6px;font-size:16px}
+.notification-item p{margin:0;color:var(--muted);line-height:1.55}
+.notification-meta{display:block;color:var(--muted);font-size:12px;margin-top:9px}
+.notification-actions{display:flex;gap:8px;align-items:center;flex-shrink:0}
+.notification-empty{padding:38px;text-align:center;border:1px dashed var(--line);border-radius:13px;color:var(--muted)}
+@media(max-width:640px){.notification-item{display:block}.notification-actions{margin-top:12px}}
