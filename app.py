@@ -289,6 +289,33 @@ def record_audit_event(db, action, entity_type, entity_id=None, details=None):
     ))
 
 
+def create_notification(db, user_id, incident_id, notification_type, title, message):
+    """Persist a notification for one account inside the caller's transaction."""
+    if not user_id:
+        return
+    db.execute("""
+        INSERT INTO notifications(
+            user_id, incident_id, notification_type, title, message,
+            is_read, created_at
+        ) VALUES (?, ?, ?, ?, ?, 0, ?)
+    """, (
+        user_id, incident_id, notification_type, title[:120],
+        message[:500], utc_text()
+    ))
+
+
+def notify_administrators(db, incident_id, title, message):
+    """Notify all administrator accounts about a newly submitted incident."""
+    administrators = db.execute(
+        "SELECT id FROM users WHERE role='admin'"
+    ).fetchall()
+    for administrator in administrators:
+        create_notification(
+            db, administrator["id"], incident_id,
+            "incident.created", title, message
+        )
+
+
 def calculate_distance_km(lat1, lon1, lat2, lon2):
     earth_radius_km = 6371.0
     lat1, lon1, lat2, lon2 = map(math.radians, [lat1, lon1, lat2, lon2])
@@ -536,6 +563,23 @@ def init_db():
                     details_json TEXT NOT NULL DEFAULT '{}',
                     created_at TEXT NOT NULL
                 )
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS notifications(
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL,
+                    incident_id INTEGER,
+                    notification_type TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    message TEXT NOT NULL,
+                    is_read INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+                )
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_notifications_user_read
+                ON notifications(user_id, is_read, id DESC)
             """)
             db.execute("""
                 CREATE INDEX IF NOT EXISTS idx_audit_events_created
@@ -1013,6 +1057,11 @@ def report():
                 estimated_time, escalation_start, session.get("user_id")
             ))
             incident_id = inserted.fetchone()[0]
+            notify_administrators(
+                db, incident_id,
+                "New emergency report",
+                f"{title} · {category} · {severity} priority · {location}"
+            )
             record_audit_event(
                 db, "incident.created", "incident", incident_id,
                 {
@@ -1209,6 +1258,19 @@ def update_incident(incident_id):
 
         refresh_team_availability(db)
         if old_status != status or old_assigned != (assigned or None):
+            if incident["reporter_id"]:
+                changes = []
+                if old_status != status:
+                    changes.append(f"Status: {old_status} → {status}")
+                if old_assigned != (assigned or None):
+                    changes.append(
+                        f"Response team: {assigned or 'Not assigned'}"
+                    )
+                create_notification(
+                    db, incident["reporter_id"], incident_id,
+                    "incident.updated", "Your incident was updated",
+                    f"Incident #{incident_id}: " + "; ".join(changes)
+                )
             record_audit_event(
                 db, "incident.updated", "incident", incident_id,
                 {
@@ -1365,6 +1427,50 @@ def api_escalations():
         "active_escalations": [dict(a) for a in alerts],
         "history": [dict(h) for h in history]
     })
+
+
+@app.route("/notifications")
+@login_required
+def notifications_page():
+    with connect() as db:
+        items = db.execute("""
+            SELECT id, incident_id, notification_type, title, message,
+                   is_read, created_at
+            FROM notifications
+            WHERE user_id=?
+            ORDER BY id DESC LIMIT 100
+        """, (session["user_id"],)).fetchall()
+        unread_count = db.execute(
+            "SELECT COUNT(*) FROM notifications WHERE user_id=? AND is_read=0",
+            (session["user_id"],)
+        ).fetchone()[0]
+    return render_template(
+        "notifications.html", notifications=items,
+        unread_count=unread_count
+    )
+
+
+@app.route("/notifications/<int:notification_id>/read", methods=["POST"])
+@login_required
+def mark_notification_read(notification_id):
+    with connect() as db:
+        db.execute("""
+            UPDATE notifications SET is_read=1
+            WHERE id=? AND user_id=?
+        """, (notification_id, session["user_id"]))
+    return redirect(url_for("notifications_page"))
+
+
+@app.route("/notifications/read-all", methods=["POST"])
+@login_required
+def mark_all_notifications_read():
+    with connect() as db:
+        db.execute(
+            "UPDATE notifications SET is_read=1 WHERE user_id=? AND is_read=0",
+            (session["user_id"],)
+        )
+    flash("All notifications marked as read.", "success")
+    return redirect(url_for("notifications_page"))
 
 
 @app.route("/api/audit-events")
