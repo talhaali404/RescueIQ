@@ -82,6 +82,9 @@ In production mode:
 - Debug mode is disabled.
 - Secure, HttpOnly and SameSite=Lax session cookie settings are applied; HTTPS is still required.
 - CSRF tokens are checked for HTML form submissions and JSON state-changing API requests.
+- Login and registration requests are rate-limited; production requires shared Redis storage for consistent limits across application processes.
+- Request bodies are limited to 1 MiB. Account names, email addresses, passwords and incident fields have server-side length/format bounds.
+- Authenticated API responses use `Cache-Control: no-store` to reduce exposure through browser and intermediary caches.
 - The published demo administrator is not automatically created.
 - Fictional sample incidents and sample response teams are not seeded.
 - On first startup, an administrator is created only when both production admin environment variables are supplied. If no admin exists, configure these values and restart.
