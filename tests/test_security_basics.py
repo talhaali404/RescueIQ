@@ -272,6 +272,32 @@ def test_drone_scan_rejects_coordinates_outside_mission_boundary():
     assert "mission boundary" in scan_response.get_json()["message"]
 
 
+def test_production_refuses_demo_mode():
+    repo_root = Path(__file__).resolve().parents[1]
+    temp_dir = tempfile.mkdtemp(prefix="rescueiq-demo-mode-")
+    env = os.environ.copy()
+    env.update(
+        {
+            "RESCUEIQ_ENV": "production",
+            "RESCUEIQ_DEMO_MODE": "1",
+            "SECRET_KEY": "test-production-secret-key-for-config-check",
+            "RESCUEIQ_DB_PATH": str(Path(temp_dir) / "main.db"),
+            "RESCUEIQ_BUTTERFLY_DB_PATH": str(Path(temp_dir) / "butterfly.db"),
+            "RESCUEIQ_DRONE_DB_PATH": str(Path(temp_dir) / "drone.db"),
+        }
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", "import app"],
+        cwd=repo_root,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode != 0
+    assert "RESCUEIQ_DEMO_MODE must be disabled" in result.stderr
+
+
 def test_production_refuses_to_start_without_secret_key():
     repo_root = Path(__file__).resolve().parents[1]
     temp_dir = tempfile.mkdtemp(prefix="rescueiq-prod-config-")
