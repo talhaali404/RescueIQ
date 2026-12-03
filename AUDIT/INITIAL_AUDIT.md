@@ -103,3 +103,15 @@ Not yet verified:
 - No penetration, load, failover or real-world operational tests have been performed.
 
 The changes above are a first security-hardening pass, not approval for live emergency-service use.
+
+
+Additional remediation:
+- Restricted `GET /api/teams` to administrators. It previously exposed response-team names, types, coordinates and availability to any signed-in user.
+- Added a regression assertion for this authorization boundary.
+- Replaced deprecated naive UTC generation with timezone-aware UTC internally in the main app and drone simulation. The main app temporarily preserves its existing naive-UTC database string format for compatibility.
+
+CI verification:
+- The first CI run exposed one regression: the test environment disabled demo team fixtures, causing the existing nearest-fire-team test to fail.
+- The test configuration was corrected to retain demo fixtures in tests while production-mode tests still explicitly disable them.
+- CI run 3 then completed successfully on Python 3.10, 3.11 and 3.12: 12 tests passed on each version.
+- A new CI run (run 7) is executing against the latest authorization and timestamp changes. Its final result is pending.
