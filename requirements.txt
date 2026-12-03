@@ -1,4 +1,6 @@
 Flask==3.1.0
 pytest>=8,<9
 Flask-WTF>=1.2,<2
-Flask-Limiter[redis]>=3.8,<5\nrequests>=2.32,<3\npython-dotenv>=1.0,<2\n
+Flask-Limiter[redis]>=3.8,<5
+requests>=2.32,<3
+python-dotenv>=1.0,<2
