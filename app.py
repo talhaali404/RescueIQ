@@ -1429,6 +1429,39 @@ def api_escalations():
     })
 
 
+@app.route("/api/notifications")
+@login_required
+def api_notifications():
+    """Return only the signed-in user's notifications for live UI polling."""
+    try:
+        after_id = max(0, int(request.args.get("after_id", "0")))
+    except (TypeError, ValueError):
+        return jsonify({"error": "after_id must be an integer"}), 400
+
+    with connect() as db:
+        latest_id = db.execute(
+            "SELECT COALESCE(MAX(id), 0) FROM notifications WHERE user_id=?",
+            (session["user_id"],)
+        ).fetchone()[0]
+        rows = db.execute("""
+            SELECT n.id, n.incident_id, n.notification_type, n.title,
+                   n.message, n.created_at,
+                   i.latitude, i.longitude, i.location AS incident_location,
+                   i.title AS incident_title, i.severity, i.priority
+            FROM notifications n
+            LEFT JOIN incidents i ON i.id=n.incident_id
+            WHERE n.user_id=? AND n.id>?
+            ORDER BY n.id ASC LIMIT 30
+        """, (session["user_id"], after_id)).fetchall()
+
+    response = jsonify({
+        "latest_id": latest_id,
+        "items": [dict(row) for row in rows]
+    })
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    return response
+
+
 @app.route("/notifications")
 @login_required
 def notifications_page():
