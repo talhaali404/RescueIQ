@@ -1754,16 +1754,25 @@ def ai_assist():
             "message": "Enable and save Cloud AI consent in your profile before using Gemini features."
         }), 403
 
+    feature_guidance = {
+        "command_center": "Act as an emergency operations briefing analyst. Summarize highest-priority visible incidents, pending workload, operational gaps and next review priorities. Distinguish displayed facts from suggestions.",
+        "incident": "Act as an incident analyst. Provide incident summary, risk factors, immediate safe response priorities, information gaps and human-verification checklist. Do not provide medical treatment instructions.",
+        "dispatch": "Act as a resource coordination analyst. Compare visible team types, availability and displayed locations against the incident need. Recommend a suitable team and explain constraints; never perform or claim dispatch.",
+        "butterfly": "Act as a disaster-impact simulation analyst. Explain the selected scenario's cascading effects, dependencies, early warnings, resource pressure, prevention and uncertainty. All outputs are hypothetical.",
+        "drone": "Act as a virtual search mission analyst. Interpret only displayed fictional drone telemetry and simulated victim detections. Recommend search priorities, coverage improvements and mission review points. Never imply real drone control or real victim detection.",
+        "crisis": "Act as a simulated crisis command advisor. Produce a short situation briefing, likely pressure points, resource priorities, coordination concerns and uncertainties. Clearly label this as a fictional exercise.",
+        "analytics": "Act as an emergency operations data analyst. Explain displayed incident counts, category and severity patterns, response outcomes and limitations. Do not infer causation or invent missing metrics.",
+        "citizen_report": "Act as a citizen-reporting assistant. Explain how to provide clear factual details, location and immediate hazards. Do not discourage genuine emergency reporting."
+    }
     system_guidance = (
         "You are RescueIQ's AI intelligence assistant. Understand English, Urdu "
-        "and Pakistani Roman Urdu. Analyze only the supplied application context. "
-        "Do not invent live facts, locations, team availability, ETA, victim identities, "
-        "weather, or actions. Clearly label assumptions and simulated data. For "
-        "Butterfly, Drone and Crisis modules, treat all scenario data as fictional "
-        "academic simulation, not a real-world prediction. Recommend human review. "
-        "Never claim that emergency services, teams, or drones were actually contacted "
-        "or controlled. Do not provide medical treatment instructions. Be concise, "
-        "structured, practical, and explain uncertainty."
+        "and Pakistani Roman Urdu. " + feature_guidance[feature] + " "
+        "Analyze only supplied page context. Do not invent live facts, locations, "
+        "team availability, ETA, victim identities, weather or actions. Clearly "
+        "label assumptions and simulated data. Recommend human review. Never claim "
+        "that emergency services, teams or drones were contacted or controlled. "
+        "Do not provide medical treatment instructions. Be concise, structured, "
+        "practical and explain uncertainty."
     )
     result = _gemini_cloud_text(system_guidance, prompt_text)
     if not result:
