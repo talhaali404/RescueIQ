@@ -12,16 +12,38 @@
 <body data-role="{{ session.get('role', '') }}">
 <header class="topbar">
   <a class="brand" href="{{ url_for('index') }}"><span class="brand-mark">R</span><span>Rescue<span class="accent">IQ</span><small>EMERGENCY INTELLIGENCE</small></span></a>
-  <nav>
+  <nav class="main-nav" aria-label="Main navigation">
     {% if session.get('user_id') %}
-      <a href="{{ url_for('dashboard') }}">Command Center</a>
-      {% if session.get('role') == 'admin' %}<a href="{{ url_for('butterfly.butterfly_home') }}">Butterfly Effect</a>{% endif %}
-      {% if session.get('role') == 'admin' %}<a href="{{ url_for('drone.drone_home') }}">Drone Rescue</a>{% endif %}
-      <a href="{{ url_for('report') }}">Report Incident</a>
-      <a href="{{ url_for('notifications_page') }}">Notifications</a>
-      {% if session.get('role') != 'admin' %}<a href="{{ url_for('my_reports') }}">My Reports</a>{% endif %}
-      {% if session.get('role') == 'admin' %}<a href="{{ url_for('teams') }}">Response Teams</a><a href="{{ url_for('users') }}">Users</a>{% endif %}
-      <span class="nav-user">{{ session.get('name') }}</span><form method="post" action="{{ url_for('logout') }}" class="nav-logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="nav-logout" type="submit">Sign out</button></form>
+      <a class="nav-primary" href="{{ url_for('dashboard') }}">Command Center</a>
+      <details class="nav-menu">
+        <summary>Operations <span class="nav-chevron">⌄</span></summary>
+        <div class="nav-dropdown">
+          <span class="nav-group-label">INCIDENTS</span>
+          <a href="{{ url_for('report') }}"><span class="nav-icon">＋</span><span><b>Report Incident</b><small>Submit a new emergency</small></span></a>
+          {% if session.get('role') != 'admin' %}
+          <a href="{{ url_for('my_reports') }}"><span class="nav-icon">▤</span><span><b>My Reports</b><small>Track your submissions</small></span></a>
+          {% endif %}
+          <a href="{{ url_for('notifications_page') }}"><span class="nav-icon">◉</span><span><b>Notifications</b><small>Updates and activity</small></span></a>
+          {% if session.get('role') == 'admin' %}
+          <span class="nav-group-label">MANAGEMENT</span>
+          <a href="{{ url_for('teams') }}"><span class="nav-icon">⌖</span><span><b>Response Teams</b><small>Manage response units</small></span></a>
+          <a href="{{ url_for('users') }}"><span class="nav-icon">♙</span><span><b>Users</b><small>Account administration</small></span></a>
+          {% endif %}
+        </div>
+      </details>
+      {% if session.get('role') == 'admin' %}
+      <details class="nav-menu">
+        <summary>Simulations <span class="nav-chevron">⌄</span></summary>
+        <div class="nav-dropdown nav-dropdown-sim">
+          <a href="{{ url_for('butterfly.butterfly_home') }}"><span class="nav-icon">✳</span><span><b>Butterfly Effect</b><small>Explore cascading impact</small></span></a>
+          <a href="{{ url_for('drone.drone_home') }}"><span class="nav-icon">⌁</span><span><b>Drone Rescue</b><small>Run virtual rescue missions</small></span></a>
+        </div>
+      </details>
+      {% endif %}
+      <div class="nav-account">
+        <span class="nav-user">{{ session.get('name') }}</span>
+        <form method="post" action="{{ url_for('logout') }}" class="nav-logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="nav-logout" type="submit">Sign out</button></form>
+      </div>
     {% else %}
       <a href="{{ url_for('login') }}">Sign in</a><a class="nav-cta" href="{{ url_for('register') }}">Create account</a>
     {% endif %}
