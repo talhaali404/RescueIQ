@@ -130,3 +130,15 @@ Latest CI verification:
 - GitHub Actions run 22 completed its test steps successfully on Python 3.10, 3.11 and 3.12.
 - 13 tests passed on each Python version, including missing-CSRF rejection, authenticated admin access, citizen/admin access separation, and production refusal to start without SECRET_KEY.
 - This is a security smoke-test suite, not a penetration test or performance certification.
+
+
+AI category workflow correction:
+- The incident form previously advertised an AI-suggested category but required a manual category selection; the report handler also discarded the model's category prediction.
+- Category selection is now optional. When the citizen leaves it blank, the model/rule-based category suggestion is used as the initial dispatch category.
+- Both the citizen-provided category and AI-suggested category are persisted separately (`reported_category` and `ai_category`), with additive SQLite migrations that preserve existing rows.
+- Incident detail now distinguishes the dispatch category, AI suggestion and citizen-reported category.
+- Added a regression test proving a blank category can be submitted and the AI category is stored.
+
+Latest CI verification after the category workflow change:
+- GitHub Actions run 28 passed its test steps on Python 3.10, 3.11 and 3.12.
+- The 3.10 job log reports 14 passed. The other matrix jobs also completed successfully.
