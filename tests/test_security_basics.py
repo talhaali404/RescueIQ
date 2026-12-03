@@ -35,6 +35,7 @@ def test_admin_can_access_dashboard_after_login():
     )
     assert response.status_code == 200
     assert client.get("/api/dashboard-data").status_code == 200
+    assert client.get("/api/teams").status_code == 200
 
 
 def test_regular_user_cannot_access_admin_api():
@@ -60,6 +61,7 @@ def test_regular_user_cannot_access_admin_api():
     assert login.status_code == 302
     response = client.get("/api/dashboard-data")
     assert response.status_code == 302
+    assert client.get("/api/teams").status_code == 302
 
 
 def test_production_refuses_to_start_without_secret_key():
