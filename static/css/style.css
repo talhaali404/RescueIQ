@@ -75,3 +75,36 @@ tbody tr:last-child td{border-bottom:0}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#13263c;color:#edf5ff}
 @media(max-width:900px){.topbar{align-items:flex-start;flex-direction:column;padding:14px 22px;gap:10px}nav{justify-content:flex-start}.page{padding:32px 20px 60px}.auth-wrap{gap:28px}}
 @media(max-width:560px){.topbar{padding:13px 16px}.brand{font-size:18px}.brand-mark{width:38px;height:38px}nav{gap:3px}nav>a{padding:8px 9px;font-size:11px}.nav-user{border-left:0;padding-left:8px}.page{padding:27px 14px 48px}.panel{padding:17px}.section-head h1{font-size:30px}.stat-grid{gap:9px}.stat-card{padding:15px}.stat-card strong{font-size:29px}.bottom-cta h2{font-size:30px}}
+
+
+/* Citizen portal, crisis console and remaining page components */
+.myreports-stat,.report-card,.empty-reports{background:linear-gradient(145deg,#14263c,#0b1b2e);border:1px solid #2b425b;border-radius:15px;box-shadow:0 10px 28px #0002}
+.myreports-stat{padding:20px}
+.myreports-stat strong{font:700 32px 'Space Grotesk';letter-spacing:-1px;color:#f0f7ff}
+.report-card{padding:22px;transition:transform .18s,border-color .18s}
+.report-card:hover{transform:translateY(-2px);border-color:#4b91a866}
+.report-card h2{font:600 19px 'Space Grotesk';letter-spacing:-.3px}
+.report-badge{border-radius:999px;padding:6px 10px;background:#1a3047;border-color:#35516c}
+.track-step:before{width:11px;height:11px;box-shadow:0 0 0 4px #0e2034}
+.track-step.done:before{box-shadow:0 0 0 4px #174638}
+.track-step:after{height:3px;background:#2a4057}
+.track-step.done:after{background:#3ebc98}
+.empty-reports{padding:48px 24px}
+.crisis-page{max-width:1240px}
+.crisis-header h1{font:700 clamp(30px,4vw,42px)/1.12 'Space Grotesk';letter-spacing:-1.5px}
+.crisis-panel{border-radius:17px;background:linear-gradient(145deg,#14263c,#0b1b2e);border-color:#2b425b;padding:clamp(18px,2.5vw,26px)}
+.crisis-panel:before{opacity:.65}
+.crisis-heading h2{font:600 20px 'Space Grotesk'}
+.crisis-actions button{border-radius:10px;min-height:44px}
+.crisis-message{border-radius:10px;background:#ffffff08;padding:14px 16px}
+.crisis-stat{border-radius:13px;background:#0b1a2b;border-color:#2b425b}
+.crisis-map{border-radius:13px}
+.crisis-item{border-radius:12px;background:#0b1a2b;border-color:#2b425b}
+.crisis-item:hover{transform:translateY(-2px);border-color:#53d9e866}
+.auth-aside p,.hero-copy>p,.section-head p{line-height:1.8}
+.hero-visual{border-radius:18px;box-shadow:0 28px 80px #0005}
+.visual-stats>div{border-radius:11px}
+.mock-map{border-radius:12px}
+.feature-strip{border-color:#253b52}
+.feature-strip>div>b{color:#56c5d7}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
