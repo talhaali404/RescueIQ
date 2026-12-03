@@ -81,12 +81,11 @@ def _copy_table(
     if not columns:
         return 0
 
+    # Table and column names come only from the fixed migration allow-list and
+    # SQLite's own schema metadata; values are always parameterized on INSERT.
+    quoted_columns = ", ".join(f'"{column}"' for column in columns)
     source_cursor = source.execute(
-        sql.SQL("SELECT {} FROM {}").format(
-            sql.SQL(", ").join(sql.Identifier(column) for column in columns),
-            sql.Identifier(table),
-        ).as_string(source) if False else
-        f'SELECT {", ".join(chr(34) + c + chr(34) for c in columns)} FROM "{table}"'
+        f'SELECT {quoted_columns} FROM "{table}"'
     )
     insert_statement = sql.SQL("INSERT INTO {} ({}) VALUES ({})").format(
         sql.Identifier(table),
