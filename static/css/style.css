@@ -344,3 +344,12 @@ button:disabled{opacity:.48;cursor:not-allowed;transform:none!important}
 @keyframes alertSlideIn{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:translateX(0)}}
 @media(max-width:600px){.live-alerts{top:86px;right:12px;width:calc(100vw - 24px)}}
 @media(prefers-reduced-motion:reduce){.live-alert-toast{animation:none}}
+
+/* Unread count badge in the Operations menu */
+.notification-nav-link{position:relative}
+.notification-count{display:inline-flex;align-items:center;justify-content:center;min-width:21px;height:21px;padding:0 6px;margin-left:auto;border-radius:999px;background:#ff647c;color:#fff;font-size:10px;font-weight:800;line-height:1;box-shadow:0 0 0 3px #ff647c20}
+.notification-count[hidden]{display:none}
+.notification-actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.notification-actions form{margin:0}
+.notification-actions .btn{white-space:nowrap}
+@media(max-width:640px){.notification-actions{margin-top:12px}}
