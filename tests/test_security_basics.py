@@ -14,7 +14,10 @@ app.config["RATELIMIT_ENABLED"] = False
 
 
 def csrf_token(client, page="/login", environ_base=None):
-    html = client.get(page, environ_base=environ_base).get_data(as_text=True)
+    request_options = (
+        {"environ_base": environ_base} if environ_base is not None else {}
+    )
+    html = client.get(page, **request_options).get_data(as_text=True)
     match = re.search(r'<meta name="csrf-token" content="([^"]+)"', html)
     assert match, "CSRF token meta tag missing"
     return match.group(1)
