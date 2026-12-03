@@ -54,7 +54,16 @@ $env:RESCUEIQ_DEMO_MODE = "0"
 $env:SECRET_KEY = "<generate-and-store-a-long-random-secret>"
 $env:RESCUEIQ_ADMIN_EMAIL = "admin@example.org"
 $env:RESCUEIQ_ADMIN_PASSWORD = "<unique-password-at-least-16-characters>"
-python app.py
+# Linux example (install Gunicorn separately):
+gunicorn --workers 4 --bind 127.0.0.1:8000 wsgi:application
+
+# Start exactly one escalation worker in a separate process:
+python worker.py
+```
+
+On Windows, use a production WSGI server such as Waitress (install it separately), for example:
+```powershell
+waitress-serve --listen=127.0.0.1:8000 wsgi:application
 ```
 
 Generate the secret with a secure password manager or a cryptographically secure generator, and store it in your deployment secret manager rather than source control. Do not paste real secrets into GitHub, README files, screenshots or chat.
