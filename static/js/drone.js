@@ -1,6 +1,9 @@
 
 (() => {
  const $ = id => document.getElementById(id);
+ const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
+  '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+ }[ch]));
 
  const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
  const api = async (url, options = {}) => {
@@ -163,7 +166,7 @@
   $('victimRows').innerHTML = m.victims.map(v => `
    <tr>
     <td>V-${String(v.id).padStart(3, '0')}</td>
-    <td>${v.condition}</td>
+    <td>${escapeHTML(v.condition)}</td>
     <td>${v.confidence}%</td>
     <td class="${v.status === 'Located' ? 'state-found' : 'state-pending'}">
      ${v.status}
