@@ -51,6 +51,24 @@ app.config.update(
     RESCUEIQ_DEMO_MODE=DEMO_MODE,
 )
 csrf = CSRFProtect(app)
+
+
+@app.after_request
+def add_security_headers(response):
+    """Set baseline browser security headers on every application response."""
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault(
+        "Permissions-Policy",
+        "geolocation=(self), camera=(), microphone=()",
+    )
+    if IS_PRODUCTION:
+        # Enable only when TLS is terminated correctly in front of the app.
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+    return response
+
+
 DEBUG_MODE = (os.environ.get("FLASK_DEBUG", "0").strip().lower() in {"1", "true", "yes"}) and not IS_PRODUCTION
 
 DB_PATH = os.environ.get(
