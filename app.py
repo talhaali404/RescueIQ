@@ -11,6 +11,10 @@ from flask import (
     url_for, session, flash, jsonify
 )
 from werkzeug.security import generate_password_hash, check_password_hash
+from gemini_service import enhance_incident_analysis
+from dotenv import load_dotenv
+
+load_dotenv()  # Read local secrets from .env; never commit that file.
 
 try:
     from sklearn.feature_extraction.text import TfidfVectorizer
@@ -495,6 +499,13 @@ def analyze_incident(description):
             "No configured high-risk keywords detected; "
             "human review is still required."
         )
+
+    # Gemini adds cloud-based incident triage when a key is configured.
+    # The service preserves this deterministic baseline if the API is unavailable
+    # and never allows the model to downgrade a locally detected severity.
+    severity, score, reason = enhance_incident_analysis(
+        description, severity, score, reason
+    )
 
     return category, severity, score, reason
 
