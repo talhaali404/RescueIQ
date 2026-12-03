@@ -5,12 +5,19 @@ import sys
 import tempfile
 from pathlib import Path
 
-from app import app
+import pytest
+
+from app import app, limiter
 
 
-# The ordinary auth tests exercise authorization, not shared-IP throttling.
-# The dedicated rate-limit test below re-enables the limiter with an isolated IP.
-app.config["RATELIMIT_ENABLED"] = False
+@pytest.fixture(autouse=True)
+def isolate_rate_limit_storage():
+    # Every test starts with a clean in-memory rate-limit store. This prevents
+    # unrelated authentication tests sharing one test-client IP from tripping
+    # the deliberately strict production-facing login threshold.
+    limiter.reset()
+    yield
+    limiter.reset()
 
 
 def csrf_token(client, page="/login", environ_base=None):
@@ -651,25 +658,21 @@ def test_login_endpoint_rate_limits_repeated_failed_attempts():
     client = app.test_client()
     isolated_ip = {"REMOTE_ADDR": "203.0.113.77"}
     token = csrf_token(client, environ_base=isolated_ip)
-    app.config["RATELIMIT_ENABLED"] = True
-    try:
-        responses = [
-            client.post(
-                "/login",
-                data={
-                    "csrf_token": token,
-                    "email": "unknown-rate-limit@example.org",
-                    "password": "incorrect-password",
-                },
-                environ_base=isolated_ip,
-            )
-            for _ in range(6)
-        ]
-        assert [response.status_code for response in responses[:5]] == [200] * 5
-        assert responses[5].status_code == 429
-        assert "Retry-After" in responses[5].headers
-    finally:
-        app.config["RATELIMIT_ENABLED"] = False
+    responses = [
+        client.post(
+            "/login",
+            data={
+                "csrf_token": token,
+                "email": "unknown-rate-limit@example.org",
+                "password": "incorrect-password",
+            },
+            environ_base=isolated_ip,
+        )
+        for _ in range(6)
+    ]
+    assert [response.status_code for response in responses[:5]] == [200] * 5
+    assert responses[5].status_code == 429
+    assert "Retry-After" in responses[5].headers
 
 
 def test_production_requires_shared_redis_rate_limit_storage():
