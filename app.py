@@ -1,4 +1,6 @@
 import os
+import csv
+import io
 import math
 import json
 import secrets
@@ -1718,6 +1720,68 @@ def delete_all_incidents():
         "success"
     )
     return redirect(url_for("dashboard"))
+
+
+@app.route("/admin/analytics")
+@login_required
+@admin_required
+def analytics():
+    date_from = request.args.get("from", "").strip()
+    date_to = request.args.get("to", "").strip()
+    date_pattern = re.compile(r"^\\d{4}-\\d{2}-\\d{2}$")
+    if date_from and not date_pattern.fullmatch(date_from):
+        flash("Invalid start date.", "error")
+        return redirect(url_for("analytics"))
+    if date_to and not date_pattern.fullmatch(date_to):
+        flash("Invalid end date.", "error")
+        return redirect(url_for("analytics"))
+    if date_from and date_to and date_from > date_to:
+        flash("Start date must be before end date.", "error")
+        return redirect(url_for("analytics"))
+    clauses, params = [], []
+    if date_from:
+        clauses.append("created_at >= ?")
+        params.append(date_from + " 00:00")
+    if date_to:
+        clauses.append("created_at <= ?")
+        params.append(date_to + " 23:59:59")
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    with connect() as db:
+        total = db.execute("SELECT COUNT(*) FROM incidents" + where, params).fetchone()[0]
+        resolved = db.execute("SELECT COUNT(*) FROM incidents" + where + (" AND " if where else " WHERE ") + "status='Resolved'", params).fetchone()[0]
+        categories = db.execute("SELECT category, COUNT(*) AS total FROM incidents" + where + " GROUP BY category ORDER BY total DESC", params).fetchall()
+        statuses = db.execute("SELECT status, COUNT(*) AS total FROM incidents" + where + " GROUP BY status ORDER BY total DESC", params).fetchall()
+        priorities = db.execute("SELECT severity, COUNT(*) AS total FROM incidents" + where + " GROUP BY severity ORDER BY total DESC", params).fetchall()
+    return render_template("analytics.html", total=total, resolved=resolved,
+        categories=categories, statuses=statuses, priorities=priorities,
+        date_from=date_from, date_to=date_to)
+
+
+@app.route("/admin/reports.csv")
+@login_required
+@admin_required
+def export_incidents_csv():
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["Incident ID", "Title", "Category", "Severity", "Priority",
+        "Status", "Location", "Latitude", "Longitude", "Assigned Team", "Created At"])
+    with connect() as db:
+        rows = db.execute("""
+            SELECT id, title, category, severity, priority, status, location,
+                   latitude, longitude, assigned_to, created_at
+            FROM incidents ORDER BY id DESC
+        """).fetchall()
+    for row in rows:
+        writer.writerow([row[key] for key in (
+            "id","title","category","severity","priority","status","location",
+            "latitude","longitude","assigned_to","created_at"
+        )])
+    response = app.response_class(
+        output.getvalue(), mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=rescueiq-incidents.csv"}
+    )
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    return response
 
 
 @app.route("/admin/users")
