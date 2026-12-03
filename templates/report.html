@@ -37,16 +37,17 @@
     <a class="btn secondary" href="{{ url_for('dashboard') }}">← Dashboard</a>
   </div>
   <form class="intake-panel" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <div class="intake-top"><div class="intake-icon">🚨</div><div><strong>Incident information</strong><small>Fields marked required must be completed</small></div></div>
+    <div class="intake-top"><div class="intake-icon">🚨</div><div><strong>Incident information</strong><small>Complete each section carefully before submitting</small><div class="form-progress"><span id="reportProgress"></span></div><small id="reportProgressLabel">0% complete</small></div></div>
     <div class="intake-grid">
       <div class="intake-field"><label for="title">INCIDENT TITLE *</label><input id="title" name="title" required maxlength="100" placeholder="e.g. Road accident near university"></div>
       <div class="intake-field"><label for="category">YOUR CATEGORY (OPTIONAL)</label><select id="category" name="category"><option value="">Let RescueIQ suggest a category</option><option>Fire</option><option>Medical</option><option>Road Accident</option><option>Security</option><option>Flood</option><option>Other</option></select><small>If you are unsure, leave this blank. RescueIQ will suggest a category from the description; an administrator must review it.</small></div>
-      <div class="intake-field wide"><label for="description">WHAT HAPPENED? *</label><textarea id="description" name="description" required minlength="10" maxlength="5000" placeholder="Describe what happened, immediate danger, injuries and other important details..."></textarea><small>Provide at least 10 characters. Avoid sharing unnecessary personal information.</small></div>
+      <div class="intake-field wide"><label for="description">WHAT HAPPENED? *</label><textarea id="description" name="description" required minlength="10" maxlength="5000" placeholder="Describe what happened, immediate danger, injuries and other important details..." aria-describedby="descriptionCount"></textarea><small id="descriptionCount">0 / 5000 characters · At least 10 required</small></div>
       <div class="intake-field wide"><label for="location">LOCATION / AREA *</label><input id="location" name="location" required maxlength="250" placeholder="Detecting your address..." autocomplete="street-address"><small id="address-status">GPS helps responders locate the incident more accurately. If unavailable, enter a street, area or landmark manually.</small></div>
       <div class="intake-field"><label for="latitude">LATITUDE</label><input id="latitude" name="latitude" type="number" step="any" placeholder="e.g. 25.3960"></div>
       <div class="intake-field"><label for="longitude">LONGITUDE</label><input id="longitude" name="longitude" type="number" step="any" placeholder="e.g. 68.3578"><small>GPS coordinates are optional. Without them, the report is saved for administrator review and is not auto-dispatched.</small></div>
       <div class="intake-field wide"><div class="intake-location"><button type="button" class="btn secondary" id="detect-location-btn" onclick="getLocation()">◎ Detect location</button><small id="location-status" aria-live="polite">Waiting for location permission...</small></div></div>
     </div>
+    <section class="report-review" aria-live="polite"><div class="panel-kicker">REPORT REVIEW</div><strong id="reviewTitle">Incident title will appear here</strong><p id="reviewMeta">Category and location will appear as you complete the form.</p></section>
     <div class="intake-note"><b>Important:</b> AI provides an initial assessment only. A human administrator must verify emergency details and response decisions. In a real emergency, contact local emergency services directly.</div>
     <div class="intake-actions"><small style="color:#8195aa">Please review your details before submitting.</small><button class="btn primary" type="submit">Analyze & submit report →</button></div>
   </form>
@@ -112,5 +113,28 @@ function getLocation() {
 
 // Automatically request GPS when the New Incident page opens.
 document.addEventListener('DOMContentLoaded', getLocation);
+
+// Live form progress, character guidance and pre-submit summary.
+(function(){
+ const form=document.querySelector('.intake-panel');if(!form)return;
+ const fields=['title','description','location','latitude','longitude'];
+ const update=()=>{
+  let done=0;fields.forEach(id=>{const el=document.getElementById(id);if(el&&el.value.trim())done++;});
+  const pct=Math.round(done/fields.length*100);
+  const bar=document.getElementById('reportProgress'),label=document.getElementById('reportProgressLabel');
+  if(bar)bar.style.width=pct+'%';if(label)label.textContent=pct+'% complete';
+  const desc=document.getElementById('description');
+  const count=document.getElementById('descriptionCount');
+  if(desc&&count)count.textContent=desc.value.length+' / 5000 characters · At least 10 required';
+  const title=document.getElementById('title')?.value.trim();
+  const category=document.getElementById('category')?.value||'AI category suggestion';
+  const location=document.getElementById('location')?.value.trim();
+  document.getElementById('reviewTitle').textContent=title||'Incident title will appear here';
+  document.getElementById('reviewMeta').textContent=category+' · '+(location||'Location not entered yet');
+ };
+ fields.concat(['category']).forEach(id=>document.getElementById(id)?.addEventListener('input',update));
+ fields.concat(['category']).forEach(id=>document.getElementById(id)?.addEventListener('change',update));
+ update();
+})();
 </script>
 {% endblock %}
