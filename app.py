@@ -77,6 +77,11 @@ limiter = Limiter(
 @app.after_request
 def add_security_headers(response):
     """Set baseline browser security headers on every application response."""
+    # API responses can contain incident locations, descriptions and account-
+    # scoped records. Prevent browsers and shared intermediaries from caching
+    # those responses, even when a route forgets to set the header explicitly.
+    if request.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store, max-age=0"
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
