@@ -220,6 +220,48 @@ def test_busy_response_team_cannot_be_assigned_twice():
     assert second["assigned_to"] is None
 
 
+def test_drone_scan_rejects_coordinates_outside_mission_boundary():
+    client = app.test_client()
+    login_token = csrf_token(client, "/login")
+    client.post(
+        "/login",
+        data={
+            "csrf_token": login_token,
+            "email": os.environ["RESCUEIQ_ADMIN_EMAIL"],
+            "password": os.environ["RESCUEIQ_ADMIN_PASSWORD"],
+        },
+    )
+
+    token = csrf_token(client, "/drone-rescue")
+    mission_response = client.post(
+        "/api/drone/mission",
+        json={
+            "title": "Boundary validation test",
+            "disaster": "Building Collapse",
+            "lat": 25.3960,
+            "lng": 68.3578,
+            "radius_m": 100,
+        },
+        headers={"X-CSRFToken": token},
+    )
+    assert mission_response.status_code == 200
+    mission = mission_response.get_json()["mission"]
+    drone_id = mission["drones"][0]["id"]
+
+    scan_response = client.post(
+        "/api/drone/scan",
+        json={
+            "mission_id": mission["id"],
+            "drone_id": drone_id,
+            "lat": 25.5,
+            "lng": 68.5,
+        },
+        headers={"X-CSRFToken": token},
+    )
+    assert scan_response.status_code == 400
+    assert "mission boundary" in scan_response.get_json()["message"]
+
+
 def test_production_refuses_to_start_without_secret_key():
     repo_root = Path(__file__).resolve().parents[1]
     temp_dir = tempfile.mkdtemp(prefix="rescueiq-prod-config-")
