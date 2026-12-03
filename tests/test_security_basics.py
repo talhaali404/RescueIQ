@@ -61,6 +61,8 @@ def test_admin_can_access_dashboard_after_login():
         follow_redirects=True,
     )
     assert response.status_code == 200
+    with client.session_transaction() as session_data:
+        assert session_data.permanent is True
     assert client.get("/api/dashboard-data").status_code == 200
     assert client.get("/api/teams").status_code == 200
 
