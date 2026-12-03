@@ -1,2 +1,14 @@
 {% extends "base.html" %}{% block title %}Sign in | RescueIQ{% endblock %}
-{% block content %}<section class="auth-wrap"><div class="auth-aside"><div class="eyebrow">COMMAND ACCESS</div><h1>Welcome<br><span>back.</span></h1><p>Sign in to monitor incidents and coordinate response activity.</p></div><form class="panel auth-form" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="panel-kicker">SECURE ACCESS</div><h2>Sign in</h2><label>Email address<input name="email" type="email" maxlength="254" required placeholder="you@example.com"></label><label>Password<input name="password" type="password" maxlength="128" required placeholder="Your password"></label><button class="btn primary full">Sign in <b>→</b></button><p class="form-foot">New to RescueIQ? <a href="{{ url_for('register') }}">Create an account</a></p>{% if config.get('RESCUEIQ_DEMO_MODE') %}<div class="demo-hint">DEMO ADMIN: admin@rescueiq.local / RescueIQ@123</div>{% endif %}</form></section>{% endblock %}
+{% block content %}<section class="auth-wrap"><div class="auth-aside"><div class="eyebrow">COMMAND ACCESS</div><h1>Welcome<br><span>back.</span></h1><p>Sign in to monitor incidents and coordinate response activity.</p>
+<div class="auth-visual" aria-hidden="true">
+  <div class="auth-visual-top"><span><i></i> RESPONSE NETWORK</span><small>LIVE SYSTEM</small></div>
+  <div class="auth-map">
+    <span class="map-road road-one"></span><span class="map-road road-two"></span><span class="map-road road-three"></span>
+    <span class="map-route route-one"></span><span class="map-route route-two"></span>
+    <span class="map-node node-one"><i></i></span><span class="map-node node-two"><i></i></span><span class="map-node node-three"><i></i></span><span class="map-node node-four"><i></i></span>
+    <span class="map-pulse pulse-one"></span><span class="map-pulse pulse-two"></span>
+    <div class="map-center"><b>R</b><small>RESCUEIQ</small></div>
+  </div>
+  <div class="auth-visual-footer"><div><b>24/7</b><span>INTELLIGENCE</span></div><div><b>REAL-TIME</b><span>INCIDENT AWARENESS</span></div><div><b>CONNECTED</b><span>RESPONSE TEAMS</span></div></div>
+</div>
+</div><form class="panel auth-form" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="panel-kicker">SECURE ACCESS</div><h2>Sign in</h2><label>Email address<input name="email" type="email" maxlength="254" required placeholder="you@example.com"></label><label>Password<input name="password" type="password" maxlength="128" required placeholder="Your password"></label><button class="btn primary full">Sign in <b>→</b></button><p class="form-foot">New to RescueIQ? <a href="{{ url_for('register') }}">Create an account</a></p>{% if config.get('RESCUEIQ_DEMO_MODE') %}<div class="demo-hint">DEMO ADMIN: admin@rescueiq.local / RescueIQ@123</div>{% endif %}</form></section>{% endblock %}
