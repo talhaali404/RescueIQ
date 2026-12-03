@@ -83,3 +83,14 @@ The hardening branch has passed its current automated CI matrix. It is materiall
 - Updated README setup instructions to distinguish the base keyword fallback from the optional ML classifier.
 - Added ignore patterns for SQLite database files and SQLite WAL/SHM journals. Note: this does not remove the two database files already tracked in Git; those remain a pending cleanup item until their contents and history are inspected.
 - Verified the existing pre-change workflow run #59 passed on Python 3.10, 3.11 and 3.12. New CI runs for the ML-enabled job and documentation/config changes are pending at the time of this update.
+
+
+### CI verification update
+
+GitHub Actions run #64 completed successfully after adding the ML-enabled job. All four jobs passed:
+- Base test suite on Python 3.10
+- Base test suite on Python 3.11
+- Base test suite on Python 3.12
+- ML-enabled full test suite on Python 3.12, including the explicit classifier-availability assertion
+
+This confirms the optional scikit-learn installation path and current test suite work in CI. It does not validate the classifier for real-world triage.
