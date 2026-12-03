@@ -107,3 +107,13 @@ Implemented on the hardening branch:
 - Added regression tests for create/update/delete audit persistence, admin-only access and limit validation.
 
 This is an initial application audit trail, not a tamper-proof compliance ledger. A production deployment should export events to a separately controlled append-only log service or immutable storage, define retention and access controls, and monitor audit-write failures.
+
+
+## Additional implementation — health probes
+
+- Added public `GET /health/live` for process liveness without a database dependency.
+- Added public `GET /health/ready` to verify the primary database connection and required core tables.
+- Both probes return minimal responses with no-store cache headers.
+- Added automated tests for successful liveness/readiness responses and documented their intended use.
+
+These are basic probes only. Production monitoring still needs external uptime checks, structured logs, metrics, alerting, dependency checks and tested recovery procedures.
