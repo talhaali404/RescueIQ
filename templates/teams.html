@@ -29,9 +29,10 @@
  </section>
  <section class="panel table-panel">
   <div class="panel-heading"><div><div class="panel-kicker">REGISTERED FLEET</div><h2>Response units</h2></div><span class="mini-pill">{{ teams|length }} UNITS</span></div>
-  <div class="team-grid">
+  <div class="team-filters"><input id="teamSearch" type="search" placeholder="Search response units" aria-label="Search teams"><select id="teamStatusFilter" aria-label="Filter by availability"><option value="">All availability</option><option>Available</option><option>Busy</option><option>Offline</option></select><select id="teamTypeFilter" aria-label="Filter by team type"><option value="">All team types</option>{% for kind in team_types %}<option>{{ kind }}</option>{% endfor %}</select><span class="filter-count" id="teamFilterCount"></span></div>
+  <div class="team-grid" id="teamGrid">
   {% for t in teams %}
-   <article class="team-card">
+   <article class="team-card" data-status="{{ t.status }}" data-type="{{ t.team_type }}">
     <div class="team-card-head"><div><h3>{{ t.team_name }}</h3><p>{{ t.team_type }}</p></div><span class="team-status {{ t.status|lower }}">{{ t.status|upper }}</span></div>
     <div class="team-metrics"><span>ACTIVE INCIDENTS<b>{{ t.active_incidents }}</b></span><span>ASSIGNMENT HISTORY<b>{{ t.total_incidents }}</b></span><span>LAT / LNG<b>{{ "%.4f"|format(t.latitude) }}, {{ "%.4f"|format(t.longitude) }}</b></span></div>
     <div class="team-card-actions">
