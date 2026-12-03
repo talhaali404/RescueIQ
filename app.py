@@ -48,6 +48,11 @@ class HybridRow(dict):
 
 
 def postgres_row_factory(cursor):
+    # DDL and UPDATE statements have no result description; retain tuple rows
+    # for those cursors and use hybrid key/index access for SELECT/RETURNING.
+    if cursor.description is None:
+        from psycopg.rows import tuple_row
+        return tuple_row(cursor)
     columns = [column.name for column in cursor.description]
     return lambda values: HybridRow(columns, values)
 
