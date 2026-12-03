@@ -18,6 +18,7 @@
       {% if session.get('role') == 'admin' %}<a href="{{ url_for('butterfly.butterfly_home') }}">Butterfly Effect</a>{% endif %}
       {% if session.get('role') == 'admin' %}<a href="{{ url_for('drone.drone_home') }}">Drone Rescue</a>{% endif %}
       <a href="{{ url_for('report') }}">Report Incident</a>
+      <a href="{{ url_for('notifications_page') }}">Notifications</a>
       {% if session.get('role') != 'admin' %}<a href="{{ url_for('my_reports') }}">My Reports</a>{% endif %}
       {% if session.get('role') == 'admin' %}<a href="{{ url_for('teams') }}">Response Teams</a><a href="{{ url_for('users') }}">Users</a>{% endif %}
       <span class="nav-user">{{ session.get('name') }}</span><form method="post" action="{{ url_for('logout') }}" class="nav-logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="nav-logout" type="submit">Sign out</button></form>
