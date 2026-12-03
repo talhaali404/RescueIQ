@@ -360,7 +360,8 @@ def init_db():
         """, (utc_text(),))
 
         team_count = db.execute("SELECT COUNT(*) FROM response_teams").fetchone()[0]
-        if team_count == 0:
+        # Never invent operational response resources in production.
+        if DEMO_MODE and team_count == 0:
             teams = [
                 ("Response Team A", "Ambulance", 25.3960, 68.3578, "Available"),
                 ("Response Team B", "Fire Brigade", 25.3920, 68.3650, "Available"),
@@ -413,7 +414,8 @@ def init_db():
 
         if not seeded:
             count = db.execute("SELECT COUNT(*) FROM incidents").fetchone()[0]
-            if count == 0:
+            # Demo incidents are fictional and must not enter production datasets.
+            if DEMO_MODE and count == 0:
                 samples = [
                     (
                         "Smoke reported near market",
