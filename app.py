@@ -935,16 +935,30 @@ def analyze_incident(description, use_cloud=False):
 
     # Local fallback remains available when consent, API key, or internet is absent.
     text = description.lower()
-    if classifier:
+    roman_urdu_rules = {
+        "Fire": ["aag lag", "dhuaan", "dhuan", "jal raha", "jal rahi"],
+        "Medical": ["saans nahi", "saans lene", "behosh", "khoon beh", "dil ka dora", "tabiyat kharab"],
+        "Road Accident": ["hadsa", "takra gai", "takra gaya", "bike gir", "gaari takra", "road par accident"],
+        "Flood": ["sailab", "pani bhar", "barish se pani", "ghar mein pani"],
+        "Security": ["chor ghus", "dhamki", "bandook", "chori ho", "maar peet"]
+    }
+    roman_category = next(
+        (label for label, phrases in roman_urdu_rules.items()
+         if any(phrase in text for phrase in phrases)),
+        None
+    )
+    if roman_category:
+        category = roman_category
+    elif classifier:
         category = classifier.predict([description])[0]
     else:
         category = "Other"
         rules = {
-            "Fire": ["fire", "smoke", "burning", "aag", "dhuaan", " आग"],
-            "Medical": ["unconscious", "injured", "ambulance", "chest pain", "saans", "behosh", "khoon"],
-            "Road Accident": ["accident", "crash", "collision", "hadsa", "bike", "gaari takra"],
-            "Flood": ["flood", "water", "rain", "sailab", "pani", "barish"],
-            "Security": ["robbery", "weapon", "threat", "chor", "dhamki", "bandook"]
+            "Fire": ["fire", "smoke", "burning"],
+            "Medical": ["unconscious", "injured", "ambulance", "chest pain"],
+            "Road Accident": ["accident", "crash", "collision"],
+            "Flood": ["flood", "water", "rain"],
+            "Security": ["robbery", "weapon", "threat"]
         }
         for label, words in rules.items():
             if any(word in text for word in words):
@@ -1135,7 +1149,8 @@ def report():
             )
             return render_template("report.html")
 
-        cloud_ai_consent = request.form.get("cloud_ai_consent") == "on"\n        ai_category, severity, score, reason = analyze_incident(description, use_cloud=cloud_ai_consent)
+        cloud_ai_consent = request.form.get("cloud_ai_consent") == "on"
+        ai_category, severity, score, reason = analyze_incident(description, use_cloud=cloud_ai_consent)
         # A citizen may leave the category blank; in that case use the AI
         # suggestion as a starting value, while retaining both values for review.
         category = reported_category or ai_category
