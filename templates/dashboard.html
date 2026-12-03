@@ -97,8 +97,8 @@
  const map = L.map('incident-map').setView([25.396, 68.358], 13);
  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution:'&copy; OpenStreetMap', maxZoom:19 }).addTo(map);
  let markerLayer = L.layerGroup().addTo(map);
- let heatLayer = null;
- let heatFallbackLayer = null;
+ let heatCanvas = null;
+ let heatContext = null;
  let allItems = [];
  const markersByIncident = new Map();
  let notificationCursor = 0;
@@ -109,12 +109,53 @@
  let markersOn = true;
  let mapCleared = false;
 
+ function ensureHeatCanvas() {
+  if (heatCanvas) return;
+  const container = map.getContainer();
+  container.style.position = 'relative';
+  heatCanvas = document.createElement('canvas');
+  heatCanvas.id = 'incident-heat-canvas';
+  heatCanvas.setAttribute('aria-hidden','true');
+  Object.assign(heatCanvas.style,{
+   position:'absolute',inset:'0',width:'100%',height:'100%',
+   pointerEvents:'none',zIndex:'450'
+  });
+  container.appendChild(heatCanvas);
+  heatContext = heatCanvas.getContext('2d');
+ }
+
+ function renderHeatmap(points) {
+  ensureHeatCanvas();
+  const size = map.getSize();
+  const dpr = Math.max(1,window.devicePixelRatio||1);
+  heatCanvas.width = Math.round(size.x*dpr);
+  heatCanvas.height = Math.round(size.y*dpr);
+  heatContext.setTransform(dpr,0,0,dpr,0,0);
+  heatContext.clearRect(0,0,size.x,size.y);
+  if (!heatOn || mapCleared || !points.length) return;
+
+  points.forEach(([lat,lng,weight])=>{
+   const p = map.latLngToContainerPoint([lat,lng]);
+   if (p.x < -100 || p.y < -100 || p.x > size.x+100 || p.y > size.y+100) return;
+   const radius = 58 + weight*20;
+   const gradient = heatContext.createRadialGradient(p.x,p.y,2,p.x,p.y,radius);
+   gradient.addColorStop(0, weight>=.85 ? 'rgba(255,55,85,.78)' : weight>=.55 ? 'rgba(255,178,55,.72)' : 'rgba(40,220,170,.62)');
+   gradient.addColorStop(.28, weight>=.85 ? 'rgba(255,95,75,.48)' : weight>=.55 ? 'rgba(255,205,70,.42)' : 'rgba(50,210,165,.38)');
+   gradient.addColorStop(1,'rgba(30,180,210,0)');
+   heatContext.fillStyle=gradient;
+   heatContext.beginPath();
+   heatContext.arc(p.x,p.y,radius,0,Math.PI*2);
+   heatContext.fill();
+  });
+ }
+
  function drawMap() {
   markerLayer.clearLayers();
   markersByIncident.clear();
-  if (heatLayer) { map.removeLayer(heatLayer); heatLayer = null; }
-  if (heatFallbackLayer) { map.removeLayer(heatFallbackLayer); heatFallbackLayer = null; }
-  if (mapCleared) return;
+  if (mapCleared) {
+   if (heatContext) heatContext.clearRect(0,0,heatCanvas.width,heatCanvas.height);
+   return;
+  }
   const heatPoints = [];
   allItems.forEach(i => {
    const lat = Number(i.latitude), lng = Number(i.longitude);
@@ -128,33 +169,12 @@
    const weight = severity==='critical' ? 1 : severity==='high' ? .85 : severity==='medium' ? .6 : .35;
    heatPoints.push([lat,lng,weight]);
   });
-  if (heatOn && heatPoints.length) {
-   if (typeof L.heatLayer === 'function') {
-    heatLayer = L.heatLayer(heatPoints,{
-     radius:42, blur:30, maxZoom:17, minOpacity:.48,
-     gradient:{0.2:'#36c9a5',0.45:'#a8d94d',0.7:'#ffbd4a',1:'#ff536f'}
-    }).addTo(map);
-   } else {
-    // Visible fallback if the external Leaflet.heat CDN is blocked or unavailable.
-    heatFallbackLayer = L.layerGroup();
-    heatPoints.forEach(([lat,lng,weight]) => {
-     const color = weight>=1 ? '#ff536f' : weight>=.8 ? '#ff914d' : weight>=.55 ? '#ffc857' : '#39d6b0';
-     L.circle([lat,lng],{
-      radius:Math.round(180+weight*170),color,weight:1,opacity:.45,
-      fillColor:color,fillOpacity:.24,interactive:false
-     }).addTo(heatFallbackLayer);
-     L.circle([lat,lng],{
-      radius:Math.round(75+weight*65),stroke:false,
-      fillColor:color,fillOpacity:.30,interactive:false
-     }).addTo(heatFallbackLayer);
-    });
-    heatFallbackLayer.addTo(map);
-    console.warn('Leaflet.heat is unavailable; using visible incident-density fallback.');
-   }
-  }
+  renderHeatmap(heatPoints);
   if (!markersOn) map.removeLayer(markerLayer);
   else if (!map.hasLayer(markerLayer)) markerLayer.addTo(map);
  }
+ map.on('move zoom resize',()=>{ if (allItems.length) drawMap(); });
+ window.addEventListener('resize',()=>{ if (allItems.length) drawMap(); });
 
  async function loadIncidents(fitMap=true) {
   const response = await fetch("{{ url_for('api_incidents') }}", {headers:{'Accept':'application/json'}});
@@ -173,8 +193,7 @@
   markersOn=!markersOn; this.textContent='Markers: '+(markersOn?'ON':'OFF'); this.setAttribute('aria-pressed',String(markersOn)); drawMap();
  });
  document.getElementById('clearMapBtn').addEventListener('click', function(){
-  mapCleared=true; markerLayer.clearLayers(); if(heatLayer){map.removeLayer(heatLayer);heatLayer=null;}
-  if(heatFallbackLayer){map.removeLayer(heatFallbackLayer);heatFallbackLayer=null;}
+  mapCleared=true; markerLayer.clearLayers(); if(heatContext)heatContext.clearRect(0,0,heatCanvas.width,heatCanvas.height);
   const msg=document.getElementById('noGpsMsg'); if(msg) msg.remove();
  });
  document.getElementById('restoreMapBtn').addEventListener('click', function(){
