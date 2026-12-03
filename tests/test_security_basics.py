@@ -27,6 +27,16 @@ def test_session_cookie_security_defaults():
     assert app.config["SESSION_COOKIE_SAMESITE"] == "Lax"
 
 
+def test_sqlite_foreign_keys_are_enabled():
+    from app import connect
+    from drone_rescue import db_connect
+
+    with connect() as db:
+        assert db.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+    with db_connect() as db:
+        assert db.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+
+
 def test_debug_is_not_enabled_by_default():
     assert os.environ.get("FLASK_DEBUG") == "0"
     assert app.debug is False
