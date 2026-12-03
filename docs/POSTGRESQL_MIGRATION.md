@@ -87,11 +87,19 @@ Before any runtime cutover, independently verify:
 - backup restore and point-in-time recovery;
 - connection pooling, TLS, credentials rotation and network access controls.
 
-Do not point the live Flask app at PostgreSQL yet. The current application code
-still uses SQLite-specific behavior (including schema inspection, transaction
-semantics and generated-ID retrieval). A separate runtime-adapter change must
-replace those paths, add PostgreSQL integration coverage for the web routes and
-worker, and prove that concurrent team assignment is atomic before a cutover.
+The application can now be configured to use the PostgreSQL backend after the
+copy is verified. The adapter provides PostgreSQL-aware schema initialization,
+row access, transaction handling, identity retrieval and row locks for response
+team selection/assignment. CI exercises application startup, readiness, row
+access, transaction rollback and generated IDs on PostgreSQL 16.
+
+For a controlled cutover, keep the web app and worker stopped while copying,
+verify all data, then set `RESCUEIQ_DATABASE_URL` to the same target database
+and install `requirements-postgres.txt`. Start one instance first and perform
+the documented smoke checks before restoring traffic. Keep the original SQLite
+file and a tested backup untouched until the cutover and rollback window are
+formally closed. Additional load, failover, recovery, security and agency
+integration testing is still required before operational use.
 
 ## Rollback
 
