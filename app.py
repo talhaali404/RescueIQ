@@ -602,6 +602,7 @@ def login():
             session.update(
                 user_id=user["id"], name=user["name"], role=user["role"]
             )
+            session.permanent = True
             return redirect(url_for("dashboard"))
         flash("Incorrect email or password.", "error")
 
