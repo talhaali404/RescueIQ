@@ -704,3 +704,27 @@ body:has(.auth-wrap) footer{display:none}
   .page:has(.auth-wrap) .auth-visual{margin-top:18px}
   .page:has(.auth-wrap) .auth-map{height:130px}
 }
+
+
+/* Authentication layout: restore comfortable breathing room after viewport fit */
+@media(min-width:901px){
+ .page:has(.auth-wrap){padding:26px 28px 30px}
+ .page:has(.auth-wrap) .auth-wrap{gap:clamp(52px,6vw,82px)}
+ .page:has(.auth-wrap) .auth-aside h1{margin:16px 0 18px;line-height:1.06}
+ .page:has(.auth-wrap) .auth-aside>p{line-height:1.7}
+ .page:has(.auth-wrap) .auth-visual{margin-top:28px;padding:16px 18px 14px}
+ .page:has(.auth-wrap) .auth-map{height:138px;margin:11px 0 12px}
+ .page:has(.auth-wrap) .auth-form{padding:28px}
+ .page:has(.auth-wrap) .auth-form h2{margin-bottom:19px}
+ .page:has(.auth-wrap) .auth-form label{margin:14px 0;font-size:13px}
+ .page:has(.auth-wrap) .auth-form input{min-height:48px}
+ .page:has(.auth-wrap) .auth-form .btn{min-height:48px;margin-top:3px}
+}
+@media(max-height:820px) and (min-width:901px){
+ .page:has(.auth-wrap){padding-top:18px;padding-bottom:18px}
+ .page:has(.auth-wrap) .auth-visual{margin-top:20px}
+ .page:has(.auth-wrap) .auth-map{height:125px}
+ .page:has(.auth-wrap) .auth-form{padding:24px}
+ .page:has(.auth-wrap) .auth-form h2{margin-bottom:16px}
+ .page:has(.auth-wrap) .auth-form label{margin:12px 0}
+}
