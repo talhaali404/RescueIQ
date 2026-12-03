@@ -2,10 +2,15 @@
 (() => {
  const $ = id => document.getElementById(id);
 
+ const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
  const api = async (url, options = {}) => {
   const r = await fetch(url, {
-   headers: { 'Content-Type': 'application/json' },
-   ...options
+   ...options,
+   headers: {
+    'Content-Type': 'application/json',
+    'X-CSRFToken': csrfToken,
+    ...(options.headers || {})
+   }
   });
   const d = await r.json();
   if (!r.ok || d.success === false) {
