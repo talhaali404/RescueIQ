@@ -197,3 +197,53 @@ def test_response_team_delete_is_blocked_while_active(monkeypatch):
             "DELETE FROM incidents WHERE title=?",
             ("Active team protection test",)
         )
+
+
+def test_notifications_are_private_to_the_signed_in_account(monkeypatch):
+    monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
+    with rescueiq.connect() as db:
+        db.execute("""
+            INSERT OR IGNORE INTO users(name, email, password, role)
+            VALUES ('Notification User', 'notify-user@example.test', 'hash', 'user')
+        """)
+        user = db.execute(
+            "SELECT id FROM users WHERE email=?",
+            ("notify-user@example.test",)
+        ).fetchone()
+        db.execute("""
+            INSERT INTO notifications(
+                user_id, incident_id, notification_type, title,
+                message, is_read, created_at
+            ) VALUES (?, NULL, 'test', 'Private update', 'Only for this user', 0, ?)
+        """, (user["id"], "2026-12-03T12:00:00"))
+        notification_id = db.execute(
+            "SELECT id FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 1",
+            (user["id"],)
+        ).fetchone()["id"]
+
+    client = rescueiq.app.test_client()
+    with client.session_transaction() as session:
+        session["user_id"] = 1
+        session["role"] = "admin"
+        session["name"] = "Test Admin"
+    hidden = client.get("/notifications")
+    assert b"Private update" not in hidden.data
+    client.post(f"/notifications/{notification_id}/read")
+    with rescueiq.connect() as db:
+        row = db.execute(
+            "SELECT is_read FROM notifications WHERE id=?", (notification_id,)
+        ).fetchone()
+    assert row["is_read"] == 0
+
+    with client.session_transaction() as session:
+        session["user_id"] = user["id"]
+        session["role"] = "user"
+        session["name"] = "Notification User"
+    visible = client.get("/notifications")
+    assert b"Private update" in visible.data
+    client.post(f"/notifications/{notification_id}/read")
+    with rescueiq.connect() as db:
+        row = db.execute(
+            "SELECT is_read FROM notifications WHERE id=?", (notification_id,)
+        ).fetchone()
+    assert row["is_read"] == 1
