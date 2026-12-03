@@ -54,10 +54,11 @@ $env:RESCUEIQ_DEMO_MODE = "0"
 $env:SECRET_KEY = "<generate-and-store-a-long-random-secret>"
 $env:RESCUEIQ_ADMIN_EMAIL = "admin@example.org"
 $env:RESCUEIQ_ADMIN_PASSWORD = "<unique-password-at-least-16-characters>"
-# Linux example (install Gunicorn separately):
-gunicorn --workers 4 --bind 127.0.0.1:8000 wsgi:application
+```
 
-# Start exactly one escalation worker in a separate process:
+On Linux, install Gunicorn separately and run the web server and escalation worker as separate managed processes:
+```bash
+gunicorn --workers 4 --bind 127.0.0.1:8000 wsgi:application
 python worker.py
 ```
 
