@@ -101,8 +101,18 @@ def drone_mission():
         return jsonify({'success': False, 'message': 'Enter valid map coordinates and radius.'}), 400
     if not (-90 <= lat <= 90 and -180 <= lng <= 180 and 100 <= radius <= 3000):
         return jsonify({'success': False, 'message': 'Coordinates or search radius are outside allowed limits.'}), 400
-    disaster = str(data.get('disaster', 'Building Collapse'))[:60]
-    title = str(data.get('title') or f'{disaster} Search Mission')[:100]
+    allowed_disasters = {
+        'Building Collapse', 'Flood', 'Fire', 'Earthquake', 'Road Accident'
+    }
+    disaster = data.get('disaster', 'Building Collapse')
+    if not isinstance(disaster, str) or disaster not in allowed_disasters:
+        return jsonify({'success': False, 'message': 'Select a valid simulation disaster.'}), 400
+    raw_title = data.get('title') or f'{disaster} Search Mission'
+    if not isinstance(raw_title, str):
+        return jsonify({'success': False, 'message': 'Mission title must be text.'}), 400
+    title = raw_title.strip()[:100]
+    if not title:
+        return jsonify({'success': False, 'message': 'Enter a mission title.'}), 400
     now = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace('+00:00', 'Z')
     rng = random.Random(f'{lat:.5f}:{lng:.5f}:{now}')
     # Create fictional victim coordinates inside the selected search radius.
