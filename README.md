@@ -40,7 +40,33 @@ A hardware-free exhibition MVP built with Flask, SQLite, scikit-learn, Leaflet a
 - Email: `admin@rescueiq.local`
 - Password: `RescueIQ@123`
 
-Change the demo password and Flask secret key before any deployment. The included credentials are for local exhibition demonstration only.
+The included credentials and sample records are for local exhibition demonstration only.
+
+## Production configuration (initial hardening)
+
+The application now uses a random, process-local signing key for local development when no `SECRET_KEY` is set. This means development sessions may expire after a restart. Production startup refuses to run without an explicitly configured secret key.
+
+For a PowerShell deployment environment, set the following values before starting the app:
+
+```powershell
+$env:RESCUEIQ_ENV = "production"
+$env:RESCUEIQ_DEMO_MODE = "0"
+$env:SECRET_KEY = "<generate-and-store-a-long-random-secret>"
+$env:RESCUEIQ_ADMIN_EMAIL = "admin@example.org"
+$env:RESCUEIQ_ADMIN_PASSWORD = "<unique-password-at-least-16-characters>"
+python app.py
+```
+
+Generate the secret with a secure password manager or a cryptographically secure generator, and store it in your deployment secret manager rather than source control. Do not paste real secrets into GitHub, README files, screenshots or chat.
+
+In production mode:
+- Debug mode is disabled.
+- Secure, HttpOnly and SameSite=Lax session cookie settings are applied; HTTPS is still required.
+- The published demo administrator is not automatically created.
+- Fictional sample incidents and sample response teams are not seeded.
+- On first startup, an administrator is created only when both production admin environment variables are supplied. If no admin exists, configure these values and restart.
+
+Important: use a fresh, access-controlled production database. If a database already contains the published demo administrator, changing environment variables does not remove that existing account or its password. This initial hardening is not a complete production deployment recipe: use a production WSGI server, HTTPS, managed database, CSRF protection, monitoring and backups before exposing the system.
 
 ## Included features
 - User registration and login
