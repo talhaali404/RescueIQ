@@ -1903,6 +1903,39 @@ def api_incidents():
     return jsonify([dict(i) for i in incidents])
 
 
+@app.route("/api/simulation-operations")
+@login_required
+@admin_required
+def api_simulation_operations():
+    """Return real, coordinate-backed incidents and response teams for the operations map."""
+    with connect() as db:
+        incidents = db.execute("""
+            SELECT id, title, category, severity, priority, location, status,
+                   latitude, longitude, assigned_to, created_at
+            FROM incidents
+            WHERE latitude IS NOT NULL AND longitude IS NOT NULL
+              AND latitude BETWEEN -90 AND 90
+              AND longitude BETWEEN -180 AND 180
+              AND status != 'Resolved'
+            ORDER BY priority DESC, id DESC
+        """).fetchall()
+        teams = db.execute("""
+            SELECT id, team_name, team_type, latitude, longitude, status
+            FROM response_teams
+            WHERE latitude BETWEEN -90 AND 90
+              AND longitude BETWEEN -180 AND 180
+            ORDER BY team_name
+        """).fetchall()
+
+    response = jsonify({
+        "mode": "live_database",
+        "incidents": [dict(row) for row in incidents],
+        "teams": [dict(row) for row in teams]
+    })
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    return response
+
+
 @app.route("/api/escalations")
 @login_required
 @admin_required
