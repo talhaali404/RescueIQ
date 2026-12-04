@@ -19,15 +19,16 @@
     container:mapEl,
     center:locations.swat.center,
     zoom:locations.swat.zoom,
+    maxZoom:18.5,
     pitch:52,
     bearing:-18,
     maxPitch:80,
     style:{
       version:8,
       sources:{
-        osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,attribution:'© OpenStreetMap contributors'},
+        osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:'© OpenStreetMap contributors'},
         terrainDem:{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],tileSize:256,encoding:'terrarium',maxzoom:15},
-        satellite:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}
+        satellite:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}
       },
       layers:[
         {id:'osm-raster',type:'raster',source:'osm'},
@@ -168,8 +169,8 @@
   });
   map.on('error',event=>{
     if(event&&event.sourceId==='terrainDem')$('status-terrain').textContent='Tile unavailable';
-    if(event&&event.sourceId==='osm')$('status-map').textContent='Tile issue';
-    if(event&&event.sourceId==='satellite')$('status-map').textContent='Imagery tile issue';
+    if(event&&event.sourceId==='osm')$('status-map').textContent='Some street tiles unavailable';
+    if(event&&event.sourceId==='satellite')$('status-map').textContent='Some imagery tiles unavailable';
   });
   map.on('idle',()=>{if(!terrainReady)return;});
   $('sim-load-area').addEventListener('click',()=>{
