@@ -414,6 +414,10 @@
   const stopFlood=()=>{
     floodVisible=false;
     ['training-flood-extent','training-flood-edge','training-flood-flow'].forEach(id=>{if(map.getLayer(id))map.setLayoutProperty(id,'visibility','none');});
+    ['osm-impacted-buildings-3d','training-impact-zones','training-impact-outline','training-building-points','training-building-labels',
+      'training-rescue-points','training-rescue-labels','training-shelter-points','training-shelter-labels',
+      'training-medical-points','training-medical-labels','training-evacuation-route']
+      .forEach(id=>{if(map.getLayer(id))map.setLayoutProperty(id,'visibility','none');});
     if(floodAnimation){clearInterval(floodAnimation);floodAnimation=null;}
     if(threeDDisaster)threeDDisaster.stop();
     if(floodButton)floodButton.textContent='Run 3D flood simulation';
