@@ -62,9 +62,9 @@
           <label class="sim-toggle"><input id="asset-truck" type="checkbox" checked><span>Ground response vehicle</span></label>
           <p class="sim-note">Training-only 3D assets move during the flood simulation. Their positions are illustrative, not live GPS locations.</p>
         </div>
-        <label class="sim-toggle"><input id="layer-osm-buildings" type="checkbox"><span>Mapped 3D buildings</span></label>
-        <label class="sim-toggle"><input id="layer-affected-buildings" type="checkbox" checked><span>Buildings inside simulated zones</span></label>
-        <p class="sim-note">Orange extrusions mark mapped building footprints whose centre falls inside an illustrative training impact polygon. This is not a real damage assessment.</p>
+        <label class="sim-toggle"><input id="layer-osm-buildings" type="checkbox" checked><span>Mapped 3D buildings (OpenStreetMap)</span></label>
+        <label class="sim-toggle"><input id="layer-affected-buildings" type="checkbox" checked><span>Highlight training-zone buildings</span></label>
+        <p class="sim-note">Red/orange buildings fall inside the illustrative training zones; green buildings are outside those zones. Building heights may be estimated. Neither colour is a verified damage or safety assessment.</p>
       </div>
 
       <div class="sim-panel sim-data-panel">
@@ -89,7 +89,9 @@
       <div id="rescueiq-terrain-map"></div>
       <div class="sim-map-legend">
         <span><i class="legend-terrain"></i>Elevation terrain</span>
-        <span><i class="legend-road"></i>OpenStreetMap roads</span>
+        <span><i class="legend-road"></i>Training roads</span>
+        <span><i style="background:#ef6548"></i>Inside training zone</span>
+        <span><i style="background:#3d9b7b"></i>Outside training zone</span>
       </div>
       <div class="sim-map-disclaimer">TRAINING DATA ONLY: flood extent, impact zones, buildings and rescue units are illustrative placements, not verified real-world observations.</div>
       <div class="sim-map-error" id="sim-map-error" hidden>Map tiles could not be loaded. Check your internet connection and refresh this page.</div>
@@ -121,5 +123,5 @@
 {% block scripts %}
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
-<script src="{{ url_for('static', filename='js/simulation_3d.js', v='road-bridge-impact-14') }}"></script>
+<script src="{{ url_for('static', filename='js/simulation_3d.js', v='bridges-buildings-15') }}"></script>
 {% endblock %}
