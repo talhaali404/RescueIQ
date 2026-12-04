@@ -42,14 +42,24 @@
       [72.3700,34.7932],[72.3810,34.7929],[72.3920,34.7934],[72.4020,34.7942]
     ];
     const buildTrainingFloodData=(halfWidth)=>{
-      const upper=trainingRiverLine.map(([lng,lat])=>[lng,lat+halfWidth]);
-      const lower=[...trainingRiverLine].reverse().map(([lng,lat])=>[lng,lat-halfWidth]);
+      const cosLat=Math.cos(34.795*Math.PI/180);
+      const left=[],right=[];
+      trainingRiverLine.forEach((point,index)=>{
+        const prev=trainingRiverLine[Math.max(0,index-1)];
+        const next=trainingRiverLine[Math.min(trainingRiverLine.length-1,index+1)];
+        const dx=(next[0]-prev[0])*cosLat;
+        const dy=next[1]-prev[1];
+        const length=Math.hypot(dx,dy)||1;
+        const nx=-dy/length, ny=dx/length;
+        left.push([point[0]+(nx*halfWidth)/cosLat,point[1]+ny*halfWidth]);
+        right.push([point[0]-(nx*halfWidth)/cosLat,point[1]-ny*halfWidth]);
+      });
       return {type:'FeatureCollection',features:[
-        {type:'Feature',properties:{kind:'illustrative-extent'},geometry:{type:'Polygon',coordinates:[[...upper,...lower,upper[0]]]}},
+        {type:'Feature',properties:{kind:'illustrative-extent'},geometry:{type:'Polygon',coordinates:[[...left,...right.reverse(),left[0]]]}},
         {type:'Feature',properties:{kind:'river-channel-demo'},geometry:{type:'LineString',coordinates:trainingRiverLine}}
       ]};
     };
-    map.addSource('swat-training-flood',{type:'geojson',data:buildTrainingFloodData(0.0012)});
+    map.addSource('swat-training-flood',{type:'geojson',data:buildTrainingFloodData(0.0025)});
     map.addLayer({id:'training-flood-extent',type:'fill',source:'swat-training-flood',filter:['==',['get','kind'],'illustrative-extent'],layout:{visibility:'none'},paint:{'fill-color':'#168eea','fill-opacity':0.28}});
     map.addLayer({id:'training-flood-edge',type:'line',source:'swat-training-flood',filter:['==',['get','kind'],'illustrative-extent'],layout:{visibility:'none'},paint:{'line-color':'#65c8ff','line-width':2,'line-opacity':0.9}});
     map.addLayer({id:'training-flood-flow',type:'line',source:'swat-training-flood',filter:['==',['get','kind'],'river-channel-demo'],layout:{visibility:'none','line-cap':'round','line-join':'round'},paint:{'line-color':'#32b8ff','line-width':9,'line-opacity':0.8,'line-blur':2}});
@@ -103,7 +113,7 @@
     floodButton.textContent='Stop training flood';
     $('sim-flood-note').textContent='Illustrative training overlay only — not a measured or forecast flood boundary.';
     let phase=0;
-    const expansion=[0.0012,0.0018,0.0025,0.0032,0.0038,0.0032,0.0025,0.0018];
+    const expansion=[0.0025,0.0035,0.0048,0.0060,0.0070,0.0060,0.0048,0.0035];
     floodAnimation=setInterval(()=>{
       const width=expansion[phase%expansion.length];
       map.getSource('swat-training-flood').setData(buildTrainingFloodData(width));
@@ -111,7 +121,7 @@
       map.setPaintProperty('training-flood-flow','line-width',phase%2?12:9);
       phase++;
     },900);
-    $('sim-flood-note').textContent='Animated training scenario: illustrative water spreads across a widened river corridor. Extent is hand-drawn, not measured or forecast.';
+    $('sim-flood-note').textContent='Animated training scenario: water expands across a wider illustrative river corridor. This is a visual exercise, not measured or forecast.';
   });
   $('sim-location').addEventListener('change',()=>{
     if($('sim-location').value!=='swat'&&floodVisible)stopFlood();
