@@ -2,7 +2,7 @@
 {% block title %}3D Simulation | RescueIQ{% endblock %}
 {% block head %}
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/simulation_3d.css', v='bridge-building-3') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/simulation_3d.css', v='live-ops-1') }}">
 {% endblock %}
 {% block content %}
 <section class="sim-shell">
@@ -46,6 +46,12 @@
         <label class="sim-toggle"><input id="layer-terrain" type="checkbox" checked><span>3D terrain</span></label>
         <label class="sim-toggle"><input id="layer-satellite" type="checkbox" checked><span>Satellite imagery</span></label>
         <label class="sim-toggle"><input id="layer-hillshade" type="checkbox"><span>Terrain shading</span></label>
+        <div class="sim-asset-controls">
+          <div class="sim-asset-heading">Live operational data · database</div>
+          <label class="sim-toggle"><input id="layer-live-incidents" type="checkbox"><span>Real open incidents</span></label>
+          <label class="sim-toggle"><input id="layer-live-teams" type="checkbox"><span>Registered response teams</span></label>
+          <p class="sim-note">Only saved GPS coordinates are shown. No simulated or estimated positions are used in this layer.</p>
+        </div>
       </div>
       <div class="sim-panel">
         <div class="sim-panel-title"><span>03</span><h2>Flood training</h2></div>
@@ -72,8 +78,8 @@
         <div class="sim-data-row"><span>Map tiles</span><b id="status-map">Connecting…</b></div>
         <div class="sim-data-row"><span>Elevation terrain</span><b id="status-terrain">Loading…</b></div>
         <div class="sim-data-row"><span>3D buildings</span><b id="status-buildings" class="muted">Not loaded</b></div>
-        <div class="sim-data-row"><span>Live incidents</span><b class="muted">Not connected yet</b></div>
-        <div class="sim-data-row"><span>Rescue units</span><b class="muted">Not connected yet</b></div>
+        <div class="sim-data-row"><span>Live incidents</span><b id="status-live-incidents" class="muted">Loading…</b></div>
+        <div class="sim-data-row"><span>Rescue units</span><b id="status-live-teams" class="muted">Loading…</b></div>
       </div>
     </aside>
 
@@ -123,5 +129,5 @@
 {% block scripts %}
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
-<script src="{{ url_for('static', filename='js/simulation_3d.js', v='rescue-models-22') }}"></script>
+<script src="{{ url_for('static', filename='js/simulation_3d.js', v='live-ops-1') }}"></script>
 {% endblock %}
