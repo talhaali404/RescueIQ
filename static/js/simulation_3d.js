@@ -185,7 +185,7 @@
     const toMercator=(lng,lat,alt)=>maplibregl.MercatorCoordinate.fromLngLat({lng,lat},alt);
     const terrainHeight=(lng,lat,offset=2)=>{const sampled=map.queryTerrainElevation?map.queryTerrainElevation([lng,lat]):null;return (Number.isFinite(sampled)?sampled:900)+offset;};
     const waterUniforms={uTime:{value:0},uRise:{value:0},uScale:{value:scale}};
-    const vertices=[],uvs=[],indices=[],rows=100,cols=20,halfWidth=155,cosLat=Math.cos(34.795*Math.PI/180);
+    const vertices=[],uvs=[],indices=[],rows=90,cols=12,halfWidth=155,cosLat=Math.cos(34.795*Math.PI/180);
     for(let r=0;r<=rows;r++){
       const t=(r/rows)*(river.length-1),i=Math.min(Math.floor(t),river.length-2),f=t-i,a=river[i],b=river[i+1];
       const lng=a[0]+(b[0]-a[0])*f,lat=a[1]+(b[1]-a[1])*f,dx=(b[0]-a[0])*cosLat,dy=b[1]-a[1],len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;
@@ -207,7 +207,8 @@
         const t=(r/rows)*(river.length-1),i=Math.min(Math.floor(t),river.length-2),f=t-i,a=river[i],b=river[i+1];
         const lng=a[0]+(b[0]-a[0])*f,lat=a[1]+(b[1]-a[1])*f,dx=(b[0]-a[0])*cosLat,dy=b[1]-a[1],len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;
         for(let c=0;c<=cols;c++){
-          const side=(c/cols*2-1)*width,p=toMercator(lng+(nx*side)/(111320*cosLat),lat+(ny*side)/111320,terrainHeight(lng,lat,3));
+          const side=(c/cols*2-1)*width,vertexLng=lng+(nx*side)/(111320*cosLat),vertexLat=lat+(ny*side)/111320;
+          const p=toMercator(vertexLng,vertexLat,terrainHeight(vertexLng,vertexLat,0.65));
           attribute.array[offset++]=p.x;attribute.array[offset++]=p.y;attribute.array[offset++]=p.z;
         }
       }
@@ -216,8 +217,8 @@
     updateWaterWidth(55);
     const waterMaterial=new THREE.ShaderMaterial({
       uniforms:waterUniforms,transparent:true,depthWrite:false,side:THREE.DoubleSide,
-      vertexShader:'uniform float uTime; uniform float uRise; uniform float uScale; varying float vWave; varying vec2 vUv; void main(){vec3 p=position;vUv=uv;float a=sin(uv.x*92.0-uTime*1.55+sin(uv.x*19.0)*0.7);float b=cos(uv.x*47.0+uv.y*18.0-uTime*1.1);float wave=a*0.62+b*0.38;p.z+=uRise+wave*uScale*0.30;vWave=wave;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);}',
-      fragmentShader:'varying float vWave; varying vec2 vUv; void main(){float edge=min(vUv.y,1.0-vUv.y);float edgeFade=smoothstep(0.0,0.13,edge);float ripple=0.5+0.5*sin(vUv.x*125.0-vUv.y*17.0+vWave*2.8);float glint=smoothstep(0.82,0.98,ripple)*0.16;vec3 deep=vec3(0.018,0.22,0.31);vec3 shallow=vec3(0.035,0.48,0.56);vec3 water=mix(deep,shallow,0.28+0.24*ripple);water+=vec3(0.34,0.62,0.58)*glint;float alpha=(0.42+0.18*ripple)*edgeFade;gl_FragColor=vec4(water,alpha);}'
+      vertexShader:'uniform float uTime; uniform float uRise; uniform float uScale; varying float vWave; varying vec2 vUv; void main(){vec3 p=position;vUv=uv;float flow=uv.x*118.0-uTime*2.15;float broad=sin(flow+sin(uv.y*8.0+uTime*0.22)*0.55);float crossWave=cos(uv.y*31.0-uTime*0.72+uv.x*13.0);float detail=sin(flow*1.9+uv.y*54.0)*0.18;float wave=broad*0.48+crossWave*0.34+detail;p.z+=uRise+wave*uScale*0.22;vWave=wave;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);}',
+      fragmentShader:'varying float vWave; varying vec2 vUv; void main(){float edge=min(vUv.y,1.0-vUv.y);float edgeFade=smoothstep(0.0,0.075,edge);float ripple=0.5+0.5*sin(vUv.x*165.0-vUv.y*24.0+vWave*2.4);float streak=smoothstep(0.72,0.96,0.5+0.5*sin(vUv.x*235.0-vUv.y*11.0+vWave));float foam=(1.0-smoothstep(0.0,0.055,edge))*0.22;float glint=smoothstep(0.78,0.98,ripple)*0.18+streak*0.055;vec3 deep=vec3(0.012,0.16,0.25);vec3 shallow=vec3(0.025,0.39,0.49);vec3 water=mix(deep,shallow,0.22+0.34*ripple);water+=vec3(0.38,0.72,0.76)*(glint+foam);float alpha=(0.48+0.20*ripple)*edgeFade+foam*0.28;gl_FragColor=vec4(water,alpha);}'
     });
     const water=new THREE.Mesh(waterGeometry,waterMaterial);water.frustumCulled=false;water.visible=false;scene.add(water);
     const makeCraft=color=>{const g=new THREE.Group();const h=new THREE.Mesh(new THREE.BoxGeometry(8,2.4,1.1),new THREE.MeshBasicMaterial({color}));h.position.z=.3;g.add(h);const c=new THREE.Mesh(new THREE.BoxGeometry(2.5,1.8,1.7),new THREE.MeshBasicMaterial({color:0xe7f1f6}));c.position.set(-.5,0,1.45);g.add(c);const n=new THREE.Mesh(new THREE.ConeGeometry(1.25,2.3,4),new THREE.MeshBasicMaterial({color}));n.rotation.y=Math.PI/2;n.position.set(4.4,0,.25);g.add(n);return g;};
@@ -240,7 +241,7 @@
         if(!renderer)return;
         if(running){
           const now=performance.now();if(!startAt)startAt=now;
-          const elapsed=(now-startAt)/1000;waterUniforms.uTime.value=elapsed;rise=Math.min(4.5,elapsed*.12);waterUniforms.uRise.value=rise*scale;if(now-lastWidthUpdate>180){updateWaterWidth(Math.min(280,55+elapsed*5.5));lastWidthUpdate=now;}
+          const elapsed=(now-startAt)/1000;waterUniforms.uTime.value=elapsed;rise=Math.min(1.6,elapsed*.04);waterUniforms.uRise.value=rise*scale;if(now-lastWidthUpdate>520){updateWaterWidth(Math.min(280,55+elapsed*5.5));lastWidthUpdate=now;}
           boats.forEach((boat,index)=>{const cycle=(elapsed*.018+boat.userData.phase)%2;const progress=(cycle<=1?1-cycle:cycle-1)*(river.length-1),i=Math.min(Math.floor(progress),river.length-2),f=progress-i,a=river[i],b=river[i+1],lng=a[0]+(b[0]-a[0])*f,lat=a[1]+(b[1]-a[1])*f,p=toMercator(lng,lat,terrainHeight(lng,lat,3)+rise);boat.position.set(p.x,p.y,p.z);boat.scale.set(scale*5.2,-scale*5.2,scale*5.2);const heading=-Math.atan2(b[1]-a[1],(b[0]-a[0])*cosLat);boat.rotation.z=heading+(cycle<=1?Math.PI:0);if(index===0)placeRescueTag(boatTags[0],lng,lat);if(index===1)placeRescueTag(boatTags[1],lng,lat);});
           helicopters.forEach((h,index)=>{const center=river[Math.floor(river.length/2)],angle=elapsed*.22+(index*Math.PI),radiusLng=.0025,radiusLat=.00155;const lng=center[0]+Math.cos(angle)*radiusLng,lat=center[1]+Math.sin(angle)*radiusLat,p=toMercator(lng,lat,terrainHeight(lng,lat,125+index*8)+Math.sin(elapsed*1.5+index)*5);h.group.position.set(p.x,p.y,p.z);h.group.scale.set(scale*5.8,-scale*5.8,scale*5.8);h.group.rotation.z=-angle+(index===0?Math.PI/2:-Math.PI/2);h.rotor.rotation.z=elapsed*15;h.tailRotor.rotation.x=elapsed*18;placeRescueTag(heliTags[index],lng,lat);});
           trucks.forEach((truck,index)=>{const cycle=(elapsed*.035+truck.userData.phase)%2;const progress=index===0?(cycle<=1?cycle:2-cycle):(cycle<=1?1-cycle:cycle-1);const t=progress*(river.length-1),i=Math.min(Math.floor(t),river.length-2),f=t-i,a=river[i],b=river[i+1],lng=a[0]+(b[0]-a[0])*f,riverLat=a[1]+(b[1]-a[1])*f;const lat=riverLat+(index===0?0.00215:-0.00215),p=toMercator(lng,lat,terrainHeight(lng,lat,3));truck.position.set(p.x,p.y,p.z);truck.scale.set(scale*4.8,-scale*4.8,scale*4.8);const heading=-Math.atan2(b[1]-a[1],(b[0]-a[0])*cosLat);truck.rotation.z=heading+(progress<0.5?0:Math.PI);placeRescueTag(truckTags[index],lng,lat);});
