@@ -51,6 +51,9 @@
         <div class="sim-panel-title"><span>03</span><h2>Flood training</h2></div>
         <button class="sim-primary-btn" id="sim-run-flood" type="button">Run training flood</button>
         <p class="sim-note" id="sim-flood-note">Illustrative Mingora overlay only. Not live, measured or forecast flood data.</p>
+        <label class="sim-toggle"><input id="layer-impact-zones" type="checkbox" checked><span>Simulated impact zones</span></label>
+        <label class="sim-toggle"><input id="layer-buildings" type="checkbox" checked><span>Simulated buildings</span></label>
+        <label class="sim-toggle"><input id="layer-rescue-units" type="checkbox" checked><span>Simulated rescue units</span></label>
       </div>
 
       <div class="sim-panel sim-data-panel">
@@ -75,7 +78,7 @@
         <span><i class="legend-terrain"></i>Elevation terrain</span>
         <span><i class="legend-road"></i>OpenStreetMap roads</span>
       </div>
-      <div class="sim-map-disclaimer">Training flood overlay is illustrative only — not observed, measured or forecast flood data.</div>
+      <div class="sim-map-disclaimer">TRAINING DATA ONLY: flood extent, impact zones, buildings and rescue units are illustrative placements, not verified real-world observations.</div>
       <div class="sim-map-error" id="sim-map-error" hidden>Map tiles could not be loaded. Check your internet connection and refresh this page.</div>
     </section>
 
@@ -93,8 +96,8 @@
           <li class="done">Interactive geographic terrain</li>
           <li>High-detail terrain and local assets</li>
           <li class="done">Illustrative flood extent and water animation</li>
-          <li>Villages, roads and bridge impact</li>
-          <li>Incident markers and rescue units</li>
+          <li class="done">Illustrative impact zones, buildings and rescue units</li>
+          <li>Verified village, road and bridge impact data</li>
           <li>Gemini analysis and dispatch workflow</li>
         </ul>
       </div>
@@ -104,5 +107,5 @@
 {% endblock %}
 {% block scripts %}
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="{{ url_for('static', filename='js/simulation_3d.js', v='flood-3') }}"></script>
+<script src="{{ url_for('static', filename='js/simulation_3d.js', v='impact-1') }}"></script>
 {% endblock %}
