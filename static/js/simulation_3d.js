@@ -35,7 +35,7 @@
         {id:'satellite-raster',type:'raster',source:'satellite',layout:{visibility:'visible'}},
         {id:'terrain-hillshade',type:'hillshade',source:'terrainDem',layout:{visibility:'none'},paint:{'hillshade-shadow-color':'#182b35','hillshade-highlight-color':'#d7dfd0','hillshade-exaggeration':0.2}}
       ],
-      terrain:{source:'terrainDem',exaggeration:0.8}
+      terrain:{source:'terrainDem',exaggeration:1.0}
     }
   });
   map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'bottom-right');
@@ -198,7 +198,9 @@
     }
     const waterGeometry=new THREE.BufferGeometry();
     waterGeometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));waterGeometry.setIndex(indices);
+    let currentWaterWidth=55;
     const updateWaterWidth=width=>{
+      currentWaterWidth=width;
       const attribute=waterGeometry.attributes.position;let offset=0;
       for(let r=0;r<=rows;r++){
         const t=(r/rows)*(river.length-1),i=Math.min(Math.floor(t),river.length-2),f=t-i,a=river[i],b=river[i+1];
@@ -261,6 +263,7 @@
         camera.projectionMatrix.fromArray(matrix);camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
         renderer.resetState();renderer.render(scene,camera);
       },
+      refreshTerrain(){updateWaterWidth(currentWaterWidth);map.triggerRepaint();},
       start(){running=true;startAt=0;map.triggerRepaint();},
       stop(){running=false;rise=0;waterUniforms.uRise.value=0;waterUniforms.uTime.value=0;map.triggerRepaint();}
     };
@@ -337,7 +340,14 @@
     if(event&&event.sourceId==='osm')$('status-map').textContent='Some street tiles unavailable';
     if(event&&event.sourceId==='satellite')$('status-map').textContent='Some imagery tiles unavailable';
   });
-  map.on('idle',()=>{if(!terrainReady)return;});
+  let terrainAligned=false;
+  map.on('idle',()=>{
+    if(!terrainReady||terrainAligned)return;
+    if(threeDDisaster&&typeof threeDDisaster.refreshTerrain==='function'){
+      threeDDisaster.refreshTerrain();
+      terrainAligned=true;
+    }
+  });
   $('sim-load-area').addEventListener('click',()=>{
     const selected=locations[$('sim-location').value]||locations.swat;
     $('map-location-title').textContent=selected.title;
@@ -351,7 +361,7 @@
     setBuildingsStatus('Not loaded for selected area');
   });
   $('layer-terrain').addEventListener('change',event=>{
-    map.setTerrain(event.target.checked?{source:'terrainDem',exaggeration:0.8}:null);
+    map.setTerrain(event.target.checked?{source:'terrainDem',exaggeration:1.0}:null);
   });
   $('layer-satellite').addEventListener('change',event=>{
     const satelliteOn=event.target.checked;
