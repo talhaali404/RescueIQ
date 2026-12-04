@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}3D Simulation | RescueIQ{% endblock %}
+{% block head %}
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/simulation_3d.css', v='foundation-1') }}">
+{% endblock %}
+{% block content %}
+<section class="sim-shell">
+  <header class="sim-heading">
+    <div>
+      <p class="sim-eyebrow">RESCUEIQ / OPERATIONS</p>
+      <h1>3D Simulation Center</h1>
+      <p class="sim-subtitle">Geographic terrain workspace · Swat Valley, Pakistan</p>
+    </div>
+    <div class="sim-status"><span></span> Terrain workspace ready</div>
+  </header>
+
+  <div class="sim-layout">
+    <aside class="sim-sidebar">
+      <div class="sim-panel">
+        <div class="sim-panel-title"><span>01</span><h2>Scenario</h2></div>
+        <label class="sim-label" for="sim-scenario">Disaster type</label>
+        <select id="sim-scenario" class="sim-select">
+          <option value="flood">Flash flood</option>
+          <option value="landslide">Landslide</option>
+          <option value="earthquake">Earthquake</option>
+          <option value="fire">Wildfire / fire</option>
+          <option value="collapse">Building collapse</option>
+          <option value="accident">Road accident</option>
+          <option value="security">Security emergency</option>
+        </select>
+        <label class="sim-label" for="sim-location">Geographic area</label>
+        <select id="sim-location" class="sim-select">
+          <option value="swat">Swat Valley · Mingora area</option>
+          <option value="kalam">Kalam · Swat</option>
+          <option value="bahrain">Bahrain · Swat</option>
+          <option value="chitral">Chitral</option>
+          <option value="gilgit">Gilgit</option>
+        </select>
+        <button class="sim-primary-btn" id="sim-load-area" type="button">Load selected terrain</button>
+        <p class="sim-note">This first build loads geographic map and elevation terrain. Disaster effects and dispatch controls will be added in later phases.</p>
+      </div>
+
+      <div class="sim-panel">
+        <div class="sim-panel-title"><span>02</span><h2>Map layers</h2></div>
+        <label class="sim-toggle"><input id="layer-terrain" type="checkbox" checked><span>3D terrain</span></label>
+        <label class="sim-toggle"><input id="layer-labels" type="checkbox" checked><span>Map labels</span></label>
+        <label class="sim-toggle"><input id="layer-hillshade" type="checkbox" checked><span>Terrain shading</span></label>
+      </div>
+
+      <div class="sim-panel sim-data-panel">
+        <div class="sim-panel-title"><span>03</span><h2>Data status</h2></div>
+        <div class="sim-data-row"><span>Map tiles</span><b id="status-map">Connecting…</b></div>
+        <div class="sim-data-row"><span>Elevation terrain</span><b id="status-terrain">Loading…</b></div>
+        <div class="sim-data-row"><span>Live incidents</span><b class="muted">Not connected yet</b></div>
+        <div class="sim-data-row"><span>Rescue units</span><b class="muted">Not connected yet</b></div>
+      </div>
+    </aside>
+
+    <section class="sim-map-card" aria-label="Interactive 3D terrain map">
+      <div class="sim-map-topline">
+        <div><span class="sim-live-dot"></span><b id="map-location-title">Swat Valley</b><small>Pakistan · Geographic terrain view</small></div>
+        <div class="sim-map-actions">
+          <button type="button" id="sim-tilt" title="Tilt map">3D View</button>
+          <button type="button" id="sim-reset" title="Reset camera">Reset view</button>
+        </div>
+      </div>
+      <div id="rescueiq-terrain-map"></div>
+      <div class="sim-map-legend">
+        <span><i class="legend-terrain"></i>Elevation terrain</span>
+        <span><i class="legend-road"></i>OpenStreetMap roads</span>
+      </div>
+      <div class="sim-map-disclaimer">Geographic preview uses public map and elevation tiles. It is not a flood forecast or a verified operational map.</div>
+      <div class="sim-map-error" id="sim-map-error" hidden>Map tiles could not be loaded. Check your internet connection and refresh this page.</div>
+    </section>
+
+    <aside class="sim-rightbar">
+      <div class="sim-panel">
+        <div class="sim-panel-title"><span>04</span><h2>Scenario briefing</h2></div>
+        <div class="sim-brief-icon">◈</div>
+        <h3 id="brief-title">Flash flood</h3>
+        <p id="brief-description">Prepare a flood-response scenario for the selected geographic area. No water, damage or affected-person simulation is active in this foundation build.</p>
+        <div class="sim-brief-tag">TRAINING WORKSPACE · NOT LIVE</div>
+      </div>
+      <div class="sim-panel">
+        <div class="sim-panel-title"><span>05</span><h2>Next development</h2></div>
+        <ul class="sim-roadmap">
+          <li class="done">Interactive geographic terrain</li>
+          <li>High-detail terrain and local assets</li>
+          <li>Flood extent and water animation</li>
+          <li>Villages, roads and bridge impact</li>
+          <li>Incident markers and rescue units</li>
+          <li>Gemini analysis and dispatch workflow</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="{{ url_for('static', filename='js/simulation_3d.js', v='foundation-1') }}"></script>
+{% endblock %}
