@@ -116,6 +116,11 @@
   $('layer-hillshade').addEventListener('change',event=>{
     if(map.getLayer('terrain-hillshade'))map.setLayoutProperty('terrain-hillshade','visibility',event.target.checked?'visible':'none');
   });
+  const setLayerVisibility=(ids,visible)=>ids.forEach(id=>{if(map.getLayer(id))map.setLayoutProperty(id,'visibility',visible?'visible':'none');});
+  $('layer-impact-zones').addEventListener('change',event=>setLayerVisibility(['training-impact-zones','training-impact-outline'],event.target.checked));
+  $('layer-buildings').addEventListener('change',event=>setLayerVisibility(['training-building-points','training-building-labels'],event.target.checked));
+  $('layer-rescue-units').addEventListener('change',event=>setLayerVisibility(['training-rescue-points','training-rescue-labels'],event.target.checked));
+
   const floodButton=$('sim-run-flood');
   const stopFlood=()=>{
     floodVisible=false;
