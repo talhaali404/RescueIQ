@@ -56,3 +56,14 @@
 /* Expanded legend for 3D building and bridge status keys. */
 .sim-map-legend{max-width:calc(100% - 26px);flex-wrap:wrap;row-gap:7px;line-height:1.2}
 .sim-map-legend i{flex:0 0 9px}
+
+
+/* Gemini dispatch review panel */
+.sim-dispatch-panel{display:flex;flex-direction:column;gap:10px}
+.sim-field-label{font-size:11px;font-weight:700;color:#aebfd0}
+.sim-select{width:100%;min-height:42px;padding:10px 12px;border:1px solid #304b63;border-radius:8px;background:#081522;color:#e5eff9;font:inherit;font-size:12px}
+.sim-dispatch-panel .sim-primary-btn{width:100%;display:block;text-align:center;text-decoration:none;box-sizing:border-box}
+.sim-dispatch-panel .sim-primary-btn:disabled{opacity:.5;cursor:not-allowed}
+.sim-dispatch-result,.sim-dispatch-recommendation{padding:11px 12px;border:1px solid #29445b;border-radius:9px;background:#091827;color:#d5e2ee;font-size:11px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.sim-dispatch-recommendation{border-color:#28634f;color:#a8ebce}
+.sim-review-dispatch{margin-top:2px}
