@@ -1,0 +1,45 @@
+:root{--sim-bg:#07111e;--sim-panel:#101d2c;--sim-border:#26394d;--sim-text:#e9f1fa;--sim-muted:#91a4b8;--sim-blue:#2587f5;--sim-cyan:#35d7e9}
+.sim-shell{max-width:1800px;margin:0 auto;padding:22px 0 34px;color:var(--sim-text)}
+.sim-heading{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:20px}
+.sim-eyebrow{font-size:10px;letter-spacing:2px;color:#55b9e8;font-weight:800;margin:0 0 7px}
+.sim-heading h1{font:700 clamp(24px,3vw,34px)/1.1 'Space Grotesk',sans-serif;margin:0}
+.sim-subtitle{color:var(--sim-muted);font-size:13px;margin:7px 0 0}
+.sim-status{display:flex;align-items:center;gap:9px;border:1px solid #244b48;background:#102c2b;border-radius:999px;padding:9px 13px;color:#a9eee0;font-size:12px;white-space:nowrap}
+.sim-status span,.sim-live-dot{width:8px;height:8px;border-radius:50%;background:#38d69a;display:inline-block;box-shadow:0 0 12px #38d69a88}
+.sim-layout{display:grid;grid-template-columns:250px minmax(420px,1fr) 285px;gap:14px;align-items:stretch}
+.sim-sidebar,.sim-rightbar{display:flex;flex-direction:column;gap:14px;min-width:0}
+.sim-panel,.sim-map-card{background:linear-gradient(145deg,#111f30,#0c1725);border:1px solid var(--sim-border);border-radius:15px;box-shadow:0 12px 35px #0003}
+.sim-panel{padding:16px}
+.sim-panel-title{display:flex;align-items:center;gap:9px;margin-bottom:15px}
+.sim-panel-title>span{font-size:10px;color:#51c9ed;font-weight:800;letter-spacing:1px}
+.sim-panel-title h2{font-size:14px;margin:0;font-weight:700}
+.sim-label{display:block;color:#a7b8ca;font-size:11px;font-weight:700;margin:13px 0 7px}
+.sim-select{width:100%;background:#0a1522;color:#edf5ff;border:1px solid #31475e;border-radius:8px;padding:10px;font:inherit;font-size:12px}
+.sim-primary-btn{width:100%;border:0;border-radius:8px;padding:11px 12px;margin-top:14px;background:linear-gradient(100deg,#1475df,#29a4e8);color:white;font-weight:800;font-size:12px;cursor:pointer}
+.sim-primary-btn:hover{filter:brightness(1.1)}
+.sim-note{font-size:10px;line-height:1.55;color:#8095aa;margin:11px 0 0}
+.sim-toggle{display:flex;align-items:center;gap:9px;color:#c8d5e2;font-size:12px;margin:12px 0;cursor:pointer}
+.sim-toggle input{accent-color:#2587f5;width:15px;height:15px}
+.sim-data-row{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid #23364a;font-size:10px;color:#a8bacb}
+.sim-data-row b{font-size:10px;color:#77d9b6;text-align:right}
+.sim-data-row b.muted{color:#8395a9;font-weight:500}
+.sim-map-card{position:relative;overflow:hidden;min-height:680px}
+.sim-map-topline{position:absolute;z-index:3;left:14px;right:14px;top:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;pointer-events:none}
+.sim-map-topline>div:first-child{background:#0a1725eF;border:1px solid #38516a;border-radius:10px;padding:10px 13px;display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:center}
+.sim-map-topline b{font-size:13px}.sim-map-topline small{grid-column:2;color:#9eb1c4;font-size:10px;margin-top:3px}
+.sim-live-dot{grid-row:span 2}
+.sim-map-actions{display:flex;gap:7px;pointer-events:auto}
+.sim-map-actions button{background:#0a1725eF;border:1px solid #496078;color:#e5eff9;border-radius:8px;padding:9px 11px;font-size:11px;cursor:pointer}
+#rescueiq-terrain-map{position:absolute;inset:0;background:#132a3c}
+.sim-map-legend{position:absolute;z-index:2;bottom:37px;left:13px;display:flex;gap:12px;background:#081522eF;border:1px solid #334a60;border-radius:8px;padding:9px 11px;font-size:10px;color:#d0deea}
+.sim-map-legend span{display:flex;align-items:center;gap:6px}.sim-map-legend i{width:9px;height:9px;display:inline-block;border-radius:2px}
+.legend-terrain{background:#7e9b76}.legend-road{background:#f4e6c8}
+.sim-map-disclaimer{position:absolute;z-index:2;bottom:9px;left:13px;color:#b4c4d3;font-size:9px;text-shadow:0 1px 3px #000}
+.sim-map-error{position:absolute;z-index:5;inset:0;background:#07111eeF;display:grid;place-items:center;text-align:center;padding:30px;color:#ffd3d3;font-size:13px}
+.sim-brief-icon{width:38px;height:38px;border-radius:11px;background:#123b58;color:#56c9f1;display:grid;place-items:center;font-size:23px}
+.sim-rightbar h3{font-size:15px;margin:12px 0 7px}.sim-rightbar p{font-size:11px;line-height:1.6;color:#9eb0c2;margin:0}
+.sim-brief-tag{display:inline-block;margin-top:13px;padding:6px 8px;border:1px solid #715a2d;border-radius:5px;color:#f1ca7a;font-size:9px;font-weight:800;letter-spacing:.6px}
+.sim-roadmap{list-style:none;padding:0;margin:0}.sim-roadmap li{position:relative;padding:0 0 13px 20px;color:#91a4b8;font-size:11px;line-height:1.4}.sim-roadmap li:before{content:'';position:absolute;left:2px;top:3px;width:8px;height:8px;border-radius:50%;background:#53677b}.sim-roadmap li.done{color:#8fe0c2}.sim-roadmap li.done:before{background:#35c994;box-shadow:0 0 9px #35c99488}
+.maplibregl-ctrl-group{background:#0b1928!important;border:1px solid #3b5268!important}.maplibregl-ctrl button span{filter:invert(1)}
+@media(max-width:1250px){.sim-layout{grid-template-columns:220px minmax(360px,1fr)}.sim-rightbar{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}.sim-map-card{min-height:620px}}
+@media(max-width:760px){.sim-shell{padding:14px 0}.sim-heading{align-items:flex-start;flex-direction:column}.sim-layout{display:flex;flex-direction:column}.sim-sidebar,.sim-rightbar{display:grid;grid-template-columns:1fr}.sim-map-card{min-height:520px;order:-1}.sim-map-topline{align-items:flex-start}.sim-map-topline>div:first-child{max-width:58%}.sim-map-actions{flex-direction:column}.sim-map-legend{bottom:39px;flex-wrap:wrap}.sim-map-disclaimer{max-width:90%;font-size:8px}}
