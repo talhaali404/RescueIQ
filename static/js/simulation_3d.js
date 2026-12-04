@@ -174,6 +174,85 @@
     if(osmBuildingsVisible){setBuildingsVisibility(false);return;}
     loadOsmBuildings();
   });
+
+  let threeDDisaster=null;
+  const createThreeDisasterEngine=()=>{
+    if(!window.THREE||threeDDisaster)return threeDDisaster;
+    const THREE=window.THREE;
+    const river=[[72.3260,34.7957],[72.3370,34.7960],[72.3480,34.7951],[72.3590,34.7940],[72.3700,34.7932],[72.3810,34.7929],[72.3920,34.7934],[72.4020,34.7942]];
+    const scene=new THREE.Scene(),camera=new THREE.Camera();
+    const scale=maplibregl.MercatorCoordinate.fromLngLat({lng:72.36,lat:34.795},0).meterInMercatorCoordinateUnits();
+    const toMercator=(lng,lat,alt)=>maplibregl.MercatorCoordinate.fromLngLat({lng,lat},alt);
+    const waterUniforms={uTime:{value:0},uRise:{value:0},uScale:{value:scale}};
+    const vertices=[],indices=[],rows=100,cols=14,halfWidth=155,cosLat=Math.cos(34.795*Math.PI/180);
+    for(let r=0;r<=rows;r++){
+      const t=(r/rows)*(river.length-1),i=Math.min(Math.floor(t),river.length-2),f=t-i,a=river[i],b=river[i+1];
+      const lng=a[0]+(b[0]-a[0])*f,lat=a[1]+(b[1]-a[1])*f,dx=(b[0]-a[0])*cosLat,dy=b[1]-a[1],len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;
+      for(let c=0;c<=cols;c++){
+        const side=(c/cols*2-1)*halfWidth;
+        const p=toMercator(lng+(nx*side)/(111320*cosLat),lat+(ny*side)/111320,958);
+        vertices.push(p.x,p.y,p.z);
+        if(r<rows&&c<cols){const k=r*(cols+1)+c;indices.push(k,k+cols+1,k+1,k+1,k+cols+1,k+cols+2);}
+      }
+    }
+    const waterGeometry=new THREE.BufferGeometry();
+    waterGeometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));waterGeometry.setIndex(indices);
+    const waterMaterial=new THREE.ShaderMaterial({
+      uniforms:waterUniforms,transparent:true,depthWrite:false,side:THREE.DoubleSide,
+      vertexShader:'uniform float uTime; uniform float uRise; uniform float uScale; varying float vWave; void main(){vec3 p=position;float wave=sin(p.x*190000.0+uTime*2.3)*cos(p.y*150000.0-uTime*1.7);p.z+=uRise+wave*uScale*0.42;vWave=wave;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);}',
+      fragmentShader:'varying float vWave; void main(){float shimmer=0.5+0.5*sin(vWave*4.0);gl_FragColor=vec4(0.015,0.39+shimmer*0.10,0.78+shimmer*0.12,0.78);}'
+    });
+    const water=new THREE.Mesh(waterGeometry,waterMaterial);water.frustumCulled=false;scene.add(water);
+    const makeCraft=color=>{
+      const group=new THREE.Group();
+      const hull=new THREE.Mesh(new THREE.BoxGeometry(8,2.4,1.1),new THREE.MeshBasicMaterial({color}));hull.position.z=.3;group.add(hull);
+      const cabin=new THREE.Mesh(new THREE.BoxGeometry(2.5,1.8,1.7),new THREE.MeshBasicMaterial({color:0xe7f1f6}));cabin.position.set(-.5,0,1.45);group.add(cabin);
+      const bow=new THREE.Mesh(new THREE.ConeGeometry(1.25,2.3,4),new THREE.MeshBasicMaterial({color}));bow.rotation.y=Math.PI/2;bow.position.set(4.4,0,.25);group.add(bow);
+      return group;
+    };
+    const boats=[makeCraft(0xff8b35),makeCraft(0x22c7b5)];
+    boats.forEach((boat,index)=>{scene.add(boat);boat.userData.phase=index*.48;});
+    const truck=new THREE.Group();
+    const truckBody=new THREE.Mesh(new THREE.BoxGeometry(5.5,2.3,2.1),new THREE.MeshBasicMaterial({color:0xe9f0f5}));truckBody.position.z=1.45;truck.add(truckBody);
+    const truckCab=new THREE.Mesh(new THREE.BoxGeometry(1.8,2.1,1.7),new THREE.MeshBasicMaterial({color:0x1679bd}));truckCab.position.set(1.6,0,2.25);truck.add(truckCab);
+    const wheelMat=new THREE.MeshBasicMaterial({color:0x17212b});
+    [-1,1].forEach(y=>[-1.7,1.7].forEach(x=>{const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,.35,12),wheelMat);wheel.rotation.x=Math.PI/2;wheel.position.set(x,y,.6);truck.add(wheel);}));
+    scene.add(truck);
+    const helicopter=new THREE.Group();
+    const heliBody=new THREE.Mesh(new THREE.SphereGeometry(1.8,16,12),new THREE.MeshBasicMaterial({color:0xf0f4f7}));heliBody.scale.set(1.5,.85,.8);helicopter.add(heliBody);
+    const tail=new THREE.Mesh(new THREE.BoxGeometry(4.8,.22,.22),new THREE.MeshBasicMaterial({color:0x1689c9}));tail.position.x=-4;helicopter.add(tail);
+    const rotor=new THREE.Group(),bladeMat=new THREE.MeshBasicMaterial({color:0x17212b});
+    for(let n=0;n<4;n++){const blade=new THREE.Mesh(new THREE.BoxGeometry(5.8,.12,.06),bladeMat);blade.rotation.z=n*Math.PI/2;rotor.add(blade);}
+    rotor.position.z=1.7;helicopter.add(rotor);
+    const tailRotor=new THREE.Mesh(new THREE.BoxGeometry(.12,1.5,.08),bladeMat);tailRotor.position.set(-6.3,0,.2);helicopter.add(tailRotor);scene.add(helicopter);
+    let renderer=null,running=false,startAt=0,rise=0;
+    const layer={
+      id:'rescueiq-three-disaster',type:'custom',renderingMode:'3d',
+      onAdd(_map,gl){renderer=new THREE.WebGLRenderer({canvas:map.getCanvas(),context:gl,antialias:true});renderer.autoClear=false;renderer.setPixelRatio(1);},
+      render(_gl,args){
+        if(!renderer)return;
+        if(running){
+          const now=performance.now();if(!startAt)startAt=now;
+          const elapsed=(now-startAt)/1000;waterUniforms.uTime.value=elapsed;rise=Math.min(4.5,elapsed*.12);waterUniforms.uRise.value=rise*scale;
+          boats.forEach(boat=>{
+            const progress=((elapsed*.018+boat.userData.phase)%1)*(river.length-1),i=Math.min(Math.floor(progress),river.length-2),f=progress-i,a=river[i],b=river[i+1];
+            const p=toMercator(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,963+rise);
+            boat.position.set(p.x,p.y,p.z);boat.scale.set(scale,-scale,scale);boat.rotation.z=-Math.atan2(b[1]-a[1],(b[0]-a[0])*cosLat);
+          });
+          const heli=toMercator(72.359+Math.sin(elapsed*.12)*.0018,34.814+Math.cos(elapsed*.12)*.0012,1040+Math.sin(elapsed*1.5)*5);
+          helicopter.position.set(heli.x,heli.y,heli.z);helicopter.scale.set(scale,-scale,scale);rotor.rotation.z=elapsed*15;tailRotor.rotation.x=elapsed*18;
+          const road=toMercator(72.34+((elapsed*.001)%0.012),34.802,970);truck.position.set(road.x,road.y,road.z);truck.scale.set(scale,-scale,scale);
+          map.triggerRepaint();
+        }
+        camera.projectionMatrix.fromArray(args.defaultProjectionData.mainMatrix);camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+        renderer.resetState();renderer.render(scene,camera);
+      },
+      start(){running=true;startAt=0;map.triggerRepaint();},
+      stop(){running=false;rise=0;waterUniforms.uRise.value=0;waterUniforms.uTime.value=0;map.triggerRepaint();}
+    };
+    map.addLayer(layer);threeDDisaster=layer;return layer;
+  };
+
   map.on('load',()=>{
     const trainingRiverLine=[
       [72.3260,34.7957],[72.3370,34.7960],[72.3480,34.7951],[72.3590,34.7940],
@@ -236,6 +315,7 @@
     $('status-map').textContent='Connected';
     $('status-terrain').textContent='Terrain source ready';
     terrainReady=true;
+    createThreeDisasterEngine();
     map.resize();
   });
   map.on('error',event=>{
@@ -285,7 +365,8 @@
     floodVisible=false;
     ['training-flood-extent','training-flood-edge','training-flood-flow'].forEach(id=>{if(map.getLayer(id))map.setLayoutProperty(id,'visibility','none');});
     if(floodAnimation){clearInterval(floodAnimation);floodAnimation=null;}
-    if(floodButton)floodButton.textContent='Run training flood';
+    if(threeDDisaster)threeDDisaster.stop();
+    if(floodButton)floodButton.textContent='Run 3D flood simulation';
   };
   if(floodButton)floodButton.addEventListener('click',()=>{
     if(floodVisible){stopFlood();return;}
@@ -295,7 +376,8 @@
     }
     floodVisible=true;
     ['training-flood-extent','training-flood-edge','training-flood-flow'].forEach(id=>map.setLayoutProperty(id,'visibility','visible'));
-    floodButton.textContent='Stop training flood';
+    if(threeDDisaster)threeDDisaster.start();
+    floodButton.textContent='Stop 3D flood simulation';
     $('sim-flood-note').textContent='Illustrative training overlay only — not a measured or forecast flood boundary.';
     let phase=0;
     const expansion=[0.0025,0.0035,0.0048,0.0060,0.0070,0.0060,0.0048,0.0035];
