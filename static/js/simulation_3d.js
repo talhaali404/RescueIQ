@@ -355,7 +355,7 @@
         'fill-extrusion-height':['coalesce',['get','height'],['*',['coalesce',['get','levels'],2],3.2]],
         'fill-extrusion-base':0,'fill-extrusion-opacity':1,'fill-extrusion-vertical-gradient':true
       }});
-    map.setLayoutProperty('osm-impacted-buildings-3d','visibility',$('layer-affected-buildings').checked?'visible':'none');
+    map.setLayoutProperty('osm-impacted-buildings-3d','visibility','none');
     map.addLayer({id:'training-impact-zones',type:'fill',source:'swat-training-assets',filter:['==',['get','kind'],'impact-zone'],paint:{'fill-color':'#f59e0b','fill-opacity':0.23}});
     map.addLayer({id:'training-impact-outline',type:'line',source:'swat-training-assets',filter:['==',['get','kind'],'impact-zone'],paint:{'line-color':'#fbbf24','line-width':2,'line-dasharray':[2,1]}});
     map.addLayer({id:'training-road-lines',type:'line',source:'swat-training-assets',filter:['==',['get','kind'],'road'],layout:{visibility:'none','line-cap':'round','line-join':'round'},paint:{'line-color':'#f6d365','line-width':3,'line-opacity':0.9,'line-dasharray':[2,1]}});
@@ -465,6 +465,9 @@
       return;
     }
     floodVisible=true;
+    // Fetch mapped building footprints when the operator starts the training exercise.
+    // OSM heights can be estimated; these are visualization assets, not verified damage records.
+    if($('layer-osm-buildings').checked&&!osmBuildingsVisible&&!osmBuildingsLoading)loadOsmBuildings();
     // Begin with a narrow channel so the 2D boundary and 3D water mesh start together.
     map.getSource('swat-training-flood').setData(buildTrainingFloodData(55/111320));
     ['training-flood-extent','training-flood-edge','training-flood-flow'].forEach(id=>map.setLayoutProperty(id,'visibility','visible'));
