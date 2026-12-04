@@ -2,7 +2,7 @@
   const mapEl=document.getElementById('rescueiq-terrain-map');
   if(!mapEl||!window.maplibregl)return;
   const locations={
-    swat:{center:[72.4258,35.2227],zoom:10.1,title:'Swat Valley · Mingora'},
+    swat:{center:[72.36265,34.7795],zoom:12,title:'Swat Valley · Mingora'},
     kalam:{center:[72.5771,35.4908],zoom:10,title:'Kalam · Swat'},
     bahrain:{center:[72.5365,35.2072],zoom:11,title:'Bahrain · Swat'},
     chitral:{center:[71.7864,35.8518],zoom:10,title:'Chitral'},
