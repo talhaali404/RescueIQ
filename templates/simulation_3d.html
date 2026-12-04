@@ -2,7 +2,7 @@
 {% block title %}3D Simulation | RescueIQ{% endblock %}
 {% block head %}
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/simulation_3d.css', v='terrain-5') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/simulation_3d.css', v='buildings-1') }}">
 {% endblock %}
 {% block content %}
 <section class="sim-shell">
@@ -60,6 +60,7 @@
         <div class="sim-panel-title"><span>04</span><h2>Data status</h2></div>
         <div class="sim-data-row"><span>Map tiles</span><b id="status-map">Connecting…</b></div>
         <div class="sim-data-row"><span>Elevation terrain</span><b id="status-terrain">Loading…</b></div>
+        <div class="sim-data-row"><span>3D buildings</span><b id="status-buildings" class="muted">Not loaded</b></div>
         <div class="sim-data-row"><span>Live incidents</span><b class="muted">Not connected yet</b></div>
         <div class="sim-data-row"><span>Rescue units</span><b class="muted">Not connected yet</b></div>
       </div>
@@ -69,6 +70,7 @@
       <div class="sim-map-topline">
         <div><span class="sim-live-dot"></span><b id="map-location-title">Swat Valley</b><small>Pakistan · Geographic terrain view</small></div>
         <div class="sim-map-actions">
+          <button type="button" id="sim-city-buildings" title="Load mapped building footprints as 3D extrusions">City buildings</button>
           <button type="button" id="sim-tilt" title="Tilt map">3D View</button>
           <button type="button" id="sim-reset" title="Reset camera">Reset view</button>
         </div>
@@ -107,5 +109,5 @@
 {% endblock %}
 {% block scripts %}
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="{{ url_for('static', filename='js/simulation_3d.js', v='impact-2') }}"></script>
+<script src="{{ url_for('static', filename='js/simulation_3d.js', v='buildings-1') }}"></script>
 {% endblock %}
