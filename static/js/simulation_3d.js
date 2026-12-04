@@ -57,7 +57,7 @@
         }});
     }
     if(!map.getLayer('osm-building-roof-caps')){
-      map.addLayer({id:'osm-building-roof-caps',type:'fill-extrusion',source:'osm-building-footprints',minzoom:14,
+      map.addLayer({id:'osm-building-roof-caps',type:'fill-extrusion',source:'osm-building-footprints',minzoom:13,
         paint:{
           'fill-extrusion-color':'#526b7e',
           'fill-extrusion-base':['max',0,['-', ['coalesce',['get','height'],['*',['coalesce',['get','levels'],2],3.2]],0.55]],
@@ -65,12 +65,16 @@
           'fill-extrusion-opacity':0.98,'fill-extrusion-vertical-gradient':false
         }});
     }
+    if(!map.getLayer('osm-outside-training-buildings-3d')){
+      map.addLayer({id:'osm-outside-training-buildings-3d',type:'fill-extrusion',source:'osm-outside-training-buildings',minzoom:12.5,
+        paint:{'fill-extrusion-color':'#3d9b7b','fill-extrusion-height':['coalesce',['get','height'],['*',['coalesce',['get','levels'],2],3.2]],'fill-extrusion-base':0,'fill-extrusion-opacity':0.94,'fill-extrusion-vertical-gradient':true}});
+    }
     // Keep impact-highlight extrusions above the neutral mapped-building layer.
     if(map.getLayer('osm-impacted-buildings-3d'))map.moveLayer('osm-impacted-buildings-3d');
   };
   const setBuildingsVisibility=(visible)=>{
     osmBuildingsVisible=visible;
-    ['osm-3d-buildings','osm-building-roof-caps'].forEach(id=>{
+    ['osm-3d-buildings','osm-building-roof-caps','osm-outside-training-buildings-3d'].forEach(id=>{
       if(map.getLayer(id))map.setLayoutProperty(id,'visibility',visible?'visible':'none');
     });
     if(buildingsButton)buildingsButton.textContent=visible?'Hide city buildings':'City buildings';
@@ -95,6 +99,9 @@
       center[0]/=(ring.length-1);center[1]/=(ring.length-1);
       return polygons.some(poly=>pointInRing(center,poly));
     });
+    const impactedIds=new Set(impacted.map(feature=>feature.properties.osm_id));
+    const outsideTrainingZones=(data.features||[]).filter(feature=>!impactedIds.has(feature.properties.osm_id));
+    if(map.getSource('osm-outside-training-buildings'))map.getSource('osm-outside-training-buildings').setData({type:'FeatureCollection',features:outsideTrainingZones});
     map.getSource('osm-impacted-buildings').setData({type:'FeatureCollection',features:impacted});
     const status=buildingsStatus;
     if(status&&osmBuildingsVisible){
@@ -227,6 +234,16 @@
     const trucks=[0,1].map((_,i)=>{const g=makeTruck();g.userData.phase=0;scene.add(g);return g;});
     const makeHeli=()=>{const g=new THREE.Group();const body=new THREE.Mesh(new THREE.SphereGeometry(1.8,16,12),new THREE.MeshBasicMaterial({color:0xf0f4f7}));body.scale.set(1.5,.85,.8);g.add(body);const tail=new THREE.Mesh(new THREE.BoxGeometry(4.8,.22,.22),new THREE.MeshBasicMaterial({color:0x1689c9}));tail.position.x=-4;g.add(tail);const rotor=new THREE.Group(),mat=new THREE.MeshBasicMaterial({color:0x17212b});for(let n=0;n<4;n++){const blade=new THREE.Mesh(new THREE.BoxGeometry(5.8,.12,.06),mat);blade.rotation.z=n*Math.PI/2;rotor.add(blade);}rotor.position.z=1.7;g.add(rotor);const tailRotor=new THREE.Mesh(new THREE.BoxGeometry(.12,1.5,.08),mat);tailRotor.position.set(-6.3,0,.2);g.add(tailRotor);return {group:g,rotor,tailRotor};};
     const helicopters=[makeHeli(),makeHeli()];helicopters.forEach(h=>scene.add(h.group));
+    // Illustrative 3D bridge decks, rails and piers across the training river corridor.
+    const makeBridge=(lng,lat)=>{
+      const group=new THREE.Group();
+      const deckMat=new THREE.MeshBasicMaterial({color:0x8496a5}),railMat=new THREE.MeshBasicMaterial({color:0xd9e5ec}),pierMat=new THREE.MeshBasicMaterial({color:0x526575});
+      const deck=new THREE.Mesh(new THREE.BoxGeometry(22,340,4),deckMat);deck.position.z=7;group.add(deck);
+      [-10,10].forEach(x=>{const rail=new THREE.Mesh(new THREE.BoxGeometry(1.2,340,3),railMat);rail.position.set(x,0,10.5);group.add(rail);for(let y=-160;y<=160;y+=24){const post=new THREE.Mesh(new THREE.BoxGeometry(1.2,1.2,3),railMat);post.position.set(x,y,12);group.add(post);}});
+      [-105,0,105].forEach(y=>{const pier=new THREE.Mesh(new THREE.BoxGeometry(8,9,16),pierMat);pier.position.set(0,y,-2);group.add(pier);});
+      const p=toMercator(lng,lat,terrainHeight(lng,lat,2));group.position.set(p.x,p.y,p.z);group.scale.set(scale,-scale,scale);group.visible=false;scene.add(group);return group;
+    };
+    const bridges=[makeBridge(72.3590,34.7940),makeBridge(72.3867,34.7932)];
     const makeRescueTag=(emoji,label,color,offset=[0,-18])=>{const el=document.createElement('div');el.innerHTML='<span style="font-size:15px;line-height:1">'+emoji+'</span><span>'+label+'</span>';Object.assign(el.style,{display:'flex',alignItems:'center',gap:'5px',padding:'4px 7px',border:'1.5px solid '+color,borderRadius:'8px',background:'rgba(5,18,32,.94)',color:'#fff',font:'800 10px/1.1 Arial,sans-serif',letterSpacing:'.2px',whiteSpace:'nowrap',boxShadow:'0 2px 7px rgba(0,0,0,.45)',pointerEvents:'none'});const m=new maplibregl.Marker({element:el,anchor:'center',offset:[0,0]}).setLngLat([72.35,34.80]).addTo(map);m._rescueOffset=offset;m.getElement().style.display='none';return m;};
     const placeRescueTag=(tag,lng,lat)=>{const p=map.project([lng,lat]),el=tag.getElement(),box=map.getContainer(),w=box.clientWidth,h=box.clientHeight,dx=tag._rescueOffset?.[0]||0,dy=tag._rescueOffset?.[1]||0,halfW=(el.offsetWidth||90)/2,halfH=(el.offsetHeight||26)/2,x=Math.max(halfW+8,Math.min(w-halfW-8,p.x+dx)),y=Math.max(halfH+8,Math.min(h-halfH-8,p.y+dy));tag.setLngLat(map.unproject([x,y]));};
     const boatTags=[makeRescueTag('🚤','BOATS 1 + 3','#ff963d',[-70,-24]),makeRescueTag('🚤','BOATS 2 + 4','#ffcc45',[70,-24])];
@@ -252,6 +269,7 @@
       },
       refreshTerrain(){updateWaterWidth(currentWaterWidth);map.triggerRepaint();},
       start(){running=true;startAt=0;water.visible=true;
+      bridges.forEach(bridge=>bridge.visible=$('layer-road-bridge').checked);
       allRescueTags.forEach(tag=>tag.getElement().style.display='flex');
       const reveal=(id,control)=>{if(map.getLayer(id))map.setLayoutProperty(id,'visibility',$(control)&&$(control).checked?'visible':'none');};
       reveal('training-impact-zones','layer-impact-zones');reveal('training-impact-outline','layer-impact-zones');
@@ -263,13 +281,14 @@
       reveal('training-road-lines','layer-road-bridge');reveal('training-bridge-lines','layer-road-bridge');reveal('training-bridge-points','layer-road-bridge');reveal('training-bridge-labels','layer-road-bridge');
       if(map.getLayer('osm-impacted-buildings-3d'))map.setLayoutProperty('osm-impacted-buildings-3d','visibility',$('layer-affected-buildings').checked?'visible':'none');
       map.triggerRepaint();},
+      setBridgeVisibility(visible){bridges.forEach(bridge=>bridge.visible=visible&&running);map.triggerRepaint();},
       setAssetVisibility(name,visible){
         if(name==='boats')boats.forEach(asset=>asset.visible=visible);
         if(name==='helicopter')helicopters.forEach(asset=>asset.group.visible=visible);
         if(name==='truck')trucks.forEach(asset=>asset.visible=visible);
         map.triggerRepaint();
       },
-      stop(){running=false;rise=0;water.visible=false;waterUniforms.uRise.value=0;waterUniforms.uTime.value=0;allRescueTags.forEach(tag=>tag.getElement().style.display='none');map.triggerRepaint();}
+      stop(){running=false;rise=0;water.visible=false;bridges.forEach(bridge=>bridge.visible=false);waterUniforms.uRise.value=0;waterUniforms.uTime.value=0;allRescueTags.forEach(tag=>tag.getElement().style.display='none');map.triggerRepaint();}
     };
     map.addLayer(layer);threeDDisaster=layer;return layer;
   };
@@ -329,11 +348,12 @@
       .map(feature=>feature.geometry.coordinates[0]);
     map.addSource('swat-training-assets',{type:'geojson',data:trainingAssets});
     map.addSource('osm-impacted-buildings',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
-    map.addLayer({id:'osm-impacted-buildings-3d',type:'fill-extrusion',source:'osm-impacted-buildings',minzoom:13,
+    map.addSource('osm-outside-training-buildings',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+    map.addLayer({id:'osm-impacted-buildings-3d',type:'fill-extrusion',source:'osm-impacted-buildings',minzoom:12.5,
       paint:{
-        'fill-extrusion-color':'#f97316',
+        'fill-extrusion-color':'#ef6548',
         'fill-extrusion-height':['coalesce',['get','height'],['*',['coalesce',['get','levels'],2],3.2]],
-        'fill-extrusion-base':0,'fill-extrusion-opacity':0.98,'fill-extrusion-vertical-gradient':true
+        'fill-extrusion-base':0,'fill-extrusion-opacity':1,'fill-extrusion-vertical-gradient':true
       }});
     map.setLayoutProperty('osm-impacted-buildings-3d','visibility',$('layer-affected-buildings').checked?'visible':'none');
     map.addLayer({id:'training-impact-zones',type:'fill',source:'swat-training-assets',filter:['==',['get','kind'],'impact-zone'],paint:{'fill-color':'#f59e0b','fill-opacity':0.23}});
@@ -343,13 +363,13 @@
     map.addLayer({id:'training-bridge-points',type:'circle',source:'swat-training-assets',filter:['==',['get','kind'],'bridge'],layout:{visibility:'none'},paint:{'circle-radius':7,'circle-color':'#ff654f','circle-stroke-color':'#fff1ed','circle-stroke-width':2}});
     map.addLayer({id:'training-bridge-labels',type:'symbol',source:'swat-training-assets',filter:['==',['get','kind'],'bridge'],layout:{visibility:'none','symbol-placement':'line-center','text-field':['get','label'],'text-size':10,'text-offset':[0,-1.2]},paint:{'text-color':'#ffe2dc','text-halo-color':'#301b1a','text-halo-width':1.5}});
     map.addLayer({id:'training-building-points',type:'circle',source:'swat-training-assets',filter:['==',['get','kind'],'building'],paint:{'circle-radius':6,'circle-color':'#fb923c','circle-stroke-color':'#fff7ed','circle-stroke-width':1.5}});
-    map.addLayer({id:'training-building-labels',type:'symbol',source:'swat-training-assets',filter:['==',['get','kind'],'building'],layout:{'text-field':['get','label'],'text-size':10,'text-offset':[0,1.2],'text-anchor':'top'},paint:{'text-color':'#fff7ed','text-halo-color':'#17212b','text-halo-width':1.2}});
+    map.addLayer({id:'training-building-labels',type:'symbol',source:'swat-training-assets',filter:['==',['get','kind'],'building'],layout:{'text-field':['get','label'],'text-size':10,'text-offset':[0,1.2],'text-anchor':'top','text-allow-overlap':false,'text-ignore-placement':false},paint:{'text-color':'#fff7ed','text-halo-color':'#17212b','text-halo-width':1.2}});
     map.addLayer({id:'training-rescue-points',type:'circle',source:'swat-training-assets',filter:['==',['get','kind'],'rescue'],paint:{'circle-radius':8,'circle-color':'#22c55e','circle-stroke-color':'#ecfdf5','circle-stroke-width':2}});
-    map.addLayer({id:'training-rescue-labels',type:'symbol',source:'swat-training-assets',filter:['==',['get','kind'],'rescue'],layout:{'text-field':['get','label'],'text-size':10,'text-offset':[0,1.4],'text-anchor':'top'},paint:{'text-color':'#bbf7d0','text-halo-color':'#10231b','text-halo-width':1.3}});
+    map.addLayer({id:'training-rescue-labels',type:'symbol',source:'swat-training-assets',filter:['==',['get','kind'],'rescue'],layout:{'text-field':['get','label'],'text-size':10,'text-offset':[0,1.4],'text-anchor':'top','text-allow-overlap':false,'text-ignore-placement':false},paint:{'text-color':'#bbf7d0','text-halo-color':'#10231b','text-halo-width':1.3}});
     map.addLayer({id:'training-shelter-points',type:'circle',source:'swat-training-assets',filter:['==',['get','kind'],'shelter'],paint:{'circle-radius':10,'circle-color':'#16a34a','circle-stroke-color':'#dcfce7','circle-stroke-width':2}});
-    map.addLayer({id:'training-shelter-labels',type:'symbol',source:'swat-training-assets',filter:['==',['get','kind'],'shelter'],layout:{'text-field':['get','label'],'text-size':11,'text-offset':[0,1.5],'text-anchor':'top'},paint:{'text-color':'#dcfce7','text-halo-color':'#052e16','text-halo-width':1.5}});
+    map.addLayer({id:'training-shelter-labels',type:'symbol',source:'swat-training-assets',filter:['==',['get','kind'],'shelter'],layout:{'text-field':['get','label'],'text-size':11,'text-offset':[0,1.5],'text-anchor':'top','text-allow-overlap':false,'text-ignore-placement':false},paint:{'text-color':'#dcfce7','text-halo-color':'#052e16','text-halo-width':1.5}});
     map.addLayer({id:'training-medical-points',type:'circle',source:'swat-training-assets',filter:['==',['get','kind'],'medical'],paint:{'circle-radius':9,'circle-color':'#ef4444','circle-stroke-color':'#fee2e2','circle-stroke-width':2}});
-    map.addLayer({id:'training-medical-labels',type:'symbol',source:'swat-training-assets',filter:['==',['get','kind'],'medical'],layout:{'text-field':['get','label'],'text-size':11,'text-offset':[0,1.5],'text-anchor':'top'},paint:{'text-color':'#fee2e2','text-halo-color':'#450a0a','text-halo-width':1.5}});
+    map.addLayer({id:'training-medical-labels',type:'symbol',source:'swat-training-assets',filter:['==',['get','kind'],'medical'],layout:{'text-field':['get','label'],'text-size':11,'text-offset':[0,1.5],'text-anchor':'top','text-allow-overlap':false,'text-ignore-placement':false},paint:{'text-color':'#fee2e2','text-halo-color':'#450a0a','text-halo-width':1.5}});
     map.addLayer({id:'training-evacuation-route',type:'line',source:'swat-training-assets',filter:['==',['get','kind'],'evacuation'],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#facc15','line-width':4,'line-dasharray':[2,1],'line-opacity':.95}});
     // Keep all scenario-only overlays hidden until the operator starts the exercise.
     const trainingLayerIds=['osm-impacted-buildings-3d','training-impact-zones','training-impact-outline',
@@ -410,6 +430,10 @@
   $('layer-osm-buildings').addEventListener('change',event=>{
     if(event.target.checked)loadOsmBuildings();
     else setBuildingsVisibility(false);
+  });
+  $('layer-road-bridge').addEventListener('change',event=>{
+    setLayerVisibility(['training-road-lines','training-bridge-lines','training-bridge-points','training-bridge-labels'],event.target.checked&&floodVisible);
+    if(threeDDisaster)threeDDisaster.setBridgeVisibility(event.target.checked);
   });
   $('layer-affected-buildings').addEventListener('change',event=>{
     if(map.getLayer('osm-impacted-buildings-3d'))map.setLayoutProperty('osm-impacted-buildings-3d','visibility',event.target.checked&&floodVisible?'visible':'none');
