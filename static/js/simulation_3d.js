@@ -2,7 +2,7 @@
   const mapEl=document.getElementById('rescueiq-terrain-map');
   if(!mapEl||!window.maplibregl)return;
   const locations={
-    swat:{center:[72.36265,34.7795],zoom:12,title:'Swat Valley · Mingora'},
+    swat:{center:[72.36265,34.7795],zoom:12.5,title:'Swat Valley · Mingora'},
     kalam:{center:[72.5771,35.4908],zoom:10,title:'Kalam · Swat'},
     bahrain:{center:[72.5365,35.2072],zoom:11,title:'Bahrain · Swat'},
     chitral:{center:[71.7864,35.8518],zoom:10,title:'Chitral'},
@@ -97,7 +97,7 @@
     // Load mapped OpenStreetMap buildings, roads and bridges for Mingora.
     // These are geographic features, not verified damage or passability reports.
     const loadMingoraOSMAssets=async()=>{
-      const bbox='34.755,72.300,34.825,72.425';
+      const bbox='34.765,72.335,34.795,72.390';
       const query='[out:json][timeout:25];(way["building"]('+bbox+');way["highway"]('+bbox+');way["bridge"]('+bbox+'););out body geom;';
       const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
       let payload=null;
@@ -116,7 +116,7 @@
         const coordinates=element.geometry.map(point=>[point.lon,point.lat]);
         const tags=element.tags||{};
         if(tags.building&&coordinates.length>=4&&coordinates[0][0]===coordinates[coordinates.length-1][0]&&coordinates[0][1]===coordinates[coordinates.length-1][1]){
-          features.push({type:'Feature',properties:{kind:'building',name:tags.name||'Mapped building',height:Number.parseFloat(tags.height)||0,levels:Number.parseFloat(tags['building:levels'])||0},geometry:{type:'Polygon',coordinates:[coordinates]}});
+          features.push({type:'Feature',properties:{kind:'building',name:tags.name||'Mapped building',height:Number.parseFloat(tags.height)||0,minHeight:Number.parseFloat(tags.min_height)||0,levels:Number.parseFloat(tags['building:levels'])||0},geometry:{type:'Polygon',coordinates:[coordinates]}});
         }
         if(tags.highway){
           features.push({type:'Feature',properties:{kind:'road',class:tags.highway,name:tags.name||'',surface:tags.surface||''},geometry:{type:'LineString',coordinates}});
@@ -127,8 +127,8 @@
       });
       if(!features.length)throw new Error('No mapped local features found in this area');
       map.addSource('mingora-osm-assets',{type:'geojson',data:{type:'FeatureCollection',features}});
-      map.addLayer({id:'osm-building-footprints',type:'fill',source:'mingora-osm-assets',filter:['==',['get','kind'],'building'],paint:{'fill-color':'#d6b98c','fill-opacity':0.68,'fill-outline-color':'#fff0d2'}});
-      map.addLayer({id:'osm-building-extrusions',type:'fill-extrusion',source:'mingora-osm-assets',filter:['==',['get','kind'],'building'],paint:{'fill-extrusion-color':'#c9a779','fill-extrusion-height':['case',['>', ['get','height'],0],['get','height'],['*',['coalesce',['get','levels'],2],3]],'fill-extrusion-base':0,'fill-extrusion-opacity':0.88}});
+      map.addLayer({id:'osm-building-footprints',type:'fill',source:'mingora-osm-assets',filter:['==',['get','kind'],'building'],minzoom:13.5,paint:{'fill-color':'#d6b98c','fill-opacity':0.82,'fill-outline-color':'#fff0d2'}});
+      map.addLayer({id:'osm-building-extrusions',type:'fill-extrusion',source:'mingora-osm-assets',filter:['==',['get','kind'],'building'],minzoom:13.5,paint:{'fill-extrusion-color':['case',['>', ['get','levels'],4],'#a87950','#d2ad7d'],'fill-extrusion-height':['case',['>', ['get','height'],0],['get','height'],['*',['max',['coalesce',['get','levels'],2],2],3.2]],'fill-extrusion-base':['coalesce',['get','minHeight'],0],'fill-extrusion-opacity':0.96,'fill-extrusion-vertical-gradient':true}});
       map.addLayer({id:'osm-road-lines',type:'line',source:'mingora-osm-assets',filter:['==',['get','kind'],'road'],paint:{'line-color':['match',['get','class'],'motorway','#f59e0b','trunk','#f59e0b','primary','#fbbf24','secondary','#fde68a','#e5e7eb'],'line-width':['interpolate',['linear'],['zoom'],10,0.7,14,2.2,17,4.5],'line-opacity':0.88}});
       map.addLayer({id:'osm-bridge-lines',type:'line',source:'mingora-osm-assets',filter:['==',['get','kind'],'bridge'],paint:{'line-color':'#f97316','line-width':['interpolate',['linear'],['zoom'],10,2,15,5,18,8],'line-opacity':1}});
       $('status-local-assets').textContent=features.length+' mapped features';
@@ -213,6 +213,13 @@
     if($('sim-location').value!=='swat'&&floodVisible)stopFlood();
   });
   $('sim-tilt').addEventListener('click',()=>map.easeTo({pitch:map.getPitch()>35?0:52,duration:900}));
+  $('sim-focus-city').addEventListener('click',()=>{
+    if($('sim-location').value!=='swat'){
+      $('sim-flood-note').textContent='The detailed 3D building view is currently available for Mingora, Swat.';
+      return;
+    }
+    map.flyTo({center:[72.36265,34.7795],zoom:15.4,pitch:62,bearing:-12,duration:1600});
+  });
   $('sim-reset').addEventListener('click',()=>{
     const selected=locations[$('sim-location').value]||locations.swat;
     map.flyTo({center:selected.center,zoom:selected.zoom,pitch:52,bearing:-18,duration:1200});
