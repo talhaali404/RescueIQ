@@ -74,10 +74,29 @@
   };
   const setBuildingsVisibility=(visible)=>{
     osmBuildingsVisible=visible;
-    ['osm-3d-buildings','osm-building-roof-caps','osm-outside-training-buildings-3d'].forEach(id=>{
+    ['osm-3d-buildings','osm-building-roof-caps','osm-outside-training-buildings-3d','osm-vector-buildings-3d'].forEach(id=>{
       if(map.getLayer(id))map.setLayoutProperty(id,'visibility',visible?'visible':'none');
     });
     if(buildingsButton)buildingsButton.textContent=visible?'Hide city buildings':'City buildings';
+  };
+  const addVectorBuildingFallback=()=>{
+    if(!map.getSource('osm-vector-tiles')){
+      map.addSource('osm-vector-tiles',{type:'vector',url:'https://tiles.openfreemap.org/planet',
+        attribution:'© OpenStreetMap contributors · OpenFreeMap'});
+    }
+    if(!map.getLayer('osm-vector-buildings-3d')){
+      const firstSymbol=map.getStyle().layers.find(layer=>layer.type==='symbol')?.id;
+      map.addLayer({id:'osm-vector-buildings-3d',type:'fill-extrusion',source:'osm-vector-tiles','source-layer':'building',minzoom:13,
+        filter:['!=',['get','hide_3d'],true],
+        paint:{
+          'fill-extrusion-color':['interpolate',['linear'],['coalesce',['get','render_height'],8],0,'#8398a8',18,'#9aabb9',60,'#c1ccd5'],
+          'fill-extrusion-height':['interpolate',['linear'],['zoom'],13,0,15,['coalesce',['get','render_height'],['get','height'],8]],
+          'fill-extrusion-base':['coalesce',['get','render_min_height'],0],
+          'fill-extrusion-opacity':0.96,
+          'fill-extrusion-vertical-gradient':true
+        }},firstSymbol);
+    }
+    setBuildingsVisibility(true);
   };
   const pointInRing=(point,ring)=>{
     let inside=false;
@@ -134,19 +153,27 @@
       let payload=null,lastError=null;
       for(const endpoint of mirrors){
         const controller=new AbortController();
-        const timeout=setTimeout(()=>controller.abort(),22000);
+        const timeout=setTimeout(()=>controller.abort(),12000);
         try{
           const response=await fetch(endpoint+'?data='+encodeURIComponent(query),{
             headers:{'Accept':'application/json'},signal:controller.signal
           });
           if(!response.ok)throw new Error('Overpass server HTTP '+response.status);
+          const contentType=(response.headers.get('content-type')||'').toLowerCase();
+          if(!contentType.includes('json'))throw new Error('Overpass returned a non-JSON response');
           payload=await response.json();
           if(!Array.isArray(payload.elements))throw new Error('Unexpected OpenStreetMap response');
           break;
         }catch(error){lastError=error;console.warn('Building source unavailable:',endpoint,error);}
         finally{clearTimeout(timeout);}
       }
-      if(!payload)throw new Error('All OpenStreetMap building servers are temporarily unavailable'+(lastError&&lastError.name==='AbortError'?' (request timed out)':''));
+      if(!payload){
+        console.warn('Overpass mirrors unavailable; switching to OpenFreeMap vector building tiles.',lastError);
+        addVectorBuildingFallback();
+        setBuildingsStatus('3D building tiles connected · OpenFreeMap / OpenStreetMap');
+        if($('sim-flood-note'))$('sim-flood-note').textContent='Mapped 3D building tiles are displayed where available. Detailed impact-zone building highlights need the Overpass data service; flood and rescue overlays remain training-only.';
+        return;
+      }
 
       const features=(payload.elements||[]).filter(item=>item.type==='way'&&Array.isArray(item.geometry)&&item.geometry.length>=4)
         .slice(0,7000).map(item=>{
@@ -171,8 +198,14 @@
       if(map.getZoom()<13.5)map.easeTo({zoom:14.2,duration:900});
     }catch(error){
       console.error('OSM building layer:',error);
-      setBuildingsStatus('Unavailable · '+(error.message||'request failed'));
-      if($('sim-flood-note'))$('sim-flood-note').textContent='Building data could not be loaded. Check internet access and try again.';
+      try{
+        addVectorBuildingFallback();
+        setBuildingsStatus('3D building tiles connected · OpenFreeMap / OpenStreetMap');
+      }catch(fallbackError){
+        console.error('Vector building fallback:',fallbackError);
+        setBuildingsStatus('Building tiles unavailable · '+(fallbackError.message||'request failed'));
+      }
+      if($('sim-flood-note'))$('sim-flood-note').textContent='Using vector-tile building fallback where available. Detailed per-building training-zone highlights require the Overpass service; all disaster overlays remain illustrative.';
     }finally{
       osmBuildingsLoading=false;if(buildingsButton)buildingsButton.disabled=false;
     }
