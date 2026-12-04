@@ -2,7 +2,7 @@
 {% block title %}3D Simulation | RescueIQ{% endblock %}
 {% block head %}
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/simulation_3d.css', v='live-ops-1') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/simulation_3d.css', v='live-ops-2') }}">
 {% endblock %}
 {% block content %}
 <section class="sim-shell">
@@ -95,6 +95,8 @@
       <div id="rescueiq-terrain-map"></div>
       <div class="sim-map-legend">
         <span><i class="legend-terrain"></i>Elevation terrain</span>
+        <span><i style="background:#ef4444"></i>Real open incidents</span>
+        <span><i style="background:#22c55e"></i>Registered response teams</span>
         <span><i class="legend-road"></i>Training roads</span>
         <span><i style="background:#ef6548"></i>Inside training zone</span>
         <span><i style="background:#3d9b7b"></i>Outside training zone</span>
