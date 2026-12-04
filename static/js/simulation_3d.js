@@ -438,6 +438,53 @@
     map.addSource('swat-training-assets',{type:'geojson',data:trainingAssets});
     map.addSource('osm-impacted-buildings',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
     map.addSource('osm-outside-training-buildings',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+    const emptyOperations={type:'FeatureCollection',features:[]};
+    map.addSource('live-incidents',{type:'geojson',data:emptyOperations});
+    map.addSource('live-response-teams',{type:'geojson',data:emptyOperations});
+    map.addLayer({id:'live-incident-points',type:'circle',source:'live-incidents',layout:{visibility:'none'},
+      paint:{'circle-radius':['interpolate',['linear'],['zoom'],8,6,15,11],'circle-color':['match',['get','severity'],'Critical','#ef4444','High','#f97316','Medium','#eab308','#38bdf8'],'circle-stroke-color':'#ffffff','circle-stroke-width':2}});
+    map.addLayer({id:'live-incident-labels',type:'symbol',source:'live-incidents',layout:{visibility:'none','text-field':['concat','#',['to-string',['get','id']],' · ',['get','title']],'text-size':11,'text-offset':[0,1.5],'text-anchor':'top','text-optional':true},paint:{'text-color':'#fff1f2','text-halo-color':'#17212b','text-halo-width':1.5}});
+    map.addLayer({id:'live-team-points',type:'circle',source:'live-response-teams',layout:{visibility:'none'},
+      paint:{'circle-radius':['interpolate',['linear'],['zoom'],8,6,15,10],'circle-color':['match',['get','status'],'Available','#22c55e','Busy','#f59e0b','Deployed','#38bdf8','#94a3b8'],'circle-stroke-color':'#ecfeff','circle-stroke-width':2}});
+    map.addLayer({id:'live-team-labels',type:'symbol',source:'live-response-teams',layout:{visibility:'none','text-field':['get','team_name'],'text-size':11,'text-offset':[0,1.5],'text-anchor':'top','text-optional':true},paint:{'text-color':'#d1fae5','text-halo-color':'#10231b','text-halo-width':1.5}});
+    const toPointFeatures=(rows,kind)=>rows.filter(row=>Number.isFinite(Number(row.latitude))&&Number.isFinite(Number(row.longitude)))
+      .map(row=>({type:'Feature',properties:{...row,kind},geometry:{type:'Point',coordinates:[Number(row.longitude),Number(row.latitude)]}}));
+    const refreshLiveOperations=async()=>{
+      try{
+        const response=await fetch('/api/simulation-operations',{credentials:'same-origin',cache:'no-store'});
+        if(!response.ok)throw new Error('HTTP '+response.status);
+        const data=await response.json();
+        const incidents=Array.isArray(data.incidents)?data.incidents:[];
+        const teams=Array.isArray(data.teams)?data.teams:[];
+        map.getSource('live-incidents').setData({type:'FeatureCollection',features:toPointFeatures(incidents,'incident')});
+        map.getSource('live-response-teams').setData({type:'FeatureCollection',features:toPointFeatures(teams,'team')});
+        $('status-live-incidents').textContent=incidents.length+' mapped';
+        $('status-live-teams').textContent=teams.length+' registered';
+        $('status-live-incidents').classList.toggle('muted',incidents.length===0);
+        $('status-live-teams').classList.toggle('muted',teams.length===0);
+      }catch(error){
+        $('status-live-incidents').textContent='Unavailable';
+        $('status-live-teams').textContent='Unavailable';
+        console.warn('Live operations layer unavailable:',error);
+      }
+    };
+    const openOperationsPopup=(event,kind)=>{
+      const feature=event.features&&event.features[0];if(!feature)return;
+      const p=feature.properties||{};
+      const lines=kind==='incident'
+        ? ['INCIDENT #'+p.id,p.title||'Untitled incident','Severity: '+(p.severity||'Unknown'),'Status: '+(p.status||'Unknown'),'Location: '+(p.location||'Not specified'),'Assigned: '+(p.assigned_to||'Unassigned')]
+        : [p.team_name||'Response team','Type: '+(p.team_type||'Unknown'),'Status: '+(p.status||'Unknown')];
+      new maplibregl.Popup({offset:12,closeButton:true})
+        .setLngLat(feature.geometry.coordinates)
+        .setText(lines.join(' · '))
+        .addTo(map);
+    };
+    map.on('click','live-incident-points',event=>openOperationsPopup(event,'incident'));
+    map.on('click','live-team-points',event=>openOperationsPopup(event,'team'));
+    map.on('mouseenter','live-incident-points',()=>map.getCanvas().style.cursor='pointer');
+    map.on('mouseleave','live-incident-points',()=>map.getCanvas().style.cursor='');
+    map.on('mouseenter','live-team-points',()=>map.getCanvas().style.cursor='pointer');
+    map.on('mouseleave','live-team-points',()=>map.getCanvas().style.cursor='');
     map.addLayer({id:'osm-impacted-buildings-3d',type:'fill-extrusion',source:'osm-impacted-buildings',minzoom:12.5,
       paint:{
         'fill-extrusion-color':'#ef6548',
@@ -473,6 +520,8 @@
     $('status-terrain').textContent='Terrain source ready';
     terrainReady=true;
     createThreeDisasterEngine();
+    refreshLiveOperations();
+    window.setInterval(refreshLiveOperations,15000);
     map.resize();
   });
   map.on('error',event=>{
@@ -508,6 +557,14 @@
     map.setLayoutProperty('satellite-raster','visibility',satelliteOn?'visible':'none');
     map.setLayoutProperty('osm-raster','visibility',satelliteOn?'none':'visible');
     $('status-map').textContent=satelliteOn?'Satellite layer selected':'Street map selected';
+  });
+  $('layer-live-incidents').addEventListener('change',event=>{
+    ['live-incident-points','live-incident-labels'].forEach(id=>map.setLayoutProperty(id,'visibility',event.target.checked?'visible':'none'));
+    if(event.target.checked)refreshLiveOperations();
+  });
+  $('layer-live-teams').addEventListener('change',event=>{
+    ['live-team-points','live-team-labels'].forEach(id=>map.setLayoutProperty(id,'visibility',event.target.checked?'visible':'none'));
+    if(event.target.checked)refreshLiveOperations();
   });
   $('layer-hillshade').addEventListener('change',event=>{
     if(map.getLayer('terrain-hillshade'))map.setLayoutProperty('terrain-hillshade','visibility',event.target.checked?'visible':'none');
