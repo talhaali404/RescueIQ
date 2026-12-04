@@ -43,3 +43,6 @@
 .maplibregl-ctrl-group{background:#0b1928!important;border:1px solid #3b5268!important}.maplibregl-ctrl button span{filter:invert(1)}
 @media(max-width:1250px){.sim-layout{grid-template-columns:220px minmax(360px,1fr)}.sim-rightbar{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}.sim-map-card{min-height:620px}}
 @media(max-width:760px){.sim-shell{padding:14px 0}.sim-heading{align-items:flex-start;flex-direction:column}.sim-layout{display:flex;flex-direction:column}.sim-sidebar,.sim-rightbar{display:grid;grid-template-columns:1fr}.sim-map-card{min-height:520px;order:-1}.sim-map-topline{align-items:flex-start}.sim-map-topline>div:first-child{max-width:58%}.sim-map-actions{flex-direction:column}.sim-map-legend{bottom:39px;flex-wrap:wrap}.sim-map-disclaimer{max-width:90%;font-size:8px}}
+
+/* Keep the map error overlay hidden until a real fatal map error is detected. */
+.sim-map-error[hidden]{display:none!important}
