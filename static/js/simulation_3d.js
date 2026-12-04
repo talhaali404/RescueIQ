@@ -403,21 +403,27 @@
     if(threeDDisaster)threeDDisaster.start();
     floodButton.textContent='Stop 3D flood simulation';
     $('sim-flood-note').textContent='Illustrative training overlay only — not a measured or forecast flood boundary.';
-    // Flood extent grows in one direction, then holds at its final training boundary.
-    // Do not cycle back to smaller widths: that made the flood appear to breathe in and out.
-    let phase=0;
-    const expansion=[0.0025,0.0032,0.0040,0.0048,0.0056,0.0064,0.0070];
+    // Expand the mapped flood boundary smoothly and monotonically.
+    // Its width follows the 3D water mesh (55m -> 280m); it never contracts.
+    const floodStartedAt=performance.now();
+    let lastGeojsonUpdate=0;
     floodAnimation=setInterval(()=>{
-      const width=expansion[Math.min(phase,expansion.length-1)];
-      map.getSource('swat-training-flood').setData(buildTrainingFloodData(width));
+      const elapsed=(performance.now()-floodStartedAt)/1000;
+      const progress=Math.min(1,elapsed/41);
+      const eased=1-Math.pow(1-progress,2);
+      const halfWidthMeters=55+(225*eased);
+      const halfWidthDegrees=halfWidthMeters/111320;
+      if(performance.now()-lastGeojsonUpdate>=420||progress>=1){
+        map.getSource('swat-training-flood').setData(buildTrainingFloodData(halfWidthDegrees));
+        lastGeojsonUpdate=performance.now();
+      }
       map.setPaintProperty('training-flood-extent','fill-opacity',0.30);
-      map.setPaintProperty('training-flood-flow','line-width',10);
-      phase++;
-      if(phase>=expansion.length){
+      map.setPaintProperty('training-flood-flow','line-width',9+eased*4);
+      if(progress>=1){
         clearInterval(floodAnimation);
         floodAnimation=null;
       }
-    },1100);
+    },160);
     $('sim-flood-note').textContent='Animated training scenario: water expands across a wider illustrative river corridor. This is a visual exercise, not measured or forecast.';
   });
   $('sim-location').addEventListener('change',()=>{
