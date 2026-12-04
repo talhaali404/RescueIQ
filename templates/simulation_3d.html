@@ -62,9 +62,9 @@
           <label class="sim-toggle"><input id="asset-truck" type="checkbox" checked><span>Ground response vehicle</span></label>
           <p class="sim-note">Training-only 3D assets move during the flood simulation. Their positions are illustrative, not live GPS locations.</p>
         </div>
-        <label class="sim-toggle"><input id="layer-osm-buildings" type="checkbox" checked><span>Mapped 3D buildings (OpenStreetMap)</span></label>
+        <label class="sim-toggle"><input id="layer-osm-buildings" type="checkbox" checked><span>Mapped 3D buildings (OpenStreetMap vector tiles)</span></label>
         <label class="sim-toggle"><input id="layer-affected-buildings" type="checkbox" checked><span>Highlight training-zone buildings</span></label>
-        <p class="sim-note">Red/orange buildings fall inside the illustrative training zones; green buildings are outside those zones. Building heights may be estimated. Neither colour is a verified damage or safety assessment.</p>
+        <p class="sim-note">When detailed footprints load, red/orange and green distinguish buildings inside/outside illustrative training zones. If Overpass is unavailable, neutral 3D vector-tile buildings are used instead. Neither colour indicates verified damage or safety.</p>
       </div>
 
       <div class="sim-panel sim-data-panel">
@@ -123,5 +123,5 @@
 {% block scripts %}
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
-<script src="{{ url_for('static', filename='js/simulation_3d.js', v='bridges-buildings-15') }}"></script>
+<script src="{{ url_for('static', filename='js/simulation_3d.js', v='openfreemap-buildings-16') }}"></script>
 {% endblock %}
