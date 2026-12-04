@@ -227,10 +227,10 @@
     const makeHeli=()=>{const g=new THREE.Group();const body=new THREE.Mesh(new THREE.SphereGeometry(1.8,16,12),new THREE.MeshBasicMaterial({color:0xf0f4f7}));body.scale.set(1.5,.85,.8);g.add(body);const tail=new THREE.Mesh(new THREE.BoxGeometry(4.8,.22,.22),new THREE.MeshBasicMaterial({color:0x1689c9}));tail.position.x=-4;g.add(tail);const rotor=new THREE.Group(),mat=new THREE.MeshBasicMaterial({color:0x17212b});for(let n=0;n<4;n++){const blade=new THREE.Mesh(new THREE.BoxGeometry(5.8,.12,.06),mat);blade.rotation.z=n*Math.PI/2;rotor.add(blade);}rotor.position.z=1.7;g.add(rotor);const tailRotor=new THREE.Mesh(new THREE.BoxGeometry(.12,1.5,.08),mat);tailRotor.position.set(-6.3,0,.2);g.add(tailRotor);return {group:g,rotor,tailRotor};};
     const helicopters=[makeHeli(),makeHeli()];helicopters.forEach(h=>scene.add(h.group));
     const makeRescueTag=(emoji,label,color)=>{const el=document.createElement('div');el.innerHTML='<span style="font-size:20px">'+emoji+'</span><span>'+label+'</span>';Object.assign(el.style,{display:'flex',alignItems:'center',gap:'7px',padding:'6px 10px',border:'2px solid '+color,borderRadius:'999px',background:'rgba(5,18,32,.97)',color:'#fff',font:'800 12px/1.1 Arial,sans-serif',whiteSpace:'nowrap',boxShadow:'0 0 0 3px rgba(255,255,255,.2),0 4px 14px rgba(0,0,0,.7)',pointerEvents:'none'});const m=new maplibregl.Marker({element:el,anchor:'bottom',offset:[0,-8]}).setLngLat([72.35,34.80]).addTo(map);m.getElement().style.display='none';return m;};
-    const boatTags=boats.map((_,i)=>makeRescueTag('🚤','BOAT '+(i+1),'#ff963d'));
-    const heliTags=helicopters.map((_,i)=>makeRescueTag('🚁','AIR '+(i+1),'#54d9ff'));
-    const truckTags=trucks.map((_,i)=>makeRescueTag('🚑','GROUND '+(i+1),'#42d69a'));
-    const allRescueTags=[...boatTags,...heliTags,...truckTags];
+    const boatTag=makeRescueTag('🚤','BOATS ×4','#ff963d');
+    const heliTag=makeRescueTag('🚁','AIR RESCUE ×2','#54d9ff');
+    const truckTag=makeRescueTag('🚑','GROUND ×3','#42d69a');
+    const allRescueTags=[boatTag,heliTag,truckTag];
     let renderer=null,running=false,startAt=0,rise=0,lastWidthUpdate=0;
     const layer={
       id:'rescueiq-three-disaster',type:'custom',renderingMode:'3d',
@@ -240,9 +240,9 @@
         if(running){
           const now=performance.now();if(!startAt)startAt=now;
           const elapsed=(now-startAt)/1000;waterUniforms.uTime.value=elapsed;rise=Math.min(4.5,elapsed*.12);waterUniforms.uRise.value=rise*scale;if(now-lastWidthUpdate>180){updateWaterWidth(Math.min(280,55+elapsed*5.5));lastWidthUpdate=now;}
-          boats.forEach((boat,index)=>{const progress=((elapsed*.018+boat.userData.phase)%1)*(river.length-1),i=Math.min(Math.floor(progress),river.length-2),f=progress-i,a=river[i],b=river[i+1],lng=a[0]+(b[0]-a[0])*f,lat=a[1]+(b[1]-a[1])*f,p=toMercator(lng,lat,terrainHeight(lng,lat,3)+rise);boat.position.set(p.x,p.y,p.z);boat.scale.set(scale*5.2,-scale*5.2,scale*5.2);boat.rotation.z=-Math.atan2(b[1]-a[1],(b[0]-a[0])*cosLat);boatTags[index].setLngLat([lng,lat]);});
-          helicopters.forEach((h,index)=>{const phase=elapsed*.12+index*Math.PI,lng=72.359+Math.sin(phase)*.0028,lat=34.814+Math.cos(phase)*.0018,p=toMercator(lng,lat,terrainHeight(lng,lat,105+index*8)+Math.sin(elapsed*1.5+index)*5);h.group.position.set(p.x,p.y,p.z);h.group.scale.set(scale*5.8,-scale*5.8,scale*5.8);h.rotor.rotation.z=elapsed*15;h.tailRotor.rotation.x=elapsed*18;heliTags[index].setLngLat([lng,lat]);});
-          trucks.forEach((truck,index)=>{const lng=72.34+((elapsed*.001+truck.userData.phase)%0.012),lat=34.802+index*.0007,p=toMercator(lng,lat,terrainHeight(lng,lat,2));truck.position.set(p.x,p.y,p.z);truck.scale.set(scale*4.8,-scale*4.8,scale*4.8);truckTags[index].setLngLat([lng,lat]);});
+          boats.forEach((boat,index)=>{const progress=((elapsed*.018+boat.userData.phase)%1)*(river.length-1),i=Math.min(Math.floor(progress),river.length-2),f=progress-i,a=river[i],b=river[i+1],lng=a[0]+(b[0]-a[0])*f,lat=a[1]+(b[1]-a[1])*f,p=toMercator(lng,lat,terrainHeight(lng,lat,3)+rise);boat.position.set(p.x,p.y,p.z);boat.scale.set(scale*5.2,-scale*5.2,scale*5.2);boat.rotation.z=-Math.atan2(b[1]-a[1],(b[0]-a[0])*cosLat);if(index===0)boatTag.setLngLat([lng,lat]);});
+          helicopters.forEach((h,index)=>{const phase=elapsed*.12+index*Math.PI,lng=72.359+Math.sin(phase)*.0028,lat=34.814+Math.cos(phase)*.0018,p=toMercator(lng,lat,terrainHeight(lng,lat,105+index*8)+Math.sin(elapsed*1.5+index)*5);h.group.position.set(p.x,p.y,p.z);h.group.scale.set(scale*5.8,-scale*5.8,scale*5.8);h.rotor.rotation.z=elapsed*15;h.tailRotor.rotation.x=elapsed*18;if(index===0)heliTag.setLngLat([lng,lat]);});
+          trucks.forEach((truck,index)=>{const lng=72.34+((elapsed*.001+truck.userData.phase)%0.012),lat=34.802+index*.0007,p=toMercator(lng,lat,terrainHeight(lng,lat,2));truck.position.set(p.x,p.y,p.z);truck.scale.set(scale*4.8,-scale*4.8,scale*4.8);if(index===0)truckTag.setLngLat([lng,lat]);});
           map.triggerRepaint();
         }
         camera.projectionMatrix.fromArray(matrix);camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
