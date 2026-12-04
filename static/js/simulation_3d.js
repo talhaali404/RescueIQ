@@ -52,7 +52,8 @@
     const area=locations[key]||locations.swat;
     if(osmBuildingsLoading)return;
     if(osmBuildingCache[key]){
-      if(!map.getSource('osm-building-footprints')){
+      if(map.getSource('osm-building-footprints'))map.getSource('osm-building-footprints').setData(osmBuildingCache[key]);
+      else{
         map.addSource('osm-building-footprints',{type:'geojson',data:osmBuildingCache[key]});
         map.addLayer({id:'osm-3d-buildings',type:'fill-extrusion',source:'osm-building-footprints',minzoom:13,
           paint:{
@@ -61,7 +62,7 @@
             'fill-extrusion-base':0,'fill-extrusion-opacity':0.88
           }});
       }
-      setBuildingsVisibility(true);setBuildingsStatus('OSM footprints loaded');return;
+      setBuildingsVisibility(true);setBuildingsStatus(osmBuildingCache[key].features.length+' mapped footprints · OpenStreetMap');return;
     }
     if(!area.bbox){setBuildingsStatus('Area boundary unavailable');return;}
     osmBuildingsLoading=true;setBuildingsStatus('Loading OpenStreetMap buildings…');
