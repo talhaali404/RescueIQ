@@ -218,7 +218,7 @@
       vertexShader:'uniform float uTime; uniform float uRise; uniform float uScale; varying float vWave; void main(){vec3 p=position;float wave=sin(p.x*190000.0+uTime*2.3)*cos(p.y*150000.0-uTime*1.7);p.z+=uRise+wave*uScale*0.42;vWave=wave;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);}',
       fragmentShader:'varying float vWave; void main(){float shimmer=0.5+0.5*sin(vWave*4.0);gl_FragColor=vec4(0.015,0.39+shimmer*0.10,0.78+shimmer*0.12,0.78);}'
     });
-    const water=new THREE.Mesh(waterGeometry,waterMaterial);water.frustumCulled=false;scene.add(water);
+    const water=new THREE.Mesh(waterGeometry,waterMaterial);water.frustumCulled=false;water.visible=false;scene.add(water);
     const makeCraft=color=>{
       const group=new THREE.Group();
       const hull=new THREE.Mesh(new THREE.BoxGeometry(8,2.4,1.1),new THREE.MeshBasicMaterial({color}));hull.position.z=.3;group.add(hull);
@@ -264,8 +264,8 @@
         renderer.resetState();renderer.render(scene,camera);
       },
       refreshTerrain(){updateWaterWidth(currentWaterWidth);map.triggerRepaint();},
-      start(){running=true;startAt=0;map.triggerRepaint();},
-      stop(){running=false;rise=0;waterUniforms.uRise.value=0;waterUniforms.uTime.value=0;map.triggerRepaint();}
+      start(){running=true;startAt=0;water.visible=true;map.triggerRepaint();},
+      stop(){running=false;rise=0;water.visible=false;waterUniforms.uRise.value=0;waterUniforms.uTime.value=0;map.triggerRepaint();}
     };
     map.addLayer(layer);threeDDisaster=layer;return layer;
   };
