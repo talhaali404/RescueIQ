@@ -113,8 +113,21 @@
         <p id="brief-description">A training-only flood overlay is available for the Mingora area. It is illustrative and is not a live observation or forecast.</p>
         <div class="sim-brief-tag">TRAINING WORKSPACE · NOT LIVE</div>
       </div>
+      <div class="sim-panel sim-dispatch-panel">
+        <div class="sim-panel-title"><span>06</span><h2>Incident intelligence & dispatch</h2></div>
+        <label class="sim-field-label" for="dispatch-incident-select">Select a real open incident</label>
+        <select id="dispatch-incident-select" class="sim-select">
+          <option value="">Waiting for mapped incidents…</option>
+        </select>
+        <button type="button" class="sim-primary-btn" id="dispatch-analyze-btn" disabled>Analyze with Gemini</button>
+        <p class="sim-note" id="dispatch-analysis-status">Select an incident with saved GPS coordinates. Gemini requires Cloud AI consent in your profile.</p>
+        <div class="sim-dispatch-result" id="dispatch-analysis-result" aria-live="polite">No incident selected.</div>
+        <div class="sim-dispatch-recommendation" id="dispatch-team-recommendation" hidden></div>
+        <a class="sim-primary-btn sim-review-dispatch" id="dispatch-review-link" href="#" hidden>Review & approve dispatch</a>
+        <p class="sim-note">AI advice is not a dispatch order. Review the incident and approve assignment through the existing incident workflow.</p>
+      </div>
       <div class="sim-panel">
-        <div class="sim-panel-title"><span>06</span><h2>Next development</h2></div>
+        <div class="sim-panel-title"><span>07</span><h2>Next development</h2></div>
         <ul class="sim-roadmap">
           <li class="done">Interactive geographic terrain</li>
           <li class="done">Illustrative 3D bridges and mapped building extrusions</li>
@@ -122,7 +135,7 @@
           <li class="done">Illustrative impact zones, buildings and rescue units</li>
           <li class="done">Live database incidents and registered response teams</li>
           <li>Verified village, road and bridge impact data</li>
-          <li>Gemini analysis and dispatch workflow</li>
+          <li class="done">Gemini incident analysis and admin-approved dispatch workflow</li>
         </ul>
       </div>
     </aside>
@@ -132,5 +145,5 @@
 {% block scripts %}
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
-<script src="{{ url_for('static', filename='js/simulation_3d.js', v='live-ops-2') }}"></script>
+<script src="{{ url_for('static', filename='js/simulation_3d.js', v='dispatch-1') }}"></script>
 {% endblock %}
