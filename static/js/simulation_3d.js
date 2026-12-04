@@ -86,13 +86,13 @@
     }
     if(!map.getLayer('osm-vector-buildings-3d')){
       const firstSymbol=map.getStyle().layers.find(layer=>layer.type==='symbol')?.id;
-      map.addLayer({id:'osm-vector-buildings-3d',type:'fill-extrusion',source:'osm-vector-tiles','source-layer':'building',minzoom:13,
-        filter:['!=',['get','hide_3d'],true],
+      map.addLayer({id:'osm-vector-buildings-3d',type:'fill-extrusion',source:'osm-vector-tiles','source-layer':'building',minzoom:15,
+        filter:['all',['!=',['get','hide_3d'],true],['has','render_height']],
         paint:{
-          'fill-extrusion-color':['interpolate',['linear'],['coalesce',['get','render_height'],8],0,'#8398a8',18,'#9aabb9',60,'#c1ccd5'],
-          'fill-extrusion-height':['interpolate',['linear'],['zoom'],13,0,15,['coalesce',['get','render_height'],['get','height'],8]],
-          'fill-extrusion-base':['coalesce',['get','render_min_height'],0],
-          'fill-extrusion-opacity':0.96,
+          'fill-extrusion-color':['coalesce',['get','colour'],'#aebbc5'],
+          'fill-extrusion-height':['interpolate',['linear'],['zoom'],15,0,['+', ['get','render_height'],0.5]],
+          'fill-extrusion-base':['interpolate',['linear'],['zoom'],15,0,['coalesce',['get','render_min_height'],0]],
+          'fill-extrusion-opacity':0.94,
           'fill-extrusion-vertical-gradient':true
         }},firstSymbol);
     }
@@ -172,7 +172,7 @@
         addVectorBuildingFallback();
         setBuildingsStatus('3D building tiles connected · OpenFreeMap / OpenStreetMap');
         if($('sim-flood-note'))$('sim-flood-note').textContent='Mapped 3D building tiles are displayed where available. Detailed impact-zone building highlights need the Overpass data service; flood and rescue overlays remain training-only.';
-        if(map.getZoom()<13.5)map.easeTo({zoom:14.2,duration:900});
+        if(map.getZoom()<15.2)map.easeTo({zoom:15.5,duration:900});
         return;
       }
 
@@ -196,7 +196,7 @@
       syncImpactedBuildings(data);
       setBuildingsVisibility(true);
       setBuildingsStatus(features.length+' mapped footprints · heights mapped or estimated');
-      if(map.getZoom()<13.5)map.easeTo({zoom:14.2,duration:900});
+      if(map.getZoom()<15.2)map.easeTo({zoom:15.5,duration:900});
     }catch(error){
       console.error('OSM building layer:',error);
       try{
