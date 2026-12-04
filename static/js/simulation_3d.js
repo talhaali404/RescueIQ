@@ -58,10 +58,6 @@
   $('layer-hillshade').addEventListener('change',event=>{
     if(map.getLayer('terrain-hillshade'))map.setLayoutProperty('terrain-hillshade','visibility',event.target.checked?'visible':'none');
   });
-  $('layer-labels').addEventListener('change',event=>{
-    const visibility=event.target.checked?'visible':'none';
-    map.getStyle().layers.filter(layer=>layer.type==='symbol').forEach(layer=>map.setLayoutProperty(layer.id,'visibility',visibility));
-  });
   $('sim-tilt').addEventListener('click',()=>map.easeTo({pitch:map.getPitch()>35?0:65,duration:900}));
   $('sim-reset').addEventListener('click',()=>{
     const selected=locations[$('sim-location').value]||locations.swat;
