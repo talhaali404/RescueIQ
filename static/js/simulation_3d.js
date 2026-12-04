@@ -91,6 +91,55 @@
     map.addLayer({id:'training-rescue-points',type:'circle',source:'swat-training-assets',filter:['==',['get','kind'],'rescue'],paint:{'circle-radius':8,'circle-color':'#22c55e','circle-stroke-color':'#ecfdf5','circle-stroke-width':2}});
     map.addLayer({id:'training-rescue-labels',type:'symbol',source:'swat-training-assets',filter:['==',['get','kind'],'rescue'],layout:{'text-field':['get','label'],'text-size':10,'text-offset':[0,1.4],'text-anchor':'top'},paint:{'text-color':'#bbf7d0','text-halo-color':'#10231b','text-halo-width':1.3}});
 
+    // Load mapped OpenStreetMap buildings, roads and bridges for Mingora.
+    // These are geographic features, not verified damage or passability reports.
+    const localAssetLayers=['osm-building-extrusions','osm-building-footprints','osm-road-lines','osm-bridge-lines'];
+    const setLocalAssetVisibility=(layerIds,visible)=>layerIds.forEach(id=>{
+      if(map.getLayer(id))map.setLayoutProperty(id,'visibility',visible?'visible':'none');
+    });
+    const loadMingoraOSMAssets=async()=>{
+      const bbox='34.755,72.300,34.825,72.425';
+      const query='[out:json][timeout:25];(way["building"]('+bbox+');way["highway"]('+bbox+');way["bridge"]('+bbox+'););out body geom;';
+      const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+      let payload=null;
+      for(const endpoint of endpoints){
+        try{
+          const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(query)});
+          if(!response.ok)throw new Error('OSM service returned '+response.status);
+          payload=await response.json();
+          break;
+        }catch(error){console.warn('OSM asset source unavailable:',error);}
+      }
+      if(!payload||!Array.isArray(payload.elements))throw new Error('No OpenStreetMap feature response');
+      const features=[];
+      payload.elements.forEach(element=>{
+        if(element.type!=='way'||!Array.isArray(element.geometry)||element.geometry.length<2)return;
+        const coordinates=element.geometry.map(point=>[point.lon,point.lat]);
+        const tags=element.tags||{};
+        if(tags.building&&coordinates.length>=4&&coordinates[0][0]===coordinates[coordinates.length-1][0]&&coordinates[0][1]===coordinates[coordinates.length-1][1]){
+          features.push({type:'Feature',properties:{kind:'building',name:tags.name||'Mapped building',height:Number.parseFloat(tags.height)||0,levels:Number.parseFloat(tags['building:levels'])||0},geometry:{type:'Polygon',coordinates:[coordinates]}});
+        }
+        if(tags.highway){
+          features.push({type:'Feature',properties:{kind:'road',class:tags.highway,name:tags.name||'',surface:tags.surface||''},geometry:{type:'LineString',coordinates}});
+        }
+        if(tags.bridge&&tags.bridge!=='no'){
+          features.push({type:'Feature',properties:{kind:'bridge',name:tags.name||'Mapped bridge'},geometry:{type:'LineString',coordinates}});
+        }
+      });
+      if(!features.length)throw new Error('No mapped local features found in this area');
+      map.addSource('mingora-osm-assets',{type:'geojson',data:{type:'FeatureCollection',features}});
+      map.addLayer({id:'osm-building-footprints',type:'fill',source:'mingora-osm-assets',filter:['==',['get','kind'],'building'],paint:{'fill-color':'#d6b98c','fill-opacity':0.68,'fill-outline-color':'#fff0d2'}});
+      map.addLayer({id:'osm-building-extrusions',type:'fill-extrusion',source:'mingora-osm-assets',filter:['==',['get','kind'],'building'],paint:{'fill-extrusion-color':'#c9a779','fill-extrusion-height':['case',['>', ['get','height'],0],['get','height'],['*',['coalesce',['get','levels'],2],3]],'fill-extrusion-base':0,'fill-extrusion-opacity':0.88}});
+      map.addLayer({id:'osm-road-lines',type:'line',source:'mingora-osm-assets',filter:['==',['get','kind'],'road'],paint:{'line-color':['match',['get','class'],'motorway','#f59e0b','trunk','#f59e0b','primary','#fbbf24','secondary','#fde68a','#e5e7eb'],'line-width':['interpolate',['linear'],['zoom'],10,0.7,14,2.2,17,4.5],'line-opacity':0.88}});
+      map.addLayer({id:'osm-bridge-lines',type:'line',source:'mingora-osm-assets',filter:['==',['get','kind'],'bridge'],paint:{'line-color':'#f97316','line-width':['interpolate',['linear'],['zoom'],10,2,15,5,18,8],'line-opacity':1}});
+      $('status-local-assets').textContent=features.length+' mapped features';
+      $('status-local-assets').classList.remove('muted');
+    };
+    loadMingoraOSMAssets().catch(error=>{
+      console.warn('Could not load Mingora OpenStreetMap assets:',error);
+      $('status-local-assets').textContent='Unavailable · check internet';
+    });
+
     $('status-map').textContent='Connected';
     $('status-terrain').textContent='Terrain source ready';
     terrainReady=true;
@@ -127,6 +176,9 @@
   $('layer-impact-zones').addEventListener('change',event=>setLayerVisibility(['training-impact-zones','training-impact-outline'],event.target.checked));
   $('layer-buildings').addEventListener('change',event=>setLayerVisibility(['training-building-points','training-building-labels'],event.target.checked));
   $('layer-rescue-units').addEventListener('change',event=>setLayerVisibility(['training-rescue-points','training-rescue-labels'],event.target.checked));
+  $('layer-osm-buildings').addEventListener('change',event=>setLocalAssetVisibility(['osm-building-extrusions','osm-building-footprints'],event.target.checked));
+  $('layer-osm-roads').addEventListener('change',event=>setLocalAssetVisibility(['osm-road-lines'],event.target.checked));
+  $('layer-osm-bridges').addEventListener('change',event=>setLocalAssetVisibility(['osm-bridge-lines'],event.target.checked));
 
   const floodButton=$('sim-run-flood');
   const stopFlood=()=>{
