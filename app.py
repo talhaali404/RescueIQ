@@ -1274,6 +1274,14 @@ def logout():
 # DASHBOARD
 # ==========================================
 
+@app.route("/simulation-3d")
+@login_required
+@admin_required
+def simulation_3d():
+    """Open the 3D terrain and emergency simulation workspace."""
+    return render_template("simulation_3d.html")
+
+
 @app.route("/dashboard")
 @login_required
 def dashboard():
