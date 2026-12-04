@@ -54,6 +54,9 @@
         <label class="sim-toggle"><input id="layer-impact-zones" type="checkbox" checked><span>Simulated impact zones</span></label>
         <label class="sim-toggle"><input id="layer-buildings" type="checkbox" checked><span>Simulated buildings</span></label>
         <label class="sim-toggle"><input id="layer-rescue-units" type="checkbox" checked><span>Simulated rescue units</span></label>
+        <label class="sim-toggle"><input id="layer-osm-buildings" type="checkbox"><span>Mapped 3D buildings</span></label>
+        <label class="sim-toggle"><input id="layer-affected-buildings" type="checkbox" checked><span>Buildings inside simulated zones</span></label>
+        <p class="sim-note">Orange extrusions mark mapped building footprints whose centre falls inside an illustrative training impact polygon. This is not a real damage assessment.</p>
       </div>
 
       <div class="sim-panel sim-data-panel">
@@ -109,5 +112,5 @@
 {% endblock %}
 {% block scripts %}
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="{{ url_for('static', filename='js/simulation_3d.js', v='buildings-1') }}"></script>
+<script src="{{ url_for('static', filename='js/simulation_3d.js', v='buildings-2') }}"></script>
 {% endblock %}
