@@ -54,6 +54,7 @@
         <label class="sim-toggle"><input id="layer-impact-zones" type="checkbox" checked><span>Simulated impact zones</span></label>
         <label class="sim-toggle"><input id="layer-buildings" type="checkbox" checked><span>Simulated buildings</span></label>
         <label class="sim-toggle"><input id="layer-rescue-units" type="checkbox" checked><span>Simulated rescue units</span></label>
+        <label class="sim-toggle"><input id="layer-road-bridge" type="checkbox" checked><span>Simulated roads & bridges</span></label>
         <div class="sim-asset-controls">
           <div class="sim-asset-heading">Animated response assets</div>
           <label class="sim-toggle"><input id="asset-boats" type="checkbox" checked><span>Rescue boats</span></label>
@@ -120,5 +121,5 @@
 {% block scripts %}
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
-<script src="{{ url_for('static', filename='js/simulation_3d.js', v='terrain-water-flow-13') }}"></script>
+<script src="{{ url_for('static', filename='js/simulation_3d.js', v='road-bridge-impact-14') }}"></script>
 {% endblock %}
