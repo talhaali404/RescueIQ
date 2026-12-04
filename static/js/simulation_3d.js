@@ -65,6 +65,8 @@
           'fill-extrusion-opacity':0.98,'fill-extrusion-vertical-gradient':false
         }});
     }
+    // Keep impact-highlight extrusions above the neutral mapped-building layer.
+    if(map.getLayer('osm-impacted-buildings-3d'))map.moveLayer('osm-impacted-buildings-3d');
   };
   const setBuildingsVisibility=(visible)=>{
     osmBuildingsVisible=visible;
