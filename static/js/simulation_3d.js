@@ -21,10 +21,12 @@
       version:8,
       sources:{
         osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,attribution:'© OpenStreetMap contributors'},
-        terrainDem:{type:'raster-dem',url:'https://demotiles.maplibre.org/terrain-tiles/tiles.json',tileSize:256,encoding:'terrarium',maxzoom:12}
+        terrainDem:{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],tileSize:256,encoding:'terrarium',maxzoom:15},
+        satellite:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}
       },
       layers:[
         {id:'osm-raster',type:'raster',source:'osm'},
+        {id:'satellite-raster',type:'raster',source:'satellite',layout:{visibility:'none'}},
         {id:'terrain-hillshade',type:'hillshade',source:'terrainDem',paint:{'hillshade-shadow-color':'#182b35','hillshade-highlight-color':'#d7dfd0','hillshade-exaggeration':0.35}}
       ],
       terrain:{source:'terrainDem',exaggeration:1.25}
@@ -41,6 +43,7 @@
   map.on('error',event=>{
     if(event&&event.sourceId==='terrainDem')$('status-terrain').textContent='Tile unavailable';
     if(event&&event.sourceId==='osm')$('status-map').textContent='Tile issue';
+    if(event&&event.sourceId==='satellite')$('status-map').textContent='Imagery tile issue';
   });
   map.on('idle',()=>{if(!terrainReady)return;});
   $('sim-load-area').addEventListener('click',()=>{
@@ -54,6 +57,12 @@
   });
   $('layer-terrain').addEventListener('change',event=>{
     map.setTerrain(event.target.checked?{source:'terrainDem',exaggeration:1.25}:null);
+  });
+  $('layer-satellite').addEventListener('change',event=>{
+    const satelliteOn=event.target.checked;
+    map.setLayoutProperty('satellite-raster','visibility',satelliteOn?'visible':'none');
+    map.setLayoutProperty('osm-raster','visibility',satelliteOn?'none':'visible');
+    $('status-map').textContent=satelliteOn?'Satellite layer selected':'Street map selected';
   });
   $('layer-hillshade').addEventListener('change',event=>{
     if(map.getLayer('terrain-hillshade'))map.setLayoutProperty('terrain-hillshade','visibility',event.target.checked?'visible':'none');
