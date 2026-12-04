@@ -260,6 +260,7 @@
       reveal('training-shelter-points','layer-rescue-units');reveal('training-shelter-labels','layer-rescue-units');
       reveal('training-medical-points','layer-rescue-units');reveal('training-medical-labels','layer-rescue-units');
       reveal('training-evacuation-route','layer-impact-zones');
+      reveal('training-road-lines','layer-road-bridge');reveal('training-bridge-lines','layer-road-bridge');reveal('training-bridge-points','layer-road-bridge');reveal('training-bridge-labels','layer-road-bridge');
       if(map.getLayer('osm-impacted-buildings-3d'))map.setLayoutProperty('osm-impacted-buildings-3d','visibility',$('layer-affected-buildings').checked?'visible':'none');
       map.triggerRepaint();},
       setAssetVisibility(name,visible){
@@ -315,6 +316,11 @@
         {type:'Feature',properties:{kind:'shelter',label:'SAFE SHELTER B'},geometry:{type:'Point',coordinates:[72.389,34.8005]}},
         {type:'Feature',properties:{kind:'medical',label:'MEDICAL AID A'},geometry:{type:'Point',coordinates:[72.348,34.8018]}},
         {type:'Feature',properties:{kind:'medical',label:'MEDICAL AID B'},geometry:{type:'Point',coordinates:[72.398,34.7990]}},
+        {type:'Feature',properties:{kind:'road',label:'SIMULATED RIVER ROAD · NORTH BANK'},geometry:{type:'LineString',coordinates:[[72.326,34.8025],[72.341,34.8022],[72.356,34.8017],[72.372,34.8014],[72.388,34.8018],[72.404,34.8024]]}},
+        {type:'Feature',properties:{kind:'road',label:'SIMULATED RIVER ROAD · SOUTH BANK'},geometry:{type:'LineString',coordinates:[[72.326,34.7885],[72.342,34.7889],[72.358,34.7882],[72.374,34.7879],[72.390,34.7887],[72.404,34.7892]]}},
+        {type:'Feature',properties:{kind:'bridge',label:'BRIDGE A · TRAINING'},geometry:{type:'LineString',coordinates:[[72.3578,34.7882],[72.3590,34.7940],[72.3602,34.8016]]}},
+        {type:'Feature',properties:{kind:'bridge',label:'BRIDGE B · TRAINING'},geometry:{type:'LineString',coordinates:[[72.3855,34.7884],[72.3867,34.7932],[72.3879,34.8017]]}},
+
         {type:'Feature',properties:{kind:'evacuation',label:'EVACUATION ROUTE'},geometry:{type:'LineString',coordinates:[[72.333,34.803],[72.346,34.802],[72.358,34.803],[72.372,34.802],[72.389,34.8005],[72.402,34.800]]}}
       ]
     };
@@ -332,6 +338,10 @@
     map.setLayoutProperty('osm-impacted-buildings-3d','visibility',$('layer-affected-buildings').checked?'visible':'none');
     map.addLayer({id:'training-impact-zones',type:'fill',source:'swat-training-assets',filter:['==',['get','kind'],'impact-zone'],paint:{'fill-color':'#f59e0b','fill-opacity':0.23}});
     map.addLayer({id:'training-impact-outline',type:'line',source:'swat-training-assets',filter:['==',['get','kind'],'impact-zone'],paint:{'line-color':'#fbbf24','line-width':2,'line-dasharray':[2,1]}});
+    map.addLayer({id:'training-road-lines',type:'line',source:'swat-training-assets',filter:['==',['get','kind'],'road'],layout:{visibility:'none','line-cap':'round','line-join':'round'},paint:{'line-color':'#f6d365','line-width':3,'line-opacity':0.9,'line-dasharray':[2,1]}});
+    map.addLayer({id:'training-bridge-lines',type:'line',source:'swat-training-assets',filter:['==',['get','kind'],'bridge'],layout:{visibility:'none','line-cap':'round'},paint:{'line-color':'#ff654f','line-width':7,'line-opacity':0.95}});
+    map.addLayer({id:'training-bridge-points',type:'circle',source:'swat-training-assets',filter:['==',['get','kind'],'bridge'],layout:{visibility:'none'},paint:{'circle-radius':7,'circle-color':'#ff654f','circle-stroke-color':'#fff1ed','circle-stroke-width':2}});
+    map.addLayer({id:'training-bridge-labels',type:'symbol',source:'swat-training-assets',filter:['==',['get','kind'],'bridge'],layout:{visibility:'none','symbol-placement':'line-center','text-field':['get','label'],'text-size':10,'text-offset':[0,-1.2]},paint:{'text-color':'#ffe2dc','text-halo-color':'#301b1a','text-halo-width':1.5}});
     map.addLayer({id:'training-building-points',type:'circle',source:'swat-training-assets',filter:['==',['get','kind'],'building'],paint:{'circle-radius':6,'circle-color':'#fb923c','circle-stroke-color':'#fff7ed','circle-stroke-width':1.5}});
     map.addLayer({id:'training-building-labels',type:'symbol',source:'swat-training-assets',filter:['==',['get','kind'],'building'],layout:{'text-field':['get','label'],'text-size':10,'text-offset':[0,1.2],'text-anchor':'top'},paint:{'text-color':'#fff7ed','text-halo-color':'#17212b','text-halo-width':1.2}});
     map.addLayer({id:'training-rescue-points',type:'circle',source:'swat-training-assets',filter:['==',['get','kind'],'rescue'],paint:{'circle-radius':8,'circle-color':'#22c55e','circle-stroke-color':'#ecfdf5','circle-stroke-width':2}});
@@ -418,7 +428,7 @@
     ['training-flood-extent','training-flood-edge','training-flood-flow'].forEach(id=>{if(map.getLayer(id))map.setLayoutProperty(id,'visibility','none');});
     ['osm-impacted-buildings-3d','training-impact-zones','training-impact-outline','training-building-points','training-building-labels',
       'training-rescue-points','training-rescue-labels','training-shelter-points','training-shelter-labels',
-      'training-medical-points','training-medical-labels','training-evacuation-route']
+      'training-medical-points','training-medical-labels','training-evacuation-route','training-road-lines','training-bridge-lines','training-bridge-points','training-bridge-labels']
       .forEach(id=>{if(map.getLayer(id))map.setLayoutProperty(id,'visibility','none');});
     if(floodAnimation){clearInterval(floodAnimation);floodAnimation=null;}
     if(threeDDisaster)threeDDisaster.stop();
