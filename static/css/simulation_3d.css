@@ -52,3 +52,7 @@
 .sim-asset-heading{margin:0 0 8px;color:#70cce9;font-size:10px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}
 .sim-asset-controls .sim-toggle{margin:7px 0}
 .sim-asset-controls .sim-note{margin-top:8px}
+
+/* Expanded legend for 3D building and bridge status keys. */
+.sim-map-legend{max-width:calc(100% - 26px);flex-wrap:wrap;row-gap:7px;line-height:1.2}
+.sim-map-legend i{flex:0 0 9px}
