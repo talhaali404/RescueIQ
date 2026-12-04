@@ -267,7 +267,28 @@
     };
     const bridges=[makeBridge(72.3590,34.7940),makeBridge(72.3867,34.7932)];
     const makeRescueTag=(emoji,label,color,offset=[0,-18])=>{const el=document.createElement('div');el.innerHTML='<span style="font-size:13px;line-height:1">'+emoji+'</span><span>'+label+'</span>';Object.assign(el.style,{display:'flex',alignItems:'center',gap:'4px',padding:'3px 6px',border:'1.5px solid '+color,borderRadius:'7px',background:'rgba(5,18,32,.97)',color:'#fff',font:'800 9px/1 Arial,sans-serif',letterSpacing:'.15px',whiteSpace:'nowrap',boxShadow:'0 2px 7px rgba(0,0,0,.55)',pointerEvents:'none'});const m=new maplibregl.Marker({element:el,anchor:'center',offset:[0,0]}).setLngLat([72.35,34.80]).addTo(map);m._rescueOffset=offset;m.getElement().style.display='none';return m;};
-    const placeRescueTag=(tag,lng,lat)=>{const p=map.project([lng,lat]),el=tag.getElement(),box=map.getContainer(),w=box.clientWidth,h=box.clientHeight,dx=tag._rescueOffset?.[0]||0,dy=tag._rescueOffset?.[1]||0,halfW=(el.offsetWidth||90)/2,halfH=(el.offsetHeight||26)/2,x=Math.max(halfW+8,Math.min(w-halfW-8,p.x+dx)),y=Math.max(halfH+8,Math.min(h-halfH-8,p.y+dy));tag.setLngLat(map.unproject([x,y]));};
+    let rescueLabelBoxes=[];
+    const placeRescueTag=(tag,lng,lat)=>{
+      const point=map.project([lng,lat]),el=tag.getElement(),box=map.getContainer();
+      const w=box.clientWidth,h=box.clientHeight,dx=tag._rescueOffset?.[0]||0,dy=tag._rescueOffset?.[1]||0;
+      const halfW=(el.offsetWidth||90)/2,halfH=(el.offsetHeight||24)/2;
+      const candidates=[[dx,dy],[dx,dy-34],[dx,dy+34],[-dx,dy],[dx*.55,dy-62],[dx*.55,dy+62],[0,dy-82],[0,dy+82]];
+      let chosen=null;
+      for(const [ox,oy] of candidates){
+        const x=Math.max(halfW+8,Math.min(w-halfW-8,point.x+ox));
+        const y=Math.max(halfH+8,Math.min(h-halfH-8,point.y+oy));
+        const rect={left:x-halfW-5,right:x+halfW+5,top:y-halfH-4,bottom:y+halfH+4};
+        const overlaps=rescueLabelBoxes.some(other=>!(rect.right<other.left||rect.left>other.right||rect.bottom<other.top||rect.top>other.bottom));
+        if(!overlaps){chosen={x,y,rect};break;}
+      }
+      if(!chosen){
+        const x=Math.max(halfW+8,Math.min(w-halfW-8,point.x+dx));
+        const y=Math.max(halfH+8,Math.min(h-halfH-8,point.y+dy));
+        chosen={x,y,rect:{left:x-halfW-5,right:x+halfW+5,top:y-halfH-4,bottom:y+halfH+4}};
+      }
+      rescueLabelBoxes.push(chosen.rect);
+      tag.setLngLat(map.unproject([chosen.x,chosen.y]));
+    };
     const boatTags=[makeRescueTag('🚤','BOATS 1 + 3','#ff963d',[-105,-34]),makeRescueTag('🚤','BOATS 2 + 4','#ffcc45',[105,-34])];
     const heliTags=[makeRescueTag('🚁','AIR 1','#54d9ff',[-58,-82]),makeRescueTag('🚁','AIR 2','#54d9ff',[58,-82])];
     const truckTags=[makeRescueTag('🚙','GROUND 1','#42d69a',[-110,48]),makeRescueTag('🚙','GROUND 2','#42d69a',[110,48])];
@@ -280,6 +301,7 @@
         if(!renderer)return;
         if(running){
           const now=performance.now();if(!startAt)startAt=now;
+          rescueLabelBoxes=[];
           const elapsed=(now-startAt)/1000;waterUniforms.uTime.value=elapsed;rise=Math.min(1.6,elapsed*.04);waterUniforms.uRise.value=rise*scale;if(now-lastWidthUpdate>520){updateWaterWidth(Math.min(125,55+elapsed*1.8));lastWidthUpdate=now;}
           boats.forEach((boat,index)=>{const cycle=(elapsed*.018+boat.userData.phase)%2;const progress=(cycle<=1?1-cycle:cycle-1)*(river.length-1),i=Math.min(Math.floor(progress),river.length-2),f=progress-i,a=river[i],b=river[i+1],lng=a[0]+(b[0]-a[0])*f,lat=a[1]+(b[1]-a[1])*f,p=toMercator(lng,lat,terrainHeight(lng,lat,3)+rise);boat.position.set(p.x,p.y,p.z);boat.scale.set(scale*5.2,-scale*5.2,scale*5.2);const heading=-Math.atan2(b[1]-a[1],(b[0]-a[0])*cosLat);boat.rotation.z=heading+(cycle<=1?Math.PI:0);if(index===0)placeRescueTag(boatTags[0],lng,lat);if(index===1)placeRescueTag(boatTags[1],lng,lat);});
           helicopters.forEach((h,index)=>{const center=river[Math.floor(river.length/2)],angle=elapsed*.22+(index*Math.PI),radiusLng=.0025,radiusLat=.00155;const lng=center[0]+Math.cos(angle)*radiusLng,lat=center[1]+Math.sin(angle)*radiusLat,p=toMercator(lng,lat,terrainHeight(lng,lat,125+index*8)+Math.sin(elapsed*1.5+index)*5);h.group.position.set(p.x,p.y,p.z);h.group.scale.set(scale*5.8,-scale*5.8,scale*5.8);h.group.rotation.z=-angle+(index===0?Math.PI/2:-Math.PI/2);h.rotor.rotation.z=elapsed*15;h.tailRotor.rotation.x=elapsed*18;placeRescueTag(heliTags[index],lng,lat);});
