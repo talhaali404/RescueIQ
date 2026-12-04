@@ -399,6 +399,8 @@
       return;
     }
     floodVisible=true;
+    // Begin with a narrow channel so the 2D boundary and 3D water mesh start together.
+    map.getSource('swat-training-flood').setData(buildTrainingFloodData(55/111320));
     ['training-flood-extent','training-flood-edge','training-flood-flow'].forEach(id=>map.setLayoutProperty(id,'visibility','visible'));
     if(threeDDisaster)threeDDisaster.start();
     floodButton.textContent='Stop 3D flood simulation';
