@@ -197,6 +197,19 @@
     }
     const waterGeometry=new THREE.BufferGeometry();
     waterGeometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));waterGeometry.setIndex(indices);
+    const updateWaterWidth=width=>{
+      const attribute=waterGeometry.attributes.position;let offset=0;
+      for(let r=0;r<=rows;r++){
+        const t=(r/rows)*(river.length-1),i=Math.min(Math.floor(t),river.length-2),f=t-i,a=river[i],b=river[i+1];
+        const lng=a[0]+(b[0]-a[0])*f,lat=a[1]+(b[1]-a[1])*f,dx=(b[0]-a[0])*cosLat,dy=b[1]-a[1],len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;
+        for(let c=0;c<=cols;c++){
+          const side=(c/cols*2-1)*width,p=toMercator(lng+(nx*side)/(111320*cosLat),lat+(ny*side)/111320,958);
+          attribute.array[offset++]=p.x;attribute.array[offset++]=p.y;attribute.array[offset++]=p.z;
+        }
+      }
+      attribute.needsUpdate=true;waterGeometry.computeVertexNormals();
+    };
+    updateWaterWidth(55);
     const waterMaterial=new THREE.ShaderMaterial({
       uniforms:waterUniforms,transparent:true,depthWrite:false,side:THREE.DoubleSide,
       vertexShader:'uniform float uTime; uniform float uRise; uniform float uScale; varying float vWave; void main(){vec3 p=position;float wave=sin(p.x*190000.0+uTime*2.3)*cos(p.y*150000.0-uTime*1.7);p.z+=uRise+wave*uScale*0.42;vWave=wave;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);}',
@@ -225,7 +238,7 @@
     for(let n=0;n<4;n++){const blade=new THREE.Mesh(new THREE.BoxGeometry(5.8,.12,.06),bladeMat);blade.rotation.z=n*Math.PI/2;rotor.add(blade);}
     rotor.position.z=1.7;helicopter.add(rotor);
     const tailRotor=new THREE.Mesh(new THREE.BoxGeometry(.12,1.5,.08),bladeMat);tailRotor.position.set(-6.3,0,.2);helicopter.add(tailRotor);scene.add(helicopter);
-    let renderer=null,running=false,startAt=0,rise=0;
+    let renderer=null,running=false,startAt=0,rise=0,lastWidthUpdate=0;
     const layer={
       id:'rescueiq-three-disaster',type:'custom',renderingMode:'3d',
       onAdd(_map,gl){renderer=new THREE.WebGLRenderer({canvas:map.getCanvas(),context:gl,antialias:true});renderer.autoClear=false;renderer.setPixelRatio(1);},
@@ -233,7 +246,7 @@
         if(!renderer)return;
         if(running){
           const now=performance.now();if(!startAt)startAt=now;
-          const elapsed=(now-startAt)/1000;waterUniforms.uTime.value=elapsed;rise=Math.min(4.5,elapsed*.12);waterUniforms.uRise.value=rise*scale;
+          const elapsed=(now-startAt)/1000;waterUniforms.uTime.value=elapsed;rise=Math.min(4.5,elapsed*.12);waterUniforms.uRise.value=rise*scale;if(now-lastWidthUpdate>180){updateWaterWidth(Math.min(280,55+elapsed*5.5));lastWidthUpdate=now;}
           boats.forEach(boat=>{
             const progress=((elapsed*.018+boat.userData.phase)%1)*(river.length-1),i=Math.min(Math.floor(progress),river.length-2),f=progress-i,a=river[i],b=river[i+1];
             const p=toMercator(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,963+rise);
