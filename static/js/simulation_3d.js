@@ -172,6 +172,7 @@
         addVectorBuildingFallback();
         setBuildingsStatus('3D building tiles connected · OpenFreeMap / OpenStreetMap');
         if($('sim-flood-note'))$('sim-flood-note').textContent='Mapped 3D building tiles are displayed where available. Detailed impact-zone building highlights need the Overpass data service; flood and rescue overlays remain training-only.';
+        if(map.getZoom()<13.5)map.easeTo({zoom:14.2,duration:900});
         return;
       }
 
