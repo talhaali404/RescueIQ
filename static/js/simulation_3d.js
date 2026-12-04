@@ -12,6 +12,9 @@
   let terrainReady=false;
   let floodAnimation=null;
   let floodVisible=false;
+  const setLocalAssetVisibility=(layerIds,visible)=>layerIds.forEach(id=>{
+    if(map.getLayer(id))map.setLayoutProperty(id,'visibility',visible?'visible':'none');
+  });
   const map=new maplibregl.Map({
     container:mapEl,
     center:locations.swat.center,
@@ -93,10 +96,6 @@
 
     // Load mapped OpenStreetMap buildings, roads and bridges for Mingora.
     // These are geographic features, not verified damage or passability reports.
-    const localAssetLayers=['osm-building-extrusions','osm-building-footprints','osm-road-lines','osm-bridge-lines'];
-    const setLocalAssetVisibility=(layerIds,visible)=>layerIds.forEach(id=>{
-      if(map.getLayer(id))map.setLayoutProperty(id,'visibility',visible?'visible':'none');
-    });
     const loadMingoraOSMAssets=async()=>{
       const bbox='34.755,72.300,34.825,72.425';
       const query='[out:json][timeout:25];(way["building"]('+bbox+');way["highway"]('+bbox+');way["bridge"]('+bbox+'););out body geom;';
