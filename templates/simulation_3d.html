@@ -50,7 +50,7 @@
       <div class="sim-panel">
         <div class="sim-panel-title"><span>03</span><h2>Flood training</h2></div>
         <button class="sim-primary-btn" id="sim-run-flood" type="button">Run 3D flood simulation</button>
-        <p class="sim-note" id="sim-flood-note">3D training scene for Mingora: animated water and moving rescue assets. Not live, measured or forecast flood data.</p>
+        <p class="sim-note" id="sim-flood-note">3D training scene for Mingora: terrain-following flowing water, gradual flood spread and moving rescue assets. Not live, measured or forecast flood data.</p>
         <label class="sim-toggle"><input id="layer-impact-zones" type="checkbox" checked><span>Simulated impact zones</span></label>
         <label class="sim-toggle"><input id="layer-buildings" type="checkbox" checked><span>Simulated buildings</span></label>
         <label class="sim-toggle"><input id="layer-rescue-units" type="checkbox" checked><span>Simulated rescue units</span></label>
@@ -120,5 +120,5 @@
 {% block scripts %}
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
-<script src="{{ url_for('static', filename='js/simulation_3d.js', v='labels-clamp-12') }}"></script>
+<script src="{{ url_for('static', filename='js/simulation_3d.js', v='terrain-water-flow-13') }}"></script>
 {% endblock %}
