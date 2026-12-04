@@ -249,7 +249,17 @@
         renderer.resetState();renderer.render(scene,camera);
       },
       refreshTerrain(){updateWaterWidth(currentWaterWidth);map.triggerRepaint();},
-      start(){running=true;startAt=0;water.visible=true;allRescueTags.forEach(tag=>tag.getElement().style.display='flex');map.triggerRepaint();},
+      start(){running=true;startAt=0;water.visible=true;
+      allRescueTags.forEach(tag=>tag.getElement().style.display='flex');
+      const reveal=(id,control)=>{if(map.getLayer(id))map.setLayoutProperty(id,'visibility',$(control)&&$(control).checked?'visible':'none');};
+      reveal('training-impact-zones','layer-impact-zones');reveal('training-impact-outline','layer-impact-zones');
+      reveal('training-building-points','layer-buildings');reveal('training-building-labels','layer-buildings');
+      reveal('training-rescue-points','layer-rescue-units');reveal('training-rescue-labels','layer-rescue-units');
+      reveal('training-shelter-points','layer-rescue-units');reveal('training-shelter-labels','layer-rescue-units');
+      reveal('training-medical-points','layer-rescue-units');reveal('training-medical-labels','layer-rescue-units');
+      reveal('training-evacuation-route','layer-impact-zones');
+      if(map.getLayer('osm-impacted-buildings-3d'))map.setLayoutProperty('osm-impacted-buildings-3d','visibility',$('layer-affected-buildings').checked?'visible':'none');
+      map.triggerRepaint();},
       setAssetVisibility(name,visible){
         if(name==='boats')boats.forEach(asset=>asset.visible=visible);
         if(name==='helicopter')helicopters.forEach(asset=>asset.group.visible=visible);
@@ -329,6 +339,13 @@
     map.addLayer({id:'training-medical-points',type:'circle',source:'swat-training-assets',filter:['==',['get','kind'],'medical'],paint:{'circle-radius':9,'circle-color':'#ef4444','circle-stroke-color':'#fee2e2','circle-stroke-width':2}});
     map.addLayer({id:'training-medical-labels',type:'symbol',source:'swat-training-assets',filter:['==',['get','kind'],'medical'],layout:{'text-field':['get','label'],'text-size':11,'text-offset':[0,1.5],'text-anchor':'top'},paint:{'text-color':'#fee2e2','text-halo-color':'#450a0a','text-halo-width':1.5}});
     map.addLayer({id:'training-evacuation-route',type:'line',source:'swat-training-assets',filter:['==',['get','kind'],'evacuation'],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#facc15','line-width':4,'line-dasharray':[2,1],'line-opacity':.95}});
+    // Keep all scenario-only overlays hidden until the operator starts the exercise.
+    const trainingLayerIds=['osm-impacted-buildings-3d','training-impact-zones','training-impact-outline',
+      'training-building-points','training-building-labels','training-rescue-points','training-rescue-labels',
+      'training-shelter-points','training-shelter-labels','training-medical-points','training-medical-labels',
+      'training-evacuation-route'];
+    trainingLayerIds.forEach(id=>{if(map.getLayer(id))map.setLayoutProperty(id,'visibility','none');});
+
 
 
     $('status-map').textContent='Connected';
@@ -375,15 +392,15 @@
     if(map.getLayer('terrain-hillshade'))map.setLayoutProperty('terrain-hillshade','visibility',event.target.checked?'visible':'none');
   });
   const setLayerVisibility=(ids,visible)=>ids.forEach(id=>{if(map.getLayer(id))map.setLayoutProperty(id,'visibility',visible?'visible':'none');});
-  $('layer-impact-zones').addEventListener('change',event=>setLayerVisibility(['training-impact-zones','training-impact-outline'],event.target.checked));
-  $('layer-buildings').addEventListener('change',event=>setLayerVisibility(['training-building-points','training-building-labels'],event.target.checked));
-  $('layer-rescue-units').addEventListener('change',event=>setLayerVisibility(['training-rescue-points','training-rescue-labels'],event.target.checked));
+  $('layer-impact-zones').addEventListener('change',event=>setLayerVisibility(['training-impact-zones','training-impact-outline','training-evacuation-route'],event.target.checked&&floodVisible));
+  $('layer-buildings').addEventListener('change',event=>setLayerVisibility(['training-building-points','training-building-labels'],event.target.checked&&floodVisible));
+  $('layer-rescue-units').addEventListener('change',event=>setLayerVisibility(['training-rescue-points','training-rescue-labels','training-shelter-points','training-shelter-labels','training-medical-points','training-medical-labels'],event.target.checked&&floodVisible));
   $('layer-osm-buildings').addEventListener('change',event=>{
     if(event.target.checked)loadOsmBuildings();
     else setBuildingsVisibility(false);
   });
   $('layer-affected-buildings').addEventListener('change',event=>{
-    if(map.getLayer('osm-impacted-buildings-3d'))map.setLayoutProperty('osm-impacted-buildings-3d','visibility',event.target.checked?'visible':'none');
+    if(map.getLayer('osm-impacted-buildings-3d'))map.setLayoutProperty('osm-impacted-buildings-3d','visibility',event.target.checked&&floodVisible?'visible':'none');
   });
 
   ['boats','helicopter','truck'].forEach(name=>{
