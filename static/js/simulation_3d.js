@@ -63,6 +63,27 @@
     map.addLayer({id:'training-flood-extent',type:'fill',source:'swat-training-flood',filter:['==',['get','kind'],'illustrative-extent'],layout:{visibility:'none'},paint:{'fill-color':'#168eea','fill-opacity':0.28}});
     map.addLayer({id:'training-flood-edge',type:'line',source:'swat-training-flood',filter:['==',['get','kind'],'illustrative-extent'],layout:{visibility:'none'},paint:{'line-color':'#65c8ff','line-width':2,'line-opacity':0.9}});
     map.addLayer({id:'training-flood-flow',type:'line',source:'swat-training-flood',filter:['==',['get','kind'],'river-channel-demo'],layout:{visibility:'none','line-cap':'round','line-join':'round'},paint:{'line-color':'#32b8ff','line-width':9,'line-opacity':0.8,'line-blur':2}});
+    const trainingAssets={
+      type:'FeatureCollection',
+      features:[
+        {type:'Feature',properties:{kind:'impact-zone',label:'SIM ZONE A'},geometry:{type:'Polygon',coordinates:[[[72.342,34.7972],[72.350,34.7970],[72.351,34.7990],[72.343,34.7992],[72.342,34.7972]]]}},
+        {type:'Feature',properties:{kind:'impact-zone',label:'SIM ZONE B'},geometry:{type:'Polygon',coordinates:[[[72.365,34.7955],[72.374,34.7950],[72.375,34.7970],[72.366,34.7975],[72.365,34.7955]]]}},
+        {type:'Feature',properties:{kind:'impact-zone',label:'SIM ZONE C'},geometry:{type:'Polygon',coordinates:[[[72.388,34.7948],[72.397,34.7950],[72.398,34.7970],[72.389,34.7968],[72.388,34.7948]]]}},
+        {type:'Feature',properties:{kind:'building',label:'SIM BUILDING'},geometry:{type:'Point',coordinates:[72.347,34.8000]}},
+        {type:'Feature',properties:{kind:'building',label:'SIM BUILDING'},geometry:{type:'Point',coordinates:[72.371,34.7982]}},
+        {type:'Feature',properties:{kind:'building',label:'SIM BUILDING'},geometry:{type:'Point',coordinates:[72.393,34.7980]}},
+        {type:'Feature',properties:{kind:'rescue',label:'SIM RESCUE UNIT 01'},geometry:{type:'Point',coordinates:[72.354,34.8020]}},
+        {type:'Feature',properties:{kind:'rescue',label:'SIM RESCUE UNIT 02'},geometry:{type:'Point',coordinates:[72.382,34.8000]}}
+      ]
+    };
+    map.addSource('swat-training-assets',{type:'geojson',data:trainingAssets});
+    map.addLayer({id:'training-impact-zones',type:'fill',source:'swat-training-assets',filter:['==',['get','kind'],'impact-zone'],paint:{'fill-color':'#f59e0b','fill-opacity':0.23}});
+    map.addLayer({id:'training-impact-outline',type:'line',source:'swat-training-assets',filter:['==',['get','kind'],'impact-zone'],paint:{'line-color':'#fbbf24','line-width':2,'line-dasharray':[2,1]}});
+    map.addLayer({id:'training-building-points',type:'circle',source:'swat-training-assets',filter:['==',['get','kind'],'building'],paint:{'circle-radius':6,'circle-color':'#fb923c','circle-stroke-color':'#fff7ed','circle-stroke-width':1.5}});
+    map.addLayer({id:'training-building-labels',type:'symbol',source:'swat-training-assets',filter:['==',['get','kind'],'building'],layout:{'text-field':['get','label'],'text-size':10,'text-offset':[0,1.2],'text-anchor':'top'},paint:{'text-color':'#fff7ed','text-halo-color':'#17212b','text-halo-width':1.2}});
+    map.addLayer({id:'training-rescue-points',type:'circle',source:'swat-training-assets',filter:['==',['get','kind'],'rescue'],paint:{'circle-radius':8,'circle-color':'#22c55e','circle-stroke-color':'#ecfdf5','circle-stroke-width':2}});
+    map.addLayer({id:'training-rescue-labels',type:'symbol',source:'swat-training-assets',filter:['==',['get','kind'],'rescue'],layout:{'text-field':['get','label'],'text-size':10,'text-offset':[0,1.4],'text-anchor':'top'},paint:{'text-color':'#bbf7d0','text-halo-color':'#10231b','text-halo-width':1.3}});
+
     $('status-map').textContent='Connected';
     $('status-terrain').textContent='Terrain source ready';
     terrainReady=true;
