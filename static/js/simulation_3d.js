@@ -183,6 +183,7 @@
     const scene=new THREE.Scene(),camera=new THREE.Camera();
     const scale=maplibregl.MercatorCoordinate.fromLngLat({lng:72.36,lat:34.795},0).meterInMercatorCoordinateUnits();
     const toMercator=(lng,lat,alt)=>maplibregl.MercatorCoordinate.fromLngLat({lng,lat},alt);
+    const terrainHeight=(lng,lat,offset=2)=>{const sampled=map.queryTerrainElevation?map.queryTerrainElevation([lng,lat]):null;return (Number.isFinite(sampled)?sampled:900)+offset;};
     const waterUniforms={uTime:{value:0},uRise:{value:0},uScale:{value:scale}};
     const vertices=[],indices=[],rows=100,cols=14,halfWidth=155,cosLat=Math.cos(34.795*Math.PI/180);
     for(let r=0;r<=rows;r++){
@@ -190,7 +191,7 @@
       const lng=a[0]+(b[0]-a[0])*f,lat=a[1]+(b[1]-a[1])*f,dx=(b[0]-a[0])*cosLat,dy=b[1]-a[1],len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;
       for(let c=0;c<=cols;c++){
         const side=(c/cols*2-1)*halfWidth;
-        const p=toMercator(lng+(nx*side)/(111320*cosLat),lat+(ny*side)/111320,958);
+        const p=toMercator(lng+(nx*side)/(111320*cosLat),lat+(ny*side)/111320,terrainHeight(lng+(nx*side)/(111320*cosLat),lat+(ny*side)/111320,1.5));
         vertices.push(p.x,p.y,p.z);
         if(r<rows&&c<cols){const k=r*(cols+1)+c;indices.push(k,k+cols+1,k+1,k+1,k+cols+1,k+cols+2);}
       }
@@ -249,12 +250,12 @@
           const elapsed=(now-startAt)/1000;waterUniforms.uTime.value=elapsed;rise=Math.min(4.5,elapsed*.12);waterUniforms.uRise.value=rise*scale;if(now-lastWidthUpdate>180){updateWaterWidth(Math.min(280,55+elapsed*5.5));lastWidthUpdate=now;}
           boats.forEach(boat=>{
             const progress=((elapsed*.018+boat.userData.phase)%1)*(river.length-1),i=Math.min(Math.floor(progress),river.length-2),f=progress-i,a=river[i],b=river[i+1];
-            const p=toMercator(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,963+rise);
+            const p=toMercator(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,terrainHeight(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,3)+rise);
             boat.position.set(p.x,p.y,p.z);boat.scale.set(scale,-scale,scale);boat.rotation.z=-Math.atan2(b[1]-a[1],(b[0]-a[0])*cosLat);
           });
-          const heli=toMercator(72.359+Math.sin(elapsed*.12)*.0018,34.814+Math.cos(elapsed*.12)*.0012,1040+Math.sin(elapsed*1.5)*5);
+          const heli=toMercator(72.359+Math.sin(elapsed*.12)*.0018,34.814+Math.cos(elapsed*.12)*.0012,terrainHeight(72.359+Math.sin(elapsed*.12)*.0018,34.814+Math.cos(elapsed*.12)*.0012,95)+Math.sin(elapsed*1.5)*5);
           helicopter.position.set(heli.x,heli.y,heli.z);helicopter.scale.set(scale,-scale,scale);rotor.rotation.z=elapsed*15;tailRotor.rotation.x=elapsed*18;
-          const road=toMercator(72.34+((elapsed*.001)%0.012),34.802,970);truck.position.set(road.x,road.y,road.z);truck.scale.set(scale,-scale,scale);
+          const road=toMercator(72.34+((elapsed*.001)%0.012),34.802,terrainHeight(72.34+((elapsed*.001)%0.012),34.802,2));truck.position.set(road.x,road.y,road.z);truck.scale.set(scale,-scale,scale);
           map.triggerRepaint();
         }
         camera.projectionMatrix.fromArray(matrix);camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
