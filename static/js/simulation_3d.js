@@ -2,16 +2,19 @@
   const mapEl=document.getElementById('rescueiq-terrain-map');
   if(!mapEl||!window.maplibregl)return;
   const locations={
-    swat:{center:[72.36265,34.7795],zoom:12,title:'Swat Valley · Mingora'},
-    kalam:{center:[72.5771,35.4908],zoom:10,title:'Kalam · Swat'},
-    bahrain:{center:[72.5365,35.2072],zoom:11,title:'Bahrain · Swat'},
-    chitral:{center:[71.7864,35.8518],zoom:10,title:'Chitral'},
-    gilgit:{center:[74.3142,35.9208],zoom:10,title:'Gilgit'}
+    swat:{center:[72.36265,34.7795],zoom:12,title:'Swat Valley · Mingora',bbox:[34.74,72.30,34.83,72.43]},
+    kalam:{center:[72.5771,35.4908],zoom:10,title:'Kalam · Swat',bbox:[35.45,72.53,35.53,72.63]},
+    bahrain:{center:[72.5365,35.2072],zoom:11,title:'Bahrain · Swat',bbox:[35.17,72.49,35.25,72.59]},
+    chitral:{center:[71.7864,35.8518],zoom:10,title:'Chitral',bbox:[35.80,71.73,35.91,71.85]},
+    gilgit:{center:[74.3142,35.9208],zoom:10,title:'Gilgit',bbox:[35.87,74.25,35.98,74.39]}
   };
   const $=id=>document.getElementById(id);
   let terrainReady=false;
   let floodAnimation=null;
   let floodVisible=false;
+  let osmBuildingsVisible=false;
+  let osmBuildingsLoading=false;
+  const osmBuildingCache={};
   const map=new maplibregl.Map({
     container:mapEl,
     center:locations.swat.center,
@@ -36,6 +39,79 @@
   });
   map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'bottom-right');
   map.addControl(new maplibregl.ScaleControl({maxWidth:100,unit:'metric'}),'bottom-left');
+  const buildingsButton=$('sim-city-buildings');
+  const buildingsStatus=$('status-buildings');
+  const setBuildingsStatus=(message)=>{if(buildingsStatus)buildingsStatus.textContent=message;};
+  const setBuildingsVisibility=(visible)=>{
+    osmBuildingsVisible=visible;
+    if(map.getLayer('osm-3d-buildings'))map.setLayoutProperty('osm-3d-buildings','visibility',visible?'visible':'none');
+    if(buildingsButton)buildingsButton.textContent=visible?'Hide city buildings':'City buildings';
+  };
+  const loadOsmBuildings=async()=>{
+    const key=$('sim-location').value;
+    const area=locations[key]||locations.swat;
+    if(osmBuildingsLoading)return;
+    if(osmBuildingCache[key]){
+      if(!map.getSource('osm-building-footprints')){
+        map.addSource('osm-building-footprints',{type:'geojson',data:osmBuildingCache[key]});
+        map.addLayer({id:'osm-3d-buildings',type:'fill-extrusion',source:'osm-building-footprints',minzoom:13,
+          paint:{
+            'fill-extrusion-color':['interpolate',['linear'],['coalesce',['get','levels'],2],1,'#9fb6c5',3,'#6f91a8',8,'#45657e',16,'#344d67'],
+            'fill-extrusion-height':['coalesce',['get','height'],['*',['coalesce',['get','levels'],2],3.2]],
+            'fill-extrusion-base':0,'fill-extrusion-opacity':0.88
+          }});
+      }
+      setBuildingsVisibility(true);setBuildingsStatus('OSM footprints loaded');return;
+    }
+    if(!area.bbox){setBuildingsStatus('Area boundary unavailable');return;}
+    osmBuildingsLoading=true;setBuildingsStatus('Loading OpenStreetMap buildings…');
+    if(buildingsButton)buildingsButton.disabled=true;
+    try{
+      const [south,west,north,east]=area.bbox;
+      const query=`[out:json][timeout:25];way["building"](${south},${west},${north},${east});out geom;`;
+      const url='https://overpass-api.de/api/interpreter?data='+encodeURIComponent(query);
+      const response=await fetch(url,{headers:{'Accept':'application/json'}});
+      if(!response.ok)throw new Error('OpenStreetMap query returned HTTP '+response.status);
+      const payload=await response.json();
+      const features=(payload.elements||[]).filter(item=>item.type==='way'&&Array.isArray(item.geometry)&&item.geometry.length>=4)
+        .slice(0,7000).map(item=>{
+          const ring=item.geometry.map(point=>[point.lon,point.lat]);
+          if(ring.length&& (ring[0][0]!==ring[ring.length-1][0]||ring[0][1]!==ring[ring.length-1][1]))ring.push(ring[0]);
+          const tags=item.tags||{};
+          const parsedHeight=parseFloat(String(tags.height||'').replace(/[^0-9.]/g,''));
+          const parsedLevels=parseFloat(tags['building:levels']||'');
+          const levels=Number.isFinite(parsedLevels)&&parsedLevels>0?Math.min(parsedLevels,60):2;
+          const height=Number.isFinite(parsedHeight)&&parsedHeight>0?Math.min(parsedHeight,250):levels*3.2;
+          return {type:'Feature',properties:{osm_id:item.id,height,levels,building_type:tags.building||'yes'},geometry:{type:'Polygon',coordinates:[ring]}};
+        });
+      if(!features.length)throw new Error('No mapped building footprints were returned for this area');
+      const data={type:'FeatureCollection',features};
+      osmBuildingCache[key]=data;
+      if(map.getSource('osm-building-footprints'))map.getSource('osm-building-footprints').setData(data);
+      else{
+        map.addSource('osm-building-footprints',{type:'geojson',data});
+        map.addLayer({id:'osm-3d-buildings',type:'fill-extrusion',minzoom:13,source:'osm-building-footprints',
+          paint:{
+            'fill-extrusion-color':['interpolate',['linear'],['coalesce',['get','levels'],2],1,'#9fb6c5',3,'#6f91a8',8,'#45657e',16,'#344d67'],
+            'fill-extrusion-height':['coalesce',['get','height'],['*',['coalesce',['get','levels'],2],3.2]],
+            'fill-extrusion-base':0,'fill-extrusion-opacity':0.88
+          }});
+      }
+      setBuildingsVisibility(true);
+      setBuildingsStatus(features.length+' mapped footprints · OpenStreetMap');
+      if(map.getZoom()<13.5)map.easeTo({zoom:14.2,duration:900});
+    }catch(error){
+      console.error('OSM building layer:',error);
+      setBuildingsStatus('Unavailable · '+(error.message||'request failed'));
+      if($('sim-flood-note'))$('sim-flood-note').textContent='Building data could not be loaded. Check internet access and try again.';
+    }finally{
+      osmBuildingsLoading=false;if(buildingsButton)buildingsButton.disabled=false;
+    }
+  };
+  if(buildingsButton)buildingsButton.addEventListener('click',()=>{
+    if(osmBuildingsVisible){setBuildingsVisibility(false);return;}
+    loadOsmBuildings();
+  });
   map.on('load',()=>{
     const trainingRiverLine=[
       [72.3260,34.7957],[72.3370,34.7960],[72.3480,34.7951],[72.3590,34.7940],
@@ -98,11 +174,14 @@
   $('sim-load-area').addEventListener('click',()=>{
     const selected=locations[$('sim-location').value]||locations.swat;
     $('map-location-title').textContent=selected.title;
+    setBuildingsVisibility(false);
     map.flyTo({center:selected.center,zoom:selected.zoom,pitch:52,bearing:-18,duration:1800});
   });
   $('sim-location').addEventListener('change',()=>{
     const selected=locations[$('sim-location').value]||locations.swat;
     $('map-location-title').textContent=selected.title;
+    setBuildingsVisibility(false);
+    setBuildingsStatus('Not loaded for selected area');
   });
   $('layer-terrain').addEventListener('change',event=>{
     map.setTerrain(event.target.checked?{source:'terrainDem',exaggeration:0.8}:null);
