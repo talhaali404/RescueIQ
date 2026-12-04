@@ -14,7 +14,7 @@
     container:mapEl,
     center:locations.swat.center,
     zoom:locations.swat.zoom,
-    pitch:62,
+    pitch:52,
     bearing:-18,
     maxPitch:80,
     style:{
@@ -29,7 +29,7 @@
         {id:'satellite-raster',type:'raster',source:'satellite',layout:{visibility:'none'}},
         {id:'terrain-hillshade',type:'hillshade',source:'terrainDem',paint:{'hillshade-shadow-color':'#182b35','hillshade-highlight-color':'#d7dfd0','hillshade-exaggeration':0.35}}
       ],
-      terrain:{source:'terrainDem',exaggeration:1.25}
+      terrain:{source:'terrainDem',exaggeration:0.8}
     }
   });
   map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'bottom-right');
@@ -49,14 +49,14 @@
   $('sim-load-area').addEventListener('click',()=>{
     const selected=locations[$('sim-location').value]||locations.swat;
     $('map-location-title').textContent=selected.title;
-    map.flyTo({center:selected.center,zoom:selected.zoom,pitch:62,bearing:-18,duration:1800});
+    map.flyTo({center:selected.center,zoom:selected.zoom,pitch:52,bearing:-18,duration:1800});
   });
   $('sim-location').addEventListener('change',()=>{
     const selected=locations[$('sim-location').value]||locations.swat;
     $('map-location-title').textContent=selected.title;
   });
   $('layer-terrain').addEventListener('change',event=>{
-    map.setTerrain(event.target.checked?{source:'terrainDem',exaggeration:1.25}:null);
+    map.setTerrain(event.target.checked?{source:'terrainDem',exaggeration:0.8}:null);
   });
   $('layer-satellite').addEventListener('change',event=>{
     const satelliteOn=event.target.checked;
@@ -67,10 +67,10 @@
   $('layer-hillshade').addEventListener('change',event=>{
     if(map.getLayer('terrain-hillshade'))map.setLayoutProperty('terrain-hillshade','visibility',event.target.checked?'visible':'none');
   });
-  $('sim-tilt').addEventListener('click',()=>map.easeTo({pitch:map.getPitch()>35?0:65,duration:900}));
+  $('sim-tilt').addEventListener('click',()=>map.easeTo({pitch:map.getPitch()>35?0:52,duration:900}));
   $('sim-reset').addEventListener('click',()=>{
     const selected=locations[$('sim-location').value]||locations.swat;
-    map.flyTo({center:selected.center,zoom:selected.zoom,pitch:62,bearing:-18,duration:1200});
+    map.flyTo({center:selected.center,zoom:selected.zoom,pitch:52,bearing:-18,duration:1200});
   });
   $('sim-scenario').addEventListener('change',event=>{
     const names={flood:['Flash flood','Prepare a flood-response scenario for the selected geographic area. No flood extent or water simulation is active yet.'],landslide:['Landslide','Prepare a landslide-response scenario. No slope-failure prediction or debris simulation is active yet.'],earthquake:['Earthquake','Prepare an earthquake-response scenario. No structural damage or seismic prediction is active yet.'],fire:['Wildfire / fire','Prepare a fire-response scenario. No fire spread or smoke simulation is active yet.'],collapse:['Building collapse','Prepare a building-collapse response scenario. No structural damage simulation is active yet.'],accident:['Road accident','Prepare a road-accident response scenario. No collision animation is active yet.'],security:['Security emergency','Prepare a security-response scenario. No live security event data is connected.']};
