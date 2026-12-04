@@ -1910,7 +1910,7 @@ def api_simulation_operations():
     """Return real, coordinate-backed incidents and response teams for the operations map."""
     with connect() as db:
         incidents = db.execute("""
-            SELECT id, title, category, severity, priority, location, status,
+            SELECT id, title, description, category, severity, priority, location, status,
                    latitude, longitude, assigned_to, created_at
             FROM incidents
             WHERE latitude IS NOT NULL AND longitude IS NOT NULL
