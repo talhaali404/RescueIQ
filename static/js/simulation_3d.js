@@ -266,6 +266,12 @@
       },
       refreshTerrain(){updateWaterWidth(currentWaterWidth);map.triggerRepaint();},
       start(){running=true;startAt=0;water.visible=true;map.triggerRepaint();},
+      setAssetVisibility(name,visible){
+        if(name==='boats')boats.forEach(asset=>asset.visible=visible);
+        if(name==='helicopter')helicopter.visible=visible;
+        if(name==='truck')truck.visible=visible;
+        map.triggerRepaint();
+      },
       stop(){running=false;rise=0;water.visible=false;waterUniforms.uRise.value=0;waterUniforms.uTime.value=0;map.triggerRepaint();}
     };
     map.addLayer(layer);threeDDisaster=layer;return layer;
@@ -383,6 +389,13 @@
   });
   $('layer-affected-buildings').addEventListener('change',event=>{
     if(map.getLayer('osm-impacted-buildings-3d'))map.setLayoutProperty('osm-impacted-buildings-3d','visibility',event.target.checked?'visible':'none');
+  });
+
+  ['boats','helicopter','truck'].forEach(name=>{
+    const control=$('asset-'+name);
+    if(control)control.addEventListener('change',event=>{
+      if(threeDDisaster)threeDDisaster.setAssetVisibility(name,event.target.checked);
+    });
   });
 
   const floodButton=$('sim-run-flood');
