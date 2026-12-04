@@ -118,11 +118,29 @@
     if(buildingsButton)buildingsButton.disabled=true;
     try{
       const [south,west,north,east]=area.bbox;
-      const query=`[out:json][timeout:25];way["building"](${south},${west},${north},${east});out geom;`;
-      const url='https://overpass-api.de/api/interpreter?data='+encodeURIComponent(query);
-      const response=await fetch(url,{headers:{'Accept':'application/json'}});
-      if(!response.ok)throw new Error('OpenStreetMap query returned HTTP '+response.status);
-      const payload=await response.json();
+      const query=`[out:json][timeout:18];way["building"](${south},${west},${north},${east});out tags geom;`;
+      const mirrors=[
+        'https://overpass-api.de/api/interpreter',
+        'https://overpass.kumi.systems/api/interpreter',
+        'https://overpass.private.coffee/api/interpreter'
+      ];
+      let payload=null,lastError=null;
+      for(const endpoint of mirrors){
+        const controller=new AbortController();
+        const timeout=setTimeout(()=>controller.abort(),22000);
+        try{
+          const response=await fetch(endpoint+'?data='+encodeURIComponent(query),{
+            headers:{'Accept':'application/json'},signal:controller.signal
+          });
+          if(!response.ok)throw new Error('Overpass server HTTP '+response.status);
+          payload=await response.json();
+          if(!Array.isArray(payload.elements))throw new Error('Unexpected OpenStreetMap response');
+          break;
+        }catch(error){lastError=error;console.warn('Building source unavailable:',endpoint,error);}
+        finally{clearTimeout(timeout);}
+      }
+      if(!payload)throw new Error('All OpenStreetMap building servers are temporarily unavailable'+(lastError&&lastError.name==='AbortError'?' (request timed out)':''));
+
       const features=(payload.elements||[]).filter(item=>item.type==='way'&&Array.isArray(item.geometry)&&item.geometry.length>=4)
         .slice(0,7000).map(item=>{
           const ring=item.geometry.map(point=>[point.lon,point.lat]);
