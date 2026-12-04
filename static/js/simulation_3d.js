@@ -80,23 +80,11 @@
     if(buildingsButton)buildingsButton.textContent=visible?'Hide city buildings':'City buildings';
   };
   const addVectorBuildingFallback=()=>{
-    if(!map.getSource('osm-vector-tiles')){
-      map.addSource('osm-vector-tiles',{type:'vector',url:'https://tiles.openfreemap.org/planet',
-        attribution:'© OpenStreetMap contributors · OpenFreeMap'});
-    }
-    if(!map.getLayer('osm-vector-buildings-3d')){
-      const firstSymbol=map.getStyle().layers.find(layer=>layer.type==='symbol')?.id;
-      map.addLayer({id:'osm-vector-buildings-3d',type:'fill-extrusion',source:'osm-vector-tiles','source-layer':'building',minzoom:15,
-        filter:['all',['!=',['get','hide_3d'],true],['has','render_height']],
-        paint:{
-          'fill-extrusion-color':['coalesce',['get','colour'],'#aebbc5'],
-          'fill-extrusion-height':['interpolate',['linear'],['zoom'],15,0,['+', ['get','render_height'],0.5]],
-          'fill-extrusion-base':['interpolate',['linear'],['zoom'],15,0,['coalesce',['get','render_min_height'],0]],
-          'fill-extrusion-opacity':0.94,
-          'fill-extrusion-vertical-gradient':true
-        }},firstSymbol);
-    }
-    setBuildingsVisibility(true);
+    // Do not render unverified vector-tile building geometry as scattered grey blocks.
+    // Show buildings only when mapped footprint polygons are successfully retrieved.
+    setBuildingsVisibility(false);
+    setBuildingsStatus('Mapped building service unavailable · no placeholder blocks shown');
+    if($('sim-flood-note'))$('sim-flood-note').textContent='Mapped building footprints are temporarily unavailable. The simulation hides incomplete placeholder geometry rather than displaying misleading blocks. Flood and rescue overlays remain training-only.';
   };
   const pointInRing=(point,ring)=>{
     let inside=false;
@@ -278,11 +266,11 @@
       const p=toMercator(lng,lat,terrainHeight(lng,lat,2));group.position.set(p.x,p.y,p.z);group.scale.set(scale,-scale,scale);group.visible=false;scene.add(group);return group;
     };
     const bridges=[makeBridge(72.3590,34.7940),makeBridge(72.3867,34.7932)];
-    const makeRescueTag=(emoji,label,color,offset=[0,-18])=>{const el=document.createElement('div');el.innerHTML='<span style="font-size:15px;line-height:1">'+emoji+'</span><span>'+label+'</span>';Object.assign(el.style,{display:'flex',alignItems:'center',gap:'5px',padding:'4px 7px',border:'1.5px solid '+color,borderRadius:'8px',background:'rgba(5,18,32,.94)',color:'#fff',font:'800 10px/1.1 Arial,sans-serif',letterSpacing:'.2px',whiteSpace:'nowrap',boxShadow:'0 2px 7px rgba(0,0,0,.45)',pointerEvents:'none'});const m=new maplibregl.Marker({element:el,anchor:'center',offset:[0,0]}).setLngLat([72.35,34.80]).addTo(map);m._rescueOffset=offset;m.getElement().style.display='none';return m;};
+    const makeRescueTag=(emoji,label,color,offset=[0,-18])=>{const el=document.createElement('div');el.innerHTML='<span style="font-size:13px;line-height:1">'+emoji+'</span><span>'+label+'</span>';Object.assign(el.style,{display:'flex',alignItems:'center',gap:'4px',padding:'3px 6px',border:'1.5px solid '+color,borderRadius:'7px',background:'rgba(5,18,32,.97)',color:'#fff',font:'800 9px/1 Arial,sans-serif',letterSpacing:'.15px',whiteSpace:'nowrap',boxShadow:'0 2px 7px rgba(0,0,0,.55)',pointerEvents:'none'});const m=new maplibregl.Marker({element:el,anchor:'center',offset:[0,0]}).setLngLat([72.35,34.80]).addTo(map);m._rescueOffset=offset;m.getElement().style.display='none';return m;};
     const placeRescueTag=(tag,lng,lat)=>{const p=map.project([lng,lat]),el=tag.getElement(),box=map.getContainer(),w=box.clientWidth,h=box.clientHeight,dx=tag._rescueOffset?.[0]||0,dy=tag._rescueOffset?.[1]||0,halfW=(el.offsetWidth||90)/2,halfH=(el.offsetHeight||26)/2,x=Math.max(halfW+8,Math.min(w-halfW-8,p.x+dx)),y=Math.max(halfH+8,Math.min(h-halfH-8,p.y+dy));tag.setLngLat(map.unproject([x,y]));};
-    const boatTags=[makeRescueTag('🚤','BOATS 1 + 3','#ff963d',[-70,-24]),makeRescueTag('🚤','BOATS 2 + 4','#ffcc45',[70,-24])];
-    const heliTags=[makeRescueTag('🚁','AIR 1','#54d9ff',[-65,-48]),makeRescueTag('🚁','AIR 2','#54d9ff',[65,-48])];
-    const truckTags=[makeRescueTag('🚙','GROUND 1','#42d69a',[-75,22]),makeRescueTag('🚙','GROUND 2','#42d69a',[75,22])];
+    const boatTags=[makeRescueTag('🚤','BOATS 1 + 3','#ff963d',[-105,-34]),makeRescueTag('🚤','BOATS 2 + 4','#ffcc45',[105,-34])];
+    const heliTags=[makeRescueTag('🚁','AIR 1','#54d9ff',[-58,-82]),makeRescueTag('🚁','AIR 2','#54d9ff',[58,-82])];
+    const truckTags=[makeRescueTag('🚙','GROUND 1','#42d69a',[-110,48]),makeRescueTag('🚙','GROUND 2','#42d69a',[110,48])];
     const allRescueTags=[...boatTags,...heliTags,...truckTags];
     let renderer=null,running=false,startAt=0,rise=0,lastWidthUpdate=0;
     const layer={
@@ -292,7 +280,7 @@
         if(!renderer)return;
         if(running){
           const now=performance.now();if(!startAt)startAt=now;
-          const elapsed=(now-startAt)/1000;waterUniforms.uTime.value=elapsed;rise=Math.min(1.6,elapsed*.04);waterUniforms.uRise.value=rise*scale;if(now-lastWidthUpdate>520){updateWaterWidth(Math.min(280,55+elapsed*5.5));lastWidthUpdate=now;}
+          const elapsed=(now-startAt)/1000;waterUniforms.uTime.value=elapsed;rise=Math.min(1.6,elapsed*.04);waterUniforms.uRise.value=rise*scale;if(now-lastWidthUpdate>520){updateWaterWidth(Math.min(125,55+elapsed*1.8));lastWidthUpdate=now;}
           boats.forEach((boat,index)=>{const cycle=(elapsed*.018+boat.userData.phase)%2;const progress=(cycle<=1?1-cycle:cycle-1)*(river.length-1),i=Math.min(Math.floor(progress),river.length-2),f=progress-i,a=river[i],b=river[i+1],lng=a[0]+(b[0]-a[0])*f,lat=a[1]+(b[1]-a[1])*f,p=toMercator(lng,lat,terrainHeight(lng,lat,3)+rise);boat.position.set(p.x,p.y,p.z);boat.scale.set(scale*5.2,-scale*5.2,scale*5.2);const heading=-Math.atan2(b[1]-a[1],(b[0]-a[0])*cosLat);boat.rotation.z=heading+(cycle<=1?Math.PI:0);if(index===0)placeRescueTag(boatTags[0],lng,lat);if(index===1)placeRescueTag(boatTags[1],lng,lat);});
           helicopters.forEach((h,index)=>{const center=river[Math.floor(river.length/2)],angle=elapsed*.22+(index*Math.PI),radiusLng=.0025,radiusLat=.00155;const lng=center[0]+Math.cos(angle)*radiusLng,lat=center[1]+Math.sin(angle)*radiusLat,p=toMercator(lng,lat,terrainHeight(lng,lat,125+index*8)+Math.sin(elapsed*1.5+index)*5);h.group.position.set(p.x,p.y,p.z);h.group.scale.set(scale*5.8,-scale*5.8,scale*5.8);h.group.rotation.z=-angle+(index===0?Math.PI/2:-Math.PI/2);h.rotor.rotation.z=elapsed*15;h.tailRotor.rotation.x=elapsed*18;placeRescueTag(heliTags[index],lng,lat);});
           trucks.forEach((truck,index)=>{const cycle=(elapsed*.035+truck.userData.phase)%2;const progress=index===0?(cycle<=1?cycle:2-cycle):(cycle<=1?1-cycle:cycle-1);const t=progress*(river.length-1),i=Math.min(Math.floor(t),river.length-2),f=t-i,a=river[i],b=river[i+1],lng=a[0]+(b[0]-a[0])*f,riverLat=a[1]+(b[1]-a[1])*f;const lat=riverLat+(index===0?0.00215:-0.00215),p=toMercator(lng,lat,terrainHeight(lng,lat,3));truck.position.set(p.x,p.y,p.z);truck.scale.set(scale*4.8,-scale*4.8,scale*4.8);const heading=-Math.atan2(b[1]-a[1],(b[0]-a[0])*cosLat);truck.rotation.z=heading+(progress<0.5?0:Math.PI);placeRescueTag(truckTags[index],lng,lat);});
@@ -509,14 +497,14 @@
     floodButton.textContent='Stop 3D flood simulation';
     $('sim-flood-note').textContent='Illustrative training overlay only — not a measured or forecast flood boundary.';
     // Expand the mapped flood boundary smoothly and monotonically.
-    // Its width follows the 3D water mesh (55m -> 280m); it never contracts.
+    // Its width follows the 3D water mesh (55m -> 125m); it never contracts.
     const floodStartedAt=performance.now();
     let lastGeojsonUpdate=0;
     floodAnimation=setInterval(()=>{
       const elapsed=(performance.now()-floodStartedAt)/1000;
       const progress=Math.min(1,elapsed/41);
       const eased=1-Math.pow(1-progress,2);
-      const halfWidthMeters=55+(225*eased);
+      const halfWidthMeters=55+(70*eased);
       const halfWidthDegrees=halfWidthMeters/111320;
       if(performance.now()-lastGeojsonUpdate>=420||progress>=1){
         map.getSource('swat-training-flood').setData(buildTrainingFloodData(halfWidthDegrees));
