@@ -15,6 +15,7 @@
   let osmBuildingsVisible=false;
   let osmBuildingsLoading=false;
   const osmBuildingCache={};
+  let refreshLiveOperations=()=>{};
   const map=new maplibregl.Map({
     container:mapEl,
     center:locations.swat.center,
@@ -449,7 +450,7 @@
     map.addLayer({id:'live-team-labels',type:'symbol',source:'live-response-teams',layout:{visibility:'none','text-field':['get','team_name'],'text-size':11,'text-offset':[0,1.5],'text-anchor':'top','text-optional':true},paint:{'text-color':'#d1fae5','text-halo-color':'#10231b','text-halo-width':1.5}});
     const toPointFeatures=(rows,kind)=>rows.filter(row=>Number.isFinite(Number(row.latitude))&&Number.isFinite(Number(row.longitude)))
       .map(row=>({type:'Feature',properties:{...row,kind},geometry:{type:'Point',coordinates:[Number(row.longitude),Number(row.latitude)]}}));
-    const refreshLiveOperations=async()=>{
+    refreshLiveOperations=async()=>{
       try{
         const response=await fetch('/api/simulation-operations',{credentials:'same-origin',cache:'no-store'});
         if(!response.ok)throw new Error('HTTP '+response.status);
