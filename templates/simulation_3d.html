@@ -2,7 +2,7 @@
 {% block title %}3D Simulation | RescueIQ{% endblock %}
 {% block head %}
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/simulation_3d.css', v='terrain-5') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/simulation_3d.css', v='assets-6') }}">
 {% endblock %}
 {% block content %}
 <section class="sim-shell">
@@ -54,6 +54,10 @@
         <label class="sim-toggle"><input id="layer-impact-zones" type="checkbox" checked><span>Simulated impact zones</span></label>
         <label class="sim-toggle"><input id="layer-buildings" type="checkbox" checked><span>Simulated buildings</span></label>
         <label class="sim-toggle"><input id="layer-rescue-units" type="checkbox" checked><span>Simulated rescue units</span></label>
+        <label class="sim-toggle"><input id="layer-osm-buildings" type="checkbox" checked><span>Mapped 3D buildings</span></label>
+        <label class="sim-toggle"><input id="layer-osm-roads" type="checkbox" checked><span>Mapped roads</span></label>
+        <label class="sim-toggle"><input id="layer-osm-bridges" type="checkbox" checked><span>Mapped bridges</span></label>
+        <p class="sim-note">Local map features are loaded from OpenStreetMap. They do not indicate damage or road safety.</p>
       </div>
 
       <div class="sim-panel sim-data-panel">
@@ -61,7 +65,8 @@
         <div class="sim-data-row"><span>Map tiles</span><b id="status-map">Connecting…</b></div>
         <div class="sim-data-row"><span>Elevation terrain</span><b id="status-terrain">Loading…</b></div>
         <div class="sim-data-row"><span>Live incidents</span><b class="muted">Not connected yet</b></div>
-        <div class="sim-data-row"><span>Rescue units</span><b class="muted">Not connected yet</b></div>
+        <div class="sim-data-row"><span>Rescue units</span><b class="muted">Training markers only</b></div>
+        <div class="sim-data-row"><span>Local OSM assets</span><b id="status-local-assets" class="muted">Loading…</b></div>
       </div>
     </aside>
 
@@ -107,5 +112,5 @@
 {% endblock %}
 {% block scripts %}
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="{{ url_for('static', filename='js/simulation_3d.js', v='flood-3') }}"></script>
+<script src="{{ url_for('static', filename='js/simulation_3d.js', v='assets-6') }}"></script>
 {% endblock %}
