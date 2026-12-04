@@ -298,7 +298,12 @@
         {type:'Feature',properties:{kind:'building',label:'SIM BUILDING'},geometry:{type:'Point',coordinates:[72.371,34.7982]}},
         {type:'Feature',properties:{kind:'building',label:'SIM BUILDING'},geometry:{type:'Point',coordinates:[72.393,34.7980]}},
         {type:'Feature',properties:{kind:'rescue',label:'SIM RESCUE UNIT 01'},geometry:{type:'Point',coordinates:[72.354,34.8020]}},
-        {type:'Feature',properties:{kind:'rescue',label:'SIM RESCUE UNIT 02'},geometry:{type:'Point',coordinates:[72.382,34.8000]}}
+        {type:'Feature',properties:{kind:'rescue',label:'SIM RESCUE UNIT 02'},geometry:{type:'Point',coordinates:[72.382,34.8000]}},
+        {type:'Feature',properties:{kind:'shelter',label:'SAFE SHELTER A'},geometry:{type:'Point',coordinates:[72.358,34.8030]}},
+        {type:'Feature',properties:{kind:'shelter',label:'SAFE SHELTER B'},geometry:{type:'Point',coordinates:[72.389,34.8005]}},
+        {type:'Feature',properties:{kind:'medical',label:'MEDICAL AID A'},geometry:{type:'Point',coordinates:[72.348,34.8018]}},
+        {type:'Feature',properties:{kind:'medical',label:'MEDICAL AID B'},geometry:{type:'Point',coordinates:[72.398,34.7990]}},
+        {type:'Feature',properties:{kind:'evacuation',label:'EVACUATION ROUTE'},geometry:{type:'LineString',coordinates:[[72.333,34.803],[72.346,34.802],[72.358,34.803],[72.372,34.802],[72.389,34.8005],[72.402,34.800]]}}
       ]
     };
     trainingImpactPolygons=trainingAssets.features
@@ -319,6 +324,12 @@
     map.addLayer({id:'training-building-labels',type:'symbol',source:'swat-training-assets',filter:['==',['get','kind'],'building'],layout:{'text-field':['get','label'],'text-size':10,'text-offset':[0,1.2],'text-anchor':'top'},paint:{'text-color':'#fff7ed','text-halo-color':'#17212b','text-halo-width':1.2}});
     map.addLayer({id:'training-rescue-points',type:'circle',source:'swat-training-assets',filter:['==',['get','kind'],'rescue'],paint:{'circle-radius':8,'circle-color':'#22c55e','circle-stroke-color':'#ecfdf5','circle-stroke-width':2}});
     map.addLayer({id:'training-rescue-labels',type:'symbol',source:'swat-training-assets',filter:['==',['get','kind'],'rescue'],layout:{'text-field':['get','label'],'text-size':10,'text-offset':[0,1.4],'text-anchor':'top'},paint:{'text-color':'#bbf7d0','text-halo-color':'#10231b','text-halo-width':1.3}});
+    map.addLayer({id:'training-shelter-points',type:'circle',source:'swat-training-assets',filter:['==',['get','kind'],'shelter'],paint:{'circle-radius':10,'circle-color':'#16a34a','circle-stroke-color':'#dcfce7','circle-stroke-width':2}});
+    map.addLayer({id:'training-shelter-labels',type:'symbol',source:'swat-training-assets',filter:['==',['get','kind'],'shelter'],layout:{'text-field':['get','label'],'text-size':11,'text-offset':[0,1.5],'text-anchor':'top'},paint:{'text-color':'#dcfce7','text-halo-color':'#052e16','text-halo-width':1.5}});
+    map.addLayer({id:'training-medical-points',type:'circle',source:'swat-training-assets',filter:['==',['get','kind'],'medical'],paint:{'circle-radius':9,'circle-color':'#ef4444','circle-stroke-color':'#fee2e2','circle-stroke-width':2}});
+    map.addLayer({id:'training-medical-labels',type:'symbol',source:'swat-training-assets',filter:['==',['get','kind'],'medical'],layout:{'text-field':['get','label'],'text-size':11,'text-offset':[0,1.5],'text-anchor':'top'},paint:{'text-color':'#fee2e2','text-halo-color':'#450a0a','text-halo-width':1.5}});
+    map.addLayer({id:'training-evacuation-route',type:'line',source:'swat-training-assets',filter:['==',['get','kind'],'evacuation'],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#facc15','line-width':4,'line-dasharray':[2,1],'line-opacity':.95}});
+
 
     $('status-map').textContent='Connected';
     $('status-terrain').textContent='Terrain source ready';
