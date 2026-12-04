@@ -242,7 +242,7 @@
     const layer={
       id:'rescueiq-three-disaster',type:'custom',renderingMode:'3d',
       onAdd(_map,gl){renderer=new THREE.WebGLRenderer({canvas:map.getCanvas(),context:gl,antialias:true});renderer.autoClear=false;renderer.setPixelRatio(1);},
-      render(_gl,args){
+      render(_gl,matrix){
         if(!renderer)return;
         if(running){
           const now=performance.now();if(!startAt)startAt=now;
@@ -257,7 +257,7 @@
           const road=toMercator(72.34+((elapsed*.001)%0.012),34.802,970);truck.position.set(road.x,road.y,road.z);truck.scale.set(scale,-scale,scale);
           map.triggerRepaint();
         }
-        camera.projectionMatrix.fromArray(args.defaultProjectionData.mainMatrix);camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+        camera.projectionMatrix.fromArray(matrix);camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
         renderer.resetState();renderer.render(scene,camera);
       },
       start(){running=true;startAt=0;map.triggerRepaint();},
@@ -266,29 +266,29 @@
     map.addLayer(layer);threeDDisaster=layer;return layer;
   };
 
+  const trainingRiverLine=[
+    [72.3260,34.7957],[72.3370,34.7960],[72.3480,34.7951],[72.3590,34.7940],
+    [72.3700,34.7932],[72.3810,34.7929],[72.3920,34.7934],[72.4020,34.7942]
+  ];
+  const buildTrainingFloodData=(halfWidth)=>{
+    const cosLat=Math.cos(34.795*Math.PI/180);
+    const left=[],right=[];
+    trainingRiverLine.forEach((point,index)=>{
+      const prev=trainingRiverLine[Math.max(0,index-1)];
+      const next=trainingRiverLine[Math.min(trainingRiverLine.length-1,index+1)];
+      const dx=(next[0]-prev[0])*cosLat;
+      const dy=next[1]-prev[1];
+      const length=Math.hypot(dx,dy)||1;
+      const nx=-dy/length, ny=dx/length;
+      left.push([point[0]+(nx*halfWidth)/cosLat,point[1]+ny*halfWidth]);
+      right.push([point[0]-(nx*halfWidth)/cosLat,point[1]-ny*halfWidth]);
+    });
+    return {type:'FeatureCollection',features:[
+      {type:'Feature',properties:{kind:'illustrative-extent'},geometry:{type:'Polygon',coordinates:[[...left,...right.reverse(),left[0]]]}},
+      {type:'Feature',properties:{kind:'river-channel-demo'},geometry:{type:'LineString',coordinates:trainingRiverLine}}
+    ]};
+  };
   map.on('load',()=>{
-    const trainingRiverLine=[
-      [72.3260,34.7957],[72.3370,34.7960],[72.3480,34.7951],[72.3590,34.7940],
-      [72.3700,34.7932],[72.3810,34.7929],[72.3920,34.7934],[72.4020,34.7942]
-    ];
-    const buildTrainingFloodData=(halfWidth)=>{
-      const cosLat=Math.cos(34.795*Math.PI/180);
-      const left=[],right=[];
-      trainingRiverLine.forEach((point,index)=>{
-        const prev=trainingRiverLine[Math.max(0,index-1)];
-        const next=trainingRiverLine[Math.min(trainingRiverLine.length-1,index+1)];
-        const dx=(next[0]-prev[0])*cosLat;
-        const dy=next[1]-prev[1];
-        const length=Math.hypot(dx,dy)||1;
-        const nx=-dy/length, ny=dx/length;
-        left.push([point[0]+(nx*halfWidth)/cosLat,point[1]+ny*halfWidth]);
-        right.push([point[0]-(nx*halfWidth)/cosLat,point[1]-ny*halfWidth]);
-      });
-      return {type:'FeatureCollection',features:[
-        {type:'Feature',properties:{kind:'illustrative-extent'},geometry:{type:'Polygon',coordinates:[[...left,...right.reverse(),left[0]]]}},
-        {type:'Feature',properties:{kind:'river-channel-demo'},geometry:{type:'LineString',coordinates:trainingRiverLine}}
-      ]};
-    };
     map.addSource('swat-training-flood',{type:'geojson',data:buildTrainingFloodData(0.0025)});
     map.addLayer({id:'training-flood-extent',type:'fill',source:'swat-training-flood',filter:['==',['get','kind'],'illustrative-extent'],layout:{visibility:'none'},paint:{'fill-color':'#168eea','fill-opacity':0.28}});
     map.addLayer({id:'training-flood-edge',type:'line',source:'swat-training-flood',filter:['==',['get','kind'],'illustrative-extent'],layout:{visibility:'none'},paint:{'line-color':'#65c8ff','line-width':2,'line-opacity':0.9}});
