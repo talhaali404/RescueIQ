@@ -16,6 +16,10 @@
   let osmBuildingsLoading=false;
   const osmBuildingCache={};
   let refreshLiveOperations=()=>{};
+  let liveIncidents=[];
+  let liveTeams=[];
+  let selectedDispatchIncident=null;
+
   const map=new maplibregl.Map({
     container:mapEl,
     center:locations.swat.center,
@@ -457,6 +461,31 @@
         const data=await response.json();
         const incidents=Array.isArray(data.incidents)?data.incidents:[];
         const teams=Array.isArray(data.teams)?data.teams:[];
+        liveIncidents=incidents;
+        liveTeams=teams;
+        const incidentSelect=$('dispatch-incident-select');
+        const currentSelection=incidentSelect.value;
+        incidentSelect.innerHTML='';
+        const placeholder=document.createElement('option');
+        placeholder.value='';
+        placeholder.textContent=incidents.length?'Choose an incident…':'No mapped open incidents';
+        incidentSelect.appendChild(placeholder);
+        incidents.forEach(incident=>{
+          const option=document.createElement('option');
+          option.value=String(incident.id);
+          option.textContent='#'+incident.id+' · '+(incident.title||incident.category||'Incident')+' · '+(incident.severity||'Unknown');
+          incidentSelect.appendChild(option);
+        });
+        if(currentSelection&&incidents.some(item=>String(item.id)===currentSelection)){
+          incidentSelect.value=currentSelection;
+        }else if(selectedDispatchIncident){
+          selectedDispatchIncident=null;
+          $('dispatch-analysis-result').textContent='Selected incident is no longer open or no longer has mapped coordinates.';
+          $('dispatch-team-recommendation').hidden=true;
+          $('dispatch-review-link').hidden=true;
+        }
+        $('dispatch-analyze-btn').disabled=!incidentSelect.value;
+
         map.getSource('live-incidents').setData({type:'FeatureCollection',features:toPointFeatures(incidents,'incident')});
         map.getSource('live-response-teams').setData({type:'FeatureCollection',features:toPointFeatures(teams,'team')});
         $('status-live-incidents').textContent=incidents.length+' mapped';
@@ -469,6 +498,88 @@
         console.warn('Live operations layer unavailable:',error);
       }
     };
+    const chooseDispatchIncident=id=>{
+      selectedDispatchIncident=liveIncidents.find(item=>String(item.id)===String(id))||null;
+      $('dispatch-analyze-btn').disabled=!selectedDispatchIncident;
+      $('dispatch-team-recommendation').hidden=true;
+      $('dispatch-review-link').hidden=true;
+      $('dispatch-analysis-result').textContent=selectedDispatchIncident
+        ? 'Selected: #'+selectedDispatchIncident.id+' · '+(selectedDispatchIncident.title||'Untitled')+' · '+(selectedDispatchIncident.severity||'Unknown')+' severity.'
+        : 'No incident selected.';
+      $('dispatch-analysis-status').textContent=selectedDispatchIncident
+        ? 'Ready for AI review. No team has been assigned.'
+        : 'Select an incident with saved GPS coordinates.';
+      if(selectedDispatchIncident)$('dispatch-incident-select').value=String(selectedDispatchIncident.id);
+    };
+    $('dispatch-incident-select').addEventListener('change',event=>chooseDispatchIncident(event.target.value));
+    const distanceKm=(a,b)=>{
+      const rad=value=>value*Math.PI/180;
+      const dLat=rad(b.latitude-a.latitude),dLon=rad(b.longitude-a.longitude);
+      const lat1=rad(a.latitude),lat2=rad(b.latitude);
+      const h=Math.sin(dLat/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)**2;
+      return 6371*2*Math.asin(Math.sqrt(h));
+    };
+    const eligibleTeamTypes={
+      'Fire':['Fire Brigade'],
+      'Medical':['Ambulance','Medical Unit'],
+      'Road Accident':['Ambulance','Medical Unit'],
+      'Security':['Police'],
+      'Flood':['Fire Brigade'],
+      'Other':['Ambulance','Medical Unit','Fire Brigade','Police']
+    };
+    $('dispatch-analyze-btn').addEventListener('click',async()=>{
+      const incident=selectedDispatchIncident;
+      if(!incident)return;
+      const button=$('dispatch-analyze-btn');
+      button.disabled=true;
+      button.textContent='Analyzing…';
+      $('dispatch-analysis-status').textContent='Checking incident context and available response teams…';
+      $('dispatch-analysis-result').textContent='Gemini analysis in progress. This does not dispatch a team.';
+      $('dispatch-team-recommendation').hidden=true;
+      $('dispatch-review-link').hidden=true;
+      const allowed=eligibleTeamTypes[incident.category]||eligibleTeamTypes.Other;
+      const candidates=liveTeams.filter(team=>team.status==='Available'&&allowed.includes(team.team_type)
+        &&Number.isFinite(Number(team.latitude))&&Number.isFinite(Number(team.longitude)))
+        .map(team=>({...team,distance_km:distanceKm(incident,team)}))
+        .sort((a,b)=>a.distance_km-b.distance_km);
+      const nearest=candidates[0]||null;
+      const context=[
+        'Analyze this real RescueIQ incident for an administrator. Give a concise assessment and dispatch suitability recommendation.',
+        'Incident ID: '+incident.id,
+        'Title: '+(incident.title||'Not supplied'),
+        'Description: '+(incident.description||'Not supplied'),
+        'Category stored by RescueIQ: '+(incident.category||'Unknown'),
+        'Severity stored by RescueIQ: '+(incident.severity||'Unknown'),
+        'Priority score: '+(incident.priority??'Unknown'),
+        'Location: '+(incident.location||'Unknown'),
+        'Current status: '+(incident.status||'Unknown'),
+        'Already assigned to: '+(incident.assigned_to||'Nobody'),
+        'Available compatible teams (database records): '+JSON.stringify(candidates.map(team=>({name:team.team_name,type:team.team_type,status:team.status,distance_km:Number(team.distance_km.toFixed(2))}))),
+        'Do not invent road conditions, ETA, GPS precision, weather or emergency service availability. Treat coordinates as registered team locations, not verified live GPS. Do not dispatch; human approval is mandatory.'
+      ].join('\n');
+      try{
+        const response=await fetch('/api/ai/assist',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({feature:'dispatch',context})});
+        const result=await response.json();
+        if(!response.ok||!result.success)throw new Error(result.message||'Gemini analysis unavailable.');
+        $('dispatch-analysis-result').textContent=result.answer;
+        $('dispatch-analysis-status').textContent='Gemini advisory generated. Administrator verification required.';
+      }catch(error){
+        $('dispatch-analysis-result').textContent=error.message+' You can still review the incident using the existing admin workflow.';
+        $('dispatch-analysis-status').textContent='AI analysis unavailable; no dispatch action was taken.';
+      }
+      if(nearest){
+        const eta=Math.max(1,Math.ceil((nearest.distance_km*1.3/(nearest.team_type==='Ambulance'?35:nearest.team_type==='Police'?40:30))*60));
+        $('dispatch-team-recommendation').textContent='Nearest compatible available team: '+nearest.team_name+' ('+nearest.team_type+') · '+nearest.distance_km.toFixed(1)+' km straight-line distance · rough planning estimate '+eta+' min. This is not a verified road ETA.';
+        $('dispatch-team-recommendation').hidden=false;
+      }else{
+        $('dispatch-team-recommendation').textContent='No compatible team currently marked Available in the database. Review fleet status before assigning.';
+        $('dispatch-team-recommendation').hidden=false;
+      }
+      $('dispatch-review-link').href='/incident/'+incident.id;
+      $('dispatch-review-link').hidden=false;
+      button.disabled=false;
+      button.textContent='Analyze with Gemini';
+    });
     const openOperationsPopup=(event,kind)=>{
       const feature=event.features&&event.features[0];if(!feature)return;
       const p=feature.properties||{};
@@ -480,7 +591,11 @@
         .setText(lines.join(' · '))
         .addTo(map);
     };
-    map.on('click','live-incident-points',event=>openOperationsPopup(event,'incident'));
+    map.on('click','live-incident-points',event=>{
+      const feature=event.features&&event.features[0];
+      if(feature)chooseDispatchIncident(feature.properties.id);
+      openOperationsPopup(event,'incident');
+    });
     map.on('click','live-team-points',event=>openOperationsPopup(event,'team'));
     map.on('mouseenter','live-incident-points',()=>map.getCanvas().style.cursor='pointer');
     map.on('mouseleave','live-incident-points',()=>map.getCanvas().style.cursor='');
