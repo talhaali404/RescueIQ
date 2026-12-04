@@ -44,12 +44,17 @@
       <div class="sim-panel">
         <div class="sim-panel-title"><span>02</span><h2>Map layers</h2></div>
         <label class="sim-toggle"><input id="layer-terrain" type="checkbox" checked><span>3D terrain</span></label>
-        <label class="sim-toggle"><input id="layer-satellite" type="checkbox"><span>Satellite imagery</span></label>
-        <label class="sim-toggle"><input id="layer-hillshade" type="checkbox" checked><span>Terrain shading</span></label>
+        <label class="sim-toggle"><input id="layer-satellite" type="checkbox" checked><span>Satellite imagery</span></label>
+        <label class="sim-toggle"><input id="layer-hillshade" type="checkbox"><span>Terrain shading</span></label>
+      </div>
+      <div class="sim-panel">
+        <div class="sim-panel-title"><span>03</span><h2>Flood training</h2></div>
+        <button class="sim-primary-btn" id="sim-run-flood" type="button">Run training flood</button>
+        <p class="sim-note" id="sim-flood-note">Illustrative Mingora overlay only. Not live, measured or forecast flood data.</p>
       </div>
 
       <div class="sim-panel sim-data-panel">
-        <div class="sim-panel-title"><span>03</span><h2>Data status</h2></div>
+        <div class="sim-panel-title"><span>04</span><h2>Data status</h2></div>
         <div class="sim-data-row"><span>Map tiles</span><b id="status-map">Connecting…</b></div>
         <div class="sim-data-row"><span>Elevation terrain</span><b id="status-terrain">Loading…</b></div>
         <div class="sim-data-row"><span>Live incidents</span><b class="muted">Not connected yet</b></div>
@@ -76,14 +81,14 @@
 
     <aside class="sim-rightbar">
       <div class="sim-panel">
-        <div class="sim-panel-title"><span>04</span><h2>Scenario briefing</h2></div>
+        <div class="sim-panel-title"><span>05</span><h2>Scenario briefing</h2></div>
         <div class="sim-brief-icon">◈</div>
         <h3 id="brief-title">Flash flood</h3>
         <p id="brief-description">Prepare a flood-response scenario for the selected geographic area. No water, damage or affected-person simulation is active in this foundation build.</p>
         <div class="sim-brief-tag">TRAINING WORKSPACE · NOT LIVE</div>
       </div>
       <div class="sim-panel">
-        <div class="sim-panel-title"><span>05</span><h2>Next development</h2></div>
+        <div class="sim-panel-title"><span>06</span><h2>Next development</h2></div>
         <ul class="sim-roadmap">
           <li class="done">Interactive geographic terrain</li>
           <li>High-detail terrain and local assets</li>
@@ -99,5 +104,5 @@
 {% endblock %}
 {% block scripts %}
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="{{ url_for('static', filename='js/simulation_3d.js', v='terrain-3') }}"></script>
+<script src="{{ url_for('static', filename='js/simulation_3d.js', v='flood-1') }}"></script>
 {% endblock %}
