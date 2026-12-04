@@ -206,7 +206,7 @@
         const t=(r/rows)*(river.length-1),i=Math.min(Math.floor(t),river.length-2),f=t-i,a=river[i],b=river[i+1];
         const lng=a[0]+(b[0]-a[0])*f,lat=a[1]+(b[1]-a[1])*f,dx=(b[0]-a[0])*cosLat,dy=b[1]-a[1],len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;
         for(let c=0;c<=cols;c++){
-          const side=(c/cols*2-1)*width,p=toMercator(lng+(nx*side)/(111320*cosLat),lat+(ny*side)/111320,958);
+          const side=(c/cols*2-1)*width,p=toMercator(lng+(nx*side)/(111320*cosLat),lat+(ny*side)/111320,terrainHeight(lng,lat,3));
           attribute.array[offset++]=p.x;attribute.array[offset++]=p.y;attribute.array[offset++]=p.z;
         }
       }
@@ -253,11 +253,11 @@
           boats.forEach(boat=>{
             const progress=((elapsed*.018+boat.userData.phase)%1)*(river.length-1),i=Math.min(Math.floor(progress),river.length-2),f=progress-i,a=river[i],b=river[i+1];
             const p=toMercator(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,terrainHeight(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,3)+rise);
-            boat.position.set(p.x,p.y,p.z);boat.scale.set(scale,-scale,scale);boat.rotation.z=-Math.atan2(b[1]-a[1],(b[0]-a[0])*cosLat);
+            boat.position.set(p.x,p.y,p.z);boat.scale.set(scale*2.2,-scale*2.2,scale*2.2);boat.rotation.z=-Math.atan2(b[1]-a[1],(b[0]-a[0])*cosLat);
           });
           const heli=toMercator(72.359+Math.sin(elapsed*.12)*.0018,34.814+Math.cos(elapsed*.12)*.0012,terrainHeight(72.359+Math.sin(elapsed*.12)*.0018,34.814+Math.cos(elapsed*.12)*.0012,95)+Math.sin(elapsed*1.5)*5);
-          helicopter.position.set(heli.x,heli.y,heli.z);helicopter.scale.set(scale,-scale,scale);rotor.rotation.z=elapsed*15;tailRotor.rotation.x=elapsed*18;
-          const road=toMercator(72.34+((elapsed*.001)%0.012),34.802,terrainHeight(72.34+((elapsed*.001)%0.012),34.802,2));truck.position.set(road.x,road.y,road.z);truck.scale.set(scale,-scale,scale);
+          helicopter.position.set(heli.x,heli.y,heli.z);helicopter.scale.set(scale*2.8,-scale*2.8,scale*2.8);rotor.rotation.z=elapsed*15;tailRotor.rotation.x=elapsed*18;
+          const road=toMercator(72.34+((elapsed*.001)%0.012),34.802,terrainHeight(72.34+((elapsed*.001)%0.012),34.802,2));truck.position.set(road.x,road.y,road.z);truck.scale.set(scale*2.2,-scale*2.2,scale*2.2);
           map.triggerRepaint();
         }
         camera.projectionMatrix.fromArray(matrix);camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
