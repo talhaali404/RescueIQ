@@ -185,7 +185,7 @@
     const toMercator=(lng,lat,alt)=>maplibregl.MercatorCoordinate.fromLngLat({lng,lat},alt);
     const terrainHeight=(lng,lat,offset=2)=>{const sampled=map.queryTerrainElevation?map.queryTerrainElevation([lng,lat]):null;return (Number.isFinite(sampled)?sampled:900)+offset;};
     const waterUniforms={uTime:{value:0},uRise:{value:0},uScale:{value:scale}};
-    const vertices=[],indices=[],rows=100,cols=14,halfWidth=155,cosLat=Math.cos(34.795*Math.PI/180);
+    const vertices=[],uvs=[],indices=[],rows=100,cols=20,halfWidth=155,cosLat=Math.cos(34.795*Math.PI/180);
     for(let r=0;r<=rows;r++){
       const t=(r/rows)*(river.length-1),i=Math.min(Math.floor(t),river.length-2),f=t-i,a=river[i],b=river[i+1];
       const lng=a[0]+(b[0]-a[0])*f,lat=a[1]+(b[1]-a[1])*f,dx=(b[0]-a[0])*cosLat,dy=b[1]-a[1],len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;
@@ -193,11 +193,12 @@
         const side=(c/cols*2-1)*halfWidth;
         const p=toMercator(lng+(nx*side)/(111320*cosLat),lat+(ny*side)/111320,terrainHeight(lng+(nx*side)/(111320*cosLat),lat+(ny*side)/111320,1.5));
         vertices.push(p.x,p.y,p.z);
+        uvs.push(r/rows,c/cols);
         if(r<rows&&c<cols){const k=r*(cols+1)+c;indices.push(k,k+cols+1,k+1,k+1,k+cols+1,k+cols+2);}
       }
     }
     const waterGeometry=new THREE.BufferGeometry();
-    waterGeometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));waterGeometry.setIndex(indices);
+    waterGeometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));waterGeometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));waterGeometry.setIndex(indices);
     let currentWaterWidth=55;
     const updateWaterWidth=width=>{
       currentWaterWidth=width;
@@ -215,8 +216,8 @@
     updateWaterWidth(55);
     const waterMaterial=new THREE.ShaderMaterial({
       uniforms:waterUniforms,transparent:true,depthWrite:false,side:THREE.DoubleSide,
-      vertexShader:'uniform float uTime; uniform float uRise; uniform float uScale; varying float vWave; void main(){vec3 p=position;float wave=sin(p.x*190000.0+uTime*2.3)*cos(p.y*150000.0-uTime*1.7);p.z+=uRise+wave*uScale*0.42;vWave=wave;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);}',
-      fragmentShader:'varying float vWave; void main(){float shimmer=0.5+0.5*sin(vWave*4.0);gl_FragColor=vec4(0.015,0.39+shimmer*0.10,0.78+shimmer*0.12,0.78);}'
+      vertexShader:'uniform float uTime; uniform float uRise; uniform float uScale; varying float vWave; varying vec2 vUv; void main(){vec3 p=position;vUv=uv;float a=sin(uv.x*92.0-uTime*1.55+sin(uv.x*19.0)*0.7);float b=cos(uv.x*47.0+uv.y*18.0-uTime*1.1);float wave=a*0.62+b*0.38;p.z+=uRise+wave*uScale*0.30;vWave=wave;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);}',
+      fragmentShader:'varying float vWave; varying vec2 vUv; void main(){float edge=min(vUv.y,1.0-vUv.y);float edgeFade=smoothstep(0.0,0.13,edge);float ripple=0.5+0.5*sin(vUv.x*125.0-vUv.y*17.0+vWave*2.8);float glint=smoothstep(0.82,0.98,ripple)*0.16;vec3 deep=vec3(0.018,0.22,0.31);vec3 shallow=vec3(0.035,0.48,0.56);vec3 water=mix(deep,shallow,0.28+0.24*ripple);water+=vec3(0.34,0.62,0.58)*glint;float alpha=(0.42+0.18*ripple)*edgeFade;gl_FragColor=vec4(water,alpha);}'
     });
     const water=new THREE.Mesh(waterGeometry,waterMaterial);water.frustumCulled=false;water.visible=false;scene.add(water);
     const makeCraft=color=>{
