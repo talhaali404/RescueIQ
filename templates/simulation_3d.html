@@ -2,7 +2,7 @@
 {% block title %}3D Simulation | RescueIQ{% endblock %}
 {% block head %}
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/simulation_3d.css', v='foundation-1') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/simulation_3d.css', v='terrain-2') }}">
 {% endblock %}
 {% block content %}
 <section class="sim-shell">
@@ -44,6 +44,7 @@
       <div class="sim-panel">
         <div class="sim-panel-title"><span>02</span><h2>Map layers</h2></div>
         <label class="sim-toggle"><input id="layer-terrain" type="checkbox" checked><span>3D terrain</span></label>
+        <label class="sim-toggle"><input id="layer-satellite" type="checkbox"><span>Satellite imagery</span></label>
         <label class="sim-toggle"><input id="layer-hillshade" type="checkbox" checked><span>Terrain shading</span></label>
       </div>
 
@@ -69,7 +70,7 @@
         <span><i class="legend-terrain"></i>Elevation terrain</span>
         <span><i class="legend-road"></i>OpenStreetMap roads</span>
       </div>
-      <div class="sim-map-disclaimer">Geographic preview uses public map and elevation tiles. It is not a flood forecast or a verified operational map.</div>
+      <div class="sim-map-disclaimer">Geographic preview uses public imagery, map and elevation tiles. It is not a flood forecast or a verified operational map.</div>
       <div class="sim-map-error" id="sim-map-error" hidden>Map tiles could not be loaded. Check your internet connection and refresh this page.</div>
     </section>
 
