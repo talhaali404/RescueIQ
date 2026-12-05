@@ -480,7 +480,8 @@
     const accidentOrigin=toMercator(accidentCenter[0],accidentCenter[1],terrainHeight(accidentCenter[0],accidentCenter[1],1));
     const accidentGroup=new THREE.Group();scene.add(accidentGroup);accidentGroup.visible=false;
     accidentGroup.position.set(accidentOrigin.x,accidentOrigin.y,accidentOrigin.z);
-    accidentGroup.scale.set(scale,-scale,scale);
+    const accidentVisualScale=3.4;
+    accidentGroup.scale.set(scale*accidentVisualScale,-scale*accidentVisualScale,scale*accidentVisualScale);
     const carMaterials=[
       new THREE.MeshStandardMaterial({color:0x1769aa,metalness:0.48,roughness:0.34}),
       new THREE.MeshStandardMaterial({color:0xc7cbd0,metalness:0.55,roughness:0.3}),
@@ -1191,7 +1192,7 @@
     if(threeDDisaster&&selected==='landslide')threeDDisaster.startLandslide();
     if(threeDDisaster&&selected==='fire')threeDDisaster.startFire();
     if(threeDDisaster&&selected==='accident'){
-      map.flyTo({center:[72.3602,34.7717],zoom:17.0,pitch:66,bearing:-18,duration:1800});
+      map.flyTo({center:[72.3602,34.7717],zoom:17.8,pitch:68,bearing:-18,duration:1900});
       map.once('moveend',()=>threeDDisaster.startAccident());
     }
     if(threeDDisaster&&selected==='collapse'){
