@@ -849,8 +849,17 @@
     }
     if(activeScenarioOverlay){hideScenarioOverlay();return;}
     if(floodVisible)stopFlood();
+    if(!map.isStyleLoaded()){
+      $('sim-flood-note').textContent='Map is still loading. Please try again in a moment.';
+      return;
+    }
     activeScenarioOverlay=true;
-    ['scenario-training-fill','scenario-training-outline','scenario-training-labels'].forEach(id=>map.setLayoutProperty(id,'visibility','visible'));
+    ['scenario-training-fill','scenario-training-outline','scenario-training-labels'].forEach(id=>{
+      if(map.getLayer(id)){
+        map.setFilter(id,['==',['get','scenario'],selected]);
+        map.setLayoutProperty(id,'visibility','visible');
+      }
+    });
     map.flyTo({center:[72.36,34.797],zoom:13.2,pitch:58,bearing:-16,duration:1300});
     $('sim-flood-note').textContent=scenarioNames[selected]||'Illustrative training overlay enabled.';
     scenarioRunButton.textContent='Stop selected scenario';
