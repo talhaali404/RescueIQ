@@ -558,8 +558,20 @@
         'Do not invent road conditions, ETA, GPS precision, weather or emergency service availability. Treat coordinates as registered team locations, not verified live GPS. Do not dispatch; human approval is mandatory.'
       ].join('\n');
       try{
-        const csrfToken=document.querySelector('meta[name="csrf-token"]')?.content||'';
-        const response=await fetch('/api/ai/assist',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRFToken':csrfToken},body:JSON.stringify({feature:'dispatch',context})});
+        const csrfToken=(document.querySelector('meta[name="csrf-token"]')?.content||'').trim();
+        if(!csrfToken)throw new Error('Security token is missing from this page. Refresh the page and sign in again.');
+        const requestHeaders={
+          'Content-Type':'application/json',
+          'X-CSRFToken':csrfToken,
+          'X-CSRF-Token':csrfToken
+        };
+        const response=await fetch('/api/ai/assist',{
+          method:'POST',
+          credentials:'same-origin',
+          cache:'no-store',
+          headers:requestHeaders,
+          body:JSON.stringify({feature:'dispatch',context})
+        });
         const responseText=await response.text();
         let result;
         try{result=JSON.parse(responseText);}catch(parseError){
