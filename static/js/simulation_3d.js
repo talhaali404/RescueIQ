@@ -442,29 +442,35 @@
     const concreteMat=new THREE.MeshStandardMaterial({color:0x9b9b91,roughness:0.95,transparent:true,opacity:1});
     const darkConcreteMat=new THREE.MeshStandardMaterial({color:0x656a6c,roughness:1});
     const windowMat=new THREE.MeshStandardMaterial({color:0x344b59,roughness:0.5,metalness:0.1});
-    const baseBuilding=new THREE.Mesh(new THREE.BoxGeometry(18,14,27),concreteMat);
-    baseBuilding.position.set(0,0,13.5);structureGroup.add(baseBuilding);
-    const roof=new THREE.Mesh(new THREE.BoxGeometry(19,15,1.2),darkConcreteMat);roof.position.set(0,0,27.6);structureGroup.add(roof);
-    for(let floor=0;floor<4;floor++){
-      for(let col=-1;col<=1;col++){
-        const windowMesh=new THREE.Mesh(new THREE.BoxGeometry(2.7,0.18,2.8),windowMat);
-        windowMesh.position.set(col*5.2,-7.08,4.2+floor*6.1);structureGroup.add(windowMesh);
+    // Much larger, clearly visible 3D training building (approx. 5x footprint and height).
+    const baseBuilding=new THREE.Mesh(new THREE.BoxGeometry(58,44,78),concreteMat);
+    baseBuilding.position.set(0,0,39);structureGroup.add(baseBuilding);
+    const roof=new THREE.Mesh(new THREE.BoxGeometry(60,46,3.2),darkConcreteMat);roof.position.set(0,0,79.5);structureGroup.add(roof);
+    for(let floor=0;floor<5;floor++){
+      for(let col=-2;col<=2;col++){
+        const windowMesh=new THREE.Mesh(new THREE.BoxGeometry(7.2,0.35,7.2),windowMat);
+        windowMesh.position.set(col*10.5,-22.2,8+floor*14.8);structureGroup.add(windowMesh);
       }
+    }
+    // Visible floor slabs and side-wall bands give the structure readable scale.
+    for(let floor=1;floor<5;floor++){
+      const slab=new THREE.Mesh(new THREE.BoxGeometry(59,45,1.8),darkConcreteMat);
+      slab.position.set(0,0,floor*15.6);structureGroup.add(slab);
     }
     const collapseDebris=[];
     const debrisMaterials=[concreteMat,darkConcreteMat,new THREE.MeshStandardMaterial({color:0xb2aa9b,roughness:1})];
-    for(let i=0;i<30;i++){
-      const w=1.1+(i%4)*0.8,h=0.8+(i%3)*0.7,d=1.0+(i%5)*0.55;
+    for(let i=0;i<44;i++){
+      const w=2.8+(i%4)*1.8,h=1.8+(i%3)*1.5,d=2.5+(i%5)*1.6;
       const chunk=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),debrisMaterials[i%debrisMaterials.length]);
-      chunk.userData={startX:((i*17)%17)-8,startY:((i*11)%13)-6,startZ:4+((i*7)%24),
-        endX:(((i*19)%25)-12)*1.05,endY:(((i*13)%21)-10)*0.9,
+      chunk.userData={startX:((i*17)%55)-27,startY:((i*11)%41)-20,startZ:8+((i*7)%65),
+        endX:(((i*19)%49)-24)*1.45,endY:(((i*13)%43)-21)*1.35,
         delay:(i%10)*0.13,duration:1.6+(i%5)*0.22,spin:1.2+(i%7)*0.4,rot:(i*37)%6};
       collapseGroup.add(chunk);collapseDebris.push(chunk);chunk.visible=false;
     }
     const collapseDust=[];
     const collapseDustMat=new THREE.MeshStandardMaterial({color:0x9b958b,transparent:true,opacity:0.2,roughness:1,depthWrite:false});
     for(let i=0;i<18;i++){
-      const puff=new THREE.Mesh(new THREE.SphereGeometry(2.5+(i%4)*1.1,8,7),collapseDustMat.clone());
+      const puff=new THREE.Mesh(new THREE.SphereGeometry(7+(i%4)*3.2,10,8),collapseDustMat.clone());
       puff.userData={phase:i/18,side:((i%6)-3)*3};collapseGroup.add(puff);collapseDust.push(puff);
     }
     let collapseRunning=false,collapseStartAt=0;
@@ -541,8 +547,8 @@
           });
           collapseDust.forEach((puff,index)=>{
             const d=puff.userData,cycle=(elapsed*0.22+d.phase)%1;
-            puff.position.set(d.side+Math.sin(elapsed+index)*2,Math.cos(elapsed*0.7+index)*2,2+cycle*34);
-            const size=1+cycle*2.8;puff.scale.set(size,size,size);
+            puff.position.set(d.side*2.8+Math.sin(elapsed+index)*7,Math.cos(elapsed*0.7+index)*7,5+cycle*95);
+            const size=1.2+cycle*4.2;puff.scale.set(size,size,size);
             puff.material.opacity=0.22*(1-cycle);
           });
           map.triggerRepaint();
