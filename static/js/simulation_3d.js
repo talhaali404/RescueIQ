@@ -589,6 +589,8 @@
       const offsets=[[-28,-24],[28,-24],[-28,24],[28,24]];
       spec.units.forEach((kind,index)=>{
         const vehicle=makeResponseVehicle(kind);
+        // Road-accident response vehicles use the same visual footprint as the two crash cars.
+        if(scenario==='accident')vehicle.scale.set(0.68,0.68,0.45);
         vehicle.position.set(offsets[index][0],offsets[index][1],kind==='helicopter'?30:0);
         vehicle.rotation.z=[0,Math.PI,Math.PI/2,-Math.PI/2][index];
         vehicle.userData.pathPhase=index*Math.PI/2;
@@ -1315,7 +1317,7 @@
     if(threeDDisaster&&selected==='landslide')threeDDisaster.startLandslide();
     if(threeDDisaster&&selected==='fire')threeDDisaster.startFire();
     if(threeDDisaster&&selected==='accident'){
-      map.flyTo({center:[72.3602,34.7717],zoom:17.6,pitch:62,bearing:-18,duration:1900});
+      map.flyTo({center:[72.3602,34.7717],zoom:16.8,pitch:60,bearing:-18,duration:1900});
       map.once('moveend',()=>threeDDisaster.startAccident());
     }
     if(selected==='security'){
