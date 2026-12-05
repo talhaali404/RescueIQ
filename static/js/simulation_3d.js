@@ -475,6 +475,49 @@
       puff.userData={phase:i/18,side:((i%6)-3)*3};collapseGroup.add(puff);collapseDust.push(puff);
     }
     let collapseRunning=false,collapseStartAt=0;
+    // Road-accident training: two detailed vehicles, impact, debris and roadside dust.
+    const accidentCenter=[72.3855,34.7935];
+    const accidentOrigin=toMercator(accidentCenter[0],accidentCenter[1],terrainHeight(accidentCenter[0],accidentCenter[1],1));
+    const accidentGroup=new THREE.Group();scene.add(accidentGroup);accidentGroup.visible=false;
+    accidentGroup.position.set(accidentOrigin.x,accidentOrigin.y,accidentOrigin.z);
+    accidentGroup.scale.set(scale,-scale,scale);
+    const carMaterials=[
+      new THREE.MeshStandardMaterial({color:0x1769aa,metalness:0.48,roughness:0.34}),
+      new THREE.MeshStandardMaterial({color:0xc7cbd0,metalness:0.55,roughness:0.3}),
+      new THREE.MeshStandardMaterial({color:0x17212b,metalness:0.15,roughness:0.25}),
+      new THREE.MeshStandardMaterial({color:0xffe3a1,emissive:0xffa52e,emissiveIntensity:0.65}),
+      new THREE.MeshStandardMaterial({color:0xe52b23,emissive:0x6e0804,emissiveIntensity:0.4})
+    ];
+    const buildTrainingCar=(paint)=>{
+      const car=new THREE.Group();
+      const body=new THREE.Mesh(new THREE.BoxGeometry(5.2,2.25,0.72),paint);body.position.z=0.92;car.add(body);
+      const hood=new THREE.Mesh(new THREE.BoxGeometry(1.35,2.12,0.32),paint);hood.position.set(1.85,0,1.38);car.add(hood);
+      const cabin=new THREE.Mesh(new THREE.BoxGeometry(2.45,1.82,0.9),carMaterials[2]);cabin.position.set(-0.25,0,1.68);car.add(cabin);
+      const roof=new THREE.Mesh(new THREE.BoxGeometry(1.9,1.7,0.12),paint);roof.position.set(-0.28,0,2.16);car.add(roof);
+      for(const x of [-1.7,1.65])for(const y of [-1.18,1.18]){
+        const wheel=new THREE.Mesh(new THREE.CylinderGeometry(0.52,0.52,0.28,12),carMaterials[2]);
+        wheel.rotation.x=Math.PI/2;wheel.position.set(x,y,0.55);car.add(wheel);
+      }
+      for(const y of [-0.72,0.72]){
+        const head=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.42,0.2),carMaterials[3]);head.position.set(2.62,y,1.02);car.add(head);
+        const tail=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.42,0.2),carMaterials[4]);tail.position.set(-2.62,y,1.02);car.add(tail);
+      }
+      return car;
+    };
+    const accidentCarA=buildTrainingCar(carMaterials[0]),accidentCarB=buildTrainingCar(carMaterials[1]);
+    accidentGroup.add(accidentCarA,accidentCarB);
+    const accidentDebris=[];
+    const debrisMat=new THREE.MeshStandardMaterial({color:0x55585d,metalness:0.35,roughness:0.75});
+    for(let i=0;i<16;i++){
+      const piece=new THREE.Mesh(new THREE.BoxGeometry(0.25+(i%3)*0.22,0.16+(i%2)*0.18,0.12+(i%4)*0.1),debrisMat);
+      piece.userData={angle:i*2.399,speed:3.5+(i%5)*1.8,spin:2+(i%4)*1.4};accidentGroup.add(piece);accidentDebris.push(piece);
+    }
+    const accidentDust=[];
+    for(let i=0;i<12;i++){
+      const puff=new THREE.Mesh(new THREE.SphereGeometry(1.2+(i%3)*0.5,8,7),collapseDustMat.clone());
+      puff.userData={phase:i/12,side:((i%5)-2)*1.5};accidentGroup.add(puff);accidentDust.push(puff);
+    }
+    let accidentRunning=false,accidentStartAt=0;
     let renderer=null,running=false,startAt=0,rise=0,lastWidthUpdate=0;
     const layer={
       id:'rescueiq-three-disaster',type:'custom',renderingMode:'3d',
@@ -534,6 +577,30 @@
           });
           map.triggerRepaint();
         }
+        if(accidentRunning){
+          const elapsed=(performance.now()-accidentStartAt)/1000;
+          const approach=Math.min(1,elapsed/1.65),impact=Math.max(0,Math.min(1,(elapsed-1.65)/0.42));
+          const settle=Math.max(0,Math.min(1,(elapsed-2.07)/1.1));
+          accidentCarA.position.set(-13+13*approach,0,0.15+Math.sin(approach*Math.PI)*0.55);
+          accidentCarB.position.set(13-13*approach,0,0.15+Math.sin(approach*Math.PI)*0.42);
+          accidentCarA.rotation.z=impact*0.18+settle*0.10;
+          accidentCarB.rotation.z=Math.PI-impact*0.32-settle*0.18;
+          accidentCarA.rotation.y=impact*0.16;accidentCarB.rotation.y=-impact*0.12;
+          accidentDebris.forEach((piece,index)=>{
+            const d=piece.userData,progress=Math.max(0,Math.min(1,(elapsed-1.65-(index%4)*0.045)/1.2));
+            piece.visible=elapsed>1.65;
+            const distance=d.speed*progress;
+            piece.position.set(Math.cos(d.angle)*distance,Math.sin(d.angle)*distance,0.35+Math.sin(progress*Math.PI)*d.speed*0.22);
+            piece.rotation.set(progress*d.spin,progress*d.spin*0.7,progress*d.spin);
+          });
+          accidentDust.forEach((puff,index)=>{
+            const d=puff.userData,age=Math.max(0,elapsed-1.65),cycle=Math.min(1,age/2.8);
+            puff.position.set(d.side+Math.sin(elapsed*1.7+index)*1.4,Math.cos(elapsed+index)*1.6,1+cycle*(7+(index%4)*1.8));
+            const size=0.7+cycle*2.8;puff.scale.set(size,size,size);
+            puff.material.opacity=elapsed>1.65?0.25*(1-cycle):0;
+          });
+          map.triggerRepaint();
+        }
         if(collapseRunning){
           const elapsed=(performance.now()-collapseStartAt)/1000;
           const buildingFade=Math.max(0,1-elapsed/1.8);
@@ -572,6 +639,8 @@
       stopFire(){fireRunning=false;fireGroup.visible=false;map.triggerRepaint();},
       startCollapse(){collapseRunning=true;collapseStartAt=performance.now();collapseGroup.visible=true;structureGroup.visible=true;concreteMat.opacity=1;collapseDebris.forEach(chunk=>chunk.visible=false);map.triggerRepaint();},
       stopCollapse(){collapseRunning=false;collapseGroup.visible=false;structureGroup.visible=true;concreteMat.opacity=1;map.triggerRepaint();},
+      startAccident(){accidentRunning=true;accidentStartAt=performance.now();accidentGroup.visible=true;accidentCarA.position.set(-13,0,0);accidentCarB.position.set(13,0,0);accidentCarA.rotation.set(0,0,0);accidentCarB.rotation.set(0,0,Math.PI);accidentDebris.forEach(piece=>piece.visible=false);accidentDust.forEach(puff=>puff.material.opacity=0);map.triggerRepaint();},
+      stopAccident(){accidentRunning=false;accidentGroup.visible=false;accidentDebris.forEach(piece=>piece.visible=false);map.triggerRepaint();},
       refreshTerrain(){updateWaterWidth(currentWaterWidth);map.triggerRepaint();},
       start(){running=true;startAt=0;water.visible=true;
       bridges.forEach(bridge=>bridge.visible=$('layer-road-bridge').checked);
@@ -1082,7 +1151,7 @@
     earthquake:'Earthquake training overlay enabled. Amber footprints are hypothetical exercise zones, not predicted shaking or verified building damage.',
     fire:'Animated fire-response exercise: illustrative flames flicker and smoke rises from training fire points. Not a live fire report or spread forecast.',
     collapse:'Animated building-collapse exercise: a fictional multi-storey structure breaks apart, falls and settles into a rubble pile with a dust cloud. Not verified damage.',
-    accident:'Road-accident training overlay enabled. Orange footprint is a fictional road incident marker, not a live crash report.',
+    accident:'Animated road-accident exercise: two training vehicles approach, collide, scatter debris and raise a dust cloud. Fictional event, not a live crash report.',
     security:'Security training overlay enabled. Blue footprint is a fictional restricted exercise zone, not a live security boundary.'
   };
   const hideScenarioOverlay=()=>{
@@ -1090,6 +1159,7 @@
     if(threeDDisaster&&threeDDisaster.stopLandslide)threeDDisaster.stopLandslide();
     if(threeDDisaster&&threeDDisaster.stopFire)threeDDisaster.stopFire();
     if(threeDDisaster&&threeDDisaster.stopCollapse)threeDDisaster.stopCollapse();
+    if(threeDDisaster&&threeDDisaster.stopAccident)threeDDisaster.stopAccident();
     stopEarthquakeEffect();
     ['scenario-training-fill','scenario-training-outline','scenario-training-labels'].forEach(id=>{
       if(map.getLayer(id))map.setLayoutProperty(id,'visibility','none');
@@ -1120,6 +1190,10 @@
     activeScenarioOverlay=true;
     if(threeDDisaster&&selected==='landslide')threeDDisaster.startLandslide();
     if(threeDDisaster&&selected==='fire')threeDDisaster.startFire();
+    if(threeDDisaster&&selected==='accident'){
+      map.flyTo({center:accidentCenter,zoom:17.0,pitch:66,bearing:-18,duration:1800});
+      map.once('moveend',()=>threeDDisaster.startAccident());
+    }
     if(threeDDisaster&&selected==='collapse'){
       map.flyTo({center:[72.3705,34.7975],zoom:17.1,pitch:68,bearing:-18,duration:1800});
       map.once('moveend',()=>threeDDisaster.startCollapse());
@@ -1130,14 +1204,14 @@
         map.setLayoutProperty(id,'visibility','visible');
       }
     });
-    map.flyTo({center:[72.36,34.797],zoom:13.2,pitch:58,bearing:-16,duration:1300});
+    if(selected!=='collapse'&&selected!=='accident')map.flyTo({center:[72.36,34.797],zoom:13.2,pitch:58,bearing:-16,duration:1300});
     if(selected==='earthquake')map.once('moveend',startEarthquakeEffect);
     $('sim-flood-note').textContent=scenarioNames[selected]||'Illustrative training overlay enabled.';
     scenarioRunButton.textContent='Stop '+selected+' scenario';
   });
   $('sim-scenario').addEventListener('change',event=>{
     if(activeScenarioOverlay)hideScenarioOverlay();
-    const names={flood:['Flash flood','Training-only flood overlay available for the Mingora area. It is illustrative and is not a live flood observation or forecast.'],landslide:['Landslide','Animated training exercise: rocks and debris tumble down an illustrative hillside with a moving dust plume and runout path. Not a real-time landslide forecast.'],earthquake:['Earthquake','Prepare an earthquake-response scenario. No structural damage or seismic prediction is active yet.'],fire:['Wildfire / fire','Animated training exercise: visible flames and rising smoke at illustrative fire points. Not a live fire report or spread forecast.'],collapse:['Building collapse','Animated training exercise: a fictional multi-storey building collapses into scattered rubble with a rising dust cloud. Not a real damage assessment.'],accident:['Road accident','Prepare a road-accident response scenario. No collision animation is active yet.'],security:['Security emergency','Prepare a security-response scenario. No live security event data is connected.']};
+    const names={flood:['Flash flood','Training-only flood overlay available for the Mingora area. It is illustrative and is not a live flood observation or forecast.'],landslide:['Landslide','Animated training exercise: rocks and debris tumble down an illustrative hillside with a moving dust plume and runout path. Not a real-time landslide forecast.'],earthquake:['Earthquake','Prepare an earthquake-response scenario. No structural damage or seismic prediction is active yet.'],fire:['Wildfire / fire','Animated training exercise: visible flames and rising smoke at illustrative fire points. Not a live fire report or spread forecast.'],collapse:['Building collapse','Animated training exercise: a fictional multi-storey building collapses into scattered rubble with a rising dust cloud. Not a real damage assessment.'],accident:['Road accident','Animated training exercise: two detailed vehicles collide on the marked road, scatter debris and raise a dust cloud. Not a real crash report.'],security:['Security emergency','Prepare a security-response scenario. No live security event data is connected.']};
     const item=names[event.target.value]||names.flood;
     $('brief-title').textContent=item[0];$('brief-description').textContent=item[1];
     if(scenarioRunButton){
