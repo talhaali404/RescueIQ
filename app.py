@@ -17,7 +17,7 @@ from flask import (
     url_for, session, flash, jsonify
 )
 from werkzeug.security import generate_password_hash, check_password_hash
-from flask_wtf.csrf import CSRFProtect
+from flask_wtf.csrf import CSRFProtect, CSRFError, generate_csrf
 from dotenv import load_dotenv
 
 load_dotenv()  # Load local API keys without committing .env
@@ -1731,6 +1731,31 @@ def update_incident(incident_id):
 
     flash("Incident updated. Team availability refreshed.", "success")
     return redirect(url_for("incident_detail", incident_id=incident_id))
+
+
+@app.route("/api/csrf-token", methods=["GET"])
+@login_required
+def api_csrf_token():
+    """Issue a fresh CSRF token for authenticated same-origin AJAX requests."""
+    response = jsonify({"success": True, "csrf_token": generate_csrf()})
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    return response
+
+
+@app.errorhandler(CSRFError)
+def handle_csrf_error(error):
+    """Keep API CSRF failures machine-readable without weakening CSRF protection."""
+    if request.path.startswith("/api/"):
+        response = jsonify({
+            "success": False,
+            "message": "Security token expired or invalid. Refresh the page and retry.",
+            "code": "csrf_failed",
+        })
+        response.status_code = 400
+        response.headers["Cache-Control"] = "no-store, max-age=0"
+        return response
+    return error.description, 400
 
 
 @app.route("/api/ai/assist", methods=["POST"])
