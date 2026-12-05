@@ -483,11 +483,11 @@
     const accidentVisualScale=8.5;
     accidentGroup.scale.set(scale*accidentVisualScale,-scale*accidentVisualScale,scale*accidentVisualScale);
     const carMaterials=[
-      new THREE.MeshStandardMaterial({color:0x1769aa,metalness:0.48,roughness:0.34}),
-      new THREE.MeshStandardMaterial({color:0xc7cbd0,metalness:0.55,roughness:0.3}),
-      new THREE.MeshStandardMaterial({color:0x17212b,metalness:0.15,roughness:0.25}),
-      new THREE.MeshStandardMaterial({color:0xffe3a1,emissive:0xffa52e,emissiveIntensity:0.65}),
-      new THREE.MeshStandardMaterial({color:0xe52b23,emissive:0x6e0804,emissiveIntensity:0.4})
+      new THREE.MeshStandardMaterial({color:0x1769aa,metalness:0.35,roughness:0.34,emissive:0x082c50,emissiveIntensity:0.45,depthTest:false,depthWrite:false}),
+      new THREE.MeshStandardMaterial({color:0xe1e6eb,metalness:0.35,roughness:0.3,emissive:0x343a42,emissiveIntensity:0.32,depthTest:false,depthWrite:false}),
+      new THREE.MeshStandardMaterial({color:0x17212b,metalness:0.15,roughness:0.25,depthTest:false,depthWrite:false}),
+      new THREE.MeshStandardMaterial({color:0xffe3a1,emissive:0xffa52e,emissiveIntensity:1.2,depthTest:false,depthWrite:false}),
+      new THREE.MeshStandardMaterial({color:0xe52b23,emissive:0x6e0804,emissiveIntensity:0.8,depthTest:false,depthWrite:false})
     ];
     const buildTrainingCar=(paint)=>{
       const car=new THREE.Group();
@@ -508,7 +508,7 @@
     const accidentCarA=buildTrainingCar(carMaterials[0]),accidentCarB=buildTrainingCar(carMaterials[1]);
     accidentGroup.add(accidentCarA,accidentCarB);
     const accidentDebris=[];
-    const debrisMat=new THREE.MeshStandardMaterial({color:0x55585d,metalness:0.35,roughness:0.75});
+    const debrisMat=new THREE.MeshStandardMaterial({color:0x55585d,metalness:0.35,roughness:0.75,depthTest:false,depthWrite:false});
     for(let i=0;i<16;i++){
       const piece=new THREE.Mesh(new THREE.BoxGeometry(0.25+(i%3)*0.22,0.16+(i%2)*0.18,0.12+(i%4)*0.1),debrisMat);
       piece.userData={angle:i*2.399,speed:3.5+(i%5)*1.8,spin:2+(i%4)*1.4};accidentGroup.add(piece);accidentDebris.push(piece);
