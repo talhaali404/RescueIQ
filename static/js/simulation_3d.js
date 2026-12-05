@@ -19,6 +19,7 @@
   let liveIncidents=[];
   let liveTeams=[];
   let selectedDispatchIncident=null;
+  let earthquakeRunning=false,earthquakeStartAt=0;
 
   const map=new maplibregl.Map({
     container:mapEl,
@@ -507,6 +508,31 @@
       layout:{'text-field':['get','label'],'text-size':10,'text-anchor':'center','text-allow-overlap':false},
       paint:{'text-color':'#ffffff','text-halo-color':'#111827','text-halo-width':1.5}});
     ['scenario-training-fill','scenario-training-outline','scenario-training-labels'].forEach(id=>map.setLayoutProperty(id,'visibility','none'));
+    // Earthquake training effect: pulsing epicentre markers and expanding shockwave rings.
+    map.addSource('earthquake-training-centres',{type:'geojson',data:{type:'FeatureCollection',features:[
+      {type:'Feature',properties:{name:'TRAINING EPICENTRE A'},geometry:{type:'Point',coordinates:[72.3455,34.7970]}},
+      {type:'Feature',properties:{name:'TRAINING EPICENTRE B'},geometry:{type:'Point',coordinates:[72.3725,34.7960]}}
+    ]}});
+    map.addLayer({id:'earthquake-shockwave-ring',type:'circle',source:'earthquake-training-centres',layout:{visibility:'none'},
+      paint:{'circle-radius':18,'circle-color':'#fbbf24','circle-opacity':0.04,'circle-stroke-color':'#fde68a','circle-stroke-width':3,'circle-stroke-opacity':0.85}});
+    map.addLayer({id:'earthquake-epicentre-core',type:'circle',source:'earthquake-training-centres',layout:{visibility:'none'},
+      paint:{'circle-radius':7,'circle-color':'#f97316','circle-opacity':0.95,'circle-stroke-color':'#fff7ed','circle-stroke-width':2}});
+    map.addLayer({id:'earthquake-epicentre-labels',type:'symbol',source:'earthquake-training-centres',layout:{visibility:'none','text-field':['get','name'],'text-size':10,'text-offset':[0,1.8],'text-anchor':'top'},
+      paint:{'text-color':'#fff7ed','text-halo-color':'#451a03','text-halo-width':1.5}});
+    const setEarthquakeLayers=visible=>{
+      ['earthquake-shockwave-ring','earthquake-epicentre-core','earthquake-epicentre-labels'].forEach(id=>map.setLayoutProperty(id,'visibility',visible?'visible':'none'));
+    };
+    const startEarthquake=()=>{earthquakeRunning=true;earthquakeStartAt=performance.now();setEarthquakeLayers(true);map.triggerRepaint();};
+    const stopEarthquake=()=>{earthquakeRunning=false;setEarthquakeLayers(false);map.setPaintProperty('earthquake-shockwave-ring','circle-radius',18);map.setPaintProperty('earthquake-shockwave-ring','circle-stroke-opacity',0.85);map.triggerRepaint();};
+    map.on('render',()=>{
+      if(!earthquakeRunning)return;
+      const t=(performance.now()-earthquakeStartAt)/1000;
+      const pulse=(t*0.72)%1;
+      map.setPaintProperty('earthquake-shockwave-ring','circle-radius',12+pulse*52);
+      map.setPaintProperty('earthquake-shockwave-ring','circle-stroke-opacity',0.95-pulse*0.78);
+      map.setPaintProperty('earthquake-epicentre-core','circle-radius',7+Math.sin(t*8)*2.2);
+      map.triggerRepaint();
+    });
     map.addSource('swat-training-flood',{type:'geojson',data:buildTrainingFloodData(0.0025)});
     map.addLayer({id:'training-flood-extent',type:'fill',source:'swat-training-flood',filter:['==',['get','kind'],'illustrative-extent'],layout:{visibility:'none'},paint:{'fill-color':'#168eea','fill-opacity':0.28}});
     map.addLayer({id:'training-flood-edge',type:'line',source:'swat-training-flood',filter:['==',['get','kind'],'illustrative-extent'],layout:{visibility:'none'},paint:{'line-color':'#65c8ff','line-width':2,'line-opacity':0.9}});
@@ -911,6 +937,7 @@
   const hideScenarioOverlay=()=>{
     activeScenarioOverlay=false;
     if(threeDDisaster&&threeDDisaster.stopLandslide)threeDDisaster.stopLandslide();
+    if(typeof stopEarthquake==='function')stopEarthquake();
     ['scenario-training-fill','scenario-training-outline','scenario-training-labels'].forEach(id=>{
       if(map.getLayer(id))map.setLayoutProperty(id,'visibility','none');
     });
@@ -939,6 +966,7 @@
     }
     activeScenarioOverlay=true;
     if(threeDDisaster&&selected==='landslide')threeDDisaster.startLandslide();
+    if(selected==='earthquake')startEarthquake();
     ['scenario-training-fill','scenario-training-outline','scenario-training-labels'].forEach(id=>{
       if(map.getLayer(id)){
         map.setFilter(id,['==',['get','scenario'],selected]);
