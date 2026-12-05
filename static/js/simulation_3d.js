@@ -779,6 +779,7 @@
       $('sim-flood-note').textContent='This illustrative training overlay is currently configured for the Mingora area only.';
       return;
     }
+    if(activeScenarioOverlay)hideScenarioOverlay();
     floodVisible=true;
     // Fetch mapped building footprints when the operator starts the training exercise.
     // OSM heights can be estimated; these are visualization assets, not verified damage records.
@@ -865,6 +866,7 @@
     scenarioRunButton.textContent='Stop selected scenario';
   });
   $('sim-scenario').addEventListener('change',event=>{
+    if(activeScenarioOverlay)hideScenarioOverlay();
     const names={flood:['Flash flood','Training-only flood overlay available for the Mingora area. It is illustrative and is not a live flood observation or forecast.'],landslide:['Landslide','Prepare a landslide-response scenario. No slope-failure prediction or debris simulation is active yet.'],earthquake:['Earthquake','Prepare an earthquake-response scenario. No structural damage or seismic prediction is active yet.'],fire:['Wildfire / fire','Prepare a fire-response scenario. No fire spread or smoke simulation is active yet.'],collapse:['Building collapse','Prepare a building-collapse response scenario. No structural damage simulation is active yet.'],accident:['Road accident','Prepare a road-accident response scenario. No collision animation is active yet.'],security:['Security emergency','Prepare a security-response scenario. No live security event data is connected.']};
     const item=names[event.target.value]||names.flood;
     $('brief-title').textContent=item[0];$('brief-description').textContent=item[1];
