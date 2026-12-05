@@ -404,10 +404,10 @@
       return inside;
     };
     const fireSites=[];
-    for(let row=0;row<11;row++){
-      for(let col=0;col<12;col++){
-        const lng=72.3505+col*0.00078+(row%2)*0.00028;
-        const lat=34.7986+row*0.00078;
+    for(let row=0;row<6;row++){
+      for(let col=0;col<7;col++){
+        const lng=72.3507+col*0.00145+(row%2)*0.00048;
+        const lat=34.7990+row*0.00145;
         if(pointInsideFirePerimeter(lng,lat))fireSites.push([lng,lat]);
       }
     }
@@ -418,17 +418,18 @@
       new THREE.MeshBasicMaterial({color:0xffdf67,transparent:true,opacity:0.88,depthWrite:false})
     ];
     fireSites.forEach((site,index)=>{
-      for(let layerIndex=0;layerIndex<3;layerIndex++){
-        const geometry=new THREE.ConeGeometry(5.5-layerIndex*1.15,22-layerIndex*4,7);
+      for(let layerIndex=0;layerIndex<2;layerIndex++){
+        const geometry=new THREE.ConeGeometry(layerIndex===0?0.52:0.30,layerIndex===0?1.55:1.05,7);
+        geometry.rotateX(Math.PI/2);
         const flame=new THREE.Mesh(geometry,flameMaterials[layerIndex]);
         flame.userData={site,index,layerIndex,phase:index*1.7+layerIndex*0.9};
         fireGroup.add(flame);flameMeshes.push(flame);
       }
     });
     const smokeMaterial=new THREE.MeshStandardMaterial({color:0x55565b,transparent:true,opacity:0.24,roughness:1,depthWrite:false});
-    for(let i=0;i<42;i++){
+    for(let i=0;i<18;i++){
       const puff=new THREE.Mesh(new THREE.SphereGeometry(5.5+(i%4)*1.6,8,7),smokeMaterial.clone());
-      puff.userData={phase:i/22,siteIndex:i%fireSites.length};fireGroup.add(puff);smokeMeshes.push(puff);
+      puff.userData={phase:i/18,siteIndex:(i*3)%fireSites.length};fireGroup.add(puff);smokeMeshes.push(puff);
     }
     let fireRunning=false,fireStartAt=0;
     let renderer=null,running=false,startAt=0,rise=0,lastWidthUpdate=0;
@@ -472,11 +473,11 @@
           const elapsed=(performance.now()-fireStartAt)/1000;
           flameMeshes.forEach((flame)=>{
             const d=flame.userData,site=fireSites[d.index],flicker=0.78+0.22*Math.sin(elapsed*9+d.phase);
-            const merc=toMercator(site[0],site[1],terrainHeight(site[0],site[1],10+d.layerIndex*2));
+            const merc=toMercator(site[0],site[1],terrainHeight(site[0],site[1],1.5));
             flame.position.set(merc.x,merc.y,merc.z);
             flame.rotation.set(Math.sin(elapsed*5+d.phase)*0.16,Math.cos(elapsed*4+d.phase)*0.12,Math.sin(elapsed*7+d.phase)*0.22);
             const size=scale*(d.layerIndex===0?13:d.layerIndex===1?9.5:6.8)*flicker;
-            flame.scale.set(size,-size,size);
+            flame.scale.set(scale*(d.layerIndex===0?8:5),scale*(d.layerIndex===0?8:5),scale*(d.layerIndex===0?19:12)*flicker);
           });
           smokeMeshes.forEach((puff,index)=>{
             const d=puff.userData,site=fireSites[d.siteIndex],cycle=(elapsed*0.16+d.phase)%1;
@@ -484,8 +485,8 @@
             const lat=site[1]+cycle*0.00013;
             const merc=toMercator(lng,lat,terrainHeight(lng,lat,24+cycle*105));
             puff.position.set(merc.x,merc.y,merc.z);
-            const size=scale*(10+cycle*19);
-            puff.scale.set(size,-size,size);
+            const size=scale*(7+cycle*12);
+            puff.scale.set(size,size,size);
             puff.material.opacity=0.20*(1-cycle)* (0.8+0.2*Math.sin(elapsed*2+index));
           });
           map.triggerRepaint();
