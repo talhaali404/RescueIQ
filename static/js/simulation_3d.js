@@ -558,8 +558,14 @@
         'Do not invent road conditions, ETA, GPS precision, weather or emergency service availability. Treat coordinates as registered team locations, not verified live GPS. Do not dispatch; human approval is mandatory.'
       ].join('\n');
       try{
-        const response=await fetch('/api/ai/assist',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({feature:'dispatch',context})});
-        const result=await response.json();
+        const csrfToken=document.querySelector('meta[name="csrf-token"]')?.content||'';
+        const response=await fetch('/api/ai/assist',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRFToken':csrfToken},body:JSON.stringify({feature:'dispatch',context})});
+        const responseText=await response.text();
+        let result;
+        try{result=JSON.parse(responseText);}catch(parseError){
+          const detail=responseText.replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim().slice(0,240);
+          throw new Error('Server returned a non-JSON response (HTTP '+response.status+'). '+(detail||'Check Flask terminal logs.'));
+        }
         if(!response.ok||!result.success)throw new Error(result.message||'Gemini analysis unavailable.');
         $('dispatch-analysis-result').textContent=result.answer;
         $('dispatch-analysis-status').textContent='Gemini advisory generated. Administrator verification required.';
