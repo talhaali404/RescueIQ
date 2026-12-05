@@ -1294,10 +1294,9 @@
       return;
     }
     activeScenarioOverlay=true;
+    if(threeDDisaster&&threeDDisaster.showResponseFleet)threeDDisaster.showResponseFleet(selected);
     if(threeDDisaster&&selected==='landslide')threeDDisaster.startLandslide();
-    if(threeDDisaster)threeDDisaster.showResponseFleet(selected);
     if(threeDDisaster&&selected==='fire')threeDDisaster.startFire();
-    if(threeDDisaster&&selected!=='landslide')threeDDisaster.showResponseFleet(selected);
     if(threeDDisaster&&selected==='accident'){
       map.flyTo({center:[72.3602,34.7717],zoom:17.6,pitch:62,bearing:-18,duration:1900});
       map.once('moveend',()=>threeDDisaster.startAccident());
