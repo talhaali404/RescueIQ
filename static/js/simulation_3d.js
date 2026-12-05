@@ -476,7 +476,7 @@
     }
     let collapseRunning=false,collapseStartAt=0;
     // Road-accident training: two detailed vehicles, impact, debris and roadside dust.
-    const accidentCenter=[72.3855,34.7935];
+    const accidentCenter=[72.3602,34.7717];
     const accidentOrigin=toMercator(accidentCenter[0],accidentCenter[1],terrainHeight(accidentCenter[0],accidentCenter[1],1));
     const accidentGroup=new THREE.Group();scene.add(accidentGroup);accidentGroup.visible=false;
     accidentGroup.position.set(accidentOrigin.x,accidentOrigin.y,accidentOrigin.z);
@@ -698,7 +698,7 @@
       {type:'Feature',properties:{scenario:'earthquake',label:'SIMULATED IMPACT ZONE'},geometry:{type:'Polygon',coordinates:[[[72.365,34.790],[72.378,34.792],[72.381,34.802],[72.368,34.804],[72.365,34.790]]]}},
       {type:'Feature',properties:{scenario:'fire',label:'ILLUSTRATIVE FIRE PERIMETER'},geometry:{type:'Polygon',coordinates:[[[72.350,34.800],[72.355,34.798],[72.360,34.801],[72.359,34.806],[72.353,34.807],[72.350,34.800]]]}},
       {type:'Feature',properties:{scenario:'collapse',label:'SIMULATED COLLAPSE SITE'},geometry:{type:'Polygon',coordinates:[[[72.369,34.796],[72.372,34.796],[72.372,34.799],[72.369,34.799],[72.369,34.796]]]}},
-      {type:'Feature',properties:{scenario:'accident',label:'SIMULATED ROAD INCIDENT'},geometry:{type:'Polygon',coordinates:[[[72.383,34.792],[72.388,34.792],[72.388,34.795],[72.383,34.795],[72.383,34.792]]]}},
+      {type:'Feature',properties:{scenario:'accident',label:'SIMULATED ROAD INCIDENT'},geometry:{type:'Polygon',coordinates:[[[72.3595,34.7712],[72.3609,34.7712],[72.3609,34.7722],[72.3595,34.7722],[72.3595,34.7712]]]}},
       {type:'Feature',properties:{scenario:'security',label:'SIMULATED RESTRICTED AREA'},geometry:{type:'Polygon',coordinates:[[[72.357,34.790],[72.366,34.790],[72.367,34.797],[72.358,34.798],[72.357,34.790]]]}}
     ]};
     map.addSource('scenario-training-effects',{type:'geojson',data:scenarioTrainingData});
@@ -1191,7 +1191,7 @@
     if(threeDDisaster&&selected==='landslide')threeDDisaster.startLandslide();
     if(threeDDisaster&&selected==='fire')threeDDisaster.startFire();
     if(threeDDisaster&&selected==='accident'){
-      map.flyTo({center:[72.3855,34.7935],zoom:17.0,pitch:66,bearing:-18,duration:1800});
+      map.flyTo({center:[72.3602,34.7717],zoom:17.0,pitch:66,bearing:-18,duration:1800});
       map.once('moveend',()=>threeDDisaster.startAccident());
     }
     if(threeDDisaster&&selected==='collapse'){
