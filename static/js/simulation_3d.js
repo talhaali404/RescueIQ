@@ -390,6 +390,29 @@
       return {lng:lng+side,lat,heading:Math.atan2(b[1]-a[1],(b[0]-a[0])*Math.cos(34.8*Math.PI/180))};
     };
     let landslideRunning=false,landslideStartAt=0;
+    // Illustrative wildfire flames and smoke for the fire-response training scenario.
+    const fireGroup=new THREE.Group();scene.add(fireGroup);fireGroup.visible=false;
+    const fireSites=[[72.3548,34.8012],[72.3562,34.8020],[72.3535,34.7998],[72.3570,34.8004]];
+    const flameMeshes=[],smokeMeshes=[];
+    const flameMaterials=[
+      new THREE.MeshBasicMaterial({color:0xff3b12,transparent:true,opacity:0.92,depthWrite:false}),
+      new THREE.MeshBasicMaterial({color:0xff9d18,transparent:true,opacity:0.94,depthWrite:false}),
+      new THREE.MeshBasicMaterial({color:0xffdf67,transparent:true,opacity:0.88,depthWrite:false})
+    ];
+    fireSites.forEach((site,index)=>{
+      for(let layerIndex=0;layerIndex<3;layerIndex++){
+        const geometry=new THREE.ConeGeometry(5.5-layerIndex*1.15,22-layerIndex*4,7);
+        const flame=new THREE.Mesh(geometry,flameMaterials[layerIndex]);
+        flame.userData={site,index,layerIndex,phase:index*1.7+layerIndex*0.9};
+        fireGroup.add(flame);flameMeshes.push(flame);
+      }
+    });
+    const smokeMaterial=new THREE.MeshStandardMaterial({color:0x55565b,transparent:true,opacity:0.24,roughness:1,depthWrite:false});
+    for(let i=0;i<22;i++){
+      const puff=new THREE.Mesh(new THREE.SphereGeometry(5.5+(i%4)*1.6,8,7),smokeMaterial.clone());
+      puff.userData={phase:i/22,siteIndex:i%fireSites.length};fireGroup.add(puff);smokeMeshes.push(puff);
+    }
+    let fireRunning=false,fireStartAt=0;
     let renderer=null,running=false,startAt=0,rise=0,lastWidthUpdate=0;
     const layer={
       id:'rescueiq-three-disaster',type:'custom',renderingMode:'3d',
@@ -427,6 +450,28 @@
           });
           map.triggerRepaint();
         }
+        if(fireRunning){
+          const elapsed=(performance.now()-fireStartAt)/1000;
+          flameMeshes.forEach((flame)=>{
+            const d=flame.userData,site=fireSites[d.index],flicker=0.78+0.22*Math.sin(elapsed*9+d.phase);
+            const merc=toMercator(site[0],site[1],terrainHeight(site[0],site[1],10+d.layerIndex*2));
+            flame.position.set(merc.x,merc.y,merc.z);
+            flame.rotation.set(Math.sin(elapsed*5+d.phase)*0.16,Math.cos(elapsed*4+d.phase)*0.12,Math.sin(elapsed*7+d.phase)*0.22);
+            const size=scale*(d.layerIndex===0?10:d.layerIndex===1?7.5:5.2)*flicker;
+            flame.scale.set(size,-size,size);
+          });
+          smokeMeshes.forEach((puff,index)=>{
+            const d=puff.userData,site=fireSites[d.siteIndex],cycle=(elapsed*0.16+d.phase)%1;
+            const lng=site[0]+Math.sin(elapsed*0.8+index)*0.00010+cycle*0.00018;
+            const lat=site[1]+cycle*0.00013;
+            const merc=toMercator(lng,lat,terrainHeight(lng,lat,24+cycle*105));
+            puff.position.set(merc.x,merc.y,merc.z);
+            const size=scale*(9+cycle*17);
+            puff.scale.set(size,-size,size);
+            puff.material.opacity=0.20*(1-cycle)* (0.8+0.2*Math.sin(elapsed*2+index));
+          });
+          map.triggerRepaint();
+        }
         if(running){
           const now=performance.now();if(!startAt)startAt=now;
           rescueLabelBoxes=[];
@@ -441,6 +486,8 @@
       },
       startLandslide(){landslideRunning=true;landslideStartAt=performance.now();landslideGroup.visible=true;landslideDust.visible=true;map.triggerRepaint();},
       stopLandslide(){landslideRunning=false;landslideGroup.visible=false;landslideDust.visible=false;map.triggerRepaint();},
+      startFire(){fireRunning=true;fireStartAt=performance.now();fireGroup.visible=true;map.triggerRepaint();},
+      stopFire(){fireRunning=false;fireGroup.visible=false;map.triggerRepaint();},
       refreshTerrain(){updateWaterWidth(currentWaterWidth);map.triggerRepaint();},
       start(){running=true;startAt=0;water.visible=true;
       bridges.forEach(bridge=>bridge.visible=$('layer-road-bridge').checked);
@@ -949,7 +996,7 @@
   const scenarioNames={
     landslide:'Landslide training overlay enabled. Purple footprints are illustrative slope-failure and debris-runout zones, not a geotechnical forecast.',
     earthquake:'Earthquake training overlay enabled. Amber footprints are hypothetical exercise zones, not predicted shaking or verified building damage.',
-    fire:'Fire training overlay enabled. Red perimeter is illustrative only; no live fire detection, wind model or spread forecast is connected.',
+    fire:'Animated fire-response exercise: illustrative flames flicker and smoke rises from training fire points. Not a live fire report or spread forecast.',
     collapse:'Building-collapse training overlay enabled. The marked footprint is a fictional exercise site, not a verified damaged structure.',
     accident:'Road-accident training overlay enabled. Orange footprint is a fictional road incident marker, not a live crash report.',
     security:'Security training overlay enabled. Blue footprint is a fictional restricted exercise zone, not a live security boundary.'
@@ -957,6 +1004,7 @@
   const hideScenarioOverlay=()=>{
     activeScenarioOverlay=false;
     if(threeDDisaster&&threeDDisaster.stopLandslide)threeDDisaster.stopLandslide();
+    if(threeDDisaster&&threeDDisaster.stopFire)threeDDisaster.stopFire();
     stopEarthquakeEffect();
     ['scenario-training-fill','scenario-training-outline','scenario-training-labels'].forEach(id=>{
       if(map.getLayer(id))map.setLayoutProperty(id,'visibility','none');
@@ -986,6 +1034,7 @@
     }
     activeScenarioOverlay=true;
     if(threeDDisaster&&selected==='landslide')threeDDisaster.startLandslide();
+    if(threeDDisaster&&selected==='fire')threeDDisaster.startFire();
     ['scenario-training-fill','scenario-training-outline','scenario-training-labels'].forEach(id=>{
       if(map.getLayer(id)){
         map.setFilter(id,['==',['get','scenario'],selected]);
@@ -999,7 +1048,7 @@
   });
   $('sim-scenario').addEventListener('change',event=>{
     if(activeScenarioOverlay)hideScenarioOverlay();
-    const names={flood:['Flash flood','Training-only flood overlay available for the Mingora area. It is illustrative and is not a live flood observation or forecast.'],landslide:['Landslide','Animated training exercise: rocks and debris tumble down an illustrative hillside with a moving dust plume and runout path. Not a real-time landslide forecast.'],earthquake:['Earthquake','Prepare an earthquake-response scenario. No structural damage or seismic prediction is active yet.'],fire:['Wildfire / fire','Prepare a fire-response scenario. No fire spread or smoke simulation is active yet.'],collapse:['Building collapse','Prepare a building-collapse response scenario. No structural damage simulation is active yet.'],accident:['Road accident','Prepare a road-accident response scenario. No collision animation is active yet.'],security:['Security emergency','Prepare a security-response scenario. No live security event data is connected.']};
+    const names={flood:['Flash flood','Training-only flood overlay available for the Mingora area. It is illustrative and is not a live flood observation or forecast.'],landslide:['Landslide','Animated training exercise: rocks and debris tumble down an illustrative hillside with a moving dust plume and runout path. Not a real-time landslide forecast.'],earthquake:['Earthquake','Prepare an earthquake-response scenario. No structural damage or seismic prediction is active yet.'],fire:['Wildfire / fire','Animated training exercise: visible flames and rising smoke at illustrative fire points. Not a live fire report or spread forecast.'],collapse:['Building collapse','Prepare a building-collapse response scenario. No structural damage simulation is active yet.'],accident:['Road accident','Prepare a road-accident response scenario. No collision animation is active yet.'],security:['Security emergency','Prepare a security-response scenario. No live security event data is connected.']};
     const item=names[event.target.value]||names.flood;
     $('brief-title').textContent=item[0];$('brief-description').textContent=item[1];
     if(scenarioRunButton){
