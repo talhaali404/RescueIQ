@@ -547,6 +547,54 @@
       const ring=new THREE.Mesh(new THREE.RingGeometry(8,8.8,64),new THREE.MeshBasicMaterial({color:0x38bdf8,transparent:true,opacity:0.7,side:THREE.DoubleSide,depthTest:false,depthWrite:false}));
       ring.position.z=0.35+i*0.04;securityGroup.add(ring);securityRadar.push(ring);
     }
+
+    // Scenario-specific emergency response fleets. Units are training assets, parked around each incident.
+    const responseFleetGroups={};
+    const responseFleetSpecs={
+      landslide:{center:[72.3505,34.7987],factor:1.0,units:['ambulance','fire','helicopter','police']},
+      earthquake:{center:[72.3600,34.7970],factor:1.0,units:['ambulance','fire','helicopter','police']},
+      fire:{center:[72.3550,34.8020],factor:1.15,units:['fire','fire','ambulance','helicopter']},
+      collapse:{center:collapseCenter,factor:collapseVisualScale,units:['ambulance','fire','police','helicopter']},
+      accident:{center:accidentCenter,factor:accidentVisualScale,units:['ambulance','police','fire','helicopter']},
+      security:{center:securityCenter,factor:securityVisualScale,units:['police','police','ambulance','helicopter']}
+    };
+    const responseColors={ambulance:0xf4f7fb,fire:0xd9232e,police:0x183b70,helicopter:0x263746};
+    const makeResponseVehicle=(kind)=>{
+      const unit=new THREE.Group();
+      const paint=new THREE.MeshStandardMaterial({color:responseColors[kind],roughness:0.55,metalness:0.18,depthTest:false,depthWrite:false});
+      const dark=new THREE.MeshStandardMaterial({color:0x17212b,roughness:0.7,depthTest:false,depthWrite:false});
+      const glass=new THREE.MeshStandardMaterial({color:0x8ed5ed,metalness:0.15,roughness:0.2,depthTest:false,depthWrite:false});
+      const body=new THREE.Mesh(new THREE.BoxGeometry(7.5,3.5,2.5),paint);body.position.z=2.0;unit.add(body);
+      const cabin=new THREE.Mesh(new THREE.BoxGeometry(3.3,3.1,2.0),glass);cabin.position.set(-0.7,0,4.0);unit.add(cabin);
+      const roof=new THREE.Mesh(new THREE.BoxGeometry(3.5,3.2,0.35),paint);roof.position.set(-0.7,0,5.0);unit.add(roof);
+      for(const x of [-2.5,2.5])for(const y of [-1.9,1.9]){
+        const wheel=new THREE.Mesh(new THREE.CylinderGeometry(0.9,0.9,0.5,10),dark);wheel.rotation.x=Math.PI/2;wheel.position.set(x,y,0.95);unit.add(wheel);
+      }
+      const beaconMat=new THREE.MeshBasicMaterial({color:kind==='police'?0x258bff:0xff3030,depthTest:false,depthWrite:false});
+      const beacon=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.8,0.55),beaconMat);beacon.position.set(-0.6,0,5.35);unit.add(beacon);
+      if(kind==='helicopter'){
+        const rotor=new THREE.Mesh(new THREE.BoxGeometry(0.5,13,0.18),dark);rotor.position.z=6.4;unit.add(rotor);
+        const rotor2=new THREE.Mesh(new THREE.BoxGeometry(13,0.5,0.18),dark);rotor2.position.z=6.4;unit.add(rotor2);
+        const tail=new THREE.Mesh(new THREE.BoxGeometry(4,0.8,0.8),paint);tail.position.x=-5.2;unit.add(tail);
+        unit.userData.rotor=rotor;unit.userData.rotor2=rotor2;
+      }
+      unit.userData.kind=kind;return unit;
+    };
+    Object.entries(responseFleetSpecs).forEach(([scenario,spec])=>{
+      const origin=toMercator(spec.center[0],spec.center[1],terrainHeight(spec.center[0],spec.center[1],1));
+      const fleet=new THREE.Group();scene.add(fleet);fleet.visible=false;
+      fleet.position.set(origin.x,origin.y,origin.z);
+      const visualScale=scale*spec.factor;
+      fleet.scale.set(visualScale,-visualScale,visualScale);
+      const offsets=[[-28,-24],[28,-24],[-28,24],[28,24]];
+      spec.units.forEach((kind,index)=>{
+        const vehicle=makeResponseVehicle(kind);
+        vehicle.position.set(offsets[index][0],offsets[index][1],kind==='helicopter'?10:0);
+        vehicle.rotation.z=[0,Math.PI,Math.PI/2,-Math.PI/2][index];
+        fleet.add(vehicle);
+      });
+      responseFleetGroups[scenario]=fleet;
+    });
     let securityRunning=false,securityStartAt=0;
     let renderer=null,running=false,startAt=0,rise=0,lastWidthUpdate=0;
     const layer={
@@ -607,6 +655,11 @@
           });
           map.triggerRepaint();
         }
+        Object.values(responseFleetGroups).forEach(fleet=>{
+          if(fleet.visible)fleet.children.forEach(vehicle=>{
+            if(vehicle.userData.rotor){vehicle.userData.rotor.rotation.z=performance.now()*0.018;vehicle.userData.rotor2.rotation.z=performance.now()*0.018;}
+          });
+        });
         if(securityRunning){
           const elapsed=(performance.now()-securityStartAt)/1000;
           const pulse=(elapsed*0.34)%1;
@@ -681,6 +734,8 @@
         renderer.resetState();renderer.render(scene,camera);
       },
       startLandslide(){landslideRunning=true;landslideStartAt=performance.now();landslideGroup.visible=true;landslideDust.visible=true;map.triggerRepaint();},
+      showResponseFleet(name){Object.values(responseFleetGroups).forEach(group=>group.visible=false);if(responseFleetGroups[name])responseFleetGroups[name].visible=true;map.triggerRepaint();},
+      hideResponseFleets(){Object.values(responseFleetGroups).forEach(group=>group.visible=false);map.triggerRepaint();},
       stopLandslide(){landslideRunning=false;landslideGroup.visible=false;landslideDust.visible=false;map.triggerRepaint();},
       startFire(){fireRunning=true;fireStartAt=performance.now();fireGroup.visible=true;map.triggerRepaint();},
       stopFire(){fireRunning=false;fireGroup.visible=false;map.triggerRepaint();},
@@ -1210,6 +1265,7 @@
     if(threeDDisaster&&threeDDisaster.stopCollapse)threeDDisaster.stopCollapse();
     if(threeDDisaster&&threeDDisaster.stopAccident)threeDDisaster.stopAccident();
     if(threeDDisaster&&threeDDisaster.stopSecurity)threeDDisaster.stopSecurity();
+    if(threeDDisaster&&threeDDisaster.hideResponseFleets)threeDDisaster.hideResponseFleets();
     stopEarthquakeEffect();
     ['scenario-training-fill','scenario-training-outline','scenario-training-labels'].forEach(id=>{
       if(map.getLayer(id))map.setLayoutProperty(id,'visibility','none');
@@ -1239,7 +1295,9 @@
     }
     activeScenarioOverlay=true;
     if(threeDDisaster&&selected==='landslide')threeDDisaster.startLandslide();
+    if(threeDDisaster)threeDDisaster.showResponseFleet(selected);
     if(threeDDisaster&&selected==='fire')threeDDisaster.startFire();
+    if(threeDDisaster&&selected!=='landslide')threeDDisaster.showResponseFleet(selected);
     if(threeDDisaster&&selected==='accident'){
       map.flyTo({center:[72.3602,34.7717],zoom:17.6,pitch:62,bearing:-18,duration:1900});
       map.once('moveend',()=>threeDDisaster.startAccident());
