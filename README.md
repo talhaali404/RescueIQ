@@ -1,3 +1,5 @@
+![RescueIQ project banner](assets/project-banner.svg)
+
 # RescueIQ — AI-Powered Emergency Intelligence & Response Platform
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
