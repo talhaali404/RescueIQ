@@ -419,7 +419,7 @@
     ];
     fireSites.forEach((site,index)=>{
       for(let layerIndex=0;layerIndex<2;layerIndex++){
-        const geometry=new THREE.ConeGeometry(layerIndex===0?0.52:0.30,layerIndex===0?1.55:1.05,7);
+        const geometry=new THREE.ConeGeometry(layerIndex===0?1.15:0.72,layerIndex===0?3.6:2.35,8);
         geometry.rotateX(Math.PI/2);
         const flame=new THREE.Mesh(geometry,flameMaterials[layerIndex]);
         flame.userData={site,index,layerIndex,phase:index*1.7+layerIndex*0.9};
@@ -477,7 +477,7 @@
             flame.position.set(merc.x,merc.y,merc.z);
             flame.rotation.set(Math.sin(elapsed*5+d.phase)*0.16,Math.cos(elapsed*4+d.phase)*0.12,Math.sin(elapsed*7+d.phase)*0.22);
             const size=scale*(d.layerIndex===0?13:d.layerIndex===1?9.5:6.8)*flicker;
-            flame.scale.set(scale*(d.layerIndex===0?8:5),scale*(d.layerIndex===0?8:5),scale*(d.layerIndex===0?19:12)*flicker);
+            flame.scale.set(scale*(d.layerIndex===0?15:9.5),scale*(d.layerIndex===0?15:9.5),scale*(d.layerIndex===0?27:17)*flicker);
           });
           smokeMeshes.forEach((puff,index)=>{
             const d=puff.userData,site=fireSites[d.siteIndex],cycle=(elapsed*0.16+d.phase)%1;
@@ -485,7 +485,7 @@
             const lat=site[1]+cycle*0.00013;
             const merc=toMercator(lng,lat,terrainHeight(lng,lat,24+cycle*105));
             puff.position.set(merc.x,merc.y,merc.z);
-            const size=scale*(7+cycle*12);
+            const size=scale*(10+cycle*16);
             puff.scale.set(size,size,size);
             puff.material.opacity=0.20*(1-cycle)* (0.8+0.2*Math.sin(elapsed*2+index));
           });
