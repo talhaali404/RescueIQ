@@ -3,7 +3,7 @@
 {% block head %}
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/simulation_3d.css', v='dispatch-5') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/simulation_3d.css', v='dispatch-6') }}">
 {% endblock %}
 {% block content %}
 <section class="sim-shell">
@@ -39,7 +39,7 @@
           <option value="gilgit">Gilgit</option>
         </select>
         <button class="sim-primary-btn" id="sim-load-area" type="button">Load selected terrain</button>
-        <p class="sim-note">This first build loads geographic map and elevation terrain. Disaster effects and dispatch controls will be added in later phases.</p>
+        <p class="sim-note">Terrain, scenario overlays and incident intelligence are training and operational visualizations. Only database-backed incident/team records are shown as live system data.</p>
       </div>
 
       <div class="sim-panel">
@@ -56,7 +56,7 @@
       </div>
       <div class="sim-panel">
         <div class="sim-panel-title"><span>03</span><h2>Flood training</h2></div>
-        <button class="sim-primary-btn" id="sim-run-flood" type="button">Run 3D flood simulation</button>
+        <button class="sim-primary-btn" id="sim-run-scenario" type="button">Run selected disaster scenario</button>\n        <button class="sim-primary-btn" id="sim-run-flood" type="button">Run 3D flood simulation</button>
         <p class="sim-note" id="sim-flood-note">3D training scene for Mingora: terrain-following flowing water, gradual flood spread and moving rescue assets. Not live, measured or forecast flood data.</p>
         <label class="sim-toggle"><input id="layer-impact-zones" type="checkbox" checked><span>Simulated impact zones</span></label>
         <label class="sim-toggle"><input id="layer-buildings" type="checkbox" checked><span>Simulated buildings</span></label>
@@ -146,5 +146,5 @@
 {% block scripts %}
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
-<script src="{{ url_for('static', filename='js/simulation_3d.js', v='dispatch-4') }}"></script>
+<script src="{{ url_for('static', filename='js/simulation_3d.js', v='dispatch-5') }}"></script>
 {% endblock %}
