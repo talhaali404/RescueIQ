@@ -1247,8 +1247,6 @@
       map.flyTo({center:[72.35515,34.7750],zoom:16.2,pitch:58,bearing:-12,duration:1700});
       map.once('moveend',()=>{if(threeDDisaster)threeDDisaster.startSecurity();});
     }
-      map.flyTo({center:[72.35515,34.7750],zoom:16.2,pitch:58,bearing:-12,duration:1700});
-    }
     if(threeDDisaster&&selected==='collapse'){
       map.flyTo({center:[72.3705,34.7975],zoom:17.1,pitch:68,bearing:-18,duration:1800});
       map.once('moveend',()=>threeDDisaster.startCollapse());
