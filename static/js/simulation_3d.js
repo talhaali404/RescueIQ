@@ -562,12 +562,20 @@
         'Do not invent road conditions, ETA, GPS precision, weather or emergency service availability. Treat coordinates as registered team locations, not verified live GPS. Do not dispatch; human approval is mandatory.'
       ].join('\n');
       try{
-        const csrfToken=(document.querySelector('meta[name="csrf-token"]')?.content||'').trim();
-        if(!csrfToken)throw new Error('Security token is missing from this page. Refresh the page and sign in again.');
+        // Fetch a fresh token immediately before the POST. This avoids stale
+        // page-rendered tokens after long-lived tabs or session refreshes.
+        const tokenResponse=await fetch('/api/csrf-token',{
+          method:'GET',credentials:'same-origin',cache:'no-store',
+          headers:{'Accept':'application/json'}
+        });
+        const tokenPayload=await tokenResponse.json().catch(()=>({}));
+        if(!tokenResponse.ok||!tokenPayload.csrf_token){
+          throw new Error(tokenPayload.message||'Could not refresh the security token. Reload and sign in again.');
+        }
         const requestHeaders={
           'Content-Type':'application/json',
-          'X-CSRFToken':csrfToken,
-          'X-CSRF-Token':csrfToken
+          'Accept':'application/json',
+          'X-CSRFToken':tokenPayload.csrf_token
         };
         const response=await fetch('/api/ai/assist',{
           method:'POST',
