@@ -410,6 +410,26 @@
     ]};
   };
   map.on('load',()=>{
+    // Scenario footprints are explicitly illustrative training geometry around Mingora.
+    const scenarioTrainingData={type:'FeatureCollection',features:[
+      {type:'Feature',properties:{scenario:'landslide',label:'SIMULATED SLOPE FAILURE'},geometry:{type:'Polygon',coordinates:[[[72.342,34.805],[72.348,34.804],[72.354,34.797],[72.350,34.795],[72.346,34.799],[72.342,34.805]]]}},
+      {type:'Feature',properties:{scenario:'landslide',label:'DEBRIS RUNOUT ZONE'},geometry:{type:'Polygon',coordinates:[[[72.349,34.798],[72.357,34.797],[72.363,34.791],[72.358,34.789],[72.352,34.793],[72.349,34.798]]]}},
+      {type:'Feature',properties:{scenario:'earthquake',label:'SIMULATED IMPACT ZONE'},geometry:{type:'Polygon',coordinates:[[[72.337,34.791],[72.349,34.789],[72.354,34.800],[72.343,34.804],[72.337,34.791]]]}},
+      {type:'Feature',properties:{scenario:'earthquake',label:'SIMULATED IMPACT ZONE'},geometry:{type:'Polygon',coordinates:[[[72.365,34.790],[72.378,34.792],[72.381,34.802],[72.368,34.804],[72.365,34.790]]]}},
+      {type:'Feature',properties:{scenario:'fire',label:'ILLUSTRATIVE FIRE PERIMETER'},geometry:{type:'Polygon',coordinates:[[[72.350,34.800],[72.355,34.798],[72.360,34.801],[72.359,34.806],[72.353,34.807],[72.350,34.800]]]}},
+      {type:'Feature',properties:{scenario:'collapse',label:'SIMULATED COLLAPSE SITE'},geometry:{type:'Polygon',coordinates:[[[72.369,34.796],[72.372,34.796],[72.372,34.799],[72.369,34.799],[72.369,34.796]]]}},
+      {type:'Feature',properties:{scenario:'accident',label:'SIMULATED ROAD INCIDENT'},geometry:{type:'Polygon',coordinates:[[[72.383,34.792],[72.388,34.792],[72.388,34.795],[72.383,34.795],[72.383,34.792]]]}},
+      {type:'Feature',properties:{scenario:'security',label:'SIMULATED RESTRICTED AREA'},geometry:{type:'Polygon',coordinates:[[[72.357,34.790],[72.366,34.790],[72.367,34.797],[72.358,34.798],[72.357,34.790]]]}}
+    ]};
+    map.addSource('scenario-training-effects',{type:'geojson',data:scenarioTrainingData});
+    map.addLayer({id:'scenario-training-fill',type:'fill',source:'scenario-training-effects',
+      paint:{'fill-color':['match',['get','scenario'],'landslide','#c084fc','earthquake','#f59e0b','fire','#ef4444','collapse','#94a3b8','accident','#fb923c','security','#38bdf8','#64748b'],'fill-opacity':0.30}});
+    map.addLayer({id:'scenario-training-outline',type:'line',source:'scenario-training-effects',
+      paint:{'line-color':['match',['get','scenario'],'landslide','#d8b4fe','earthquake','#fcd34d','fire','#fca5a5','collapse','#e2e8f0','accident','#fdba74','security','#7dd3fc','#cbd5e1'],'line-width':2,'line-dasharray':[2,1]}});
+    map.addLayer({id:'scenario-training-labels',type:'symbol',source:'scenario-training-effects',
+      layout:{'text-field':['get','label'],'text-size':10,'text-anchor':'center','text-allow-overlap':false},
+      paint:{'text-color':'#ffffff','text-halo-color':'#111827','text-halo-width':1.5}});
+    ['scenario-training-fill','scenario-training-outline','scenario-training-labels'].forEach(id=>map.setLayoutProperty(id,'visibility','none'));
     map.addSource('swat-training-flood',{type:'geojson',data:buildTrainingFloodData(0.0025)});
     map.addLayer({id:'training-flood-extent',type:'fill',source:'swat-training-flood',filter:['==',['get','kind'],'illustrative-extent'],layout:{visibility:'none'},paint:{'fill-color':'#168eea','fill-opacity':0.28}});
     map.addLayer({id:'training-flood-edge',type:'line',source:'swat-training-flood',filter:['==',['get','kind'],'illustrative-extent'],layout:{visibility:'none'},paint:{'line-color':'#65c8ff','line-width':2,'line-opacity':0.9}});
@@ -799,6 +819,41 @@
   $('sim-reset').addEventListener('click',()=>{
     const selected=locations[$('sim-location').value]||locations.swat;
     map.flyTo({center:selected.center,zoom:selected.zoom,pitch:52,bearing:-18,duration:1200});
+  });
+  const scenarioRunButton=$('sim-run-scenario');
+  let activeScenarioOverlay=false;
+  const scenarioNames={
+    landslide:'Landslide training overlay enabled. Purple footprints are illustrative slope-failure and debris-runout zones, not a geotechnical forecast.',
+    earthquake:'Earthquake training overlay enabled. Amber footprints are hypothetical exercise zones, not predicted shaking or verified building damage.',
+    fire:'Fire training overlay enabled. Red perimeter is illustrative only; no live fire detection, wind model or spread forecast is connected.',
+    collapse:'Building-collapse training overlay enabled. The marked footprint is a fictional exercise site, not a verified damaged structure.',
+    accident:'Road-accident training overlay enabled. Orange footprint is a fictional road incident marker, not a live crash report.',
+    security:'Security training overlay enabled. Blue footprint is a fictional restricted exercise zone, not a live security boundary.'
+  };
+  const hideScenarioOverlay=()=>{
+    activeScenarioOverlay=false;
+    ['scenario-training-fill','scenario-training-outline','scenario-training-labels'].forEach(id=>{
+      if(map.getLayer(id))map.setLayoutProperty(id,'visibility','none');
+    });
+    if(scenarioRunButton)scenarioRunButton.textContent='Run selected disaster scenario';
+  };
+  if(scenarioRunButton)scenarioRunButton.addEventListener('click',()=>{
+    const selected=$('sim-scenario').value;
+    if(selected==='flood'){
+      $('sim-flood-note').textContent='Use the dedicated 3D flood simulation control below. Flood animation is currently configured for the Mingora training area.';
+      return;
+    }
+    if($('sim-location').value!=='swat'){
+      $('sim-flood-note').textContent='These scenario training footprints are currently configured for the Mingora area only. Select Swat Valley · Mingora area.';
+      return;
+    }
+    if(activeScenarioOverlay){hideScenarioOverlay();return;}
+    if(floodVisible)stopFlood();
+    activeScenarioOverlay=true;
+    ['scenario-training-fill','scenario-training-outline','scenario-training-labels'].forEach(id=>map.setLayoutProperty(id,'visibility','visible'));
+    map.flyTo({center:[72.36,34.797],zoom:13.2,pitch:58,bearing:-16,duration:1300});
+    $('sim-flood-note').textContent=scenarioNames[selected]||'Illustrative training overlay enabled.';
+    scenarioRunButton.textContent='Stop selected scenario';
   });
   $('sim-scenario').addEventListener('change',event=>{
     const names={flood:['Flash flood','Training-only flood overlay available for the Mingora area. It is illustrative and is not a live flood observation or forecast.'],landslide:['Landslide','Prepare a landslide-response scenario. No slope-failure prediction or debris simulation is active yet.'],earthquake:['Earthquake','Prepare an earthquake-response scenario. No structural damage or seismic prediction is active yet.'],fire:['Wildfire / fire','Prepare a fire-response scenario. No fire spread or smoke simulation is active yet.'],collapse:['Building collapse','Prepare a building-collapse response scenario. No structural damage simulation is active yet.'],accident:['Road accident','Prepare a road-accident response scenario. No collision animation is active yet.'],security:['Security emergency','Prepare a security-response scenario. No live security event data is connected.']};
