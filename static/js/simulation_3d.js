@@ -589,8 +589,12 @@
       const offsets=[[-28,-24],[28,-24],[-28,24],[28,24]];
       spec.units.forEach((kind,index)=>{
         const vehicle=makeResponseVehicle(kind);
-        vehicle.position.set(offsets[index][0],offsets[index][1],kind==='helicopter'?10:0);
+        vehicle.position.set(offsets[index][0],offsets[index][1],kind==='helicopter'?30:0);
         vehicle.rotation.z=[0,Math.PI,Math.PI/2,-Math.PI/2][index];
+        vehicle.userData.pathPhase=index*Math.PI/2;
+        vehicle.userData.pathRadiusX=kind==='helicopter'?43:34;
+        vehicle.userData.pathRadiusY=kind==='helicopter'?32:25;
+        vehicle.userData.moveSpeed=kind==='helicopter'?0.42:0.19+(index%2)*0.035;
         fleet.add(vehicle);
       });
       responseFleetGroups[scenario]=fleet;
@@ -655,11 +659,24 @@
           });
           map.triggerRepaint();
         }
+        let responseFleetAnimating=false;
         Object.values(responseFleetGroups).forEach(fleet=>{
-          if(fleet.visible)fleet.children.forEach(vehicle=>{
-            if(vehicle.userData.rotor){vehicle.userData.rotor.rotation.z=performance.now()*0.018;vehicle.userData.rotor2.rotation.z=performance.now()*0.018;}
+          if(!fleet.visible)return;
+          responseFleetAnimating=true;
+          const elapsed=(performance.now()-(fleet.userData.startedAt||performance.now()))/1000;
+          fleet.children.forEach(vehicle=>{
+            const phase=elapsed*vehicle.userData.moveSpeed+vehicle.userData.pathPhase;
+            const x=vehicle.userData.pathRadiusX*Math.cos(phase);
+            const y=vehicle.userData.pathRadiusY*Math.sin(phase);
+            vehicle.position.set(x,y,vehicle.userData.kind==='helicopter'?30+Math.sin(elapsed*1.4+vehicle.userData.pathPhase)*3:0);
+            vehicle.rotation.z=Math.atan2(vehicle.userData.pathRadiusY*Math.cos(phase),-vehicle.userData.pathRadiusX*Math.sin(phase));
+            if(vehicle.userData.rotor){
+              vehicle.userData.rotor.rotation.z=performance.now()*0.028;
+              vehicle.userData.rotor2.rotation.z=performance.now()*0.028;
+            }
           });
         });
+        if(responseFleetAnimating)map.triggerRepaint();
         if(securityRunning){
           const elapsed=(performance.now()-securityStartAt)/1000;
           const pulse=(elapsed*0.34)%1;
@@ -734,7 +751,7 @@
         renderer.resetState();renderer.render(scene,camera);
       },
       startLandslide(){landslideRunning=true;landslideStartAt=performance.now();landslideGroup.visible=true;landslideDust.visible=true;map.triggerRepaint();},
-      showResponseFleet(name){Object.values(responseFleetGroups).forEach(group=>group.visible=false);if(responseFleetGroups[name])responseFleetGroups[name].visible=true;map.triggerRepaint();},
+      showResponseFleet(name){Object.values(responseFleetGroups).forEach(group=>group.visible=false);if(responseFleetGroups[name]){responseFleetGroups[name].visible=true;responseFleetGroups[name].userData.startedAt=performance.now();}map.triggerRepaint();},
       hideResponseFleets(){Object.values(responseFleetGroups).forEach(group=>group.visible=false);map.triggerRepaint();},
       stopLandslide(){landslideRunning=false;landslideGroup.visible=false;landslideDust.visible=false;map.triggerRepaint();},
       startFire(){fireRunning=true;fireStartAt=performance.now();fireGroup.visible=true;map.triggerRepaint();},
