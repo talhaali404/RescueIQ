@@ -914,7 +914,12 @@
     ['scenario-training-fill','scenario-training-outline','scenario-training-labels'].forEach(id=>{
       if(map.getLayer(id))map.setLayoutProperty(id,'visibility','none');
     });
-    if(scenarioRunButton)scenarioRunButton.textContent='Run selected disaster scenario';
+    if(scenarioRunButton){
+      const selected=$('sim-scenario').value;
+      const labels={landslide:'Landslide',earthquake:'Earthquake',fire:'Fire',collapse:'Building collapse',accident:'Road accident',security:'Security emergency'};
+      scenarioRunButton.textContent=selected==='flood'?'Select a disaster scenario':'Run '+(labels[selected]||'selected disaster')+' scenario';
+      scenarioRunButton.hidden=selected==='flood';
+    }
   };
   if(scenarioRunButton)scenarioRunButton.addEventListener('click',()=>{
     const selected=$('sim-scenario').value;
@@ -942,13 +947,19 @@
     });
     map.flyTo({center:[72.36,34.797],zoom:13.2,pitch:58,bearing:-16,duration:1300});
     $('sim-flood-note').textContent=scenarioNames[selected]||'Illustrative training overlay enabled.';
-    scenarioRunButton.textContent='Stop selected scenario';
+    scenarioRunButton.textContent='Stop '+selected+' scenario';
   });
   $('sim-scenario').addEventListener('change',event=>{
     if(activeScenarioOverlay)hideScenarioOverlay();
     const names={flood:['Flash flood','Training-only flood overlay available for the Mingora area. It is illustrative and is not a live flood observation or forecast.'],landslide:['Landslide','Animated training exercise: rocks and debris tumble down an illustrative hillside with a moving dust plume and runout path. Not a real-time landslide forecast.'],earthquake:['Earthquake','Prepare an earthquake-response scenario. No structural damage or seismic prediction is active yet.'],fire:['Wildfire / fire','Prepare a fire-response scenario. No fire spread or smoke simulation is active yet.'],collapse:['Building collapse','Prepare a building-collapse response scenario. No structural damage simulation is active yet.'],accident:['Road accident','Prepare a road-accident response scenario. No collision animation is active yet.'],security:['Security emergency','Prepare a security-response scenario. No live security event data is connected.']};
     const item=names[event.target.value]||names.flood;
     $('brief-title').textContent=item[0];$('brief-description').textContent=item[1];
+    if(scenarioRunButton){
+      const labels={landslide:'Landslide',earthquake:'Earthquake',fire:'Fire',collapse:'Building collapse',accident:'Road accident',security:'Security emergency'};
+      const selected=event.target.value;
+      scenarioRunButton.hidden=selected==='flood';
+      scenarioRunButton.textContent=selected==='flood'?'Select a disaster scenario':'Run '+(labels[selected]||'selected disaster')+' scenario';
+    }
   });
   window.addEventListener('resize',()=>map.resize());
 })();
