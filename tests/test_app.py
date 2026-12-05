@@ -371,3 +371,39 @@ def test_emergency_relevance_gate_rejects_unrelated_or_gibberish_text():
         assert not rescueiq.is_emergency_related(description, title)
 
 
+
+
+def test_authenticated_csrf_token_endpoint_and_api_error_are_json(monkeypatch):
+    client = rescueiq.app.test_client()
+    with client.session_transaction() as session:
+        session["user_id"] = 1
+        session["role"] = "admin"
+        session["name"] = "Test Admin"
+
+    # API requests without a token must remain protected and return JSON,
+    # rather than an HTML error page that breaks fetch().json() callers.
+    missing = client.post(
+        "/api/ai/assist",
+        json={"feature": "dispatch", "context": "Test dispatch context"},
+    )
+    assert missing.status_code == 400
+    assert missing.is_json
+    assert missing.get_json()["code"] == "csrf_failed"
+
+    token_response = client.get("/api/csrf-token")
+    assert token_response.status_code == 200
+    assert token_response.is_json
+    assert token_response.headers["Cache-Control"] == "no-store, max-age=0"
+    token = token_response.get_json()["csrf_token"]
+    assert token
+
+    # A fresh token should pass CSRF validation. The AI consent guard then
+    # returns 403 in the test account, proving the request reached the view.
+    accepted = client.post(
+        "/api/ai/assist",
+        json={"feature": "dispatch", "context": "Test dispatch context"},
+        headers={"X-CSRFToken": token},
+    )
+    assert accepted.status_code == 403
+    assert accepted.get_json()["success"] is False
+    assert "consent" in accepted.get_json()["message"].lower()
