@@ -21,6 +21,7 @@
   let selectedDispatchIncident=null;
   let earthquakeRunning=false,earthquakeStartAt=0;
   let startEarthquakeEffect=()=>{},stopEarthquakeEffect=()=>{};
+  let earthquakeBaseBearing=null,earthquakeBasePitch=null;
 
   const map=new maplibregl.Map({
     container:mapEl,
@@ -523,8 +524,21 @@
     const setEarthquakeLayers=visible=>{
       ['earthquake-shockwave-ring','earthquake-epicentre-core','earthquake-epicentre-labels'].forEach(id=>map.setLayoutProperty(id,'visibility',visible?'visible':'none'));
     };
-    startEarthquakeEffect=()=>{earthquakeRunning=true;earthquakeStartAt=performance.now();setEarthquakeLayers(true);map.triggerRepaint();};
-    stopEarthquakeEffect=()=>{earthquakeRunning=false;setEarthquakeLayers(false);map.setPaintProperty('earthquake-shockwave-ring','circle-radius',18);map.setPaintProperty('earthquake-shockwave-ring','circle-stroke-opacity',0.85);map.triggerRepaint();};
+    startEarthquakeEffect=()=>{
+      earthquakeRunning=true;earthquakeStartAt=performance.now();
+      earthquakeBaseBearing=map.getBearing();earthquakeBasePitch=map.getPitch();
+      setEarthquakeLayers(true);map.triggerRepaint();
+    };
+    stopEarthquakeEffect=()=>{
+      earthquakeRunning=false;setEarthquakeLayers(false);
+      if(earthquakeBaseBearing!==null&&earthquakeBasePitch!==null){
+        map.jumpTo({bearing:earthquakeBaseBearing,pitch:earthquakeBasePitch});
+      }
+      earthquakeBaseBearing=null;earthquakeBasePitch=null;
+      map.setPaintProperty('earthquake-shockwave-ring','circle-radius',18);
+      map.setPaintProperty('earthquake-shockwave-ring','circle-stroke-opacity',0.85);
+      map.triggerRepaint();
+    };
     map.on('render',()=>{
       if(!earthquakeRunning)return;
       const t=(performance.now()-earthquakeStartAt)/1000;
@@ -532,6 +546,11 @@
       map.setPaintProperty('earthquake-shockwave-ring','circle-radius',12+pulse*52);
       map.setPaintProperty('earthquake-shockwave-ring','circle-stroke-opacity',0.95-pulse*0.78);
       map.setPaintProperty('earthquake-epicentre-core','circle-radius',7+Math.sin(t*8)*2.2);
+      // Subtle camera tremor: restrained bearing and pitch oscillation, restored on stop.
+      if(earthquakeBaseBearing!==null&&earthquakeBasePitch!==null){
+        map.setBearing(earthquakeBaseBearing+Math.sin(t*27)*0.42+Math.sin(t*41)*0.16);
+        map.setPitch(earthquakeBasePitch+Math.sin(t*31)*0.24);
+      }
       map.triggerRepaint();
     });
     map.addSource('swat-training-flood',{type:'geojson',data:buildTrainingFloodData(0.0025)});
@@ -967,7 +986,6 @@
     }
     activeScenarioOverlay=true;
     if(threeDDisaster&&selected==='landslide')threeDDisaster.startLandslide();
-    if(selected==='earthquake')startEarthquakeEffect();
     ['scenario-training-fill','scenario-training-outline','scenario-training-labels'].forEach(id=>{
       if(map.getLayer(id)){
         map.setFilter(id,['==',['get','scenario'],selected]);
@@ -975,6 +993,7 @@
       }
     });
     map.flyTo({center:[72.36,34.797],zoom:13.2,pitch:58,bearing:-16,duration:1300});
+    if(selected==='earthquake')map.once('moveend',startEarthquakeEffect);
     $('sim-flood-note').textContent=scenarioNames[selected]||'Illustrative training overlay enabled.';
     scenarioRunButton.textContent='Stop '+selected+' scenario';
   });
