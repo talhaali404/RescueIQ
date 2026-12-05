@@ -350,9 +350,16 @@
     const debris=[];
     const rockMaterials=[0x786c60,0x9b8b79,0x5d6266,0xb0a08d].map(color=>new THREE.MeshStandardMaterial({color,roughness:1}));
     for(let i=0;i<34;i++){
-      const radius=1.35+(i%5)*0.62;
-      const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(radius,1),rockMaterials[i%rockMaterials.length]);
-      rock.userData={phase:i/34,spin:0.8+(i%7)*0.19,side:((i%7)-3)*0.000075};
+      const radius=0.85+(i%6)*0.28;
+      const rockGeometries=[
+        new THREE.DodecahedronGeometry(radius,0),
+        new THREE.IcosahedronGeometry(radius*1.08,0),
+        new THREE.OctahedronGeometry(radius*1.12,0),
+        new THREE.TetrahedronGeometry(radius*1.18,0)
+      ];
+      const rock=new THREE.Mesh(rockGeometries[i%rockGeometries.length],rockMaterials[i%rockMaterials.length]);
+      const seeded=((i*37)%17)/17;
+      rock.userData={phase:(i/34+seeded*0.22)%1,spin:1.1+(i%7)*0.31,side:(((i*13)%19)-9)*0.000075,tilt:(i%5)*0.28};
       landslideGroup.add(rock);debris.push(rock);
     }
     const dustMaterial=new THREE.MeshBasicMaterial({color:0xb6a18b,transparent:true,opacity:0.17,depthWrite:false});
@@ -378,13 +385,13 @@
           debris.forEach((rock,index)=>{
             const data=rock.userData,progress=(elapsed*0.105+data.phase)%1,point=slidePoint(progress,data.side);
             const merc=toMercator(point.lng,point.lat,terrainHeight(point.lng,point.lat,2.5+Math.sin(elapsed*5+index)*0.7));
-            rock.position.set(merc.x,merc.y,merc.z);rock.rotation.set(elapsed*data.spin,elapsed*data.spin*0.7,point.heading+elapsed*data.spin);
-            const size=scale*(34+(index%4)*9);rock.scale.set(size,-size,size);
+            rock.position.set(merc.x,merc.y,merc.z);rock.rotation.set(elapsed*data.spin+data.tilt,elapsed*data.spin*0.7,point.heading+elapsed*data.spin*1.25);
+            const size=scale*(15+(index%5)*3.2);rock.scale.set(size*(0.82+(index%3)*0.16),-size*(0.72+(index%4)*0.13),size*(0.78+(index%2)*0.28));
           });
           dustPuffs.forEach((puff,index)=>{
             const progress=(elapsed*0.075+puff.userData.phase)%1,point=slidePoint(progress,((index%5)-2)*0.00012);
             const merc=toMercator(point.lng,point.lat,terrainHeight(point.lng,point.lat,7+(index%4)*2));
-            puff.position.set(merc.x,merc.y,merc.z);const puffScale=scale*(28+((elapsed*4+index)%8)*5);
+            puff.position.set(merc.x,merc.y,merc.z);const puffScale=scale*(18+((elapsed*3+index)%7)*3.5);
             puff.scale.set(puffScale,-puffScale,puffScale);puff.material.opacity=0.10+0.10*(0.5+0.5*Math.sin(elapsed*2+index));
           });
           map.triggerRepaint();
