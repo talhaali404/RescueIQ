@@ -437,7 +437,8 @@
     const collapseOrigin=toMercator(collapseCenter[0],collapseCenter[1],terrainHeight(collapseCenter[0],collapseCenter[1],0.5));
     const collapseGroup=new THREE.Group();scene.add(collapseGroup);collapseGroup.visible=false;
     collapseGroup.position.set(collapseOrigin.x,collapseOrigin.y,collapseOrigin.z);
-    collapseGroup.scale.set(scale,-scale,scale);
+    const collapseVisualScale=2.8;
+    collapseGroup.scale.set(scale*collapseVisualScale,-scale*collapseVisualScale,scale*collapseVisualScale);
     const structureGroup=new THREE.Group();collapseGroup.add(structureGroup);
     const concreteMat=new THREE.MeshStandardMaterial({color:0x9b9b91,roughness:0.95,transparent:true,opacity:1});
     const darkConcreteMat=new THREE.MeshStandardMaterial({color:0x656a6c,roughness:1});
@@ -1120,7 +1121,7 @@
     if(threeDDisaster&&selected==='landslide')threeDDisaster.startLandslide();
     if(threeDDisaster&&selected==='fire')threeDDisaster.startFire();
     if(threeDDisaster&&selected==='collapse'){
-      map.flyTo({center:[72.3705,34.7975],zoom:15.7,pitch:66,bearing:-18,duration:1600});
+      map.flyTo({center:[72.3705,34.7975],zoom:17.1,pitch:68,bearing:-18,duration:1800});
       map.once('moveend',()=>threeDDisaster.startCollapse());
     }
     ['scenario-training-fill','scenario-training-outline','scenario-training-labels'].forEach(id=>{
