@@ -552,7 +552,7 @@
     const responseFleetGroups={};
     const responseFleetSpecs={
       landslide:{center:[72.3505,34.7987],factor:4.2,units:['ambulance','fire','helicopter','police']},
-      earthquake:{center:[72.3600,34.7970],factor:4.2,units:['ambulance','fire','helicopter','police']},
+      earthquake:{center:[72.3600,34.7970],factor:4.2,units:['helicopter','helicopter','helicopter','helicopter']},
       fire:{center:[72.3550,34.8020],factor:4.2,units:['fire','fire','ambulance','helicopter']},
       collapse:{center:collapseCenter,factor:collapseVisualScale,units:['ambulance','fire','police','helicopter']},
       accident:{center:accidentCenter,factor:accidentVisualScale,units:['ambulance','police','fire','helicopter']},
@@ -591,11 +591,12 @@
         const vehicle=makeResponseVehicle(kind);
         // Road-accident response vehicles use the same visual footprint as the two crash cars.
         if(scenario==='accident')vehicle.scale.set(0.68,0.68,0.45);
+        if(scenario==='earthquake'&&kind==='helicopter')vehicle.scale.set(1.35,1.35,1.25);
         vehicle.position.set(offsets[index][0],offsets[index][1],kind==='helicopter'?30:0);
         vehicle.rotation.z=[0,Math.PI,Math.PI/2,-Math.PI/2][index];
         vehicle.userData.pathPhase=index*Math.PI/2;
-        vehicle.userData.pathRadiusX=kind==='helicopter'?43:34;
-        vehicle.userData.pathRadiusY=kind==='helicopter'?32:25;
+        vehicle.userData.pathRadiusX=scenario==='earthquake'?76:(kind==='helicopter'?43:34);
+        vehicle.userData.pathRadiusY=scenario==='earthquake'?58:(kind==='helicopter'?32:25);
         vehicle.userData.moveSpeed=kind==='helicopter'?0.42:0.19+(index%2)*0.035;
         fleet.add(vehicle);
       });
@@ -1335,7 +1336,7 @@
       }
     });
     if(selected==='landslide')map.flyTo({center:[72.3505,34.7987],zoom:14.4,pitch:58,bearing:-16,duration:1500});
-    if(selected==='earthquake')map.flyTo({center:[72.3600,34.7970],zoom:14.4,pitch:58,bearing:-16,duration:1500});
+    if(selected==='earthquake')map.flyTo({center:[72.36,34.797],zoom:13.2,pitch:58,bearing:-16,duration:1500});
     if(selected==='fire')map.flyTo({center:[72.3550,34.8020],zoom:14.4,pitch:58,bearing:-16,duration:1500});
     if(selected==='earthquake')map.once('moveend',startEarthquakeEffect);
     $('sim-flood-note').textContent=scenarioNames[selected]||'Illustrative training overlay enabled.';
