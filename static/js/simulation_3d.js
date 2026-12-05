@@ -358,9 +358,22 @@
         new THREE.TetrahedronGeometry(radius*1.18,0)
       ];
       const rock=new THREE.Mesh(rockGeometries[i%rockGeometries.length],rockMaterials[i%rockMaterials.length]);
-      const seeded=((i*37)%17)/17;
-      rock.userData={phase:i/34,spin:1.1+(i%7)*0.31,side:(((i*13)%19)-9)*0.000075,tilt:(i%5)*0.28,settleLng:(((i*17)%11)-5)*0.000055,settleLat:(((i*23)%13)-6)*0.000045};
+      rock.userData={phase:i/34,spin:1.1+(i%7)*0.31,side:(((i*13)%19)-9)*0.000075,tilt:(i%5)*0.28,
+        settleLng:(((i*17)%13)-6)*0.00022,settleLat:(((i*23)%15)-7)*0.00016,
+        settleAlong:0.60+(((i*19)%29)/29)*0.36};
       landslideGroup.add(rock);debris.push(rock);
+    }
+    // Smaller fragments spread around the boulder field to create a broad, settled debris apron.
+    const fragments=[];
+    const fragmentMaterials=[0x655d54,0x887969,0xa09382].map(color=>new THREE.MeshStandardMaterial({color,roughness:1}));
+    for(let i=0;i<46;i++){
+      const radius=0.18+(i%4)*0.10;
+      const geometry=i%2?new THREE.TetrahedronGeometry(radius,0):new THREE.OctahedronGeometry(radius,0);
+      const fragment=new THREE.Mesh(geometry,fragmentMaterials[i%fragmentMaterials.length]);
+      fragment.userData={phase:(i%34)/34,spin:1.8+(i%6)*0.4,
+        settleLng:(((i*11)%19)-9)*0.00020,settleLat:(((i*7)%17)-8)*0.00015,
+        settleAlong:0.58+(((i*13)%37)/37)*0.40,tilt:(i%7)*0.31};
+      landslideGroup.add(fragment);fragments.push(fragment);
     }
     const dustMaterial=new THREE.MeshBasicMaterial({color:0xb6a18b,transparent:true,opacity:0.17,depthWrite:false});
     const dustPuffs=[];
@@ -382,26 +395,27 @@
         if(!renderer)return;
         if(landslideRunning){
           const elapsed=(performance.now()-landslideStartAt)/1000;
-          debris.forEach((rock,index)=>{
+          const animateDebrisPiece=(rock,index,isFragment=false)=>{
             const data=rock.userData;
-            const rawProgress=elapsed*0.105+data.phase;
+            const rawProgress=elapsed*(isFragment?0.13:0.105)+data.phase;
             const settled=rawProgress>=1;
-            const progress=Math.min(1,rawProgress);
-            const point=slidePoint(progress,data.side);
-            // Once a boulder reaches the toe of the slope, scatter it into a rubble pile and keep it there.
+            const progress=settled?data.settleAlong:Math.min(1,rawProgress);
+            const point=slidePoint(progress,settled?0:data.side||0);
             const lng=point.lng+(settled?data.settleLng:0);
             const lat=point.lat+(settled?data.settleLat:0);
-            const bob=settled?0:Math.sin(elapsed*5+index)*0.7;
-            const merc=toMercator(lng,lat,terrainHeight(lng,lat,settled?1.1:2.5+bob));
+            const bob=settled?0:Math.sin(elapsed*5+index)*0.55;
+            const merc=toMercator(lng,lat,terrainHeight(lng,lat,settled?0.8:2.0+bob));
             rock.position.set(merc.x,merc.y,merc.z);
             if(settled){
-              rock.rotation.set(data.tilt*0.35,(index%3)*0.22,((index*47)%360)*Math.PI/180);
+              rock.rotation.set(data.tilt*0.3,(index%3)*0.18,((index*47)%360)*Math.PI/180);
             }else{
               rock.rotation.set(elapsed*data.spin+data.tilt,elapsed*data.spin*0.7,point.heading+elapsed*data.spin*1.25);
             }
-            const size=scale*(15+(index%5)*3.2);
-            rock.scale.set(size*(0.82+(index%3)*0.16),-size*(0.72+(index%4)*0.13),size*(0.78+(index%2)*0.28));
-          });
+            const base=isFragment?scale*(4.2+(index%4)*1.1):scale*(13+(index%5)*2.8);
+            rock.scale.set(base*(0.82+(index%3)*0.16),-base*(0.72+(index%4)*0.13),base*(0.78+(index%2)*0.28));
+          };
+          debris.forEach((rock,index)=>animateDebrisPiece(rock,index,false));
+          fragments.forEach((rock,index)=>animateDebrisPiece(rock,index,true));
           dustPuffs.forEach((puff,index)=>{
             const progress=(elapsed*0.075+puff.userData.phase)%1,point=slidePoint(progress,((index%5)-2)*0.00012);
             const merc=toMercator(point.lng,point.lat,terrainHeight(point.lng,point.lat,7+(index%4)*2));
@@ -486,7 +500,7 @@
     ]};
     map.addSource('scenario-training-effects',{type:'geojson',data:scenarioTrainingData});
     map.addLayer({id:'scenario-training-fill',type:'fill',source:'scenario-training-effects',
-      paint:{'fill-color':['match',['get','scenario'],'landslide','#c084fc','earthquake','#f59e0b','fire','#ef4444','collapse','#94a3b8','accident','#fb923c','security','#38bdf8','#64748b'],'fill-opacity':0.30}});
+      paint:{'fill-color':['match',['get','scenario'],'landslide','#c084fc','earthquake','#f59e0b','fire','#ef4444','collapse','#94a3b8','accident','#fb923c','security','#38bdf8','#64748b'],'fill-opacity':['match',['get','scenario'],'landslide',0.17,0.30]}});
     map.addLayer({id:'scenario-training-outline',type:'line',source:'scenario-training-effects',
       paint:{'line-color':['match',['get','scenario'],'landslide','#d8b4fe','earthquake','#fcd34d','fire','#fca5a5','collapse','#e2e8f0','accident','#fdba74','security','#7dd3fc','#cbd5e1'],'line-width':2,'line-dasharray':[2,1]}});
     map.addLayer({id:'scenario-training-labels',type:'symbol',source:'scenario-training-effects',
