@@ -1321,7 +1321,7 @@
       map.once('moveend',()=>threeDDisaster.startAccident());
     }
     if(selected==='security'){
-      map.flyTo({center:[72.35515,34.7750],zoom:16.2,pitch:58,bearing:-12,duration:1700});
+      map.flyTo({center:[72.35515,34.7750],zoom:15.5,pitch:56,bearing:-12,duration:1700});
       map.once('moveend',()=>{if(threeDDisaster)threeDDisaster.startSecurity();});
     }
     if(threeDDisaster&&selected==='collapse'){
