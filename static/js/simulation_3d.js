@@ -432,6 +432,42 @@
       puff.userData={phase:i/18,siteIndex:(i*3)%fireSites.length};fireGroup.add(puff);smokeMeshes.push(puff);
     }
     let fireRunning=false,fireStartAt=0;
+    // Training-only building-collapse animation at the fictional marked collapse site.
+    const collapseCenter=[72.3705,34.7975];
+    const collapseOrigin=toMercator(collapseCenter[0],collapseCenter[1],terrainHeight(collapseCenter[0],collapseCenter[1],0.5));
+    const collapseGroup=new THREE.Group();scene.add(collapseGroup);collapseGroup.visible=false;
+    collapseGroup.position.set(collapseOrigin.x,collapseOrigin.y,collapseOrigin.z);
+    collapseGroup.scale.set(scale,-scale,scale);
+    const structureGroup=new THREE.Group();collapseGroup.add(structureGroup);
+    const concreteMat=new THREE.MeshStandardMaterial({color:0x9b9b91,roughness:0.95,transparent:true,opacity:1});
+    const darkConcreteMat=new THREE.MeshStandardMaterial({color:0x656a6c,roughness:1});
+    const windowMat=new THREE.MeshStandardMaterial({color:0x344b59,roughness:0.5,metalness:0.1});
+    const baseBuilding=new THREE.Mesh(new THREE.BoxGeometry(18,14,27),concreteMat);
+    baseBuilding.position.set(0,0,13.5);structureGroup.add(baseBuilding);
+    const roof=new THREE.Mesh(new THREE.BoxGeometry(19,15,1.2),darkConcreteMat);roof.position.set(0,0,27.6);structureGroup.add(roof);
+    for(let floor=0;floor<4;floor++){
+      for(let col=-1;col<=1;col++){
+        const windowMesh=new THREE.Mesh(new THREE.BoxGeometry(2.7,0.18,2.8),windowMat);
+        windowMesh.position.set(col*5.2,-7.08,4.2+floor*6.1);structureGroup.add(windowMesh);
+      }
+    }
+    const collapseDebris=[];
+    const debrisMaterials=[concreteMat,darkConcreteMat,new THREE.MeshStandardMaterial({color:0xb2aa9b,roughness:1})];
+    for(let i=0;i<30;i++){
+      const w=1.1+(i%4)*0.8,h=0.8+(i%3)*0.7,d=1.0+(i%5)*0.55;
+      const chunk=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),debrisMaterials[i%debrisMaterials.length]);
+      chunk.userData={startX:((i*17)%17)-8,startY:((i*11)%13)-6,startZ:4+((i*7)%24),
+        endX:(((i*19)%25)-12)*1.05,endY:(((i*13)%21)-10)*0.9,
+        delay:(i%10)*0.13,duration:1.6+(i%5)*0.22,spin:1.2+(i%7)*0.4,rot:(i*37)%6};
+      collapseGroup.add(chunk);collapseDebris.push(chunk);chunk.visible=false;
+    }
+    const collapseDust=[];
+    const collapseDustMat=new THREE.MeshStandardMaterial({color:0x9b958b,transparent:true,opacity:0.2,roughness:1,depthWrite:false});
+    for(let i=0;i<18;i++){
+      const puff=new THREE.Mesh(new THREE.SphereGeometry(2.5+(i%4)*1.1,8,7),collapseDustMat.clone());
+      puff.userData={phase:i/18,side:((i%6)-3)*3};collapseGroup.add(puff);collapseDust.push(puff);
+    }
+    let collapseRunning=false,collapseStartAt=0;
     let renderer=null,running=false,startAt=0,rise=0,lastWidthUpdate=0;
     const layer={
       id:'rescueiq-three-disaster',type:'custom',renderingMode:'3d',
@@ -491,6 +527,26 @@
           });
           map.triggerRepaint();
         }
+        if(collapseRunning){
+          const elapsed=(performance.now()-collapseStartAt)/1000;
+          const buildingFade=Math.max(0,1-elapsed/1.8);
+          concreteMat.opacity=buildingFade;structureGroup.visible=buildingFade>0.01;
+          collapseDebris.forEach((chunk)=>{
+            const d=chunk.userData,localTime=elapsed-d.delay;
+            if(localTime<0){chunk.visible=false;return;}
+            chunk.visible=true;
+            const t=Math.min(1,localTime/d.duration),ease=t*t*(3-2*t);
+            chunk.position.set(d.startX+(d.endX-d.startX)*ease,d.startY+(d.endY-d.startY)*ease,d.startZ*(1-ease)+0.65*ease+Math.sin(t*Math.PI)*3.2);
+            chunk.rotation.set(d.spin*localTime,d.spin*0.7*localTime,d.rot+localTime*d.spin);
+          });
+          collapseDust.forEach((puff,index)=>{
+            const d=puff.userData,cycle=(elapsed*0.22+d.phase)%1;
+            puff.position.set(d.side+Math.sin(elapsed+index)*2,Math.cos(elapsed*0.7+index)*2,2+cycle*34);
+            const size=1+cycle*2.8;puff.scale.set(size,size,size);
+            puff.material.opacity=0.22*(1-cycle);
+          });
+          map.triggerRepaint();
+        }
         if(running){
           const now=performance.now();if(!startAt)startAt=now;
           rescueLabelBoxes=[];
@@ -507,6 +563,8 @@
       stopLandslide(){landslideRunning=false;landslideGroup.visible=false;landslideDust.visible=false;map.triggerRepaint();},
       startFire(){fireRunning=true;fireStartAt=performance.now();fireGroup.visible=true;map.triggerRepaint();},
       stopFire(){fireRunning=false;fireGroup.visible=false;map.triggerRepaint();},
+      startCollapse(){collapseRunning=true;collapseStartAt=performance.now();collapseGroup.visible=true;structureGroup.visible=true;concreteMat.opacity=1;collapseDebris.forEach(chunk=>chunk.visible=false);map.triggerRepaint();},
+      stopCollapse(){collapseRunning=false;collapseGroup.visible=false;structureGroup.visible=true;concreteMat.opacity=1;map.triggerRepaint();},
       refreshTerrain(){updateWaterWidth(currentWaterWidth);map.triggerRepaint();},
       start(){running=true;startAt=0;water.visible=true;
       bridges.forEach(bridge=>bridge.visible=$('layer-road-bridge').checked);
@@ -1016,7 +1074,7 @@
     landslide:'Landslide training overlay enabled. Purple footprints are illustrative slope-failure and debris-runout zones, not a geotechnical forecast.',
     earthquake:'Earthquake training overlay enabled. Amber footprints are hypothetical exercise zones, not predicted shaking or verified building damage.',
     fire:'Animated fire-response exercise: illustrative flames flicker and smoke rises from training fire points. Not a live fire report or spread forecast.',
-    collapse:'Building-collapse training overlay enabled. The marked footprint is a fictional exercise site, not a verified damaged structure.',
+    collapse:'Animated building-collapse exercise: a fictional multi-storey structure breaks apart, falls and settles into a rubble pile with a dust cloud. Not verified damage.',
     accident:'Road-accident training overlay enabled. Orange footprint is a fictional road incident marker, not a live crash report.',
     security:'Security training overlay enabled. Blue footprint is a fictional restricted exercise zone, not a live security boundary.'
   };
@@ -1024,6 +1082,7 @@
     activeScenarioOverlay=false;
     if(threeDDisaster&&threeDDisaster.stopLandslide)threeDDisaster.stopLandslide();
     if(threeDDisaster&&threeDDisaster.stopFire)threeDDisaster.stopFire();
+    if(threeDDisaster&&threeDDisaster.stopCollapse)threeDDisaster.stopCollapse();
     stopEarthquakeEffect();
     ['scenario-training-fill','scenario-training-outline','scenario-training-labels'].forEach(id=>{
       if(map.getLayer(id))map.setLayoutProperty(id,'visibility','none');
@@ -1054,6 +1113,7 @@
     activeScenarioOverlay=true;
     if(threeDDisaster&&selected==='landslide')threeDDisaster.startLandslide();
     if(threeDDisaster&&selected==='fire')threeDDisaster.startFire();
+    if(threeDDisaster&&selected==='collapse')threeDDisaster.startCollapse();
     ['scenario-training-fill','scenario-training-outline','scenario-training-labels'].forEach(id=>{
       if(map.getLayer(id)){
         map.setFilter(id,['==',['get','scenario'],selected]);
@@ -1067,7 +1127,7 @@
   });
   $('sim-scenario').addEventListener('change',event=>{
     if(activeScenarioOverlay)hideScenarioOverlay();
-    const names={flood:['Flash flood','Training-only flood overlay available for the Mingora area. It is illustrative and is not a live flood observation or forecast.'],landslide:['Landslide','Animated training exercise: rocks and debris tumble down an illustrative hillside with a moving dust plume and runout path. Not a real-time landslide forecast.'],earthquake:['Earthquake','Prepare an earthquake-response scenario. No structural damage or seismic prediction is active yet.'],fire:['Wildfire / fire','Animated training exercise: visible flames and rising smoke at illustrative fire points. Not a live fire report or spread forecast.'],collapse:['Building collapse','Prepare a building-collapse response scenario. No structural damage simulation is active yet.'],accident:['Road accident','Prepare a road-accident response scenario. No collision animation is active yet.'],security:['Security emergency','Prepare a security-response scenario. No live security event data is connected.']};
+    const names={flood:['Flash flood','Training-only flood overlay available for the Mingora area. It is illustrative and is not a live flood observation or forecast.'],landslide:['Landslide','Animated training exercise: rocks and debris tumble down an illustrative hillside with a moving dust plume and runout path. Not a real-time landslide forecast.'],earthquake:['Earthquake','Prepare an earthquake-response scenario. No structural damage or seismic prediction is active yet.'],fire:['Wildfire / fire','Animated training exercise: visible flames and rising smoke at illustrative fire points. Not a live fire report or spread forecast.'],collapse:['Building collapse','Animated training exercise: a fictional multi-storey building collapses into scattered rubble with a rising dust cloud. Not a real damage assessment.'],accident:['Road accident','Prepare a road-accident response scenario. No collision animation is active yet.'],security:['Security emergency','Prepare a security-response scenario. No live security event data is connected.']};
     const item=names[event.target.value]||names.flood;
     $('brief-title').textContent=item[0];$('brief-description').textContent=item[1];
     if(scenarioRunButton){
