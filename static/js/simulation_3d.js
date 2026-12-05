@@ -359,7 +359,7 @@
       ];
       const rock=new THREE.Mesh(rockGeometries[i%rockGeometries.length],rockMaterials[i%rockMaterials.length]);
       const seeded=((i*37)%17)/17;
-      rock.userData={phase:(i/34+seeded*0.22)%1,spin:1.1+(i%7)*0.31,side:(((i*13)%19)-9)*0.000075,tilt:(i%5)*0.28};
+      rock.userData={phase:i/34,spin:1.1+(i%7)*0.31,side:(((i*13)%19)-9)*0.000075,tilt:(i%5)*0.28,settleLng:(((i*17)%11)-5)*0.000055,settleLat:(((i*23)%13)-6)*0.000045};
       landslideGroup.add(rock);debris.push(rock);
     }
     const dustMaterial=new THREE.MeshBasicMaterial({color:0xb6a18b,transparent:true,opacity:0.17,depthWrite:false});
@@ -383,10 +383,24 @@
         if(landslideRunning){
           const elapsed=(performance.now()-landslideStartAt)/1000;
           debris.forEach((rock,index)=>{
-            const data=rock.userData,progress=(elapsed*0.105+data.phase)%1,point=slidePoint(progress,data.side);
-            const merc=toMercator(point.lng,point.lat,terrainHeight(point.lng,point.lat,2.5+Math.sin(elapsed*5+index)*0.7));
-            rock.position.set(merc.x,merc.y,merc.z);rock.rotation.set(elapsed*data.spin+data.tilt,elapsed*data.spin*0.7,point.heading+elapsed*data.spin*1.25);
-            const size=scale*(15+(index%5)*3.2);rock.scale.set(size*(0.82+(index%3)*0.16),-size*(0.72+(index%4)*0.13),size*(0.78+(index%2)*0.28));
+            const data=rock.userData;
+            const rawProgress=elapsed*0.105+data.phase;
+            const settled=rawProgress>=1;
+            const progress=Math.min(1,rawProgress);
+            const point=slidePoint(progress,data.side);
+            // Once a boulder reaches the toe of the slope, scatter it into a rubble pile and keep it there.
+            const lng=point.lng+(settled?data.settleLng:0);
+            const lat=point.lat+(settled?data.settleLat:0);
+            const bob=settled?0:Math.sin(elapsed*5+index)*0.7;
+            const merc=toMercator(lng,lat,terrainHeight(lng,lat,settled?1.1:2.5+bob));
+            rock.position.set(merc.x,merc.y,merc.z);
+            if(settled){
+              rock.rotation.set(data.tilt*0.35,(index%3)*0.22,((index*47)%360)*Math.PI/180);
+            }else{
+              rock.rotation.set(elapsed*data.spin+data.tilt,elapsed*data.spin*0.7,point.heading+elapsed*data.spin*1.25);
+            }
+            const size=scale*(15+(index%5)*3.2);
+            rock.scale.set(size*(0.82+(index%3)*0.16),-size*(0.72+(index%4)*0.13),size*(0.78+(index%2)*0.28));
           });
           dustPuffs.forEach((puff,index)=>{
             const progress=(elapsed*0.075+puff.userData.phase)%1,point=slidePoint(progress,((index%5)-2)*0.00012);
