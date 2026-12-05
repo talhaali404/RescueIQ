@@ -506,8 +506,11 @@
       $('dispatch-analysis-result').textContent=selectedDispatchIncident
         ? 'Selected: #'+selectedDispatchIncident.id+' · '+(selectedDispatchIncident.title||'Untitled')+' · '+(selectedDispatchIncident.severity||'Unknown')+' severity.'
         : 'No incident selected.';
+      const currentAssignment=selectedDispatchIncident?.assigned_to;
       $('dispatch-analysis-status').textContent=selectedDispatchIncident
-        ? 'Ready for AI review. No team has been assigned.'
+        ? (currentAssignment && currentAssignment!=='Nobody'
+          ? 'Already assigned to '+currentAssignment+'. AI review will not replace this assignment.'
+          : 'Ready for AI review. No team is currently assigned.')
         : 'Select an incident with saved GPS coordinates.';
       if(selectedDispatchIncident)$('dispatch-incident-select').value=String(selectedDispatchIncident.id);
     };
@@ -555,6 +558,7 @@
         'Current status: '+(incident.status||'Unknown'),
         'Already assigned to: '+(incident.assigned_to||'Nobody'),
         'Available compatible teams (database records): '+JSON.stringify(candidates.map(team=>({name:team.team_name,type:team.team_type,status:team.status,distance_km:Number(team.distance_km.toFixed(2))}))),
+        'IMPORTANT RESOURCE RULES: If Already assigned to is not Nobody, clearly state that the incident is already assigned to that exact team. Do not describe it as unassigned. Do not recommend replacing, reassigning or dispatching another team unless an administrator explicitly requests reassignment. If the compatible available teams list is empty, state that no additional compatible team is currently available; this does not cancel or invalidate an existing assignment. Keep existing assignment status and resource availability as two separate facts.',
         'Do not invent road conditions, ETA, GPS precision, weather or emergency service availability. Treat coordinates as registered team locations, not verified live GPS. Do not dispatch; human approval is mandatory.'
       ].join('\n');
       try{
