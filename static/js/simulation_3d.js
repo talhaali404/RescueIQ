@@ -20,6 +20,7 @@
   let liveTeams=[];
   let selectedDispatchIncident=null;
   let earthquakeRunning=false,earthquakeStartAt=0;
+  let startEarthquakeEffect=()=>{},stopEarthquakeEffect=()=>{};
 
   const map=new maplibregl.Map({
     container:mapEl,
@@ -522,8 +523,8 @@
     const setEarthquakeLayers=visible=>{
       ['earthquake-shockwave-ring','earthquake-epicentre-core','earthquake-epicentre-labels'].forEach(id=>map.setLayoutProperty(id,'visibility',visible?'visible':'none'));
     };
-    const startEarthquake=()=>{earthquakeRunning=true;earthquakeStartAt=performance.now();setEarthquakeLayers(true);map.triggerRepaint();};
-    const stopEarthquake=()=>{earthquakeRunning=false;setEarthquakeLayers(false);map.setPaintProperty('earthquake-shockwave-ring','circle-radius',18);map.setPaintProperty('earthquake-shockwave-ring','circle-stroke-opacity',0.85);map.triggerRepaint();};
+    startEarthquakeEffect=()=>{earthquakeRunning=true;earthquakeStartAt=performance.now();setEarthquakeLayers(true);map.triggerRepaint();};
+    stopEarthquakeEffect=()=>{earthquakeRunning=false;setEarthquakeLayers(false);map.setPaintProperty('earthquake-shockwave-ring','circle-radius',18);map.setPaintProperty('earthquake-shockwave-ring','circle-stroke-opacity',0.85);map.triggerRepaint();};
     map.on('render',()=>{
       if(!earthquakeRunning)return;
       const t=(performance.now()-earthquakeStartAt)/1000;
@@ -937,7 +938,7 @@
   const hideScenarioOverlay=()=>{
     activeScenarioOverlay=false;
     if(threeDDisaster&&threeDDisaster.stopLandslide)threeDDisaster.stopLandslide();
-    if(typeof stopEarthquake==='function')stopEarthquake();
+    stopEarthquakeEffect();
     ['scenario-training-fill','scenario-training-outline','scenario-training-labels'].forEach(id=>{
       if(map.getLayer(id))map.setLayoutProperty(id,'visibility','none');
     });
@@ -966,7 +967,7 @@
     }
     activeScenarioOverlay=true;
     if(threeDDisaster&&selected==='landslide')threeDDisaster.startLandslide();
-    if(selected==='earthquake')startEarthquake();
+    if(selected==='earthquake')startEarthquakeEffect();
     ['scenario-training-fill','scenario-training-outline','scenario-training-labels'].forEach(id=>{
       if(map.getLayer(id)){
         map.setFilter(id,['==',['get','scenario'],selected]);
