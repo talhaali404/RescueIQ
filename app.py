@@ -17,7 +17,7 @@ from flask import (
     url_for, session, flash, jsonify
 )
 from werkzeug.security import generate_password_hash, check_password_hash
-from flask_wtf.csrf import CSRFProtect
+from flask_wtf.csrf import CSRFProtect, CSRFError, generate_csrf
 from dotenv import load_dotenv
 
 load_dotenv()  # Load local API keys without committing .env
@@ -1274,6 +1274,14 @@ def logout():
 # DASHBOARD
 # ==========================================
 
+@app.route("/simulation-3d")
+@login_required
+@admin_required
+def simulation_3d():
+    """Open the 3D terrain and emergency simulation workspace."""
+    return render_template("simulation_3d.html")
+
+
 @app.route("/dashboard")
 @login_required
 def dashboard():
@@ -1725,6 +1733,31 @@ def update_incident(incident_id):
     return redirect(url_for("incident_detail", incident_id=incident_id))
 
 
+@app.route("/api/csrf-token", methods=["GET"])
+@login_required
+def api_csrf_token():
+    """Issue a fresh CSRF token for authenticated same-origin AJAX requests."""
+    response = jsonify({"success": True, "csrf_token": generate_csrf()})
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    return response
+
+
+@app.errorhandler(CSRFError)
+def handle_csrf_error(error):
+    """Keep API CSRF failures machine-readable without weakening CSRF protection."""
+    if request.path.startswith("/api/"):
+        response = jsonify({
+            "success": False,
+            "message": "Security token expired or invalid. Refresh the page and retry.",
+            "code": "csrf_failed",
+        })
+        response.status_code = 400
+        response.headers["Cache-Control"] = "no-store, max-age=0"
+        return response
+    return error.description, 400
+
+
 @app.route("/api/ai/assist", methods=["POST"])
 @login_required
 @limiter.limit("20 per hour", methods=["POST"])
@@ -1893,6 +1926,39 @@ def api_incidents():
             ORDER BY priority DESC, id DESC
         """).fetchall()
     return jsonify([dict(i) for i in incidents])
+
+
+@app.route("/api/simulation-operations")
+@login_required
+@admin_required
+def api_simulation_operations():
+    """Return real, coordinate-backed incidents and response teams for the operations map."""
+    with connect() as db:
+        incidents = db.execute("""
+            SELECT id, title, description, category, severity, priority, location, status,
+                   latitude, longitude, assigned_to, created_at
+            FROM incidents
+            WHERE latitude IS NOT NULL AND longitude IS NOT NULL
+              AND latitude BETWEEN -90 AND 90
+              AND longitude BETWEEN -180 AND 180
+              AND status != 'Resolved'
+            ORDER BY priority DESC, id DESC
+        """).fetchall()
+        teams = db.execute("""
+            SELECT id, team_name, team_type, latitude, longitude, status
+            FROM response_teams
+            WHERE latitude BETWEEN -90 AND 90
+              AND longitude BETWEEN -180 AND 180
+            ORDER BY team_name
+        """).fetchall()
+
+    response = jsonify({
+        "mode": "live_database",
+        "incidents": [dict(row) for row in incidents],
+        "teams": [dict(row) for row in teams]
+    })
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    return response
 
 
 @app.route("/api/escalations")

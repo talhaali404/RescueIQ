@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}3D Simulation | RescueIQ{% endblock %}
+{% block head %}
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/simulation_3d.css', v='dispatch-6') }}">
+{% endblock %}
+{% block content %}
+<section class="sim-shell">
+  <header class="sim-heading">
+    <div>
+      <p class="sim-eyebrow">RESCUEIQ / OPERATIONS</p>
+      <h1>3D Simulation Center</h1>
+      <p class="sim-subtitle">Geographic terrain workspace · Swat Valley, Pakistan</p>
+    </div>
+    <div class="sim-status"><span></span> Terrain workspace ready</div>
+  </header>
+
+  <div class="sim-layout">
+    <aside class="sim-sidebar">
+      <div class="sim-panel">
+        <div class="sim-panel-title"><span>01</span><h2>Scenario</h2></div>
+        <label class="sim-label" for="sim-scenario">Disaster type</label>
+        <select id="sim-scenario" class="sim-select">
+          <option value="flood">Flash flood</option>
+          <option value="landslide">Landslide</option>
+          <option value="earthquake">Earthquake</option>
+          <option value="fire">Wildfire / fire</option>
+          <option value="collapse">Building collapse</option>
+          <option value="accident">Road accident</option>
+          <option value="security">Security emergency</option>
+        </select>
+        <label class="sim-label" for="sim-location">Geographic area</label>
+        <select id="sim-location" class="sim-select">
+          <option value="swat">Swat Valley · Mingora area</option>
+          <option value="kalam">Kalam · Swat</option>
+          <option value="bahrain">Bahrain · Swat</option>
+          <option value="chitral">Chitral</option>
+          <option value="gilgit">Gilgit</option>
+        </select>
+        <button class="sim-primary-btn" id="sim-load-area" type="button">Load selected terrain</button>
+        <p class="sim-note">Terrain, scenario overlays and incident intelligence are training and operational visualizations. Only database-backed incident/team records are shown as live system data.</p>
+      </div>
+
+      <div class="sim-panel">
+        <div class="sim-panel-title"><span>02</span><h2>Map layers</h2></div>
+        <label class="sim-toggle"><input id="layer-terrain" type="checkbox" checked><span>3D terrain</span></label>
+        <label class="sim-toggle"><input id="layer-satellite" type="checkbox" checked><span>Satellite imagery</span></label>
+        <label class="sim-toggle"><input id="layer-hillshade" type="checkbox"><span>Terrain shading</span></label>
+        <div class="sim-asset-controls">
+          <div class="sim-asset-heading">Live operational data · database</div>
+          <label class="sim-toggle"><input id="layer-live-incidents" type="checkbox"><span>Real open incidents</span></label>
+          <label class="sim-toggle"><input id="layer-live-teams" type="checkbox"><span>Registered response teams</span></label>
+          <p class="sim-note">Only saved GPS coordinates are shown. No simulated or estimated positions are used in this layer.</p>
+        </div>
+      </div>
+      <div class="sim-panel">
+        <div class="sim-panel-title"><span>03</span><h2>Flood training</h2></div>
+        <button class="sim-primary-btn" id="sim-run-scenario" type="button">Run selected disaster scenario</button>
+        <button class="sim-primary-btn" id="sim-run-flood" type="button">Run 3D flood simulation</button>
+        <p class="sim-note" id="sim-flood-note">3D training scene for Mingora: terrain-following flowing water, gradual flood spread and moving rescue assets. Not live, measured or forecast flood data.</p>
+        <label class="sim-toggle"><input id="layer-impact-zones" type="checkbox" checked><span>Simulated impact zones</span></label>
+        <label class="sim-toggle"><input id="layer-buildings" type="checkbox" checked><span>Simulated buildings</span></label>
+        <label class="sim-toggle"><input id="layer-rescue-units" type="checkbox" checked><span>Simulated rescue units</span></label>
+        <label class="sim-toggle"><input id="layer-road-bridge" type="checkbox" checked><span>Simulated roads & bridges</span></label>
+        <div class="sim-asset-controls">
+          <div class="sim-asset-heading">Animated response assets</div>
+          <label class="sim-toggle"><input id="asset-boats" type="checkbox" checked><span>Rescue boats</span></label>
+          <label class="sim-toggle"><input id="asset-helicopter" type="checkbox" checked><span>Rescue helicopter</span></label>
+          <label class="sim-toggle"><input id="asset-truck" type="checkbox" checked><span>Ground response vehicle</span></label>
+          <p class="sim-note">Training-only 3D assets move during the flood simulation. Their positions are illustrative, not live GPS locations.</p>
+        </div>
+        <label class="sim-toggle"><input id="layer-osm-buildings" type="checkbox" checked><span>Mapped 3D buildings (OpenStreetMap footprints)</span></label>
+        <label class="sim-toggle"><input id="layer-affected-buildings" type="checkbox" checked><span>Highlight training-zone buildings</span></label>
+        <p class="sim-note">When mapped footprints load, highlighted buildings identify illustrative training zones only. If the building data service is unavailable, incomplete placeholder geometry is hidden. No colour indicates verified damage or safety.</p>
+      </div>
+
+      <div class="sim-panel sim-data-panel">
+        <div class="sim-panel-title"><span>04</span><h2>Data status</h2></div>
+        <div class="sim-data-row"><span>Map tiles</span><b id="status-map">Connecting…</b></div>
+        <div class="sim-data-row"><span>Elevation terrain</span><b id="status-terrain">Loading…</b></div>
+        <div class="sim-data-row"><span>3D buildings</span><b id="status-buildings" class="muted">Not loaded</b></div>
+        <div class="sim-data-row"><span>Live incidents</span><b id="status-live-incidents" class="muted">Loading…</b></div>
+        <div class="sim-data-row"><span>Rescue units</span><b id="status-live-teams" class="muted">Loading…</b></div>
+      </div>
+    </aside>
+
+    <section class="sim-map-card" aria-label="Interactive 3D terrain map">
+      <div class="sim-map-topline">
+        <div><span class="sim-live-dot"></span><b id="map-location-title">Swat Valley</b><small>Pakistan · Geographic terrain view</small></div>
+        <div class="sim-map-actions">
+          <button type="button" id="sim-city-buildings" title="Load mapped building footprints as 3D extrusions">City buildings</button>
+          <button type="button" id="sim-tilt" title="Tilt map">3D View</button>
+          <button type="button" id="sim-reset" title="Reset camera">Reset view</button>
+        </div>
+      </div>
+      <div id="rescueiq-terrain-map"></div>
+      <div class="sim-map-legend">
+        <span><i class="legend-terrain"></i>Elevation terrain</span>
+        <span><i style="background:#ef4444"></i>Real open incidents</span>
+        <span><i style="background:#22c55e"></i>Registered response teams</span>
+        <span><i class="legend-road"></i>Training roads</span>
+        <span><i style="background:#ef6548"></i>Inside training zone</span>
+        <span><i style="background:#3d9b7b"></i>Outside training zone</span>
+      </div>
+      <div class="sim-map-disclaimer">TRAINING DATA ONLY: flood extent, impact zones, buildings and rescue units are illustrative placements, not verified real-world observations.</div>
+      <div class="sim-map-error" id="sim-map-error" hidden>Map tiles could not be loaded. Check your internet connection and refresh this page.</div>
+    </section>
+
+    <aside class="sim-rightbar">
+      <div class="sim-panel">
+        <div class="sim-panel-title"><span>05</span><h2>Scenario briefing</h2></div>
+        <div class="sim-brief-icon">◈</div>
+        <h3 id="brief-title">Flash flood</h3>
+        <p id="brief-description">A training-only flood overlay is available for the Mingora area. It is illustrative and is not a live observation or forecast.</p>
+        <div class="sim-brief-tag">TRAINING WORKSPACE · NOT LIVE</div>
+      </div>
+      <div class="sim-panel sim-dispatch-panel">
+        <div class="sim-panel-title"><span>06</span><h2>Incident intelligence & dispatch</h2></div>
+        <label class="sim-field-label" for="dispatch-incident-select">Select a real open incident</label>
+        <select id="dispatch-incident-select" class="sim-select">
+          <option value="">Waiting for mapped incidents…</option>
+        </select>
+        <button type="button" class="sim-primary-btn" id="dispatch-analyze-btn" disabled>Analyze with Gemini</button>
+        <p class="sim-note" id="dispatch-analysis-status">Select an incident with saved GPS coordinates. Gemini requires Cloud AI consent in your profile.</p>
+        <div class="sim-dispatch-result" id="dispatch-analysis-result" aria-live="polite">No incident selected.</div>
+        <div class="sim-dispatch-recommendation" id="dispatch-team-recommendation" hidden></div>
+        <a class="sim-primary-btn sim-review-dispatch" id="dispatch-review-link" href="#" hidden>Review & approve dispatch</a>
+        <p class="sim-note">AI advice is not a dispatch order. Review the incident and approve assignment through the existing incident workflow.</p>
+      </div>
+      <div class="sim-panel">
+        <div class="sim-panel-title"><span>07</span><h2>Next development</h2></div>
+        <ul class="sim-roadmap">
+          <li class="done">Interactive geographic terrain</li>
+          <li class="done">Illustrative 3D bridges and mapped building extrusions</li>
+          <li class="done">Illustrative flood extent and water animation</li>
+          <li class="done">Illustrative landslide, earthquake, fire, collapse, accident and security overlays</li>
+          <li class="done">Illustrative impact zones, buildings and rescue units</li>
+          <li class="done">Live database incidents and registered response teams</li>
+          <li>Verified village, road and bridge impact data</li>
+          <li class="done">Gemini incident analysis and admin-approved dispatch workflow</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+<script src="{{ url_for('static', filename='js/simulation_3d.js', v='dispatch-6') }}"></script>
+{% endblock %}
