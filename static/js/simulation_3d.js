@@ -551,9 +551,9 @@
     // Scenario-specific emergency response fleets. Units are training assets, parked around each incident.
     const responseFleetGroups={};
     const responseFleetSpecs={
-      landslide:{center:[72.3505,34.7987],factor:1.0,units:['ambulance','fire','helicopter','police']},
-      earthquake:{center:[72.3600,34.7970],factor:1.0,units:['ambulance','fire','helicopter','police']},
-      fire:{center:[72.3550,34.8020],factor:1.15,units:['fire','fire','ambulance','helicopter']},
+      landslide:{center:[72.3505,34.7987],factor:4.2,units:['ambulance','fire','helicopter','police']},
+      earthquake:{center:[72.3600,34.7970],factor:4.2,units:['ambulance','fire','helicopter','police']},
+      fire:{center:[72.3550,34.8020],factor:4.2,units:['fire','fire','ambulance','helicopter']},
       collapse:{center:collapseCenter,factor:collapseVisualScale,units:['ambulance','fire','police','helicopter']},
       accident:{center:accidentCenter,factor:accidentVisualScale,units:['ambulance','police','fire','helicopter']},
       security:{center:securityCenter,factor:securityVisualScale,units:['police','police','ambulance','helicopter']}
@@ -1334,7 +1334,9 @@
         map.setLayoutProperty(id,'visibility','visible');
       }
     });
-    if(selected!=='collapse'&&selected!=='accident'&&selected!=='security')map.flyTo({center:[72.36,34.797],zoom:13.2,pitch:58,bearing:-16,duration:1300});
+    if(selected==='landslide')map.flyTo({center:[72.3505,34.7987],zoom:14.4,pitch:58,bearing:-16,duration:1500});
+    if(selected==='earthquake')map.flyTo({center:[72.3600,34.7970],zoom:14.4,pitch:58,bearing:-16,duration:1500});
+    if(selected==='fire')map.flyTo({center:[72.3550,34.8020],zoom:14.4,pitch:58,bearing:-16,duration:1500});
     if(selected==='earthquake')map.once('moveend',startEarthquakeEffect);
     $('sim-flood-note').textContent=scenarioNames[selected]||'Illustrative training overlay enabled.';
     scenarioRunButton.textContent='Stop '+selected+' scenario';
