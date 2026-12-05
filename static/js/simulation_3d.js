@@ -524,7 +524,8 @@
     const securityOrigin=toMercator(securityCenter[0],securityCenter[1],terrainHeight(securityCenter[0],securityCenter[1],2));
     const securityGroup=new THREE.Group();scene.add(securityGroup);securityGroup.visible=false;
     securityGroup.position.set(securityOrigin.x,securityOrigin.y,securityOrigin.z);
-    securityGroup.scale.set(scale,-scale,scale);
+    const securityVisualScale=8.5;
+    securityGroup.scale.set(scale*securityVisualScale,-scale*securityVisualScale,scale*securityVisualScale);
     const securityBlue=new THREE.MeshBasicMaterial({color:0x168bff,depthTest:false,depthWrite:false});
     const securityDark=new THREE.MeshBasicMaterial({color:0x172b3b,depthTest:false,depthWrite:false});
     const securityWhite=new THREE.MeshBasicMaterial({color:0xe8f3ff,depthTest:false,depthWrite:false});
