@@ -591,12 +591,12 @@
         const vehicle=makeResponseVehicle(kind);
         // Road-accident response vehicles use the same visual footprint as the two crash cars.
         if(scenario==='accident')vehicle.scale.set(0.68,0.68,0.45);
-        if(scenario==='earthquake'&&kind==='helicopter')vehicle.scale.set(1.35,1.35,1.25);
+        if(scenario==='earthquake'&&kind==='helicopter')vehicle.scale.set(1.85,1.85,1.65);
         vehicle.position.set(offsets[index][0],offsets[index][1],kind==='helicopter'?30:0);
         vehicle.rotation.z=[0,Math.PI,Math.PI/2,-Math.PI/2][index];
         vehicle.userData.pathPhase=index*Math.PI/2;
-        vehicle.userData.pathRadiusX=scenario==='earthquake'?76:(scenario==='fire'?104:(kind==='helicopter'?43:34));
-        vehicle.userData.pathRadiusY=scenario==='earthquake'?58:(scenario==='fire'?82:(kind==='helicopter'?32:25));
+        vehicle.userData.pathRadiusX=scenario==='earthquake'?112:(scenario==='fire'?104:(kind==='helicopter'?43:34));
+        vehicle.userData.pathRadiusY=scenario==='earthquake'?86:(scenario==='fire'?82:(kind==='helicopter'?32:25));
         vehicle.userData.moveSpeed=kind==='helicopter'?0.42:0.19+(index%2)*0.035;
         fleet.add(vehicle);
       });
