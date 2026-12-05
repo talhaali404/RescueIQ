@@ -547,7 +547,7 @@
         .sort((a,b)=>a.distance_km-b.distance_km);
       const nearest=candidates[0]||null;
       const context=[
-        'Analyze this real RescueIQ incident for an administrator. Give a concise assessment and dispatch suitability recommendation.',
+        'Analyze this real RescueIQ incident for an administrator. Give a concise assessment and dispatch suitability recommendation. Write in plain text only: no Markdown headings, asterisks, hash symbols, tables, or bullet formatting. Use short labeled paragraphs.',
         'Incident ID: '+incident.id,
         'Title: '+(incident.title||'Not supplied'),
         'Description: '+(incident.description||'Not supplied'),
@@ -594,7 +594,10 @@
         $('dispatch-team-recommendation').textContent='Nearest compatible available team: '+nearest.team_name+' ('+nearest.team_type+') · '+nearest.distance_km.toFixed(1)+' km straight-line distance · rough planning estimate '+eta+' min. This is not a verified road ETA.';
         $('dispatch-team-recommendation').hidden=false;
       }else{
-        $('dispatch-team-recommendation').textContent='No compatible team currently marked Available in the database. Review fleet status before assigning.';
+        const hasExistingAssignment=incident.assigned_to && incident.assigned_to!=='Nobody';
+        $('dispatch-team-recommendation').textContent=hasExistingAssignment
+          ? 'No additional compatible team is currently marked Available in the database. Existing assignment to '+incident.assigned_to+' remains unchanged.'
+          : 'No compatible team is currently marked Available in the database. Review fleet status before assigning.';
         $('dispatch-team-recommendation').hidden=false;
       }
       $('dispatch-review-link').href='/incident/'+incident.id;
