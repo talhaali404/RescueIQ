@@ -1119,7 +1119,10 @@
     activeScenarioOverlay=true;
     if(threeDDisaster&&selected==='landslide')threeDDisaster.startLandslide();
     if(threeDDisaster&&selected==='fire')threeDDisaster.startFire();
-    if(threeDDisaster&&selected==='collapse')threeDDisaster.startCollapse();
+    if(threeDDisaster&&selected==='collapse'){
+      map.flyTo({center:[72.3705,34.7975],zoom:15.7,pitch:66,bearing:-18,duration:1600});
+      map.once('moveend',()=>threeDDisaster.startCollapse());
+    }
     ['scenario-training-fill','scenario-training-outline','scenario-training-labels'].forEach(id=>{
       if(map.getLayer(id)){
         map.setFilter(id,['==',['get','scenario'],selected]);
