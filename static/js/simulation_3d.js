@@ -1192,7 +1192,7 @@
     if(threeDDisaster&&selected==='landslide')threeDDisaster.startLandslide();
     if(threeDDisaster&&selected==='fire')threeDDisaster.startFire();
     if(threeDDisaster&&selected==='accident'){
-      map.flyTo({center:[72.3602,34.7717],zoom:18.4,pitch:62,bearing:-18,duration:1900});
+      map.flyTo({center:[72.3602,34.7717],zoom:17.6,pitch:62,bearing:-18,duration:1900});
       map.once('moveend',()=>threeDDisaster.startAccident());
     }
     if(threeDDisaster&&selected==='collapse'){
