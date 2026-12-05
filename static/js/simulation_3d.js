@@ -700,7 +700,7 @@
       {type:'Feature',properties:{scenario:'fire',label:'ILLUSTRATIVE FIRE PERIMETER'},geometry:{type:'Polygon',coordinates:[[[72.350,34.800],[72.355,34.798],[72.360,34.801],[72.359,34.806],[72.353,34.807],[72.350,34.800]]]}},
       {type:'Feature',properties:{scenario:'collapse',label:'SIMULATED COLLAPSE SITE'},geometry:{type:'Polygon',coordinates:[[[72.369,34.796],[72.372,34.796],[72.372,34.799],[72.369,34.799],[72.369,34.796]]]}},
       {type:'Feature',properties:{scenario:'accident',label:'SIMULATED ROAD INCIDENT'},geometry:{type:'Polygon',coordinates:[[[72.35988,34.77148],[72.36052,34.77148],[72.36052,34.77192],[72.35988,34.77192],[72.35988,34.77148]]]}},
-      {type:'Feature',properties:{scenario:'security',label:'SIMULATED RESTRICTED AREA'},geometry:{type:'Polygon',coordinates:[[[72.357,34.790],[72.366,34.790],[72.367,34.797],[72.358,34.798],[72.357,34.790]]]}}
+      {type:'Feature',properties:{scenario:'security',label:'SIMULATED SECURITY EXERCISE ZONE'},geometry:{type:'Polygon',coordinates:[[[72.3541,34.7742],[72.3562,34.7742],[72.3562,34.7758],[72.3541,34.7758],[72.3541,34.7742]]]}}
     ]};
     map.addSource('scenario-training-effects',{type:'geojson',data:scenarioTrainingData});
     map.addLayer({id:'scenario-training-fill',type:'fill',source:'scenario-training-effects',
@@ -1195,6 +1195,9 @@
       map.flyTo({center:[72.3602,34.7717],zoom:17.6,pitch:62,bearing:-18,duration:1900});
       map.once('moveend',()=>threeDDisaster.startAccident());
     }
+    if(selected==='security'){
+      map.flyTo({center:[72.35515,34.7750],zoom:16.2,pitch:58,bearing:-12,duration:1700});
+    }
     if(threeDDisaster&&selected==='collapse'){
       map.flyTo({center:[72.3705,34.7975],zoom:17.1,pitch:68,bearing:-18,duration:1800});
       map.once('moveend',()=>threeDDisaster.startCollapse());
@@ -1205,7 +1208,7 @@
         map.setLayoutProperty(id,'visibility','visible');
       }
     });
-    if(selected!=='collapse'&&selected!=='accident')map.flyTo({center:[72.36,34.797],zoom:13.2,pitch:58,bearing:-16,duration:1300});
+    if(selected!=='collapse'&&selected!=='accident'&&selected!=='security')map.flyTo({center:[72.36,34.797],zoom:13.2,pitch:58,bearing:-16,duration:1300});
     if(selected==='earthquake')map.once('moveend',startEarthquakeEffect);
     $('sim-flood-note').textContent=scenarioNames[selected]||'Illustrative training overlay enabled.';
     scenarioRunButton.textContent='Stop '+selected+' scenario';
