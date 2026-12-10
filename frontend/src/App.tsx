@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, Bell, BrainCircuit,
@@ -251,7 +252,7 @@ function App() {
   );
 }
 
-function MetricCard({ label, value, note, icon, tone, trend }: { label: string; value: string; note: string; icon: React.ReactNode; tone: string; trend: string }) {
+function MetricCard({ label, value, note, icon, tone, trend }: { label: string; value: string; note: string; icon: ReactNode; tone: string; trend: string }) {
   return <motion.article className="metric-card" whileHover={{ y: -3, transition: { duration: 0.18 } }}><div className="metric-top"><span>{label}</span><i className={`metric-icon ${tone}`}>{icon}</i></div><div className="metric-value">{value}</div><div className="metric-bottom"><span>{note}</span><em>{trend}</em></div></motion.article>;
 }
 
