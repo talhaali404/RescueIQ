@@ -20,7 +20,7 @@ npm install
 npm run dev
 ```
 
-The Vite server listens on port 5173. By default it proxies API and authentication-related requests to Flask at `http://127.0.0.1:5000`. Set `RESCUEIQ_API_ORIGIN` when Flask runs at a different origin.
+The Vite server listens on port 5173. By default it proxies API and authentication-related requests to Flask at `http://127.0.0.1:5000`. Set `RESCUEIQ_API_ORIGIN` when Flask runs at a different origin.\n\nFor the integrated Flask route, run `npm run build` from this folder, start Flask, sign in with an admin account, and open `/command-center/`. Flask serves the generated `frontend/dist` files behind the existing admin authentication. The legacy `/dashboard` route remains available as a fallback.
 
 Start the existing Flask app separately using the repository's normal Python setup.
 
