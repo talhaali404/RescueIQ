@@ -125,6 +125,6 @@ def test_core_user_journey_in_real_browser(live_app):
             assert page.get_by_text(
                 "Automated browser test incident", exact=True
             ).is_visible()
-            assert page.get_by_text("Fire", exact=True).first.is_visible()
+            assert "Fire" in page.locator(".report-card").inner_text()
         finally:
             browser.close()
