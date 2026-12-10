@@ -15,6 +15,11 @@ def test_flask_application_exists():
     assert rescueiq.app is not None
 
 
+def test_local_ml_classifier_is_available():
+    assert rescueiq.ML_AVAILABLE is True
+    assert rescueiq.classifier is not None
+
+
 def test_ai_classifies_incident():
     category, severity, score, reason = (
         rescueiq.analyze_incident(
