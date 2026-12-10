@@ -40,12 +40,12 @@
     <div class="intake-top"><div class="intake-icon">🚨</div><div><strong>Incident information</strong><small>Fields marked required must be completed</small></div></div>
     <div class="intake-grid">
       <div class="intake-field"><label for="title">INCIDENT TITLE *</label><input id="title" name="title" required maxlength="100" placeholder="e.g. Road accident near university"></div>
-      <div class="intake-field"><label for="category">INCIDENT CATEGORY</label><select id="category" name="category"><option value="">AI will suggest category</option><option>Fire</option><option>Medical</option><option>Road Accident</option><option>Security</option><option>Flood</option><option>Other</option></select><small>If your backend classifies from description, this selection is informational.</small></div>
+      <div class="intake-field"><label for="category">INCIDENT CATEGORY</label><select id="category" name="category" required><option value="" disabled selected>Select a category</option><option>Fire</option><option>Medical</option><option>Road Accident</option><option>Security</option><option>Flood</option><option>Other</option></select><small>Select the closest category. AI analysis will assess the incident description separately.</small></div>
       <div class="intake-field wide"><label for="description">WHAT HAPPENED? *</label><textarea id="description" name="description" required minlength="10" placeholder="Describe what happened, immediate danger, injuries and other important details..."></textarea><small>Provide at least 10 characters. Avoid sharing unnecessary personal information.</small></div>
-      <div class="intake-field wide"><label for="location">LOCATION / AREA *</label><input id="location" name="location" required placeholder="Detecting your address..." autocomplete="street-address"><small id="address-status">Your browser will ask permission to detect your location and address automatically. You can edit the address if needed.</small></div>
+      <div class="intake-field wide"><label for="location">LOCATION / AREA *</label><input id="location" name="location" required placeholder="Enter street, area or nearby landmark" autocomplete="street-address"><small id="address-status">Location access is optional until you tap Detect location. You can enter the address manually.</small></div>
       <div class="intake-field"><label for="latitude">LATITUDE</label><input id="latitude" name="latitude" type="number" step="any" placeholder="e.g. 25.3960"></div>
       <div class="intake-field"><label for="longitude">LONGITUDE</label><input id="longitude" name="longitude" type="number" step="any" placeholder="e.g. 68.3578"></div>
-      <div class="intake-field wide"><div class="intake-location"><button type="button" class="btn secondary" id="detect-location-btn" onclick="getLocation()">◎ Detect location</button><small id="location-status" aria-live="polite">Waiting for location permission...</small></div></div>
+      <div class="intake-field wide"><div class="intake-location"><button type="button" class="btn secondary" id="detect-location-btn" onclick="getLocation()">◎ Detect location</button><small id="location-status" aria-live="polite">Tap “Detect location” to request GPS, or enter coordinates manually.</small></div></div>
     </div>
     <div class="intake-note"><b>Important:</b> AI provides an initial assessment only. A human administrator must verify emergency details and response decisions. In a real emergency, contact local emergency services directly.</div>
     <div class="intake-actions"><small style="color:#8195aa">Please review your details before submitting.</small><button class="btn primary" type="submit">Analyze & submit report →</button></div>
@@ -110,7 +110,6 @@ function getLocation() {
   }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
 }
 
-// Automatically request GPS when the New Incident page opens.
-document.addEventListener('DOMContentLoaded', getLocation);
+// Location is requested only after the user taps the Detect location button.
 </script>
 {% endblock %}
