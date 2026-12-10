@@ -8,7 +8,7 @@ from functools import wraps
 
 from flask import (
     Flask, render_template, request, redirect,
-    url_for, session, flash, jsonify
+    url_for, session, flash, jsonify, send_from_directory
 )
 from werkzeug.security import generate_password_hash, check_password_hash
 from gemini_service import enhance_incident_analysis
@@ -608,6 +608,23 @@ def dashboard():
         "dashboard.html", incidents=incidents, stats=stats,
         ml_available=ML_AVAILABLE, teams=teams
     )
+
+
+# ==========================================
+# REACT COMMAND CENTER (ADDITIVE FRONTEND)
+# ==========================================
+
+@app.route("/command-center", defaults={"asset_path": ""})
+@app.route("/command-center/", defaults={"asset_path": ""})
+@app.route("/command-center/<path:asset_path>")
+@login_required
+@admin_required
+def react_command_center(asset_path):
+    """Serve the built React command center without replacing legacy Flask pages."""
+    frontend_dist = os.path.join(app.root_path, "frontend", "dist")
+    if asset_path and os.path.isfile(os.path.join(frontend_dist, asset_path)):
+        return send_from_directory(frontend_dist, asset_path)
+    return send_from_directory(frontend_dist, "index.html")
 
 
 # ==========================================

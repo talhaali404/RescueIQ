@@ -13,7 +13,8 @@
   <a class="brand" href="{{ url_for('index') }}"><span class="brand-mark">R</span><span>Rescue<span class="accent">IQ</span><small>EMERGENCY INTELLIGENCE</small></span></a>
   <nav>
     {% if session.get('user_id') %}
-      <a href="{{ url_for('dashboard') }}">Command Center</a>
+      <a href="{{ url_for('dashboard') }}">Legacy Dashboard</a>
+      {% if session.get('role') == 'admin' %}<a href="{{ url_for('react_command_center') }}">New Command Center</a>{% endif %}
       {% if session.get('role') == 'admin' %}<a href="{{ url_for('butterfly.butterfly_home') }}">Butterfly Effect</a>{% endif %}
       {% if session.get('role') == 'admin' %}<a href="{{ url_for('drone.drone_home') }}">Drone Rescue</a>{% endif %}
       <a href="{{ url_for('report') }}">Report Incident</a>
