@@ -57,7 +57,7 @@
   <div class="report-card-bottom">
    <span>Assigned team: <strong>{{ r.assigned_to or 'Awaiting assignment' }}</strong></span>
    <span>{% if r.estimated_time and r.status != 'Resolved' %}Estimated response: <strong>{{ r.estimated_time }} min</strong>{% elif r.status == 'Resolved' %}Incident marked resolved{% else %}Response estimate not available{% endif %}
-</div></span>
+</span>
   </div>
  </article>
  {% endfor %}
