@@ -66,6 +66,11 @@ def enhance_incident_analysis(
         if suggested not in VALID_SEVERITIES:
             return fallback_severity, fallback_score, fallback_reason
 
+        # A lower Gemini severity must not alter any part of the local
+        # safety assessment, including its score or explanation.
+        if SEVERITY_RANK[suggested] < SEVERITY_RANK.get(fallback_severity, 1):
+            return fallback_severity, fallback_score, fallback_reason
+
         # Never let a probabilistic model reduce a locally detected risk.
         severity = (
             suggested
