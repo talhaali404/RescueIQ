@@ -125,8 +125,8 @@ function App() {
         </nav>
         <div className="nav-caption nav-caption-lower">SYSTEM</div>
         <nav className="primary-nav">
-          <a className="nav-item" href="/butterfly"><Wind size={17} /><span>Butterfly Effect</span><ExternalLink size={13} className="nav-external" /></a>
-          <a className="nav-item" href="/drone"><LifeBuoy size={17} /><span>Drone Rescue</span><ExternalLink size={13} className="nav-external" /></a>
+          <a className="nav-item" href="/butterfly-effect"><Wind size={17} /><span>Butterfly Effect</span><ExternalLink size={13} className="nav-external" /></a>
+          <a className="nav-item" href="/drone-rescue"><LifeBuoy size={17} /><span>Drone Rescue</span><ExternalLink size={13} className="nav-external" /></a>
           <button className="nav-item" onClick={() => choose("Settings")}><Settings2 size={17} /><span>Settings</span></button>
         </nav>
         <div className="sidebar-bottom">
@@ -242,7 +242,7 @@ function App() {
               <div className="module-icon">{active === "Incidents" ? <Siren /> : active === "Operations map" ? <MapPinned /> : active === "Response teams" ? <Users /> : active === "AI intelligence" ? <BrainCircuit /> : active === "Analytics" ? <Activity /> : <Waves />}</div>
               <div className="section-kicker">RESCUEIQ WORKSPACE MODULE</div><h2>{active}</h2>
               <p>This module is being connected to the existing Flask workflows. Current backend data remains the source of truth; no simulated operational results are shown as live.</p>
-              <div className="module-actions"><a className="button-primary" href={active === "Incidents" ? "/dashboard" : active === "Response teams" ? "/api/teams" : active === "Disaster simulations" ? "/butterfly" : "/report"}>Open existing module <ExternalLink size={14} /></a><button className="button-quiet" onClick={() => choose("Overview")}>Back to overview</button></div>
+              <div className="module-actions"><a className="button-primary" href={active === "Incidents" ? "/dashboard" : active === "Response teams" ? "/api/teams" : active === "Disaster simulations" ? "/butterfly-effect" : "/report"}>Open existing module <ExternalLink size={14} /></a><button className="button-quiet" onClick={() => choose("Overview")}>Back to overview</button></div>
             </motion.section>
           )}
           <footer className="app-footer"><span>RESCUEIQ <i>·</i> EMERGENCY INTELLIGENCE</span><span><ShieldCheck size={13} /> AI-assisted decisions require human verification</span></footer>
