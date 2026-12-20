@@ -14,7 +14,7 @@ from functools import wraps
 
 from flask import (
     Flask, render_template, request, redirect,
-    url_for, session, flash, jsonify
+    url_for, session, flash, jsonify, send_from_directory
 )
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_wtf.csrf import CSRFProtect, CSRFError, generate_csrf
@@ -1280,6 +1280,25 @@ def logout():
 def simulation_3d():
     """Open the 3D terrain and emergency simulation workspace."""
     return render_template("simulation_3d.html")
+
+
+@app.route("/command-center", defaults={"asset_path": ""})
+@app.route("/command-center/", defaults={"asset_path": ""})
+@app.route("/command-center/<path:asset_path>")
+@login_required
+@admin_required
+def react_command_center(asset_path):
+    """Serve the optional React command center without replacing Flask pages."""
+    frontend_dist = os.path.join(app.root_path, "frontend", "dist")
+    if asset_path and os.path.isfile(os.path.join(frontend_dist, asset_path)):
+        return send_from_directory(frontend_dist, asset_path)
+    index_file = os.path.join(frontend_dist, "index.html")
+    if not os.path.isfile(index_file):
+        return (
+            "React command center is not built yet. Run npm install and npm run build in frontend/.",
+            503,
+        )
+    return send_from_directory(frontend_dist, "index.html")
 
 
 @app.route("/dashboard")
