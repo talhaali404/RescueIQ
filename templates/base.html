@@ -15,6 +15,7 @@
   <nav class="main-nav" aria-label="Main navigation">
     {% if session.get('user_id') %}
       <a class="nav-primary" href="{{ url_for('dashboard') }}">Command Center</a>
+      {% if session.get('role') == 'admin' %}<a href="{{ url_for('react_command_center') }}">Premium Command Center</a>{% endif %}
       <a class="nav-notifications-link" href="{{ url_for('notifications_page') }}"><span>Notifications</span><span class="notification-count" id="navUnreadCount" {% if not nav_unread_notifications %}hidden{% endif %}>{{ nav_unread_notifications if nav_unread_notifications < 100 else '99+' }}</span></a>
       <details class="nav-menu">
         <summary>Operations <span class="nav-chevron">⌄</span></summary>
