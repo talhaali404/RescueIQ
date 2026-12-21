@@ -93,7 +93,9 @@ def drone_mission():
         with db_connect() as db:
             mission = db.execute("SELECT * FROM drone_missions ORDER BY id DESC LIMIT 1").fetchone()
             return jsonify({'success': True, 'mission': mission_payload(db, mission) if mission else None})
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'success': False, 'message': 'Invalid mission request.'}), 400
     try:
         lat, lng = float(data.get('lat')), float(data.get('lng'))
         radius = int(data.get('radius_m', 500))
@@ -137,7 +139,9 @@ def drone_mission():
 
 @drone_bp.route('/api/drone/scan', methods=['POST'])
 def drone_scan():
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'success': False, 'message': 'Invalid scan request.'}), 400
     try:
         mission_id, drone_id = int(data.get('mission_id')), int(data.get('drone_id'))
         lat, lng = float(data.get('lat')), float(data.get('lng'))
@@ -180,7 +184,9 @@ def drone_scan():
 
 @drone_bp.route('/api/drone/complete', methods=['POST'])
 def drone_complete():
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'success': False, 'message': 'Invalid mission.'}), 400
     try: mid = int(data.get('mission_id'))
     except (TypeError, ValueError): return jsonify({'success': False, 'message': 'Invalid mission.'}), 400
     with db_connect() as db:

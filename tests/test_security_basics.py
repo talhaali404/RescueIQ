@@ -818,3 +818,162 @@ def test_role_revocation_blocks_simulation_blueprint_routes_immediately():
     assert client.get("/butterfly-effect").status_code == 302
     assert client.get("/api/drone/history").status_code == 302
     assert client.get("/api/butterfly/history").status_code == 302
+
+
+
+def _test_admin_client():
+    client = app.test_client()
+    with app.app_context():
+        from app import connect
+        with connect() as db:
+            admin = db.execute(
+                "SELECT id FROM users WHERE email=?",
+                (os.environ["RESCUEIQ_ADMIN_EMAIL"],),
+            ).fetchone()
+            assert admin is not None
+            db.execute("UPDATE users SET role='admin' WHERE id=?", (admin["id"],))
+    with client.session_transaction() as session_data:
+        session_data["user_id"] = admin["id"]
+        session_data["role"] = "admin"
+        session_data["name"] = "Test Admin"
+    return client
+
+
+def test_cloud_ai_consent_copy_discloses_actual_providers():
+    client = _test_admin_client()
+
+    report = client.get("/report")
+    profile = client.get("/profile")
+    privacy = client.get("/privacy")
+
+    assert report.status_code == 200
+    assert profile.status_code == 200
+    assert privacy.status_code == 200
+
+    # Incident analysis prefers Gemini, with a legacy OpenAI fallback only
+    # when Gemini is not configured. The in-app assistant is Gemini-only.
+    assert b"Google Gemini" in report.data
+    assert b"legacy OpenAI provider" in report.data
+    assert b"Google Gemini" in profile.data
+    assert b"legacy OpenAI provider" in profile.data
+    assert b"GEMINI_API_KEY" in privacy.data
+    assert b"OPENAI_API_KEY" in privacy.data
+    assert b"Nominatim" in report.data
+    assert b"Nominatim" in privacy.data
+    assert b"OpenStreetMap" in privacy.data
+    assert b"Overpass" in privacy.data
+
+
+
+def test_ai_and_simulation_json_endpoints_reject_non_object_payloads():
+    client = _test_admin_client()
+
+    token = csrf_token(client, "/dashboard")
+    headers = {"X-CSRFToken": token}
+    endpoints = [
+        "/api/ai/assist",
+        "/api/butterfly/analyze",
+        "/api/butterfly/compare",
+        "/api/drone/mission",
+        "/api/drone/scan",
+        "/api/drone/complete",
+    ]
+    for endpoint in endpoints:
+        response = client.post(endpoint, json=["not", "an", "object"], headers=headers)
+        assert response.status_code == 400, endpoint
+        assert response.is_json, endpoint
+
+    unhashable_scenario = client.post(
+        "/api/butterfly/compare",
+        json={"scenario_a": ["Flood"], "scenario_b": "Fire"},
+        headers=headers,
+    )
+    assert unhashable_scenario.status_code == 400
+    assert unhashable_scenario.is_json
+
+
+
+def test_gemini_emergency_validation_parses_provider_json(monkeypatch):
+    import requests
+    import app as rescueiq_module
+
+    monkeypatch.setenv("GEMINI_API_KEY", "unit-test-gemini-key")
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {
+                "candidates": [{
+                    "content": {
+                        "parts": [{"text": '{"is_emergency": true, "reason": "A person is being attacked."}'}]
+                    }
+                }]
+            }
+
+    def fake_post(url, headers, json, timeout):
+        assert url.endswith("/models/gemini-3.5-flash-lite:generateContent")
+        assert headers["x-goog-api-key"] == "unit-test-gemini-key"
+        assert json["generationConfig"]["responseMimeType"] == "application/json"
+        assert "Title:" in json["contents"][0]["parts"][0]["text"]
+        assert timeout == 12
+        return FakeResponse()
+
+    monkeypatch.setattr(requests, "post", fake_post)
+    assert rescueiq_module._gemini_validate_emergency_report(
+        "Emergency", "A person is being attacked."
+    ) is True
+
+
+def test_gemini_incident_analysis_validates_and_maps_assessment(monkeypatch):
+    import requests
+    import app as rescueiq_module
+
+    monkeypatch.setenv("GEMINI_API_KEY", "unit-test-gemini-key")
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {
+                "candidates": [{
+                    "content": {
+                        "parts": [{
+                            "text": (
+                                '{"category":"Security","severity":"High",'
+                                '"reason":"Possible assault","summary":"People are fighting",'
+                                '"language_detected":"Roman Urdu","needs_clarification":false,'
+                                '"clarification_question":""}'
+                            )
+                        }]
+                    }
+                }]
+            }
+
+    def fake_post(url, headers, json, timeout):
+        assert url.endswith("/models/gemini-3.5-flash-lite:generateContent")
+        assert headers["x-goog-api-key"] == "unit-test-gemini-key"
+        assert json["generationConfig"]["responseMimeType"] == "application/json"
+        return FakeResponse()
+
+    monkeypatch.setattr(requests, "post", fake_post)
+    result = rescueiq_module._gemini_cloud_analyze_incident(
+        "Do log lar rahe hain."
+    )
+    assert result is not None
+    category, severity, score, reason = result
+    assert (category, severity, score) == ("Security", "High", 78)
+    assert "Roman Urdu" in reason
+
+
+def test_gemini_validation_fails_closed_to_local_fallback_without_key(monkeypatch):
+    import app as rescueiq_module
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    assert rescueiq_module._gemini_validate_emergency_report(
+        "Unrelated", "This is a normal question."
+    ) is None
