@@ -72,8 +72,7 @@ def backup_postgres(database_url: str, destination: Path) -> dict:
         args.extend(["--username", unquote(parsed.username)])
     sslmode = query.get("sslmode", [])
     if sslmode:
-        args.extend(["--no-password", "--",]) if False else None
-        args.extend(["--sslmode", sslmode[0]])
+        env_sslmode = sslmode[0]
     for parameter, flag in (
         ("sslrootcert", "--sslrootcert"),
         ("sslcert", "--sslcert"),
@@ -85,6 +84,15 @@ def backup_postgres(database_url: str, destination: Path) -> dict:
     env = os.environ.copy()
     if parsed.password is not None:
         env["PGPASSWORD"] = unquote(parsed.password)
+    if sslmode:
+        env["PGSSLMODE"] = env_sslmode
+    for parameter, variable in (
+        ("sslrootcert", "PGSSLROOTCERT"),
+        ("sslcert", "PGSSLCERT"),
+        ("sslkey", "PGSSLKEY"),
+    ):
+        if query.get(parameter):
+            env[variable] = unquote(query[parameter][0])
     completed = subprocess.run(args, env=env, capture_output=True, text=True, timeout=1800)
     if completed.returncode:
         raise RuntimeError("pg_dump failed: " + (completed.stderr.strip()[-2000:] or "unknown error"))
