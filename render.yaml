@@ -64,7 +64,20 @@ projects:
               - key: RESCUEIQ_DEMO_MODE
                 value: "0"
               - key: SECRET_KEY
-                generateValue: true
+                fromService:
+                  name: rescueiq-staging-web
+                  type: web
+                  envVarKey: SECRET_KEY
+              - key: RESCUEIQ_ADMIN_EMAIL
+                fromService:
+                  name: rescueiq-staging-web
+                  type: web
+                  envVarKey: RESCUEIQ_ADMIN_EMAIL
+              - key: RESCUEIQ_ADMIN_PASSWORD
+                fromService:
+                  name: rescueiq-staging-web
+                  type: web
+                  envVarKey: RESCUEIQ_ADMIN_PASSWORD
               - key: RESCUEIQ_DATABASE_URL
                 fromDatabase:
                   name: rescueiq-staging-db
