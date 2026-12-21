@@ -1002,7 +1002,9 @@ def test_csv_export_neutralizes_spreadsheet_formula_cells():
 
     response = client.get("/admin/reports.csv")
     assert response.status_code == 200
-    csv_text = response.get_data(as_text=True)
-    assert "'=HYPERLINK(" in csv_text
-    assert ",'+SUM(1,1)," in csv_text
+    import csv
+    from io import StringIO
+    rows = list(csv.reader(StringIO(response.get_data(as_text=True))))
+    assert any(row[1].startswith("'=HYPERLINK(") for row in rows[1:])
+    assert any(row[6].startswith("'+SUM(") for row in rows[1:])
     assert "=HYPERLINK(" not in csv_text
