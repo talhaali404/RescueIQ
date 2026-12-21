@@ -43,6 +43,7 @@ def test_production_admin_enrollment_and_one_time_recovery_codes(monkeypatch):
     assert response.headers["Location"].endswith("/security/mfa/setup")
     setup = client.get("/security/mfa/setup")
     assert setup.status_code == 200
+    assert setup.headers["Cache-Control"] == "no-store, max-age=0"
 
     with rescueiq.connect() as db:
         user = db.execute("SELECT id, totp_pending_secret FROM users WHERE email=?", (email,)).fetchone()
@@ -51,6 +52,7 @@ def test_production_admin_enrollment_and_one_time_recovery_codes(monkeypatch):
     code = pyotp.TOTP(secret).now()
     enabled = client.post("/security/mfa/setup", data={"code": code})
     assert enabled.status_code == 200
+    assert enabled.headers["Cache-Control"] == "no-store, max-age=0"
     assert b"ONE-TIME RECOVERY CODES" in enabled.data
     codes = re.findall(rb"<code>([A-F0-9]{10})</code>", enabled.data)
     assert len(codes) == 10
