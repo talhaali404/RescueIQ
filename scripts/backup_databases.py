@@ -114,11 +114,13 @@ def backup_postgres(database_url: str, destination: Path) -> dict:
 
 
 def create_backup(output_root: Path) -> Path:
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    # Include microseconds so two runs in the same second never target the same folder.
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     output_root = output_root.expanduser().resolve()
     output_root.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix=".rescueiq-backup-", dir=output_root))
     final = output_root / f"rescueiq-{stamp}"
+    final_created = False
 
     try:
         manifest = {
@@ -152,10 +154,21 @@ def create_backup(output_root: Path) -> Path:
             json.dumps(manifest, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
         )
-        staging.rename(final)
+        # Avoid directory rename on Windows; security filters may deny os.rename
+        # even when creating and copying files is allowed. Publish the manifest last
+        # so an incomplete backup is never treated as a completed backup.
+        final.mkdir()
+        final_created = True
+        for item in staging.iterdir():
+            if item.name != "manifest.json":
+                shutil.copy2(item, final / item.name)
+        shutil.copy2(staging / "manifest.json", final / "manifest.json")
+        shutil.rmtree(staging, ignore_errors=True)
         return final
     except Exception:
         shutil.rmtree(staging, ignore_errors=True)
+        if final_created:
+            shutil.rmtree(final, ignore_errors=True)
         raise
 
 
