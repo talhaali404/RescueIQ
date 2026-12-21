@@ -977,3 +977,32 @@ def test_gemini_validation_fails_closed_to_local_fallback_without_key(monkeypatc
     assert rescueiq_module._gemini_validate_emergency_report(
         "Unrelated", "This is a normal question."
     ) is None
+
+
+def test_csv_export_neutralizes_spreadsheet_formula_cells():
+    from app import connect
+
+    with connect() as db:
+        db.execute("""
+            INSERT INTO incidents(
+                title, description, category, severity, priority, location,
+                status, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            "=HYPERLINK(\"https://example.invalid\",\"click\")",
+            "CSV formula injection regression test.",
+            "Other", "Low", 25, "+SUM(1,1)", "Pending", "2026-12-21 12:00"
+        ))
+
+    client = app.test_client()
+    with client.session_transaction() as session_data:
+        session_data["user_id"] = 1
+        session_data["role"] = "admin"
+        session_data["name"] = "Test Admin"
+
+    response = client.get("/admin/reports.csv")
+    assert response.status_code == 200
+    csv_text = response.get_data(as_text=True)
+    assert "\\'=HYPERLINK(" in csv_text
+    assert ",\\'+SUM(1,1)," in csv_text
+    assert "=HYPERLINK(" not in csv_text
