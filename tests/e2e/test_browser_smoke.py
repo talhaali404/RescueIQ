@@ -1,0 +1,205 @@
+"""Browser smoke and core workflow tests for the local RescueIQ Flask app.
+
+This suite uses isolated temporary SQLite databases and demo-only credentials.
+It never touches a developer's local database or external AI provider.
+"""
+import os
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+playwright_api = pytest.importorskip("playwright.sync_api")
+sync_playwright = playwright_api.sync_playwright
+
+ROOT = Path(__file__).resolve().parents[2]
+BASE_URL = "http://127.0.0.1:5000"
+
+
+@pytest.fixture(scope="module")
+def running_app(tmp_path_factory):
+    data_dir = tmp_path_factory.mktemp("rescueiq-browser-e2e")
+    env = os.environ.copy()
+    env.update({
+        "RESCUEIQ_ENV": "development",
+        "RESCUEIQ_DEMO_MODE": "1",
+        "SECRET_KEY": "browser-e2e-only-secret-key-not-for-production",
+        "FLASK_DEBUG": "0",
+        "RESCUEIQ_DB_PATH": str(data_dir / "rescueiq.db"),
+        "RESCUEIQ_BUTTERFLY_DB_PATH": str(data_dir / "butterfly.db"),
+        "RESCUEIQ_DRONE_DB_PATH": str(data_dir / "drone.db"),
+        "RESCUEIQ_RATE_LIMIT_STORAGE_URI": "memory://",
+    })
+    env.pop("RESCUEIQ_DATABASE_URL", None)
+    env.pop("GEMINI_API_KEY", None)
+    env.pop("OPENAI_API_KEY", None)
+
+    process = subprocess.Popen(
+        [sys.executable, "app.py"],
+        cwd=ROOT,
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        ready = False
+        for _ in range(90):
+            if process.poll() is not None:
+                raise RuntimeError("RescueIQ server exited before becoming ready.")
+            try:
+                with urllib.request.urlopen(BASE_URL + "/health/ready", timeout=1) as response:
+                    if response.status == 200:
+                        ready = True
+                        break
+            except (urllib.error.URLError, TimeoutError, OSError):
+                time.sleep(0.5)
+        if not ready:
+            raise RuntimeError("RescueIQ server did not become ready within 45 seconds.")
+        yield BASE_URL
+    finally:
+        process.terminate()
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=5)
+
+
+def _json_fetch(page, path, payload):
+    return page.evaluate(
+        """async ({path, payload}) => {
+          const token = document.querySelector('meta[name="csrf-token"]')?.content || '';
+          const response = await fetch(path, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': token},
+            body: JSON.stringify(payload)
+          });
+          return {status: response.status, body: await response.json()};
+        }""",
+        {"path": path, "payload": payload},
+    )
+
+
+def test_browser_public_admin_citizen_and_simulation_workflows(running_app):
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True, args=["--no-sandbox"])
+        context = browser.new_context()
+        page = context.new_page()
+
+        # Public pages and legal information must all render.
+        for path in ("/", "/login", "/register", "/about", "/privacy",
+                     "/terms", "/disclaimer", "/contact"):
+            response = page.goto(running_app + path, wait_until="domcontentloaded")
+            assert response is not None and response.status == 200, path
+
+        # Sign in with the isolated demo administrator.
+        page.goto(running_app + "/login", wait_until="domcontentloaded")
+        page.locator('input[name="email"]').fill("admin@rescueiq.local")
+        page.locator('input[name="password"]').fill("RescueIQ@123")
+        page.locator('button[type="submit"]').click()
+        page.wait_for_url("**/dashboard")
+        assert page.locator("#rescueiq-ai-launch").is_visible()
+
+        # Every major authenticated/admin screen must render successfully.
+        admin_pages = (
+            "/dashboard", "/report", "/profile", "/notifications",
+            "/admin/teams", "/admin/users", "/admin/analytics",
+            "/admin/audit", "/simulation-3d", "/drone-rescue",
+            "/butterfly-effect",
+        )
+        for path in admin_pages:
+            response = page.goto(running_app + path, wait_until="domcontentloaded")
+            assert response is not None and response.status == 200, path
+
+        # Consent wording must identify the actual cloud AI providers.
+        page.goto(running_app + "/report", wait_until="domcontentloaded")
+        assert page.get_by_text("Google Gemini", exact=False).count() > 0
+        assert page.get_by_text("legacy OpenAI provider", exact=False).count() > 0
+
+        page.goto(running_app + "/profile", wait_until="domcontentloaded")
+        assert page.get_by_text("Google Gemini", exact=False).count() > 0
+
+        # 3D workspace controls and scenario selector are present.
+        page.goto(running_app + "/simulation-3d", wait_until="domcontentloaded")
+        assert page.locator("#rescueiq-terrain-map").is_visible()
+        assert page.locator("#sim-scenario option").count() >= 7
+        assert page.locator("#sim-load-area").is_visible()
+
+        # Butterfly scenario generation and comparison work through the real browser session.
+        page.goto(running_app + "/butterfly-effect", wait_until="domcontentloaded")
+        analysis = _json_fetch(page, "/api/butterfly/analyze", {"scenario": "Flood"})
+        assert analysis["status"] == 200
+        assert analysis["body"]["success"] is True
+        assert len(analysis["body"]["events"]) >= 3
+        comparison = _json_fetch(
+            page, "/api/butterfly/compare",
+            {"scenario_a": "Flood", "scenario_b": "Earthquake"},
+        )
+        assert comparison["status"] == 200
+        assert comparison["body"]["success"] is True
+
+        # Drone mission, waypoint scan and mission completion are exercised end-to-end.
+        page.goto(running_app + "/drone-rescue", wait_until="domcontentloaded")
+        mission_result = _json_fetch(page, "/api/drone/mission", {
+            "title": "Browser E2E mission",
+            "disaster": "Building Collapse",
+            "lat": 25.3960,
+            "lng": 68.3578,
+            "radius_m": 500,
+        })
+        assert mission_result["status"] == 200
+        mission = mission_result["body"]["mission"]
+        assert len(mission["drones"]) == 2
+        drone = mission["drones"][0]
+        scan_lat = 25.3960 + (500 * 0.45) / 111320
+        scan = _json_fetch(page, "/api/drone/scan", {
+            "mission_id": mission["id"],
+            "drone_id": drone["id"],
+            "lat": scan_lat,
+            "lng": 68.3578,
+        })
+        assert scan["status"] == 200
+        assert scan["body"]["success"] is True
+        complete = _json_fetch(page, "/api/drone/complete", {
+            "mission_id": mission["id"],
+        })
+        assert complete["status"] == 200
+        assert complete["body"]["mission"]["status"] == "Completed"
+
+        # Citizen registration, login and report submission.
+        page.locator(".nav-logout-form button").click()
+        page.wait_for_url(running_app + "/")
+        page.goto(running_app + "/register", wait_until="domcontentloaded")
+        page.locator('input[name="name"]').fill("Browser Test Citizen")
+        page.locator('input[name="email"]').fill("browser-e2e@example.test")
+        page.locator('input[name="password"]').fill("Browser-E2E-Password-123!")
+        page.locator('button[type="submit"]').click()
+        page.wait_for_url("**/login")
+
+        page.locator('input[name="email"]').fill("browser-e2e@example.test")
+        page.locator('input[name="password"]').fill("Browser-E2E-Password-123!")
+        page.locator('button[type="submit"]').click()
+        page.wait_for_url("**/my-reports")
+
+        page.goto(running_app + "/report", wait_until="domcontentloaded")
+        assert page.locator('input[name="cloud_ai_consent"]').is_checked() is False
+        page.locator('input[name="title"]').fill("Browser E2E fire report")
+        page.locator('textarea[name="description"]').fill(
+            "A fire is burning in a shop and thick smoke is visible."
+        )
+        page.locator('input[name="location"]').fill("Browser Test Street")
+        page.locator('select[name="category"]').select_option("Fire")
+        page.locator('button[type="submit"]').click()
+        page.wait_for_url("**/my-reports")
+        assert page.get_by_text("Browser E2E fire report", exact=False).is_visible()
+
+        # Citizen accounts cannot open admin-only simulation pages.
+        response = page.goto(running_app + "/simulation-3d", wait_until="domcontentloaded")
+        assert response is not None
+        assert page.url.endswith("/my-reports")
+
+        browser.close()
