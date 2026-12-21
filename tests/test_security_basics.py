@@ -1046,6 +1046,47 @@ def test_gemini_assistant_is_rate_limited_per_account(monkeypatch):
     assert blocked.status_code == 429
 
 
+def test_drone_returning_unit_cannot_accept_more_scan_commands():
+    from drone_rescue import db_connect
+
+    client = _test_admin_client()
+    token = csrf_token(client, "/drone-rescue")
+    headers = {"X-CSRFToken": token}
+    created = client.post(
+        "/api/drone/mission",
+        json={
+            "lat": 25.3960,
+            "lng": 68.3578,
+            "radius_m": 500,
+            "disaster": "Flood",
+            "title": "Return-state security test",
+        },
+        headers=headers,
+    )
+    assert created.status_code == 200
+    mission = created.get_json()["mission"]
+    drone = mission["drones"][0]
+
+    with db_connect() as db:
+        db.execute(
+            "UPDATE rescue_drones SET battery=20, status='Returning' WHERE id=?",
+            (drone["id"],),
+        )
+
+    rejected = client.post(
+        "/api/drone/scan",
+        json={
+            "mission_id": mission["id"],
+            "drone_id": drone["id"],
+            "lat": mission["center"]["lat"],
+            "lng": mission["center"]["lng"],
+        },
+        headers=headers,
+    )
+    assert rejected.status_code == 409
+    assert "cannot scan" in rejected.get_json()["message"]
+
+
 def test_simulation_blueprint_apis_reject_regular_users():
     from app import connect
     from werkzeug.security import generate_password_hash
