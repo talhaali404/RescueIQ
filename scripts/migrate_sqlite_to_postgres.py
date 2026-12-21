@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SCHEMA = ROOT / "migrations" / "postgresql" / "001_initial_schema.sql"
 TABLE_ORDER = (
     "users",
+    "password_reset_tokens",
     "response_teams",
     "incidents",
     "app_settings",
@@ -145,7 +146,7 @@ def migrate(
                     continue
                 copied_counts[table] = _copy_table(source, destination, table)
 
-            for table in ("users", "response_teams", "incidents", "escalation_history", "audit_events", "notifications"):
+            for table in ("users", "password_reset_tokens", "response_teams", "incidents", "escalation_history", "audit_events", "notifications"):
                 destination.execute(
                     sql.SQL(
                         """
