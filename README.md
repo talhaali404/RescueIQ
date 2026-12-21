@@ -165,6 +165,10 @@ Authentication abuse protection:
 
 All application responses include baseline browser security headers. Production responses also include HSTS; only enable production mode when HTTPS is correctly configured at the reverse proxy or hosting layer.
 
+## Email password recovery
+
+The app supports expiring one-time password reset links through configured SMTP. See [docs/ACCOUNT_RECOVERY.md](docs/ACCOUNT_RECOVERY.md) for required environment settings and security behavior. Email delivery remains disabled until a sender, SMTP host and public HTTPS base URL are configured.
+
 ## Administrator MFA
 
 Production administrator accounts require TOTP multi-factor authentication and one-time recovery codes. See [docs/ADMIN_MFA.md](docs/ADMIN_MFA.md) for enrollment, sign-in and operational limitations.
