@@ -165,6 +165,10 @@ Authentication abuse protection:
 
 All application responses include baseline browser security headers. Production responses also include HSTS; only enable production mode when HTTPS is correctly configured at the reverse proxy or hosting layer.
 
+## Administrator MFA
+
+Production administrator accounts require TOTP multi-factor authentication and one-time recovery codes. See [docs/ADMIN_MFA.md](docs/ADMIN_MFA.md) for enrollment, sign-in and operational limitations.
+
 ## Database backups and recovery
 
 Create a verified backup of the primary database and both simulation databases with:
