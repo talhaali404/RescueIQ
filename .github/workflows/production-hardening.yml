@@ -48,6 +48,10 @@ jobs:
       - name: Run complete test suite and 100-signup concurrency test
         run: |
           python -m pytest -q -s --junitxml=artifacts/pytest-junit.xml
+      - name: Verify Redis limits across two independent Gunicorn processes
+        env:
+          RESCUEIQ_RATE_LIMIT_STORAGE_URI: redis://127.0.0.1:6379/1
+        run: python scripts/multiworker_rate_limit_test.py
       - name: Upload test and load reports
         if: always()
         uses: actions/upload-artifact@v4
