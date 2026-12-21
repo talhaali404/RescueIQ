@@ -1636,6 +1636,7 @@ def reset_password(token):
         ))
         response.status_code = 400
         response.headers["Cache-Control"] = "no-store, max-age=0"
+        response.headers["Referrer-Policy"] = "no-referrer"
         return response
 
     if request.method == "POST":
@@ -1682,6 +1683,7 @@ def reset_password(token):
     ))
     response.headers["Cache-Control"] = "no-store, max-age=0"
     response.headers["Pragma"] = "no-cache"
+    response.headers["Referrer-Policy"] = "no-referrer"
     return response
 
 
