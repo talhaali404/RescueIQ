@@ -156,8 +156,7 @@ def _unprotect_totp_secret(value):
     if not value:
         return None
     if not value.startswith("fernet:"):
-        # Legacy/plaintext values are accepted only for migration compatibility.
-        return value
+        return None
     try:
         return _totp_cipher().decrypt(value[7:].encode("ascii")).decode("utf-8")
     except (InvalidToken, ValueError, UnicodeDecodeError):
