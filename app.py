@@ -1417,10 +1417,18 @@ def mfa_setup():
         return redirect(url_for("mfa_setup"))
     recovery_codes = _new_recovery_codes()
     with connect() as db:
-        db.execute("""
+        enrollment_update = db.execute("""
             UPDATE users SET totp_secret=?, totp_pending_secret=NULL, totp_enabled=1,
-                totp_last_counter=?, recovery_codes=? WHERE id=? AND totp_enabled=0
-        """, (_protect_totp_secret(pending_secret), counter, _hash_recovery_codes(recovery_codes), user_id))
+                totp_last_counter=?, recovery_codes=?
+            WHERE id=? AND totp_enabled=0 AND totp_pending_secret=?
+        """, (
+            _protect_totp_secret(pending_secret), counter,
+            _hash_recovery_codes(recovery_codes), user_id,
+            user["totp_pending_secret"],
+        ))
+        if enrollment_update.rowcount != 1:
+            flash("MFA enrollment changed in another session. Sign in again and retry.", "error")
+            return redirect(url_for("login"))
         db.execute("""
             INSERT INTO audit_events(actor_user_id, action, entity_type, entity_id, details_json, created_at)
             VALUES (?, 'security.mfa_enabled', 'user', ?, ?, ?)
