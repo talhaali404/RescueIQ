@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}Verify administrator sign-in | RescueIQ{% endblock %}
+{% block content %}
+<section class="auth-wrap"><div class="auth-aside"><div class="eyebrow">COMMAND ACCESS</div><h1>One more<br><span>step.</span></h1><p>Administrator sign-in requires a second verification step.</p></div><form class="panel auth-form" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="panel-kicker">TWO-FACTOR AUTHENTICATION</div><h2>Verify sign-in</h2><p>Enter the six-digit code from your authenticator app, or enter one unused recovery code.</p><label>Authenticator or recovery code<input name="code" inputmode="text" autocomplete="one-time-code" maxlength="32" required autofocus></label><button class="btn primary full" type="submit">Verify and continue →</button><p class="form-foot">Recovery codes can only be used once.</p></form></section>
+{% endblock %}
