@@ -154,6 +154,8 @@ SMTP_USE_SSL = os.environ.get("RESCUEIQ_SMTP_USE_SSL", "0").strip().lower() in {
 PUBLIC_BASE_URL = os.environ.get("RESCUEIQ_PUBLIC_BASE_URL", "").strip().rstrip("/")
 if SMTP_PORT < 1 or SMTP_PORT > 65535:
     raise RuntimeError("RESCUEIQ_SMTP_PORT must be between 1 and 65535.")
+if bool(SMTP_USERNAME) != bool(SMTP_PASSWORD):
+    raise RuntimeError("Configure both RESCUEIQ_SMTP_USERNAME and RESCUEIQ_SMTP_PASSWORD, or neither.")
 if IS_PRODUCTION and PUBLIC_BASE_URL and urlparse(PUBLIC_BASE_URL).scheme != "https":
     raise RuntimeError("RESCUEIQ_PUBLIC_BASE_URL must use HTTPS in production.")
 PASSWORD_RESET_EMAIL_CONFIGURED = bool(SMTP_HOST and SMTP_FROM and PUBLIC_BASE_URL)
@@ -1396,6 +1398,7 @@ def login():
             if ADMIN_MFA_REQUIRED and user["role"] == "admin":
                 session.clear()
                 session["mfa_pending_user_id"] = user["id"]
+                session["mfa_pending_session_version"] = user["session_version"]
                 session["mfa_pending_kind"] = "challenge" if user["totp_enabled"] else "enroll"
                 session.permanent = True
                 return redirect(url_for("mfa_challenge" if user["totp_enabled"] else "mfa_setup"))
@@ -1425,6 +1428,10 @@ def mfa_setup():
         ).fetchone()
     if not user or user["role"] != "admin":
         session.clear()
+        return redirect(url_for("login"))
+    if session.get("mfa_pending_user_id") and session.get("mfa_pending_session_version") != user["session_version"]:
+        session.clear()
+        flash("Your sign-in expired because account security changed. Please sign in again.", "error")
         return redirect(url_for("login"))
     if user["totp_enabled"]:
         if session.get("mfa_pending_kind") == "enroll":
@@ -1498,6 +1505,10 @@ def mfa_challenge():
     if not user or user["role"] != "admin" or not user["totp_enabled"]:
         session["mfa_pending_kind"] = "enroll"
         return redirect(url_for("mfa_setup"))
+    if session.get("mfa_pending_session_version") != user["session_version"]:
+        session.clear()
+        flash("Your sign-in expired because account security changed. Please sign in again.", "error")
+        return redirect(url_for("login"))
     if request.method == "POST":
         submitted = request.form.get("code", "").strip()
         raw_secret = _unprotect_totp_secret(user["totp_secret"])
@@ -2281,7 +2292,7 @@ def health_ready():
             db.execute("SELECT 1").fetchone()
             if rate_limit_redis is not None:
                 rate_limit_redis.ping()
-            required_tables = {"users", "incidents", "response_teams", "audit_events"}
+            required_tables = {"users", "incidents", "response_teams", "audit_events", "password_reset_tokens"}
             if USE_POSTGRES:
                 existing_tables = {
                     row["table_name"]
