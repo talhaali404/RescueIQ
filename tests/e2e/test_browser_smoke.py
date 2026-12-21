@@ -126,6 +126,7 @@ def test_browser_public_admin_citizen_and_simulation_workflows(running_app):
         # 3D workspace controls and scenario selector are present.
         page.goto(running_app + "/simulation-3d", wait_until="domcontentloaded")
         assert page.locator("#rescueiq-terrain-map").is_visible()
+        page.wait_for_selector("#rescueiq-terrain-map canvas.maplibregl-canvas", timeout=20000)
         assert page.locator("#sim-scenario option").count() >= 7
         assert page.locator("#sim-load-area").is_visible()
 
@@ -141,9 +142,14 @@ def test_browser_public_admin_citizen_and_simulation_workflows(running_app):
         )
         assert comparison["status"] == 200
         assert comparison["body"]["success"] is True
+        page.locator("#scenario").select_option("Flood")
+        page.locator("#analyzeBtn").click()
+        page.locator("#results").wait_for(state="visible")
 
         # Drone mission, waypoint scan and mission completion are exercised end-to-end.
         page.goto(running_app + "/drone-rescue", wait_until="domcontentloaded")
+        page.wait_for_selector("#droneMap.leaflet-container", timeout=15000)
+        assert page.locator("#deployBtn").is_visible()
         mission_result = _json_fetch(page, "/api/drone/mission", {
             "title": "Browser E2E mission",
             "disaster": "Building Collapse",
