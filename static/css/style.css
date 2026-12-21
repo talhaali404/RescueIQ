@@ -747,3 +747,46 @@ body:has(.auth-wrap) footer{display:none}
 .map-center:has(img){background:transparent;border:0;box-shadow:none}
 .map-center img{width:74px;height:74px;object-fit:contain;filter:drop-shadow(0 0 12px #a855f766)}
 @media(max-width:560px){.brand-logo{width:37px;height:37px}.brand-name{font-size:18px}}
+
+
+/* Auth feedback: keep recovery success messages compact and above the form */
+.page:has(.auth-wrap){
+  flex-direction:column;
+  align-items:stretch;
+}
+.page:has(.auth-wrap) > .flash{
+  width:min(950px,100%);
+  margin:0 auto 14px;
+  padding:12px 16px;
+  border-radius:10px;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  line-height:1.5;
+  flex:0 0 auto;
+}
+.page:has(.auth-wrap) > .flash.success{
+  background:linear-gradient(110deg,rgba(31,111,91,.22),rgba(25,74,83,.2));
+  border:1px solid rgba(85,217,178,.3);
+  color:#baf5df;
+  box-shadow:0 8px 24px rgba(0,0,0,.12);
+}
+.page:has(.auth-wrap) > .flash.success::before{
+  content:"✓";
+  width:22px;
+  height:22px;
+  flex:0 0 22px;
+  display:grid;
+  place-items:center;
+  border-radius:50%;
+  background:rgba(85,217,178,.14);
+  color:#6ce2bc;
+  font-weight:800;
+}
+.page:has(.auth-wrap) > .flash.error{
+  width:min(950px,100%);
+  background:rgba(120,39,57,.2);
+  border:1px solid rgba(255,107,131,.3);
+  color:#ffc0ca;
+}
+.page:has(.auth-wrap) .auth-wrap{flex:0 0 auto}
