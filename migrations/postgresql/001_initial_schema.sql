@@ -6,7 +6,12 @@ CREATE TABLE IF NOT EXISTS users (
     name TEXT NOT NULL,
     email TEXT UNIQUE NOT NULL,
     password TEXT NOT NULL,
-    role TEXT NOT NULL DEFAULT 'user'
+    role TEXT NOT NULL DEFAULT 'user',
+    totp_secret TEXT,
+    totp_pending_secret TEXT,
+    totp_enabled INTEGER NOT NULL DEFAULT 0,
+    totp_last_counter BIGINT,
+    recovery_codes TEXT
 );
 
 CREATE TABLE IF NOT EXISTS incidents (
