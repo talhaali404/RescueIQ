@@ -74,3 +74,20 @@ A successful backup command is not proof of disaster recovery. Record the
 restore duration, data-loss window, operator, and any errors from each drill.
 PostgreSQL point-in-time recovery requires separately configured WAL
 archiving/base backups; a `pg_dump` archive is a logical backup, not PITR.
+
+
+### Automated isolated SQLite restore drill
+
+For a SQLite-only backup set, the repository also provides a safe restore-drill
+command. It verifies the manifest first, restores all three SQLite files into a
+new isolated directory, and runs integrity checks on the restored copies. It
+never overwrites a non-empty destination or changes live application paths:
+
+```powershell
+python scripts/restore_backup.py backups/rescueiq-YYYYMMDDTHHMMSSZ ./restore-drill
+```
+
+Inspect the restored files and run the application smoke checks against those
+copies in an isolated test environment. Remove the drill directory only after
+the drill results have been recorded. PostgreSQL restore remains a separate
+operator-led restore into a newly created test database using `pg_restore`.
