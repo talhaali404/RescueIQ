@@ -672,8 +672,8 @@ def init_db():
                     f"ALTER TABLE incidents ADD COLUMN{suffix} {column} {definition}"
                 )
 
-        # Persist explicit per-account consent for sending incident descriptions
-        # to OpenAI. Existing accounts default to local-only assessment.
+        # Persist explicit per-account consent for cloud AI processing.
+        # Existing accounts default to local-only incident assessment.
         if USE_POSTGRES:
             user_columns = {
                 row["column_name"] for row in db.execute("""
