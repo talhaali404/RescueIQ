@@ -1846,6 +1846,34 @@ def _check_sqlite_dependency(path, required_tables):
         raise RuntimeError("An auxiliary database is missing required tables.")
 
 
+@app.route("/health/worker")
+def health_worker():
+    """Report whether the standalone escalation worker has checked in recently."""
+    stale_after = max(10, int(os.environ.get("RESCUEIQ_WORKER_STALE_SECONDS", "30")))
+    try:
+        with connect() as db:
+            row = db.execute(
+                "SELECT last_seen_at FROM worker_heartbeat WHERE worker_name=?",
+                ("escalation",),
+            ).fetchone()
+        if row is None:
+            raise RuntimeError("Escalation worker has not reported a heartbeat.")
+        last_seen = datetime.fromisoformat(row["last_seen_at"])
+        if last_seen.tzinfo is None:
+            last_seen = last_seen.replace(tzinfo=timezone.utc)
+        age_seconds = (utc_now() - last_seen.astimezone(timezone.utc)).total_seconds()
+        if age_seconds < -5 or age_seconds > stale_after:
+            raise RuntimeError("Escalation worker heartbeat is stale.")
+    except Exception:
+        app.logger.exception("RescueIQ escalation worker health check failed.")
+        response = jsonify({"status": "worker_unhealthy"})
+        response.status_code = 503
+    else:
+        response = jsonify({"status": "worker_healthy"})
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    return response
+
+
 @app.route("/health/ready")
 def health_ready():
     """Readiness probe verifies that the primary application database responds."""
