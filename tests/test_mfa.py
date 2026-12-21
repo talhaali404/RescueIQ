@@ -150,3 +150,29 @@ def test_offline_mfa_reset_clears_factor_and_writes_audit_event():
     assert event is not None
     assert event["action"] == "security.mfa_operator_reset"
     assert reset_admin_mfa("missing-admin@example.test") is False
+
+
+def test_totp_challenge_accepts_a_code_once_and_blocks_replay(monkeypatch):
+    monkeypatch.setattr(rescueiq, "ADMIN_MFA_REQUIRED", True)
+    monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
+    email = "mfa-totp-challenge@example.test"
+    user_id = create_admin(email)
+    secret = pyotp.random_base32()
+    with rescueiq.connect() as db:
+        db.execute("UPDATE users SET totp_secret=?, totp_enabled=1, totp_last_counter=NULL, recovery_codes=? WHERE id=?", (rescueiq._protect_totp_secret(secret), rescueiq._hash_recovery_codes([]), user_id))
+
+    client = rescueiq.app.test_client()
+    response = login(client, email)
+    assert response.headers["Location"].endswith("/security/mfa/challenge")
+    code = pyotp.TOTP(secret).now()
+    accepted = client.post("/security/mfa/challenge", data={"code": code})
+    assert accepted.status_code == 302
+    assert accepted.headers["Location"].endswith("/dashboard")
+    with client.session_transaction() as session:
+        assert session["mfa_verified"] is True
+
+    client.post("/logout")
+    login(client, email)
+    replayed = client.post("/security/mfa/challenge", data={"code": code})
+    assert replayed.status_code == 200
+    assert b"already used" in replayed.data
