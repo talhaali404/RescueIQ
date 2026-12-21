@@ -818,3 +818,29 @@ def test_role_revocation_blocks_simulation_blueprint_routes_immediately():
     assert client.get("/butterfly-effect").status_code == 302
     assert client.get("/api/drone/history").status_code == 302
     assert client.get("/api/butterfly/history").status_code == 302
+
+
+
+def test_cloud_ai_consent_copy_discloses_actual_providers():
+    client = app.test_client()
+    with client.session_transaction() as session_data:
+        session_data["user_id"] = 1
+        session_data["role"] = "admin"
+        session_data["name"] = "Test Admin"
+
+    report = client.get("/report")
+    profile = client.get("/profile")
+    privacy = client.get("/privacy")
+
+    assert report.status_code == 200
+    assert profile.status_code == 200
+    assert privacy.status_code == 200
+
+    # Incident analysis prefers Gemini, with a legacy OpenAI fallback only
+    # when Gemini is not configured. The in-app assistant is Gemini-only.
+    assert b"Google Gemini" in report.data
+    assert b"legacy OpenAI provider" in report.data
+    assert b"Google Gemini" in profile.data
+    assert b"legacy OpenAI provider" in profile.data
+    assert b"GEMINI_API_KEY" in privacy.data
+    assert b"OPENAI_API_KEY" in privacy.data
