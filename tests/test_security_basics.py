@@ -844,3 +844,35 @@ def test_cloud_ai_consent_copy_discloses_actual_providers():
     assert b"legacy OpenAI provider" in profile.data
     assert b"GEMINI_API_KEY" in privacy.data
     assert b"OPENAI_API_KEY" in privacy.data
+
+
+
+def test_ai_and_simulation_json_endpoints_reject_non_object_payloads():
+    client = app.test_client()
+    with client.session_transaction() as session_data:
+        session_data["user_id"] = 1
+        session_data["role"] = "admin"
+        session_data["name"] = "Test Admin"
+
+    token = csrf_token(client, "/dashboard")
+    headers = {"X-CSRFToken": token}
+    endpoints = [
+        "/api/ai/assist",
+        "/api/butterfly/analyze",
+        "/api/butterfly/compare",
+        "/api/drone/mission",
+        "/api/drone/scan",
+        "/api/drone/complete",
+    ]
+    for endpoint in endpoints:
+        response = client.post(endpoint, json=["not", "an", "object"], headers=headers)
+        assert response.status_code == 400, endpoint
+        assert response.is_json, endpoint
+
+    unhashable_scenario = client.post(
+        "/api/butterfly/compare",
+        json={"scenario_a": ["Flood"], "scenario_b": "Fire"},
+        headers=headers,
+    )
+    assert unhashable_scenario.status_code == 400
+    assert unhashable_scenario.is_json
