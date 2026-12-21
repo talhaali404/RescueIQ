@@ -199,7 +199,7 @@ def test_browser_public_admin_citizen_and_simulation_workflows(running_app):
         )
         page.locator('input[name="location"]').fill("Browser Test Street")
         page.locator('select[name="category"]').select_option("Fire")
-        page.locator('button[type="submit"]').click()
+        page.locator(".intake-panel button[type='submit']").click()
         page.wait_for_url("**/my-reports")
         assert page.get_by_text("Browser E2E fire report", exact=False).is_visible()
 
