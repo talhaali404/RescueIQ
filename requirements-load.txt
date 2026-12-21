@@ -1,0 +1,2 @@
+# Dependencies for production-hardening smoke tests.
+gunicorn>=23,<24
