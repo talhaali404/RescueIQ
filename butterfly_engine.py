@@ -229,7 +229,12 @@ def butterfly_home():
 @butterfly_bp.route("/api/butterfly/analyze", methods=["POST"])
 def analyze_butterfly():
 
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({
+            "success": False,
+            "message": "Invalid disaster scenario."
+        }), 400
     scenario = data.get("scenario", "")
 
     if not isinstance(scenario, str):
@@ -294,9 +299,14 @@ def _impact_score(events):
 
 @butterfly_bp.route("/api/butterfly/compare", methods=["POST"])
 def compare_butterfly():
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"success": False, "message": "Invalid scenario comparison request."}), 400
     first, second = data.get("scenario_a"), data.get("scenario_b")
-    if first not in SCENARIOS or second not in SCENARIOS or first == second:
+    if (
+        not isinstance(first, str) or not isinstance(second, str)
+        or first not in SCENARIOS or second not in SCENARIOS or first == second
+    ):
         return jsonify({"success": False, "message": "Select two different valid disasters."}), 400
     result = []
     for name in (first, second):
