@@ -22,7 +22,7 @@ TOTP seeds are encrypted in the database using a key derived from the stable Fla
 
 - MFA enforcement applies to administrator accounts; citizen accounts continue to use the existing password sign-in flow.
 - Existing administrator accounts are required to enroll on their next production sign-in.
-- There is no self-service MFA disable endpoint. An administrator who loses both the authenticator and all recovery codes needs a separately controlled operator recovery procedure; do not manually edit database secrets.
+- There is no self-service MFA disable endpoint. If an administrator loses both the authenticator and all recovery codes, use the guarded offline recovery utility only after completing the organization's independent identity checks: set `RESCUEIQ_ALLOW_MFA_RESET=1`, then run `python scripts/reset_admin_mfa.py --email admin@example.org --confirm-email admin@example.org`. It requires production mode, matching email arguments and an explicit environment opt-in; it writes an audit event and forces fresh enrollment at the next sign-in. Never expose this operation as a public web route.
 - These recovery codes are for the second factor only. They are **not** password-reset codes.
 - Email delivery is not configured in this repository, so email-based forgotten-password reset is intentionally not claimed or enabled. Add a verified email provider and a separate security review before implementing password-reset delivery.
 - This feature is application-level MFA, not an independent security certification. Test enrollment, sign-in, recovery-code storage, backup restoration and key custody in a non-production environment before go-live.
