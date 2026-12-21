@@ -6,7 +6,6 @@ The web application must be served separately through a production WSGI server.
 """
 import signal
 import threading
-import time
 
 from app import app, process_escalations, ESCALATION_POLL_SECONDS, USE_POSTGRES, connect, utc_text
 
@@ -36,6 +35,17 @@ def record_worker_heartbeat():
         """, ("escalation", utc_text()))
 
 
+def run_worker_cycle():
+    """Run one escalation pass and heartbeat only after it succeeds."""
+    process_escalations()
+    record_worker_heartbeat()
+
+
+def next_failure_backoff(current):
+    """Double the retry delay, capped to avoid an unbounded recovery wait."""
+    return min(_MAX_BACKOFF_SECONDS, max(1, int(current)) * 2)
+
+
 def main():
     for sig in (signal.SIGINT, signal.SIGTERM):
         try:
@@ -53,14 +63,13 @@ def main():
 
     while not _STOP.is_set():
         try:
-            process_escalations()
-            record_worker_heartbeat()
+            run_worker_cycle()
             failure_backoff = max(1, int(ESCALATION_POLL_SECONDS))
             _STOP.wait(failure_backoff)
         except Exception:
             app.logger.exception("RescueIQ escalation worker iteration failed.")
             _STOP.wait(failure_backoff)
-            failure_backoff = min(_MAX_BACKOFF_SECONDS, failure_backoff * 2)
+            failure_backoff = next_failure_backoff(failure_backoff)
 
     app.logger.info("RescueIQ escalation worker stopped cleanly.")
 
