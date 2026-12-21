@@ -166,7 +166,7 @@ def _unprotect_totp_secret(value):
 
 
 def _verify_totp(secret, code, last_counter=None):
-    if not secret or not re.fullmatch(r"\\d{6}", str(code or "").strip()):
+    if not secret or not re.fullmatch(r"\d{6}", str(code or "").strip()):
         return None
     totp = pyotp.TOTP(secret)
     current = totp.timecode(utc_now())
