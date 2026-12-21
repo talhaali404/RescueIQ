@@ -200,3 +200,29 @@ def test_role_demotion_clears_mfa_elevation_before_later_promotion(monkeypatch):
     promoted = client.get("/dashboard")
     assert promoted.status_code == 302
     assert promoted.headers["Location"].endswith("/security/mfa/challenge")
+
+
+def test_password_reset_invalidates_pending_admin_mfa_login(monkeypatch):
+    monkeypatch.setattr(rescueiq, "ADMIN_MFA_REQUIRED", True)
+    monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
+    email = "mfa-pending-reset@example.test"
+    user_id = create_admin(email)
+    with rescueiq.connect() as db:
+        db.execute(
+            "UPDATE users SET totp_secret=?, totp_enabled=1 WHERE id=?",
+            (rescueiq._protect_totp_secret(pyotp.random_base32()), user_id),
+        )
+    client = rescueiq.app.test_client()
+    with client.session_transaction() as session:
+        session.update(
+            mfa_pending_user_id=user_id,
+            mfa_pending_session_version=0,
+            mfa_pending_kind="challenge",
+        )
+    with rescueiq.connect() as db:
+        db.execute("UPDATE users SET session_version=1 WHERE id=?", (user_id,))
+    response = client.get("/security/mfa/challenge")
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/login")
+    with client.session_transaction() as session:
+        assert "mfa_pending_user_id" not in session
