@@ -1008,6 +1008,20 @@ def test_csv_export_neutralizes_spreadsheet_formula_cells():
     assert any(row[1].startswith("'=HYPERLINK(") for row in rows[1:])
     assert any(row[6].startswith("'+SUM(") for row in rows[1:])
 
+def test_citizen_report_endpoint_is_rate_limited_per_account():
+    client = _test_admin_client()
+    token = csrf_token(client, "/report")
+
+    # Invalid form bodies stop before Gemini or incident creation, while still
+    # exercising the route-level abuse limit on repeated authenticated POSTs.
+    for _ in range(10):
+        response = client.post("/report", data={"csrf_token": token})
+        assert response.status_code == 200
+
+    blocked = client.post("/report", data={"csrf_token": token})
+    assert blocked.status_code == 429
+
+
 def test_simulation_blueprint_apis_reject_regular_users():
     from app import connect
     from werkzeug.security import generate_password_hash
