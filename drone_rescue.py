@@ -152,10 +152,15 @@ def drone_scan():
         return jsonify({'success': False, 'message': 'Scan coordinates are outside valid geographic limits.'}), 400
 
     with db_connect() as db:
+        # Serialize scan and completion writes so concurrent requests cannot
+        # claim the same simulated victim or scan a mission after completion.
+        db.execute('BEGIN IMMEDIATE')
         mission = db.execute("SELECT * FROM drone_missions WHERE id=? AND status='Active'", (mission_id,)).fetchone()
         drone = db.execute('SELECT * FROM rescue_drones WHERE id=? AND mission_id=?', (drone_id, mission_id)).fetchone()
         if not mission or not drone:
             return jsonify({'success': False, 'message': 'Active mission or drone not found.'}), 404
+        if drone['status'] != 'Searching':
+            return jsonify({'success': False, 'message': 'Drone is returning or landed and cannot scan.'}), 409
         mission_distance = distance_meters(
             mission['center_lat'], mission['center_lng'], lat, lng
         )
@@ -174,8 +179,12 @@ def drone_scan():
                 lat, lng, victim['latitude'], victim['longitude']
             )
             if distance <= 90:
-                db.execute("UPDATE simulated_victims SET status='Located',detected_by=? WHERE id=?", (drone_id, victim['id']))
-                found.append(victim['id'])
+                claimed = db.execute(
+                    "UPDATE simulated_victims SET status='Located',detected_by=? WHERE id=? AND status='Unlocated'",
+                    (drone_id, victim['id'])
+                )
+                if claimed.rowcount:
+                    found.append(victim['id'])
         battery = max(0, drone['battery'] - 7)
         coverage = min(100, drone['coverage'] + 18)
         db.execute("UPDATE rescue_drones SET latitude=?,longitude=?,battery=?,coverage=?,status=? WHERE id=?", (lat, lng, battery, coverage, 'Returning' if battery <= 20 else 'Searching', drone_id))
@@ -190,6 +199,7 @@ def drone_complete():
     try: mid = int(data.get('mission_id'))
     except (TypeError, ValueError): return jsonify({'success': False, 'message': 'Invalid mission.'}), 400
     with db_connect() as db:
+        db.execute('BEGIN IMMEDIATE')
         db.execute("UPDATE drone_missions SET status='Completed',completed_at=? WHERE id=? AND status='Active'", (datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace('+00:00', 'Z'), mid))
         db.execute("UPDATE rescue_drones SET status='Landed' WHERE mission_id=?", (mid,))
         mission = db.execute('SELECT * FROM drone_missions WHERE id=?', (mid,)).fetchone()
