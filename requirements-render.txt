@@ -1,0 +1,4 @@
+# Render runtime dependency profile for the Flask staging deployment.
+-r requirements-postgres.txt
+-r requirements-ml.txt
+gunicorn>=23,<24
