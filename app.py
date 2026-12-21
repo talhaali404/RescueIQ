@@ -231,7 +231,7 @@ def _consume_recovery_code(db, user_id, submitted_code):
 
 def _complete_admin_login(user):
     session.clear()
-    session.update(user_id=user["id"], name=user["name"], role=user["role"], mfa_verified=True, session_version=user.get("session_version", 0))
+    session.update(user_id=user["id"], name=user["name"], role=user["role"], mfa_verified=True, session_version=user["session_version"])
     session.permanent = True
 
 app.config.update(
@@ -411,7 +411,7 @@ def refresh_signed_in_account():
     if user is None:
         session.clear()
         return redirect(url_for("login"))
-    if session.get("session_version") != user["session_version"]:
+    if session.get("session_version", 0) != user["session_version"]:
         session.clear()
         return redirect(url_for("login"))
     session["name"] = user["name"]
