@@ -1022,6 +1022,28 @@ def test_citizen_report_endpoint_is_rate_limited_per_account():
     assert blocked.status_code == 429
 
 
+def test_gemini_assistant_is_rate_limited_per_account(monkeypatch):
+    import app as rescueiq_module
+
+    client = _test_admin_client()
+    with rescueiq_module.connect() as db:
+        db.execute(
+            "UPDATE users SET cloud_ai_consent=1 WHERE id=?",
+            (rescueiq_module.session.get("user_id"),)
+        )
+    monkeypatch.setattr(rescueiq_module, "_gemini_cloud_text", lambda guidance, context: "Test briefing.")
+    token = csrf_token(client, "/dashboard")
+    headers = {"X-CSRFToken": token}
+    payload = {"feature": "incident", "context": "A simulated incident summary."}
+
+    for _ in range(20):
+        response = client.post("/api/ai/assist", json=payload, headers=headers)
+        assert response.status_code == 200
+
+    blocked = client.post("/api/ai/assist", json=payload, headers=headers)
+    assert blocked.status_code == 429
+
+
 def test_simulation_blueprint_apis_reject_regular_users():
     from app import connect
     from werkzeug.security import generate_password_hash
