@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Emergency Disclaimer | RescueIQ{% endblock %}
+{% block content %}
+<main style="max-width:860px;margin:2rem auto;padding:1.5rem;">
+  <h1>Emergency Disclaimer</h1>
+  <p><strong>Last updated:</strong> {{ last_updated }}</p>
+  <div style="border-left:4px solid #dc2626;padding:1rem;margin:1rem 0;background:rgba(220,38,38,0.08);">
+    <strong>For real, life-threatening emergencies, call your local official emergency services immediately.</strong> Do not rely on RescueIQ.
+  </div>
+  <h2>Academic Prototype — No Government Affiliation</h2>
+  <p>RescueIQ has no affiliation with, endorsement by, or dispatch link to any government department, police unit, fire brigade, hospital, or ambulance network.</p>
+  <h2>AI &amp; Simulation Transparency</h2>
+  <p>AI outputs (Gemini API or local fallback logic) can misclassify ambiguous, multilingual, incomplete, or irrelevant text. The 3D, Butterfly Effect, and Drone Rescue modules are software simulations — not live drone or emergency vehicle telemetry.</p>
+</main>
+{% endblock %}

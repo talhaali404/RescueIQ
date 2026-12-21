@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Terms &amp; Conditions | RescueIQ{% endblock %}
+{% block content %}
+<main style="max-width:860px;margin:2rem auto;padding:1.5rem;">
+  <h1>Terms &amp; Conditions (Draft)</h1>
+  <p><strong>Last updated:</strong> {{ last_updated }}</p>
+  <p><em>Informational draft only — review with qualified counsel before any public deployment.</em></p>
+  <h2>Scope</h2>
+  <p>RescueIQ is an academic prototype for incident reporting, AI-assisted coordination, and simulation. It is not an official government emergency dispatch service.</p>
+  <h2>No Emergency Dispatch Guarantee</h2>
+  <p>Submitting an incident does not contact police, fire brigades, ambulances, or any official hotline. See the <a href="{{ url_for('legal.disclaimer') }}">Emergency Disclaimer</a>.</p>
+  <h2>Acceptable Use &amp; AI Outputs</h2>
+  <p>Do not submit false reports, malicious inputs, or attempt unauthorized access. Automated classifications, severities, and simulated outputs may be inaccurate or unavailable; human verification is always required.</p>
+  <h2>Copyright</h2>
+  <p>&copy; {{ last_updated[:4] }} RescueIQ Project Maintainers. All rights reserved unless otherwise specified by a repository license.</p>
+</main>
+{% endblock %}

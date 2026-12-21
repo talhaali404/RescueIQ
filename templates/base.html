@@ -56,7 +56,9 @@
   {% endwith %}
   {% block content %}{% endblock %}
 </main>
-<footer>RESCUEIQ <span>•</span> AI-ASSISTED EMERGENCY COORDINATION <span class="footer-note">Academic prototype — human verification required</span></footer>
+<footer>RESCUEIQ <span>•</span> AI-ASSISTED EMERGENCY COORDINATION <span class="footer-note">Academic prototype — human verification required</span>
+  <nav aria-label="Legal and info" style="margin-top:0.5rem;display:flex;gap:1rem;flex-wrap:wrap;justify-content:center;font-size:0.85rem;"><a href="{{ url_for('legal.about') }}" style="color:inherit;opacity:0.85;">About</a><a href="{{ url_for('legal.privacy') }}" style="color:inherit;opacity:0.85;">Privacy</a><a href="{{ url_for('legal.terms') }}" style="color:inherit;opacity:0.85;">Terms</a><a href="{{ url_for('legal.disclaimer') }}" style="color:inherit;opacity:0.85;">Emergency Disclaimer</a><a href="{{ url_for('legal.contact') }}" style="color:inherit;opacity:0.85;">Contact</a></nav>
+</footer>
 {% if session.get('user_id') %}
 <style>
 #rescueiq-ai-panel{position:fixed;right:22px;bottom:22px;z-index:1000;width:min(390px,calc(100vw - 28px));background:#101c2b;border:1px solid rgba(53,215,233,.35);border-radius:16px;padding:16px;box-shadow:0 18px 55px #0008;color:#e8f2fb}

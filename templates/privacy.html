@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Privacy Policy | RescueIQ{% endblock %}
+{% block content %}
+<main style="max-width:860px;margin:2rem auto;padding:1.5rem;">
+  <h1>Privacy Policy (Draft)</h1>
+  <p><strong>Last updated:</strong> {{ last_updated }}</p>
+  <p><em>Informational draft for development and review — not legal advice and not a claim of compliance with any specific privacy law.</em></p>
+  <h2>Information Processed</h2>
+  <ul>
+    <li>Account details submitted during registration/login (with hashed passwords).</li>
+    <li>Incident descriptions, categories, severities, and optional location fields or coordinates.</li>
+    <li>Essential session cookies and basic application logs needed to operate authentication.</li>
+  </ul>
+  <h2>AI Processing</h2>
+  <p>When a Gemini API key is configured by the server operator, submitted incident descriptions may be processed by the Google Gemini API for classification and severity estimation. Avoid entering unnecessary personal IDs, medical records, or sensitive secrets inside reports.</p>
+  <h2>Storage &amp; Location</h2>
+  <p>Location inputs are used only for incident plotting and coordination views inside the application. Data is stored in the database configured by the operator. Use the <a href="{{ url_for('legal.contact') }}">Contact page</a> for repository inquiries.</p>
+</main>
+{% endblock %}
