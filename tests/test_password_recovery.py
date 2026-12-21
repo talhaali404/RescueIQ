@@ -174,3 +174,42 @@ def test_weak_or_mismatched_password_does_not_consume_reset_token(monkeypatch):
             "SELECT used_at FROM password_reset_tokens WHERE token_hash=?", (token_hash,)
         ).fetchone()
     assert token["used_at"] is None
+
+
+def test_new_reset_request_does_not_revoke_existing_link_and_account_cap_is_enforced(monkeypatch):
+    email = "password-reset-cap@example.test"
+    user_id = create_user(email)
+    old_token_hash = hashlib.sha256(b"previous-valid-token").hexdigest()
+    with rescueiq.connect() as db:
+        db.execute(
+            "INSERT INTO password_reset_tokens(user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?)",
+            (user_id, old_token_hash, rescueiq.utc_text(rescueiq.utc_now() + rescueiq.timedelta(minutes=20)), rescueiq.utc_text()),
+        )
+    sent = []
+    configure_mail(monkeypatch, lambda recipient, link: sent.append(link) or True)
+    client = rescueiq.app.test_client()
+    client.post("/forgot-password", data={"email": email})
+    with rescueiq.connect() as db:
+        old_token = db.execute(
+            "SELECT used_at FROM password_reset_tokens WHERE token_hash=?", (old_token_hash,)
+        ).fetchone()
+        total = db.execute(
+            "SELECT COUNT(*) FROM password_reset_tokens WHERE user_id=?", (user_id,)
+        ).fetchone()[0]
+    assert old_token["used_at"] is None
+    assert total == 2
+    assert len(sent) == 1
+
+    with rescueiq.connect() as db:
+        db.execute(
+            "INSERT INTO password_reset_tokens(user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?)",
+            (user_id, hashlib.sha256(b"third-token").hexdigest(), rescueiq.utc_text(rescueiq.utc_now() + rescueiq.timedelta(minutes=20)), rescueiq.utc_text()),
+        )
+    sent.clear()
+    client.post("/forgot-password", data={"email": email})
+    assert sent == []
+    with rescueiq.connect() as db:
+        count = db.execute(
+            "SELECT COUNT(*) FROM password_reset_tokens WHERE user_id=?", (user_id,)
+        ).fetchone()[0]
+    assert count == 3
