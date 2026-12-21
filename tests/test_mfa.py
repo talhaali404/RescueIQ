@@ -125,3 +125,28 @@ def test_regular_users_are_not_forced_to_enroll_in_admin_mfa(monkeypatch):
     with client.session_transaction() as session:
         assert session["user_id"]
         assert "mfa_pending_user_id" not in session
+
+
+def test_offline_mfa_reset_clears_factor_and_writes_audit_event():
+    from scripts.reset_admin_mfa import reset_admin_mfa
+
+    email = "mfa-operator-reset@example.test"
+    user_id = create_admin(email)
+    with rescueiq.connect() as db:
+        db.execute("""
+            UPDATE users SET totp_secret=?, totp_pending_secret=?, totp_enabled=1,
+                totp_last_counter=12345, recovery_codes='[]' WHERE id=?
+        """, (rescueiq._protect_totp_secret(pyotp.random_base32()), "pending", user_id))
+
+    assert reset_admin_mfa(email) is True
+    with rescueiq.connect() as db:
+        user = db.execute("SELECT totp_secret, totp_pending_secret, totp_enabled, totp_last_counter, recovery_codes FROM users WHERE id=?", (user_id,)).fetchone()
+        event = db.execute("SELECT action, details_json FROM audit_events WHERE entity_id=? AND action='security.mfa_operator_reset'", (user_id,)).fetchone()
+    assert user["totp_secret"] is None
+    assert user["totp_pending_secret"] is None
+    assert user["totp_enabled"] == 0
+    assert user["totp_last_counter"] is None
+    assert user["recovery_codes"] is None
+    assert event is not None
+    assert event["action"] == "security.mfa_operator_reset"
+    assert reset_admin_mfa("missing-admin@example.test") is False
