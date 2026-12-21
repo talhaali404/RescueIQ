@@ -35,3 +35,22 @@ Email delivery is enabled only when SMTP host, sender address, and public base U
 - The feature does not verify account email addresses during registration; possession of the mailbox is demonstrated by completing the reset link, not by a separate email-verification badge.
 - Email delivery is synchronous with the request and has a bounded SMTP timeout. For high-volume deployment, move delivery to a durable, monitored mail queue before scaling.
 - Password recovery does not reset or disable administrator MFA. An administrator must still complete MFA after resetting their password.
+
+
+## Gmail SMTP setup
+
+For a Gmail or Google Workspace mailbox, use the following settings:
+
+- `RESCUEIQ_SMTP_HOST=smtp.gmail.com`
+- `RESCUEIQ_SMTP_PORT=587`
+- `RESCUEIQ_SMTP_USERNAME=your-full-gmail-address`
+- `RESCUEIQ_SMTP_PASSWORD=your-16-character-google-app-password`
+- `RESCUEIQ_SMTP_FROM=your-full-gmail-address`
+- `RESCUEIQ_SMTP_USE_SSL=0` (STARTTLS on port 587)
+- `RESCUEIQ_PUBLIC_BASE_URL=https://your-real-rescueiq-domain`
+
+Google requires 2-Step Verification before an App Password can be created. Generate an App Password from the Google Account security settings and use that generated password; do not use the normal Gmail sign-in password. App Password availability can be restricted by Workspace administrators, Advanced Protection, or account security policy.
+
+Keep the App Password only in your local untracked `.env` for development or in the hosting platform's secret manager for deployment. Never paste it into a GitHub issue, commit, chat, screenshot, or CI log. The sender address should match the authenticated Gmail mailbox. Replace the public URL with the real HTTPS origin; do not use localhost for production.
+
+After configuring secrets, restart the app and test with an account mailbox you control. Confirm delivery, link expiry, one-time use, and that the reset link uses the correct HTTPS host. A generic success message on the forgot-password page alone does not prove that Gmail delivered the message.
