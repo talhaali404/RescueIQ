@@ -61,6 +61,7 @@ def test_password_reset_is_hashed_expiring_single_use_and_revokes_sessions(monke
     reset_page = client.get(f"/reset-password/{raw_token}")
     assert reset_page.status_code == 200
     assert reset_page.headers["Cache-Control"] == "no-store, max-age=0"
+    assert reset_page.headers["Referrer-Policy"] == "no-referrer"
     completed = client.post(f"/reset-password/{raw_token}", data={
         "password": "Brand-New-Strong-Password-456!",
         "confirm_password": "Brand-New-Strong-Password-456!",
@@ -148,6 +149,7 @@ def test_expired_password_reset_token_is_rejected(monkeypatch):
         )
     response = rescueiq.app.test_client().get(f"/reset-password/{raw_token}")
     assert response.status_code == 400
+    assert response.headers["Referrer-Policy"] == "no-referrer"
 
 
 def test_weak_or_mismatched_password_does_not_consume_reset_token(monkeypatch):
