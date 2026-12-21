@@ -83,3 +83,41 @@ def test_readiness_fails_when_butterfly_schema_is_incomplete(monkeypatch, tmp_pa
     response = rescueiq.app.test_client().get("/health/ready")
     assert response.status_code == 503
     assert response.get_json() == {"status": "not_ready"}
+
+
+
+def test_worker_health_fails_until_worker_reports_and_when_heartbeat_is_stale(monkeypatch):
+    from datetime import timedelta
+
+    client = rescueiq.app.test_client()
+    monkeypatch.setenv("RESCUEIQ_WORKER_STALE_SECONDS", "30")
+
+    missing = client.get("/health/worker")
+    assert missing.status_code == 503
+    assert missing.get_json() == {"status": "worker_unhealthy"}
+
+    with rescueiq.connect() as db:
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS worker_heartbeat (
+                worker_name TEXT PRIMARY KEY,
+                last_seen_at TEXT NOT NULL
+            )
+        """)
+        db.execute(
+            "INSERT OR REPLACE INTO worker_heartbeat(worker_name, last_seen_at) VALUES (?, ?)",
+            ("escalation", rescueiq.utc_text()),
+        )
+
+    healthy = client.get("/health/worker")
+    assert healthy.status_code == 200
+    assert healthy.get_json() == {"status": "worker_healthy"}
+
+    with rescueiq.connect() as db:
+        db.execute(
+            "UPDATE worker_heartbeat SET last_seen_at=? WHERE worker_name=?",
+            (rescueiq.utc_text(rescueiq.utc_now() - timedelta(seconds=60)), "escalation"),
+        )
+
+    stale = client.get("/health/worker")
+    assert stale.status_code == 503
+    assert stale.get_json() == {"status": "worker_unhealthy"}
