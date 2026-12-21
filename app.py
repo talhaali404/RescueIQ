@@ -121,6 +121,8 @@ from butterfly_engine import butterfly_bp
 from drone_rescue import drone_bp
 app.register_blueprint(butterfly_bp)
 app.register_blueprint(drone_bp)
+from legal_routes import legal_bp
+app.register_blueprint(legal_bp)
 # Never use a predictable signing key. Production must provide a secret
 # through its environment/secret manager; local development gets an ephemeral key.
 IS_PRODUCTION = os.environ.get("RESCUEIQ_ENV", "development").strip().lower() == "production"

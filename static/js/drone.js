@@ -129,17 +129,17 @@
   $('fleet').innerHTML = m.drones.map(d => `
    <article class="fleet-card">
     <header>
-     <span>🛸 ${d.name}</span>
-     <span>${d.status}</span>
+     <span>🛸 ${escapeHTML(d.name)}</span>
+     <span>${escapeHTML(d.status)}</span>
     </header>
 
     <div class="fleet-meta">
      <span>Battery</span>
-     <b>${d.battery}%</b>
+     <b>${Math.max(0, Math.min(100, Number(d.battery) || 0))}%</b>
     </div>
 
     <div class="battery-track">
-     <div class="battery-fill" style="width:${d.battery}%"></div>
+     <div class="battery-fill" style="width:${Math.max(0, Math.min(100, Number(d.battery) || 0))}%"></div>
     </div>
 
     <div class="fleet-meta">
@@ -165,15 +165,15 @@
 
   $('victimRows').innerHTML = m.victims.map(v => `
    <tr>
-    <td>V-${String(v.id).padStart(3, '0')}</td>
+    <td>V-${escapeHTML(String(v.id ?? '').padStart(3, '0'))}</td>
     <td>${escapeHTML(v.condition)}</td>
-    <td>${v.confidence}%</td>
+    <td>${escapeHTML(v.confidence)}%</td>
     <td class="${v.status === 'Located' ? 'state-found' : 'state-pending'}">
-     ${v.status}
+     ${escapeHTML(v.status)}
     </td>
     <td>
      ${v.detected_by
-      ? 'DRONE-' + String(v.detected_by).padStart(2, '0')
+      ? 'DRONE-' + escapeHTML(String(v.detected_by).padStart(2, '0'))
       : '—'}
     </td>
    </tr>
@@ -393,18 +393,18 @@
 
    $('historyRows').innerHTML = d.missions.map(m => `
     <tr>
-     <td>#${m.id} · ${m.title}</td>
-     <td>${m.disaster}</td>
-     <td>${m.found} / ${m.total}</td>
-     <td>${m.status}</td>
-     <td>${m.created_at}</td>
+     <td>#${escapeHTML(m.id)} · ${escapeHTML(m.title)}</td>
+     <td>${escapeHTML(m.disaster)}</td>
+     <td>${escapeHTML(m.found)} / ${escapeHTML(m.total)}</td>
+     <td>${escapeHTML(m.status)}</td>
+     <td>${escapeHTML(m.created_at)}</td>
     </tr>
    `).join('') ||
     '<tr><td colspan="5">No missions saved yet.</td></tr>';
 
   } catch (e) {
    $('historyRows').innerHTML =
-    `<tr><td colspan="5">${e.message}</td></tr>`;
+    `<tr><td colspan="5">${escapeHTML(e.message)}</td></tr>`;
   }
  }
 
