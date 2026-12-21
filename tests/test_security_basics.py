@@ -858,6 +858,10 @@ def test_cloud_ai_consent_copy_discloses_actual_providers():
     assert b"legacy OpenAI provider" in profile.data
     assert b"GEMINI_API_KEY" in privacy.data
     assert b"OPENAI_API_KEY" in privacy.data
+    assert b"Nominatim" in report.data
+    assert b"Nominatim" in privacy.data
+    assert b"OpenStreetMap" in privacy.data
+    assert b"Overpass" in privacy.data
 
 
 
