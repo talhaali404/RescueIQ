@@ -6,7 +6,7 @@
     <span class="map-route route-one"></span><span class="map-route route-two"></span>
     <span class="map-node node-one"><i></i></span><span class="map-node node-two"><i></i></span><span class="map-node node-three"><i></i></span><span class="map-node node-four"><i></i></span>
     <span class="map-pulse pulse-one"></span><span class="map-pulse pulse-two"></span>
-    <div class="map-center"><b>R</b><small>RESCUEIQ</small></div>
+    <div class="map-center"><img src="{{ url_for('static', filename='images/rescueiq-logo.svg', v='20261221') }}" alt="RescueIQ emblem"></div>
   </div>
   <div class="auth-visual-footer"><div><b>24/7</b><span>INTELLIGENCE</span></div><div><b>REAL-TIME</b><span>INCIDENT AWARENESS</span></div><div><b>CONNECTED</b><span>RESPONSE TEAMS</span></div></div>
 </div></div><form class="panel auth-form" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="panel-kicker">NEW ACCOUNT</div><h2>Create account</h2><label>Full name<input name="name" maxlength="80" required placeholder="Your name"></label><label>Email address<input name="email" type="email" maxlength="254" required placeholder="you@example.com"></label><label>Password<input name="password" type="password" minlength="8" maxlength="128" required placeholder="At least 8 characters"></label><button class="btn primary full">Create account <b>→</b></button><p class="form-foot">Already registered? <a href="{{ url_for('login') }}">Sign in</a></p></form></section>{% endblock %}
