@@ -423,6 +423,7 @@ def refresh_signed_in_account():
     if ADMIN_MFA_REQUIRED and user["role"] == "admin" and not session.get("mfa_verified"):
         session.clear()
         session["mfa_pending_user_id"] = user["id"]
+        session["mfa_pending_session_version"] = user["session_version"]
         session["mfa_pending_kind"] = "challenge" if user["totp_enabled"] else "enroll"
         return redirect(url_for("mfa_challenge" if user["totp_enabled"] else "mfa_setup"))
     return None
