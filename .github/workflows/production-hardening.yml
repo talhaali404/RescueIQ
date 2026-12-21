@@ -1,0 +1,58 @@
+name: RescueIQ Production Hardening
+
+on:
+  push:
+    branches:
+      - hardening/concurrency-rate-limit-proof
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rescueiq-hardening-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  resilience:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      RESCUEIQ_RATE_LIMIT_STORAGE_URI: redis://127.0.0.1:6379/0
+      RESCUEIQ_CONCURRENCY_REPORT: artifacts/concurrency-load-report.json
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install -r requirements.txt -r requirements-load.txt
+      - name: Prepare report directory
+        run: mkdir -p artifacts
+      - name: Run complete test suite and 100-signup concurrency test
+        run: |
+          python -m pytest -q -s --junitxml=artifacts/pytest-junit.xml
+      - name: Upload test and load reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rescueiq-hardening-reports
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 30
