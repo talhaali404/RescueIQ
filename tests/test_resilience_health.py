@@ -47,3 +47,39 @@ def test_redis_outage_marks_readiness_down_then_recovers(monkeypatch):
     recovered = client.get("/health/ready")
     assert recovered.status_code == 200
     assert recovered.get_json() == {"status": "ready"}
+
+
+def test_readiness_fails_when_drone_simulation_database_is_missing(monkeypatch, tmp_path):
+    import sqlite3
+
+    missing_drone_db = tmp_path / "not-created-yet.db"
+    monkeypatch.setenv("RESCUEIQ_DRONE_DB_PATH", str(missing_drone_db))
+    client = rescueiq.app.test_client()
+
+    unavailable = client.get("/health/ready")
+    assert unavailable.status_code == 503
+    assert unavailable.get_json() == {"status": "not_ready"}
+
+    with sqlite3.connect(missing_drone_db) as db:
+        db.executescript("""
+            CREATE TABLE drone_missions (id INTEGER PRIMARY KEY);
+            CREATE TABLE rescue_drones (id INTEGER PRIMARY KEY);
+            CREATE TABLE simulated_victims (id INTEGER PRIMARY KEY);
+        """)
+
+    recovered = client.get("/health/ready")
+    assert recovered.status_code == 200
+    assert recovered.get_json() == {"status": "ready"}
+
+
+def test_readiness_fails_when_butterfly_schema_is_incomplete(monkeypatch, tmp_path):
+    import sqlite3
+
+    partial_db = tmp_path / "partial-butterfly.db"
+    with sqlite3.connect(partial_db) as db:
+        db.execute("CREATE TABLE unrelated_table (id INTEGER PRIMARY KEY)")
+    monkeypatch.setenv("RESCUEIQ_BUTTERFLY_DB_PATH", str(partial_db))
+
+    response = rescueiq.app.test_client().get("/health/ready")
+    assert response.status_code == 503
+    assert response.get_json() == {"status": "not_ready"}
