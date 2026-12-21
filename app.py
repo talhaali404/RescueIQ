@@ -1849,8 +1849,8 @@ def _check_sqlite_dependency(path, required_tables):
 @app.route("/health/worker")
 def health_worker():
     """Report whether the standalone escalation worker has checked in recently."""
-    stale_after = max(10, int(os.environ.get("RESCUEIQ_WORKER_STALE_SECONDS", "30")))
     try:
+        stale_after = max(10, int(os.environ.get("RESCUEIQ_WORKER_STALE_SECONDS", "30")))
         with connect() as db:
             row = db.execute(
                 "SELECT last_seen_at FROM worker_heartbeat WHERE worker_name=?",
