@@ -977,3 +977,145 @@ def test_gemini_validation_fails_closed_to_local_fallback_without_key(monkeypatc
     assert rescueiq_module._gemini_validate_emergency_report(
         "Unrelated", "This is a normal question."
     ) is None
+
+
+def test_csv_export_neutralizes_spreadsheet_formula_cells():
+    from app import connect
+
+    with connect() as db:
+        db.execute("""
+            INSERT INTO incidents(
+                title, description, category, severity, priority, location,
+                status, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            "=HYPERLINK(\"https://example.invalid\",\"click\")",
+            "CSV formula injection regression test.",
+            "Other", "Low", 25, "+SUM(1,1)", "Pending", "2026-12-21 12:00"
+        ))
+
+    client = app.test_client()
+    with client.session_transaction() as session_data:
+        session_data["user_id"] = 1
+        session_data["role"] = "admin"
+        session_data["name"] = "Test Admin"
+
+    response = client.get("/admin/reports.csv")
+    assert response.status_code == 200
+    import csv
+    from io import StringIO
+    rows = list(csv.reader(StringIO(response.get_data(as_text=True))))
+    assert any(row[1].startswith("'=HYPERLINK(") for row in rows[1:])
+    assert any(row[6].startswith("'+SUM(") for row in rows[1:])
+
+def test_citizen_report_endpoint_is_rate_limited_per_account():
+    client = _test_admin_client()
+    token = csrf_token(client, "/report")
+
+    # Invalid form bodies stop before Gemini or incident creation, while still
+    # exercising the route-level abuse limit on repeated authenticated POSTs.
+    for _ in range(10):
+        response = client.post("/report", data={"csrf_token": token})
+        assert response.status_code == 200
+
+    blocked = client.post("/report", data={"csrf_token": token})
+    assert blocked.status_code == 429
+
+
+def test_gemini_assistant_is_rate_limited_per_account(monkeypatch):
+    import app as rescueiq_module
+
+    client = _test_admin_client()
+    with client.session_transaction() as session_data:
+        user_id = session_data["user_id"]
+    with rescueiq_module.connect() as db:
+        db.execute(
+            "UPDATE users SET cloud_ai_consent=1 WHERE id=?",
+            (user_id,)
+        )
+    monkeypatch.setattr(rescueiq_module, "_gemini_cloud_text", lambda guidance, context: "Test briefing.")
+    token = csrf_token(client, "/dashboard")
+    headers = {"X-CSRFToken": token}
+    payload = {"feature": "incident", "context": "A simulated incident summary."}
+
+    for _ in range(20):
+        response = client.post("/api/ai/assist", json=payload, headers=headers)
+        assert response.status_code == 200
+
+    blocked = client.post("/api/ai/assist", json=payload, headers=headers)
+    assert blocked.status_code == 429
+
+
+def test_drone_returning_unit_cannot_accept_more_scan_commands():
+    from drone_rescue import db_connect
+
+    client = _test_admin_client()
+    token = csrf_token(client, "/drone-rescue")
+    headers = {"X-CSRFToken": token}
+    created = client.post(
+        "/api/drone/mission",
+        json={
+            "lat": 25.3960,
+            "lng": 68.3578,
+            "radius_m": 500,
+            "disaster": "Flood",
+            "title": "Return-state security test",
+        },
+        headers=headers,
+    )
+    assert created.status_code == 200
+    mission = created.get_json()["mission"]
+    drone = mission["drones"][0]
+
+    with db_connect() as db:
+        db.execute(
+            "UPDATE rescue_drones SET battery=20, status='Returning' WHERE id=?",
+            (drone["id"],),
+        )
+
+    rejected = client.post(
+        "/api/drone/scan",
+        json={
+            "mission_id": mission["id"],
+            "drone_id": drone["id"],
+            "lat": mission["center"]["lat"],
+            "lng": mission["center"]["lng"],
+        },
+        headers=headers,
+    )
+    assert rejected.status_code == 409
+    assert "cannot scan" in rejected.get_json()["message"]
+
+
+def test_simulation_blueprint_apis_reject_regular_users():
+    from app import connect
+    from werkzeug.security import generate_password_hash
+
+    with connect() as db:
+        db.execute("""
+            INSERT OR IGNORE INTO users(name, email, password, role)
+            VALUES (?, ?, ?, ?)
+        """, (
+            "Simulation Access Test", "simulation-access@example.test",
+            generate_password_hash("unused-test-password"), "user"
+        ))
+        user = db.execute(
+            "SELECT id FROM users WHERE email=?",
+            ("simulation-access@example.test",)
+        ).fetchone()
+
+    client = app.test_client()
+    with client.session_transaction() as session_data:
+        session_data["user_id"] = user["id"]
+        session_data["role"] = "admin"  # Must be refreshed from the database.
+
+    protected_paths = [
+        "/api/butterfly/history",
+        "/api/butterfly/analytics",
+        "/api/drone/mission",
+        "/api/drone/history",
+    ]
+    for path in protected_paths:
+        response = client.get(path)
+        assert response.status_code == 302
+        assert response.headers["Location"].endswith("/dashboard")

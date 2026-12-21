@@ -1,0 +1,175 @@
+"""Create verified, point-in-time RescueIQ database backups.
+
+SQLite databases are copied with SQLite's online backup API. When the primary
+backend is PostgreSQL, pg_dump creates a custom-format dump and pg_restore
+validates its archive directory. No database credentials are written to disk.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlsplit
+
+import sqlite3
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def backup_sqlite(source: Path, destination: Path) -> dict:
+    if not source.is_file():
+        raise FileNotFoundError(f"Required SQLite database not found: {source}")
+    source_uri = f"file:{source.resolve().as_posix()}?mode=ro"
+    with sqlite3.connect(source_uri, uri=True, timeout=30) as src:
+        with sqlite3.connect(destination, timeout=30) as dst:
+            src.backup(dst, pages=256, sleep=0.05)
+            result = dst.execute("PRAGMA integrity_check").fetchone()[0]
+            if result != "ok":
+                raise RuntimeError(f"SQLite integrity check failed for {source.name}: {result}")
+    return {
+        "backend": "sqlite",
+        "source_name": source.name,
+        "file": destination.name,
+        "size_bytes": destination.stat().st_size,
+        "sha256": sha256_file(destination),
+        "integrity_check": "ok",
+    }
+
+
+def backup_postgres(database_url: str, destination: Path) -> dict:
+    parsed = urlsplit(database_url)
+    if parsed.scheme not in {"postgres", "postgresql"} or not parsed.path.strip("/"):
+        raise ValueError("RESCUEIQ_DATABASE_URL is not a valid PostgreSQL URL.")
+    pg_dump = shutil.which("pg_dump")
+    pg_restore = shutil.which("pg_restore")
+    if not pg_dump or not pg_restore:
+        raise RuntimeError("PostgreSQL backups require pg_dump and pg_restore on PATH.")
+
+    query = parse_qs(parsed.query)
+    args = [
+        pg_dump, "--format=custom", "--no-password",
+        "--host", parsed.hostname or "localhost",
+        "--port", str(parsed.port or 5432),
+        "--dbname", unquote(parsed.path.lstrip("/")),
+        "--file", str(destination),
+    ]
+    if parsed.username:
+        args.extend(["--username", unquote(parsed.username)])
+    sslmode = query.get("sslmode", [])
+    if sslmode:
+        env_sslmode = sslmode[0]
+    for parameter, flag in (
+        ("sslrootcert", "--sslrootcert"),
+        ("sslcert", "--sslcert"),
+        ("sslkey", "--sslkey"),
+    ):
+        if query.get(parameter):
+            args.extend([flag, unquote(query[parameter][0])])
+
+    env = os.environ.copy()
+    if parsed.password is not None:
+        env["PGPASSWORD"] = unquote(parsed.password)
+    if sslmode:
+        env["PGSSLMODE"] = env_sslmode
+    for parameter, variable in (
+        ("sslrootcert", "PGSSLROOTCERT"),
+        ("sslcert", "PGSSLCERT"),
+        ("sslkey", "PGSSLKEY"),
+    ):
+        if query.get(parameter):
+            env[variable] = unquote(query[parameter][0])
+    completed = subprocess.run(args, env=env, capture_output=True, text=True, timeout=1800)
+    if completed.returncode:
+        raise RuntimeError("pg_dump failed: " + (completed.stderr.strip()[-2000:] or "unknown error"))
+
+    verify = subprocess.run(
+        [pg_restore, "--list", str(destination)],
+        env=env, capture_output=True, text=True, timeout=120,
+    )
+    if verify.returncode or not verify.stdout.strip():
+        raise RuntimeError("pg_restore could not validate the generated PostgreSQL archive.")
+
+    return {
+        "backend": "postgresql",
+        "file": destination.name,
+        "size_bytes": destination.stat().st_size,
+        "sha256": sha256_file(destination),
+        "archive_list_check": "ok",
+    }
+
+
+def create_backup(output_root: Path) -> Path:
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    output_root = output_root.expanduser().resolve()
+    output_root.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=".rescueiq-backup-", dir=output_root))
+    final = output_root / f"rescueiq-{stamp}"
+
+    try:
+        manifest = {
+            "format_version": 1,
+            "created_at_utc": datetime.now(timezone.utc).isoformat(),
+            "files": [],
+        }
+        database_url = os.environ.get("RESCUEIQ_DATABASE_URL", "").strip()
+        if database_url:
+            manifest["files"].append(
+                backup_postgres(database_url, staging / "primary-postgres.dump")
+            )
+        else:
+            primary = Path(os.environ.get("RESCUEIQ_DB_PATH", ROOT / "rescueiq.db"))
+            manifest["files"].append(backup_sqlite(primary, staging / "primary.sqlite3"))
+
+        side_databases = (
+            ("butterfly", Path(os.environ.get(
+                "RESCUEIQ_BUTTERFLY_DB_PATH", ROOT / "butterfly_effect.db"
+            ))),
+            ("drone", Path(os.environ.get(
+                "RESCUEIQ_DRONE_DB_PATH", ROOT / "drone_rescue.db"
+            ))),
+        )
+        for label, source in side_databases:
+            manifest["files"].append(
+                backup_sqlite(source, staging / f"{label}.sqlite3")
+            )
+
+        (staging / "manifest.json").write_text(
+            json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        staging.rename(final)
+        return final
+    except Exception:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Create verified RescueIQ database backups.")
+    parser.add_argument("--output-dir", default=os.environ.get(
+        "RESCUEIQ_BACKUP_DIR", ROOT / "backups"
+    ))
+    args = parser.parse_args()
+    destination = create_backup(Path(args.output_dir))
+    print(f"Backup completed: {destination}")
+    print(f"Manifest: {destination / 'manifest.json'}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

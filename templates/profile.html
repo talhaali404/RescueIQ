@@ -28,6 +28,13 @@
    </div>
    <div class="password-hint"><span>i</span><span><strong>Password tip</strong><small>Use 12+ characters with a mix of words, numbers and symbols.</small></span></div>
   </section>
+  {% if user.role == 'admin' %}
+  <section class="panel profile-panel security-panel">
+   <div class="profile-panel-head"><div class="profile-avatar security-avatar">⌑</div><div><div class="panel-kicker">ADMINISTRATOR SECURITY</div><h2>Two-factor authentication</h2><p>Use an authenticator app to protect privileged command-center access.</p></div></div>
+   {% if user.totp_enabled %}<div class="profile-account-note"><span class="note-icon">✓</span><span><strong>Authenticator MFA is enabled</strong><small>Administrator sign-ins require a time-based code. Keep your one-time recovery codes somewhere safe.</small></span></div>
+   {% else %}<div class="profile-account-note"><span class="note-icon">!</span><span><strong>MFA is not enrolled</strong><small>In production, administrator access is held until authenticator setup is completed.</small></span></div><a class="btn primary" href="{{ url_for('mfa_setup') }}">Set up authenticator <span aria-hidden="true">→</span></a>{% endif %}
+  </section>
+  {% endif %}
   <div class="profile-actions"><span>Changes are saved securely to your account.</span><button class="btn primary" type="submit">Save changes <span aria-hidden="true">→</span></button></div>
  </form>
 </div>

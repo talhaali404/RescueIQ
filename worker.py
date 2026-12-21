@@ -8,7 +8,7 @@ import signal
 import threading
 import time
 
-from app import app, process_escalations, ESCALATION_POLL_SECONDS, USE_POSTGRES
+from app import app, process_escalations, ESCALATION_POLL_SECONDS, USE_POSTGRES, connect, utc_text
 
 _STOP = threading.Event()
 _MAX_BACKOFF_SECONDS = 60
@@ -17,6 +17,23 @@ _MAX_BACKOFF_SECONDS = 60
 def _request_shutdown(signum, _frame):
     app.logger.info("RescueIQ worker received shutdown signal %s.", signum)
     _STOP.set()
+
+
+def record_worker_heartbeat():
+    """Persist a successful escalation-worker check-in for external monitoring."""
+    with connect() as db:
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS worker_heartbeat (
+                worker_name TEXT PRIMARY KEY,
+                last_seen_at TEXT NOT NULL
+            )
+        """)
+        db.execute("""
+            INSERT INTO worker_heartbeat(worker_name, last_seen_at)
+            VALUES (?, ?)
+            ON CONFLICT(worker_name) DO UPDATE SET
+                last_seen_at=excluded.last_seen_at
+        """, ("escalation", utc_text()))
 
 
 def main():
@@ -37,6 +54,7 @@ def main():
     while not _STOP.is_set():
         try:
             process_escalations()
+            record_worker_heartbeat()
             failure_backoff = max(1, int(ESCALATION_POLL_SECONDS))
             _STOP.wait(failure_backoff)
         except Exception:

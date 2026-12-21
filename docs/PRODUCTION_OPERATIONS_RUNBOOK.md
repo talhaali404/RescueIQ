@@ -1,0 +1,96 @@
+# RescueIQ production operations runbook
+
+This runbook is an operator checklist, not a deployment manifest or a claim that RescueIQ is certified for live emergency dispatch. Do not expose the academic prototype as a real emergency-response service.
+
+## 1. Deployment boundary
+
+The repository currently provides a Flask WSGI entry point (`wsgi:application`) and a separate escalation worker (`python worker.py`). It does not include a Docker image, Compose stack, hosting-platform manifest, reverse-proxy configuration, managed database provisioning, or automated backup scheduler. Provision and review those infrastructure components separately before deployment.
+
+Run the web application under a maintained production WSGI server (for example Gunicorn on Linux or Waitress on Windows); never use Flask's development server in production. Run exactly one escalation worker with SQLite. With PostgreSQL, multiple workers are supported by row-level locking, but begin with one and scale only after operational testing. Manage both processes with a supervisor that restarts failures and forwards graceful shutdown signals.
+
+Terminate HTTPS at a trusted reverse proxy or load balancer. Restrict direct access to the application and database ports. Configure proxy/client-IP trust only for known proxy hops; do not trust arbitrary client-supplied forwarded headers. HSTS is enabled by the application in production, so enable production mode only after HTTPS is working end-to-end.
+
+## 2. Required production configuration
+
+Set these values in the hosting provider's secret/configuration manager, not in source control, a committed file, an image layer, or logs:
+
+- `RESCUEIQ_ENV=production`
+- `RESCUEIQ_DEMO_MODE=0`
+- `SECRET_KEY`: cryptographically random, at least 32 characters; keep stable across all web workers and rotate through a planned session invalidation.
+- `RESCUEIQ_ADMIN_EMAIL` and `RESCUEIQ_ADMIN_PASSWORD`: unique administrator bootstrap credentials; use a long unique password and change it after first access.
+- `RESCUEIQ_RATE_LIMIT_STORAGE_URI`: private Redis endpoint; prefer `rediss://` with certificate validation when traffic crosses an untrusted network. Require authentication and network restrictions.
+- `RESCUEIQ_DATABASE_URL`: dedicated PostgreSQL database URL after migration and restore verification. Keep credentials least-privileged and rotate them.
+- `GEMINI_API_KEY`: optional; enable only if cloud analysis is required. Keep citizen consent enabled and do not send sensitive personal data to the provider.
+- `RESCUEIQ_SMTP_HOST`, `RESCUEIQ_SMTP_PORT`, `RESCUEIQ_SMTP_USERNAME`, `RESCUEIQ_SMTP_PASSWORD`, `RESCUEIQ_SMTP_FROM`, `RESCUEIQ_SMTP_USE_SSL`, and `RESCUEIQ_PUBLIC_BASE_URL`: configure these together to enable email password recovery. Use STARTTLS by default or implicit TLS where the provider requires it; the public URL must be HTTPS in production. See `docs/ACCOUNT_RECOVERY.md`.
+
+The app intentionally refuses production startup when the demo mode is enabled, the signing key is missing/too short, or shared Redis rate-limit storage is not configured. Do not reuse the README's exhibition admin credentials. A pre-existing demo account in a database is not removed merely by changing environment variables; use a fresh production database and verify the admin account list before opening access.
+
+The primary application database can use PostgreSQL. The Butterfly Effect and Drone Rescue modules use separate SQLite files. Their paths can be configured with `RESCUEIQ_BUTTERFLY_DB_PATH` and `RESCUEIQ_DRONE_DB_PATH`; the primary SQLite path is `RESCUEIQ_DB_PATH`. Do not assume a primary PostgreSQL backup includes these simulation databases.
+
+## 3. Backup policy and commands
+
+No automated backup scheduler or restore test is included in the repository. Configure backups outside the application and assign an owner. A reasonable starting policy for a non-operational demo deployment is daily encrypted backups, a short local recovery window, and an off-host copy. Define retention and recovery-point/recovery-time objectives with the actual operator before use. Keep backups access-controlled and never commit them to Git.
+
+### PostgreSQL primary database
+
+Use PostgreSQL's custom archive format so the backup can be checked and selectively restored:
+
+```bash
+umask 077
+pg_dump --format=custom --no-owner --file="rescueiq-$(date -u +%Y%m%dT%H%M%SZ).dump" "$RESCUEIQ_DATABASE_URL"
+pg_restore --list "rescueiq-YYYYMMDDTHHMMSSZ.dump" >/dev/null
+```
+
+Store the archive in encrypted off-host/object storage with restricted access. Do not put the database URL/password on the command line in shared process environments if your platform exposes process arguments; use a protected PostgreSQL service file or secret injection supported by your environment.
+
+A successful `pg_dump` is not proof of recoverability. On a schedule, restore into a separate, isolated database using `createdb` and `pg_restore --no-owner --exit-on-error --dbname="$RESTORE_DATABASE_URL" backup.dump`. Run application smoke tests against that isolated restore, compare table counts, test login with a dedicated test account, create/read/update a test incident, and verify foreign-key constraints. Never test restores over the live database.
+
+### SQLite local/demo databases
+
+Stop the web process and worker before taking filesystem copies, or use SQLite's online backup API / `.backup` command to obtain a consistent snapshot while the database is active. Back up all three databases if present: `rescueiq.db`, `butterfly_effect.db`, and `drone_rescue.db`. Also back up any custom paths configured through the environment variables above.
+
+For each copied database, run:
+
+```bash
+sqlite3 backup-file.db "PRAGMA integrity_check;"
+```
+
+The expected result is `ok`. Keep backups outside the repository and test restoring a copy to a separate path before relying on it. Do not copy only the main SQLite file while a live WAL database is active; use a consistent backup method.
+
+## 4. Recovery and rollback
+
+1. Declare the incident and stop writes by placing the application in maintenance mode at the proxy.
+2. Preserve the current database and relevant logs for investigation; do not overwrite the only copy.
+3. Restore the newest known-good backup into a new isolated database or path.
+4. Run integrity checks, compare expected table counts, verify foreign keys, and smoke-test authentication, incident creation, assignment, status changes, notifications, and escalation.
+5. Point a staging instance at the restored copy and verify readiness before changing production configuration.
+6. Switch production only after the operator approves the recovery; retain the failed database and backup metadata for investigation.
+7. Record the recovery point, restore duration, data loss window, and follow-up actions.
+
+For a PostgreSQL migration rollback, the documented SQLite source is left unchanged by the migration utility. Keep it and an independently verified backup until PostgreSQL runtime and rollback tests have passed. The primary PostgreSQL migration does not migrate the separate simulation databases.
+
+## 5. Monitoring and response
+
+- Probe `GET /health/live` for process liveness, `GET /health/ready` for primary database, Butterfly SQLite, Drone SQLite, and production Redis readiness, and `GET /health/worker` for the standalone escalation worker heartbeat. The worker endpoint returns healthy only after a successful processing cycle has checked in within `RESCUEIQ_WORKER_STALE_SECONDS` (default 30 seconds; minimum 10). Run the worker as a separately supervised process. Alert on sustained readiness/worker failures; a live web process is not necessarily ready, and a ready web process does not prove the escalation worker is running.
+- Collect WSGI, worker, reverse-proxy, PostgreSQL and Redis logs centrally. Restrict log access and retention; never log secrets, session cookies, API keys, database URLs, or full incident payloads.
+- Alert on repeated 5xx responses, sustained 429 spikes, `/health/worker` returning 503, worker crash/restart loops, database connection exhaustion, Redis failures, disk pressure, backup failures, and missed restore drills. The endpoint is a probe target only; no notification channel is configured by this repository.
+- Review the authenticated `GET /api/audit-events?limit=50` endpoint for recent incident lifecycle activity. It is an application audit view, not a tamper-proof external audit archive.
+- Monitor backup age and size; alert if the latest verified off-host backup exceeds the operator's recovery-point objective.
+- Keep operating system, Python dependencies, WSGI server, PostgreSQL, Redis, reverse proxy, and hosting images patched. Re-run dependency audit and application tests after upgrades.
+
+## 6. Go-live gate
+
+Do not treat the system as production-ready until an operator has completed and recorded all of the following:
+
+- [ ] Dedicated production database and Redis provisioned with network restrictions and least-privilege credentials.
+- [ ] HTTPS, proxy trust, firewall rules, and security headers independently verified.
+- [ ] Demo mode disabled; no demo users or sample incidents in the production database.
+- [ ] Secret values stored in a secret manager and access limited; rotation procedure documented.
+- [ ] Web and escalation worker supervised separately with graceful shutdown/restart tested.
+- [ ] Backups encrypted, off-host, monitored, and retained according to a written policy.
+- [ ] Restore drill completed against an isolated database; measured RPO/RTO recorded.
+- [ ] Monitoring, alert routing, incident ownership, and log retention configured.
+- [ ] Privacy, consent, data retention/deletion, and Gemini data-sharing practices reviewed.
+- [ ] Human dispatcher oversight and non-operational/academic limitations clearly communicated.
+
+Even after these checks, this runbook does not establish safety certification, agency integration, disaster recovery certification, or suitability for real emergency dispatch.

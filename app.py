@@ -3,10 +3,16 @@ import csv
 import io
 import math
 import json
+import base64
+import hashlib
 import secrets
 import re
 import sqlite3
 import threading
+import smtplib
+import ssl
+from email.message import EmailMessage
+from urllib.parse import urlparse
 from pathlib import Path
 import time
 from datetime import datetime, timedelta, timezone
@@ -17,6 +23,8 @@ from flask import (
     url_for, session, flash, jsonify
 )
 from werkzeug.security import generate_password_hash, check_password_hash
+from cryptography.fernet import Fernet, InvalidToken
+import pyotp
 from flask_wtf.csrf import CSRFProtect, CSRFError, generate_csrf
 from dotenv import load_dotenv
 
@@ -135,6 +143,99 @@ if IS_PRODUCTION and (not _secret_key or len(_secret_key) < 32):
         "SECRET_KEY must be configured with at least 32 characters before starting RescueIQ in production."
     )
 app.secret_key = _secret_key or secrets.token_hex(32)
+# Production administrators must complete TOTP MFA before receiving a session.
+ADMIN_MFA_REQUIRED = IS_PRODUCTION or os.environ.get("RESCUEIQ_ADMIN_MFA_REQUIRED", "0").strip().lower() in {"1", "true", "yes"}
+SMTP_HOST = os.environ.get("RESCUEIQ_SMTP_HOST", "").strip()
+SMTP_PORT = int(os.environ.get("RESCUEIQ_SMTP_PORT", "587"))
+SMTP_USERNAME = os.environ.get("RESCUEIQ_SMTP_USERNAME", "").strip()
+SMTP_PASSWORD = os.environ.get("RESCUEIQ_SMTP_PASSWORD", "")
+SMTP_FROM = os.environ.get("RESCUEIQ_SMTP_FROM", "").strip()
+SMTP_USE_SSL = os.environ.get("RESCUEIQ_SMTP_USE_SSL", "0").strip().lower() in {"1", "true", "yes"}
+PUBLIC_BASE_URL = os.environ.get("RESCUEIQ_PUBLIC_BASE_URL", "").strip().rstrip("/")
+if SMTP_PORT < 1 or SMTP_PORT > 65535:
+    raise RuntimeError("RESCUEIQ_SMTP_PORT must be between 1 and 65535.")
+if bool(SMTP_USERNAME) != bool(SMTP_PASSWORD):
+    raise RuntimeError("Configure both RESCUEIQ_SMTP_USERNAME and RESCUEIQ_SMTP_PASSWORD, or neither.")
+if IS_PRODUCTION and PUBLIC_BASE_URL and urlparse(PUBLIC_BASE_URL).scheme != "https":
+    raise RuntimeError("RESCUEIQ_PUBLIC_BASE_URL must use HTTPS in production.")
+PASSWORD_RESET_EMAIL_CONFIGURED = bool(SMTP_HOST and SMTP_FROM and PUBLIC_BASE_URL)
+
+
+def _totp_cipher():
+    key = base64.urlsafe_b64encode(hashlib.sha256(app.secret_key.encode("utf-8")).digest())
+    return Fernet(key)
+
+
+def _protect_totp_secret(secret):
+    return "fernet:" + _totp_cipher().encrypt(secret.encode("utf-8")).decode("ascii")
+
+
+def _unprotect_totp_secret(value):
+    if not value:
+        return None
+    if not value.startswith("fernet:"):
+        return None
+    try:
+        return _totp_cipher().decrypt(value[7:].encode("ascii")).decode("utf-8")
+    except (InvalidToken, ValueError, UnicodeDecodeError):
+        app.logger.error("Unable to decrypt an administrator TOTP secret")
+        return None
+
+
+def _verify_totp(secret, code, last_counter=None):
+    if not secret or not re.fullmatch(r"\d{6}", str(code or "").strip()):
+        return None
+    totp = pyotp.TOTP(secret)
+    current = totp.timecode(utc_now())
+    for counter in (current - 1, current, current + 1):
+        if last_counter is not None and counter <= last_counter:
+            continue
+        moment = datetime.fromtimestamp(counter * totp.interval, tz=timezone.utc)
+        if totp.verify(str(code).strip(), for_time=moment):
+            return counter
+    return None
+
+
+def _new_recovery_codes(count=10):
+    return [secrets.token_hex(5).upper() for _ in range(count)]
+
+
+def _hash_recovery_codes(codes):
+    return json.dumps([generate_password_hash(code) for code in codes])
+
+
+def _consume_recovery_code(db, user_id, submitted_code):
+    normalized = re.sub(r"[^A-Fa-f0-9]", "", str(submitted_code or "")).upper()
+    if len(normalized) != 10:
+        return False
+    row = db.execute("SELECT recovery_codes FROM users WHERE id=?", (user_id,)).fetchone()
+    if not row or not row["recovery_codes"]:
+        return False
+    stored = row["recovery_codes"]
+    try:
+        hashes = json.loads(stored)
+    except (TypeError, ValueError):
+        app.logger.error("Invalid MFA recovery-code data for user %s", user_id)
+        return False
+    matched = None
+    for index, code_hash in enumerate(hashes):
+        if check_password_hash(code_hash, normalized):
+            matched = index
+    if matched is None:
+        return False
+    remaining = hashes[:matched] + hashes[matched + 1:]
+    updated = db.execute(
+        "UPDATE users SET recovery_codes=? WHERE id=? AND recovery_codes=?",
+        (json.dumps(remaining), user_id, stored),
+    )
+    return updated.rowcount == 1
+
+
+def _complete_admin_login(user):
+    session.clear()
+    session.update(user_id=user["id"], name=user["name"], role=user["role"], mfa_verified=True, session_version=user["session_version"])
+    session.permanent = True
+
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SECURE=IS_PRODUCTION,
@@ -301,7 +402,7 @@ def refresh_signed_in_account():
     try:
         with connect() as db:
             user = db.execute(
-                "SELECT id, name, role FROM users WHERE id=?",
+                "SELECT id, name, role, totp_enabled, session_version FROM users WHERE id=?",
                 (user_id,),
             ).fetchone()
     except Exception:
@@ -312,8 +413,19 @@ def refresh_signed_in_account():
     if user is None:
         session.clear()
         return redirect(url_for("login"))
+    if session.get("session_version", 0) != user["session_version"]:
+        session.clear()
+        return redirect(url_for("login"))
     session["name"] = user["name"]
     session["role"] = user["role"]
+    if user["role"] != "admin":
+        session.pop("mfa_verified", None)
+    if ADMIN_MFA_REQUIRED and user["role"] == "admin" and not session.get("mfa_verified"):
+        session.clear()
+        session["mfa_pending_user_id"] = user["id"]
+        session["mfa_pending_session_version"] = user["session_version"]
+        session["mfa_pending_kind"] = "challenge" if user["totp_enabled"] else "enroll"
+        return redirect(url_for("mfa_challenge" if user["totp_enabled"] else "mfa_setup"))
     return None
 
 
@@ -561,7 +673,13 @@ def init_db():
                     email TEXT UNIQUE NOT NULL,
                     password TEXT NOT NULL,
                     role TEXT NOT NULL DEFAULT 'user',
-                    cloud_ai_consent INTEGER NOT NULL DEFAULT 0
+                    cloud_ai_consent INTEGER NOT NULL DEFAULT 0,
+                    totp_secret TEXT,
+                    totp_pending_secret TEXT,
+                    totp_enabled INTEGER NOT NULL DEFAULT 0,
+                    totp_last_counter INTEGER,
+                    recovery_codes TEXT,
+                    session_version INTEGER NOT NULL DEFAULT 0
                 )
             """)
             db.execute("""
@@ -620,6 +738,21 @@ def init_db():
                     details_json TEXT NOT NULL DEFAULT '{}',
                     created_at TEXT NOT NULL
                 )
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS password_reset_tokens(
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL,
+                    token_hash TEXT NOT NULL UNIQUE,
+                    expires_at TEXT NOT NULL,
+                    used_at TEXT,
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+                )
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_password_reset_user
+                ON password_reset_tokens(user_id, created_at DESC)
             """)
             db.execute("""
                 CREATE TABLE IF NOT EXISTS notifications(
@@ -685,11 +818,19 @@ def init_db():
             user_columns = {
                 row["name"] for row in db.execute("PRAGMA table_info(users)")
             }
-        if "cloud_ai_consent" not in user_columns:
-            suffix = " IF NOT EXISTS" if USE_POSTGRES else ""
-            db.execute(
-                f"ALTER TABLE users ADD COLUMN{suffix} cloud_ai_consent INTEGER NOT NULL DEFAULT 0"
-            )
+        user_migrations = {
+            "cloud_ai_consent": "INTEGER NOT NULL DEFAULT 0",
+            "totp_secret": "TEXT",
+            "totp_pending_secret": "TEXT",
+            "totp_enabled": "INTEGER NOT NULL DEFAULT 0",
+            "totp_last_counter": "BIGINT",
+            "recovery_codes": "TEXT",
+            "session_version": "INTEGER NOT NULL DEFAULT 0",
+        }
+        for column, definition in user_migrations.items():
+            if column not in user_columns:
+                suffix = " IF NOT EXISTS" if USE_POSTGRES else ""
+                db.execute(f"ALTER TABLE users ADD COLUMN{suffix} {column} {definition}")
 
         # Existing unassigned Critical Pending records start their timer at migration.
         db.execute("""
@@ -1255,15 +1396,295 @@ def login():
             ).fetchone()
 
         if user and check_password_hash(user["password"], password):
+            if ADMIN_MFA_REQUIRED and user["role"] == "admin":
+                session.clear()
+                session["mfa_pending_user_id"] = user["id"]
+                session["mfa_pending_session_version"] = user["session_version"]
+                session["mfa_pending_kind"] = "challenge" if user["totp_enabled"] else "enroll"
+                session.permanent = True
+                return redirect(url_for("mfa_challenge" if user["totp_enabled"] else "mfa_setup"))
             session.clear()
             session.update(
-                user_id=user["id"], name=user["name"], role=user["role"]
+                user_id=user["id"], name=user["name"], role=user["role"],
+                session_version=user["session_version"]
             )
             session.permanent = True
             return redirect(url_for("dashboard"))
         flash("Incorrect email or password.", "error")
 
     return render_template("login.html")
+
+
+@app.route("/security/mfa/setup", methods=["GET", "POST"])
+@limiter.limit("5 per minute", methods=["POST"])
+def mfa_setup():
+    """Enroll an administrator in TOTP MFA and issue one-time recovery codes."""
+    user_id = session.get("mfa_pending_user_id") or session.get("user_id")
+    if not user_id:
+        return redirect(url_for("login"))
+    with connect() as db:
+        user = db.execute(
+            "SELECT id, name, email, role, totp_enabled, totp_pending_secret, session_version FROM users WHERE id=?",
+            (user_id,),
+        ).fetchone()
+    if not user or user["role"] != "admin":
+        session.clear()
+        return redirect(url_for("login"))
+    if session.get("mfa_pending_user_id") and session.get("mfa_pending_session_version") != user["session_version"]:
+        session.clear()
+        flash("Your sign-in expired because account security changed. Please sign in again.", "error")
+        return redirect(url_for("login"))
+    if user["totp_enabled"]:
+        if session.get("mfa_pending_kind") == "enroll":
+            session["mfa_pending_kind"] = "challenge"
+            return redirect(url_for("mfa_challenge"))
+        flash("Administrator MFA is already enabled.", "info")
+        return redirect(url_for("profile"))
+    if request.method == "GET":
+        secret = user["totp_pending_secret"]
+        if not secret:
+            secret = _protect_totp_secret(pyotp.random_base32())
+            with connect() as db:
+                db.execute("UPDATE users SET totp_pending_secret=? WHERE id=?", (secret, user_id))
+        raw_secret = _unprotect_totp_secret(secret)
+        if not raw_secret:
+            return "MFA setup is temporarily unavailable. Contact an administrator.", 503
+        uri = pyotp.TOTP(raw_secret).provisioning_uri(name=user["email"], issuer_name="RescueIQ")
+        response = app.make_response(render_template(
+            "mfa_setup.html", secret=raw_secret, provisioning_uri=uri
+        ))
+        response.headers["Cache-Control"] = "no-store, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        return response
+
+    pending_secret = _unprotect_totp_secret(user["totp_pending_secret"])
+    counter = _verify_totp(pending_secret, request.form.get("code"))
+    if counter is None:
+        flash("Verification code is invalid or expired. Try the latest code from your authenticator.", "error")
+        return redirect(url_for("mfa_setup"))
+    recovery_codes = _new_recovery_codes()
+    with connect() as db:
+        enrollment_update = db.execute("""
+            UPDATE users SET totp_secret=?, totp_pending_secret=NULL, totp_enabled=1,
+                totp_last_counter=?, recovery_codes=?
+            WHERE id=? AND totp_enabled=0 AND totp_pending_secret=?
+        """, (
+            _protect_totp_secret(pending_secret), counter,
+            _hash_recovery_codes(recovery_codes), user_id,
+            user["totp_pending_secret"],
+        ))
+        if enrollment_update.rowcount != 1:
+            flash("MFA enrollment changed in another session. Sign in again and retry.", "error")
+            return redirect(url_for("login"))
+        db.execute("""
+            INSERT INTO audit_events(actor_user_id, action, entity_type, entity_id, details_json, created_at)
+            VALUES (?, 'security.mfa_enabled', 'user', ?, ?, ?)
+        """, (user_id, user_id, json.dumps({"method": "totp", "recovery_codes_issued": len(recovery_codes)}), utc_text()))
+    if session.get("mfa_pending_user_id"):
+        _complete_admin_login(user)
+    else:
+        session["mfa_verified"] = True
+    response = app.make_response(render_template(
+        "mfa_recovery_codes.html", recovery_codes=recovery_codes
+    ))
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    return response
+
+
+@app.route("/security/mfa/challenge", methods=["GET", "POST"])
+@limiter.limit("5 per minute", methods=["POST"])
+def mfa_challenge():
+    user_id = session.get("mfa_pending_user_id")
+    if not user_id:
+        return redirect(url_for("login"))
+    with connect() as db:
+        user = db.execute(
+            "SELECT id, name, email, role, totp_secret, totp_last_counter, recovery_codes, totp_enabled, session_version FROM users WHERE id=?",
+            (user_id,),
+        ).fetchone()
+    if not user or user["role"] != "admin" or not user["totp_enabled"]:
+        session["mfa_pending_kind"] = "enroll"
+        return redirect(url_for("mfa_setup"))
+    if session.get("mfa_pending_session_version") != user["session_version"]:
+        session.clear()
+        flash("Your sign-in expired because account security changed. Please sign in again.", "error")
+        return redirect(url_for("login"))
+    if request.method == "POST":
+        submitted = request.form.get("code", "").strip()
+        raw_secret = _unprotect_totp_secret(user["totp_secret"])
+        counter = _verify_totp(raw_secret, submitted, user["totp_last_counter"])
+        valid = False
+        if counter is not None:
+            with connect() as db:
+                updated = db.execute(
+                    "UPDATE users SET totp_last_counter=? WHERE id=? AND (totp_last_counter IS NULL OR totp_last_counter < ?)",
+                    (counter, user_id, counter),
+                )
+                valid = updated.rowcount == 1
+        elif submitted:
+            with connect() as db:
+                valid = _consume_recovery_code(db, user_id, submitted)
+        if valid:
+            _complete_admin_login(user)
+            return redirect(url_for("dashboard"))
+        flash("Code is invalid, expired, or already used. Try again.", "error")
+    return render_template("mfa_challenge.html")
+
+
+def _send_password_reset_email(recipient, reset_url):
+    """Send a password reset link through explicitly configured SMTP."""
+    if not PASSWORD_RESET_EMAIL_CONFIGURED:
+        return False
+    message = EmailMessage()
+    message["Subject"] = "Reset your RescueIQ password"
+    message["From"] = SMTP_FROM
+    message["To"] = recipient
+    message.set_content(
+        "We received a request to reset the password for your RescueIQ account.\n\n"
+        f"Use this one-time link within 30 minutes:\n{reset_url}\n\n"
+        "If you did not request this, you can ignore this email. Your password "
+        "will not change unless the link is used."
+    )
+    context = ssl.create_default_context()
+    if SMTP_USE_SSL:
+        with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=10, context=context) as server:
+            if SMTP_USERNAME:
+                server.login(SMTP_USERNAME, SMTP_PASSWORD)
+            server.send_message(message)
+    else:
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as server:
+            server.ehlo()
+            server.starttls(context=context)
+            server.ehlo()
+            if SMTP_USERNAME:
+                server.login(SMTP_USERNAME, SMTP_PASSWORD)
+            server.send_message(message)
+    return True
+
+
+def _valid_password_reset_token(db, raw_token):
+    if not raw_token or len(raw_token) > 256:
+        return None
+    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+    now = utc_text()
+    return db.execute("""
+        SELECT id, user_id FROM password_reset_tokens
+        WHERE token_hash=? AND used_at IS NULL AND expires_at>?
+    """, (token_hash, now)).fetchone()
+
+
+@app.route("/forgot-password", methods=["GET", "POST"])
+@limiter.limit("3 per hour", methods=["POST"])
+def forgot_password():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        generic_message = (
+            "If an account matches that email and email delivery is configured, "
+            "a password reset link will be sent shortly."
+        )
+        delivery = None
+        if PASSWORD_RESET_EMAIL_CONFIGURED and len(email) <= 254:
+            with connect() as db:
+                user = db.execute(
+                    "SELECT id, email FROM users WHERE email=?", (email,)
+                ).fetchone()
+                if user:
+                    recent_requests = db.execute("""
+                        SELECT COUNT(*) FROM password_reset_tokens
+                        WHERE user_id=? AND created_at>?
+                    """, (user["id"], utc_text(utc_now() - timedelta(hours=1)))).fetchone()[0]
+                    if recent_requests < 3:
+                        raw_token = secrets.token_urlsafe(32)
+                        token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+                        created = utc_text()
+                        expires = utc_text(utc_now() + timedelta(minutes=30))
+                        db.execute("""
+                            INSERT INTO password_reset_tokens(
+                                user_id, token_hash, expires_at, used_at, created_at
+                            ) VALUES (?, ?, ?, NULL, ?)
+                        """, (user["id"], token_hash, expires, created))
+                        reset_url = PUBLIC_BASE_URL + url_for("reset_password", token=raw_token)
+                        delivery = (user["email"], reset_url, token_hash)
+        if delivery:
+            recipient, reset_url, token_hash = delivery
+            try:
+                _send_password_reset_email(recipient, reset_url)
+            except Exception:
+                app.logger.exception("Password reset email delivery failed")
+                with connect() as db:
+                    db.execute(
+                        "UPDATE password_reset_tokens SET used_at=? WHERE token_hash=? AND used_at IS NULL",
+                        (utc_text(), token_hash),
+                    )
+        flash(generic_message, "info")
+        return redirect(url_for("forgot_password"))
+    response = app.make_response(render_template("forgot_password.html"))
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    return response
+
+
+@app.route("/reset-password/<token>", methods=["GET", "POST"])
+@limiter.limit("5 per hour", methods=["POST"])
+def reset_password(token):
+    with connect() as db:
+        valid_token = _valid_password_reset_token(db, token)
+    if not valid_token:
+        response = app.make_response(render_template(
+            "reset_password.html", token_invalid=True
+        ))
+        response.status_code = 400
+        response.headers["Cache-Control"] = "no-store, max-age=0"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
+
+    if request.method == "POST":
+        password = request.form.get("password", "")
+        confirm = request.form.get("confirm_password", "")
+        if len(password) < 12 or len(password) > 128:
+            flash("Password must be between 12 and 128 characters.", "error")
+        elif password != confirm:
+            flash("Password confirmation does not match.", "error")
+        else:
+            token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+            now = utc_text()
+            with connect() as db:
+                if not USE_POSTGRES:
+                    db.execute("BEGIN IMMEDIATE")
+                consumed = db.execute("""
+                    UPDATE password_reset_tokens SET used_at=?
+                    WHERE id=? AND token_hash=? AND used_at IS NULL AND expires_at>?
+                    RETURNING user_id
+                """, (now, valid_token["id"], token_hash, now)).fetchone()
+                if not consumed:
+                    flash("This reset link is invalid, expired, or already used.", "error")
+                    return redirect(url_for("forgot_password"))
+                user_id = consumed["user_id"]
+                db.execute("""
+                    UPDATE users SET password=?, session_version=session_version+1
+                    WHERE id=?
+                """, (generate_password_hash(password), user_id))
+                db.execute("""
+                    UPDATE password_reset_tokens SET used_at=?
+                    WHERE user_id=? AND used_at IS NULL
+                """, (now, user_id))
+                db.execute("""
+                    INSERT INTO audit_events(
+                        actor_user_id, action, entity_type, entity_id, details_json, created_at
+                    ) VALUES (NULL, 'security.password_reset', 'user', ?, ?, ?)
+                """, (user_id, '{"method":"email_token"}', now))
+            session.clear()
+            flash("Password updated. Please sign in with your new password.", "success")
+            return redirect(url_for("login"))
+
+    response = app.make_response(render_template(
+        "reset_password.html", token_invalid=False, token=token
+    ))
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 @app.route("/logout", methods=["POST"])
@@ -1320,8 +1741,15 @@ def dashboard():
 # REPORT INCIDENT
 # ==========================================
 
+def report_rate_limit_key():
+    """Apply citizen-report limits per signed-in account, not shared public IP."""
+    user_id = session.get("user_id")
+    return f"account:{user_id}" if user_id is not None else get_remote_address()
+
+
 @app.route("/report", methods=["GET", "POST"])
 @login_required
+@limiter.limit("10 per hour", key_func=report_rate_limit_key, methods=["POST"])
 def report():
     with connect() as db:
         preference = db.execute(
@@ -1762,7 +2190,7 @@ def handle_csrf_error(error):
 
 @app.route("/api/ai/assist", methods=["POST"])
 @login_required
-@limiter.limit("20 per hour", methods=["POST"])
+@limiter.limit("20 per hour", key_func=report_rate_limit_key, methods=["POST"])
 def ai_assist():
     """Shared Gemini intelligence endpoint for authorized RescueIQ modules."""
     data = request.get_json(silent=True)
@@ -1826,6 +2254,47 @@ def health_live():
     return response
 
 
+def _check_sqlite_dependency(path, required_tables):
+    """Verify an auxiliary SQLite store is readable and has its expected schema."""
+    with sqlite3.connect(f"file:{Path(path).resolve().as_posix()}?mode=ro", uri=True, timeout=2) as db:
+        existing = {
+            row[0] for row in db.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).fetchall()
+        }
+    missing = set(required_tables) - existing
+    if missing:
+        raise RuntimeError("An auxiliary database is missing required tables.")
+
+
+@app.route("/health/worker")
+def health_worker():
+    """Report whether the standalone escalation worker has checked in recently."""
+    try:
+        stale_after = max(10, int(os.environ.get("RESCUEIQ_WORKER_STALE_SECONDS", "30")))
+        with connect() as db:
+            row = db.execute(
+                "SELECT last_seen_at FROM worker_heartbeat WHERE worker_name=?",
+                ("escalation",),
+            ).fetchone()
+        if row is None:
+            raise RuntimeError("Escalation worker has not reported a heartbeat.")
+        last_seen = datetime.fromisoformat(row["last_seen_at"])
+        if last_seen.tzinfo is None:
+            last_seen = last_seen.replace(tzinfo=timezone.utc)
+        age_seconds = (utc_now() - last_seen.astimezone(timezone.utc)).total_seconds()
+        if age_seconds < -5 or age_seconds > stale_after:
+            raise RuntimeError("Escalation worker heartbeat is stale.")
+    except Exception:
+        app.logger.exception("RescueIQ escalation worker health check failed.")
+        response = jsonify({"status": "worker_unhealthy"})
+        response.status_code = 503
+    else:
+        response = jsonify({"status": "worker_healthy"})
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    return response
+
+
 @app.route("/health/ready")
 def health_ready():
     """Readiness probe verifies that the primary application database responds."""
@@ -1834,7 +2303,7 @@ def health_ready():
             db.execute("SELECT 1").fetchone()
             if rate_limit_redis is not None:
                 rate_limit_redis.ping()
-            required_tables = {"users", "incidents", "response_teams", "audit_events"}
+            required_tables = {"users", "incidents", "response_teams", "audit_events", "password_reset_tokens"}
             if USE_POSTGRES:
                 existing_tables = {
                     row["table_name"]
@@ -1853,6 +2322,18 @@ def health_ready():
             missing = sorted(required_tables - existing_tables)
             if missing:
                 raise RuntimeError("Required database tables are missing.")
+
+        root = Path(__file__).resolve().parent
+        butterfly_path = os.environ.get(
+            "RESCUEIQ_BUTTERFLY_DB_PATH", root / "butterfly_effect.db"
+        )
+        drone_path = os.environ.get(
+            "RESCUEIQ_DRONE_DB_PATH", root / "drone_rescue.db"
+        )
+        _check_sqlite_dependency(butterfly_path, {"butterfly_runs"})
+        _check_sqlite_dependency(
+            drone_path, {"drone_missions", "rescue_drones", "simulated_victims"}
+        )
     except Exception:
         app.logger.exception("RescueIQ readiness check failed.")
         response = jsonify({"status": "not_ready"})
@@ -2292,6 +2773,15 @@ def analytics():
         date_from=date_from, date_to=date_to)
 
 
+def _csv_safe_cell(value):
+    """Prevent spreadsheet formula execution from untrusted exported text."""
+    if isinstance(value, str):
+        trimmed = value.lstrip(" \t\r\n")
+        if value.startswith(("\t", "\r", "\n")) or trimmed.startswith(("=", "+", "-", "@")):
+            return "'" + value
+    return value
+
+
 @app.route("/admin/reports.csv")
 @login_required
 @admin_required
@@ -2307,7 +2797,7 @@ def export_incidents_csv():
             FROM incidents ORDER BY id DESC
         """).fetchall()
     for row in rows:
-        writer.writerow([row[key] for key in (
+        writer.writerow([_csv_safe_cell(row[key]) for key in (
             "id","title","category","severity","priority","status","location",
             "latitude","longitude","assigned_to","created_at"
         )])
@@ -2345,7 +2835,7 @@ def users():
 def profile():
     with connect() as db:
         user = db.execute(
-            "SELECT id, name, email, role, password, cloud_ai_consent FROM users WHERE id=?",
+            "SELECT id, name, email, role, password, cloud_ai_consent, totp_enabled FROM users WHERE id=?",
             (session["user_id"],)
         ).fetchone()
     if not user:
@@ -2374,7 +2864,7 @@ def profile():
         with connect() as db:
             if new_password:
                 db.execute(
-                    "UPDATE users SET name=?, password=?, cloud_ai_consent=? WHERE id=?",
+                    "UPDATE users SET name=?, password=?, cloud_ai_consent=?, session_version=session_version + 1 WHERE id=?",
                     (name, generate_password_hash(new_password), int(cloud_ai_consent), session["user_id"])
                 )
             else:
@@ -2389,6 +2879,12 @@ def profile():
                     "cloud_ai_consent": cloud_ai_consent
                 })
         session["name"] = name
+        if new_password:
+            with connect() as db:
+                current_version = db.execute(
+                    "SELECT session_version FROM users WHERE id=?", (session["user_id"],)
+                ).fetchone()["session_version"]
+            session["session_version"] = current_version
         flash("Account settings updated.", "success")
         return redirect(url_for("profile"))
     return render_template("profile.html", user=user)

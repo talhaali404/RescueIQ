@@ -165,6 +165,28 @@ Authentication abuse protection:
 
 All application responses include baseline browser security headers. Production responses also include HSTS; only enable production mode when HTTPS is correctly configured at the reverse proxy or hosting layer.
 
+## Email password recovery
+
+The app supports expiring one-time password reset links through configured SMTP. See [docs/ACCOUNT_RECOVERY.md](docs/ACCOUNT_RECOVERY.md) for required environment settings and security behavior. Email delivery remains disabled until a sender, SMTP host and public HTTPS base URL are configured.
+
+## Administrator MFA
+
+Production administrator accounts require TOTP multi-factor authentication and one-time recovery codes. See [docs/ADMIN_MFA.md](docs/ADMIN_MFA.md) for enrollment, sign-in and operational limitations.
+
+## Database backups and recovery
+
+Create a verified backup of the primary database and both simulation databases with:
+
+```powershell
+python scripts/backup_databases.py
+```
+
+The utility writes a timestamped backup folder (ignored by Git), a SHA-256
+manifest, and performs SQLite integrity checks or PostgreSQL archive validation.
+For scheduling, off-host encryption/retention, and isolated restore drills, see
+[docs/DATABASE_BACKUP_RECOVERY.md](docs/DATABASE_BACKUP_RECOVERY.md). A backup
+command alone does not establish a tested disaster-recovery capability.
+
 ## PostgreSQL migration and runtime
 
 The primary RescueIQ database supports both SQLite (default) and optional PostgreSQL runtime mode. A guarded SQLite-to-PostgreSQL data-copy utility and the initial PostgreSQL schema are included. Install `requirements-postgres.txt` and follow [`docs/POSTGRESQL_MIGRATION.md`](docs/POSTGRESQL_MIGRATION.md) for backup, migration, verification, runtime configuration and rollback guidance.

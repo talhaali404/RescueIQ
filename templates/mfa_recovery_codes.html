@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}Save recovery codes | RescueIQ{% endblock %}
+{% block content %}
+<section class="auth-wrap"><div class="auth-aside"><div class="eyebrow">BACKUP ACCESS</div><h1>Save these<br><span>codes.</span></h1><p>Each code works once if you lose access to your authenticator.</p></div><div class="panel auth-form"><div class="panel-kicker">ONE-TIME RECOVERY CODES</div><h2>Store them safely</h2><p>These codes are shown only once. Copy them to a secure password manager or print them and store them offline. Do not share them.</p><ul>{% for code in recovery_codes %}<li><code>{{ code }}</code></li>{% endfor %}</ul><button class="btn primary full" type="button" onclick="window.print()">Print recovery codes</button><p class="form-foot"><a href="{{ url_for('dashboard') }}">Continue to RescueIQ →</a></p></div></section>
+{% endblock %}

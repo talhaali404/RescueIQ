@@ -1,0 +1,64 @@
+"""Restore a verified SQLite backup set into a new isolated directory.
+
+This utility never overwrites existing files and intentionally does not alter
+application environment variables or live database paths.
+"""
+from __future__ import annotations
+
+import argparse
+import shutil
+import sqlite3
+import tempfile
+from pathlib import Path
+
+from scripts.verify_backups import verify_backup
+
+
+def restore_sqlite_backup(backup_dir: Path, destination: Path) -> Path:
+    backup_dir = backup_dir.expanduser().resolve()
+    destination = destination.expanduser().resolve()
+    verified = verify_backup(backup_dir)
+
+    import json
+    manifest = json.loads((backup_dir / "manifest.json").read_text(encoding="utf-8"))
+    entries = [entry for entry in manifest["files"] if entry.get("backend") == "sqlite"]
+    if len(entries) != len(verified):
+        raise ValueError("This isolated restore utility accepts SQLite-only backup sets.")
+    if not entries:
+        raise ValueError("No SQLite database files were found in this backup set.")
+    if destination.exists() and (not destination.is_dir() or any(destination.iterdir())):
+        raise FileExistsError("Restore destination must not exist or must be an empty directory.")
+
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=".rescueiq-restore-", dir=destination.parent))
+    try:
+        for entry in entries:
+            source = backup_dir / entry["file"]
+            target_name = entry["file"]
+            shutil.copy2(source, staging / target_name)
+            with sqlite3.connect(f"file:{(staging / target_name).as_posix()}?mode=ro", uri=True) as db:
+                integrity = db.execute("PRAGMA integrity_check").fetchone()
+            if not integrity or integrity[0] != "ok":
+                raise RuntimeError(f"Restored SQLite database failed integrity check: {target_name}")
+        if destination.exists():
+            destination.rmdir()
+        staging.rename(destination)
+        return destination
+    except Exception:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Restore a SQLite backup to an isolated directory.")
+    parser.add_argument("backup_dir", help="Timestamped backup directory")
+    parser.add_argument("destination", help="New/empty isolated restore directory")
+    args = parser.parse_args()
+    restored = restore_sqlite_backup(Path(args.backup_dir), Path(args.destination))
+    print(f"Isolated restore completed: {restored}")
+    print("Do not point production services at this directory without an approved recovery plan.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
