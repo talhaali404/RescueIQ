@@ -1520,6 +1520,151 @@ def mfa_challenge():
     return render_template("mfa_challenge.html")
 
 
+def _send_password_reset_email(recipient, reset_url):
+    """Send a password reset link through explicitly configured SMTP."""
+    if not PASSWORD_RESET_EMAIL_CONFIGURED:
+        return False
+    message = EmailMessage()
+    message["Subject"] = "Reset your RescueIQ password"
+    message["From"] = SMTP_FROM
+    message["To"] = recipient
+    message.set_content(
+        "We received a request to reset the password for your RescueIQ account.\n\n"
+        f"Use this one-time link within 30 minutes:\n{reset_url}\n\n"
+        "If you did not request this, you can ignore this email. Your password "
+        "will not change unless the link is used."
+    )
+    context = ssl.create_default_context()
+    if SMTP_USE_SSL:
+        with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=10, context=context) as server:
+            if SMTP_USERNAME:
+                server.login(SMTP_USERNAME, SMTP_PASSWORD)
+            server.send_message(message)
+    else:
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as server:
+            server.ehlo()
+            server.starttls(context=context)
+            server.ehlo()
+            if SMTP_USERNAME:
+                server.login(SMTP_USERNAME, SMTP_PASSWORD)
+            server.send_message(message)
+    return True
+
+
+def _valid_password_reset_token(db, raw_token):
+    if not raw_token or len(raw_token) > 256:
+        return None
+    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+    now = utc_text()
+    return db.execute("""
+        SELECT id, user_id FROM password_reset_tokens
+        WHERE token_hash=? AND used_at IS NULL AND expires_at>?
+    """, (token_hash, now)).fetchone()
+
+
+@app.route("/forgot-password", methods=["GET", "POST"])
+@limiter.limit("3 per hour", methods=["POST"])
+def forgot_password():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        generic_message = (
+            "If an account matches that email and email delivery is configured, "
+            "a password reset link will be sent shortly."
+        )
+        if PASSWORD_RESET_EMAIL_CONFIGURED and len(email) <= 254:
+            with connect() as db:
+                user = db.execute(
+                    "SELECT id, email FROM users WHERE email=?", (email,)
+                ).fetchone()
+                if user:
+                    raw_token = secrets.token_urlsafe(32)
+                    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+                    created = utc_text()
+                    expires = utc_text(utc_now() + timedelta(minutes=30))
+                    db.execute("DELETE FROM password_reset_tokens WHERE user_id=?", (user["id"],))
+                    db.execute("""
+                        INSERT INTO password_reset_tokens(
+                            user_id, token_hash, expires_at, used_at, created_at
+                        ) VALUES (?, ?, ?, NULL, ?)
+                    """, (user["id"], token_hash, expires, created))
+                    reset_url = PUBLIC_BASE_URL + url_for("reset_password", token=raw_token)
+            if user:
+                try:
+                    _send_password_reset_email(user["email"], reset_url)
+                except Exception:
+                    app.logger.exception("Password reset email delivery failed")
+                    with connect() as db:
+                        db.execute(
+                            "UPDATE password_reset_tokens SET used_at=? WHERE token_hash=? AND used_at IS NULL",
+                            (utc_text(), token_hash),
+                        )
+        flash(generic_message, "info")
+        return redirect(url_for("forgot_password"))
+    response = app.make_response(render_template("forgot_password.html"))
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    return response
+
+
+@app.route("/reset-password/<token>", methods=["GET", "POST"])
+@limiter.limit("5 per hour", methods=["POST"])
+def reset_password(token):
+    with connect() as db:
+        valid_token = _valid_password_reset_token(db, token)
+    if not valid_token:
+        response = app.make_response(render_template(
+            "reset_password.html", token_invalid=True
+        ), 400)
+        response.headers["Cache-Control"] = "no-store, max-age=0"
+        return response
+
+    if request.method == "POST":
+        password = request.form.get("password", "")
+        confirm = request.form.get("confirm_password", "")
+        if len(password) < 12 or len(password) > 128:
+            flash("Password must be between 12 and 128 characters.", "error")
+        elif password != confirm:
+            flash("Password confirmation does not match.", "error")
+        else:
+            token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+            now = utc_text()
+            with connect() as db:
+                if not USE_POSTGRES:
+                    db.execute("BEGIN IMMEDIATE")
+                consumed = db.execute("""
+                    UPDATE password_reset_tokens SET used_at=?
+                    WHERE id=? AND token_hash=? AND used_at IS NULL AND expires_at>?
+                    RETURNING user_id
+                """, (now, valid_token["id"], token_hash, now)).fetchone()
+                if not consumed:
+                    flash("This reset link is invalid, expired, or already used.", "error")
+                    return redirect(url_for("forgot_password"))
+                user_id = consumed["user_id"]
+                db.execute("""
+                    UPDATE users SET password=?, session_version=session_version+1
+                    WHERE id=?
+                """, (generate_password_hash(password), user_id))
+                db.execute("""
+                    UPDATE password_reset_tokens SET used_at=?
+                    WHERE user_id=? AND used_at IS NULL
+                """, (now, user_id))
+                db.execute("""
+                    INSERT INTO audit_events(
+                        actor_user_id, action, entity_type, entity_id, details_json, created_at
+                    ) VALUES (NULL, 'security.password_reset', 'user', ?, ?, ?)
+                """, (user_id, '{"method":"email_token"}', now))
+            session.clear()
+            flash("Password updated. Please sign in with your new password.", "success")
+            return redirect(url_for("login"))
+
+    response = app.make_response(render_template(
+        "reset_password.html", token_invalid=False, token=token
+    ))
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    return response
+
+
 @app.route("/logout", methods=["POST"])
 def logout():
     session.clear()
