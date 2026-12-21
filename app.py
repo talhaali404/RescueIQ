@@ -1765,14 +1765,17 @@ def handle_csrf_error(error):
 @limiter.limit("20 per hour", methods=["POST"])
 def ai_assist():
     """Shared Gemini intelligence endpoint for authorized RescueIQ modules."""
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"success": False, "message": "Invalid AI request."}), 400
+
     feature = data.get("feature", "")
     prompt_text = data.get("context", "")
     allowed_features = {
         "command_center", "incident", "dispatch", "butterfly",
         "drone", "crisis", "analytics", "citizen_report"
     }
-    if feature not in allowed_features or not isinstance(prompt_text, str):
+    if not isinstance(feature, str) or feature not in allowed_features or not isinstance(prompt_text, str):
         return jsonify({"success": False, "message": "Invalid AI request."}), 400
     prompt_text = prompt_text.strip()
     if not prompt_text or len(prompt_text) > 12000:
