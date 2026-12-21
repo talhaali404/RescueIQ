@@ -176,3 +176,27 @@ def test_totp_challenge_accepts_a_code_once_and_blocks_replay(monkeypatch):
     replayed = client.post("/security/mfa/challenge", data={"code": code})
     assert replayed.status_code == 200
     assert b"already used" in replayed.data
+
+
+def test_role_demotion_clears_mfa_elevation_before_later_promotion(monkeypatch):
+    monkeypatch.setattr(rescueiq, "ADMIN_MFA_REQUIRED", True)
+    email = "mfa-role-demotion@example.test"
+    user_id = create_admin(email)
+    with rescueiq.connect() as db:
+        db.execute("UPDATE users SET totp_secret=?, totp_enabled=1 WHERE id=?", (rescueiq._protect_totp_secret(pyotp.random_base32()), user_id))
+    client = rescueiq.app.test_client()
+    with client.session_transaction() as session:
+        session.update(user_id=user_id, name="MFA Test Admin", role="admin", mfa_verified=True)
+
+    with rescueiq.connect() as db:
+        db.execute("UPDATE users SET role='user' WHERE id=?", (user_id,))
+    demoted = client.get("/dashboard")
+    assert demoted.status_code == 302
+    with client.session_transaction() as session:
+        assert "mfa_verified" not in session
+
+    with rescueiq.connect() as db:
+        db.execute("UPDATE users SET role='admin' WHERE id=?", (user_id,))
+    promoted = client.get("/dashboard")
+    assert promoted.status_code == 302
+    assert promoted.headers["Location"].endswith("/security/mfa/challenge")
