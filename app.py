@@ -397,6 +397,8 @@ def refresh_signed_in_account():
         return redirect(url_for("login"))
     session["name"] = user["name"]
     session["role"] = user["role"]
+    if user["role"] != "admin":
+        session.pop("mfa_verified", None)
     if ADMIN_MFA_REQUIRED and user["role"] == "admin" and not session.get("mfa_verified"):
         session.clear()
         session["mfa_pending_user_id"] = user["id"]
