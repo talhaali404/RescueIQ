@@ -1583,33 +1583,40 @@ def forgot_password():
             "If an account matches that email and email delivery is configured, "
             "a password reset link will be sent shortly."
         )
+        delivery = None
         if PASSWORD_RESET_EMAIL_CONFIGURED and len(email) <= 254:
             with connect() as db:
                 user = db.execute(
                     "SELECT id, email FROM users WHERE email=?", (email,)
                 ).fetchone()
                 if user:
-                    raw_token = secrets.token_urlsafe(32)
-                    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
-                    created = utc_text()
-                    expires = utc_text(utc_now() + timedelta(minutes=30))
-                    db.execute("DELETE FROM password_reset_tokens WHERE user_id=?", (user["id"],))
-                    db.execute("""
-                        INSERT INTO password_reset_tokens(
-                            user_id, token_hash, expires_at, used_at, created_at
-                        ) VALUES (?, ?, ?, NULL, ?)
-                    """, (user["id"], token_hash, expires, created))
-                    reset_url = PUBLIC_BASE_URL + url_for("reset_password", token=raw_token)
-            if user:
-                try:
-                    _send_password_reset_email(user["email"], reset_url)
-                except Exception:
-                    app.logger.exception("Password reset email delivery failed")
-                    with connect() as db:
-                        db.execute(
-                            "UPDATE password_reset_tokens SET used_at=? WHERE token_hash=? AND used_at IS NULL",
-                            (utc_text(), token_hash),
-                        )
+                    recent_requests = db.execute("""
+                        SELECT COUNT(*) FROM password_reset_tokens
+                        WHERE user_id=? AND created_at>?
+                    """, (user["id"], utc_text(utc_now() - timedelta(hours=1)))).fetchone()[0]
+                    if recent_requests < 3:
+                        raw_token = secrets.token_urlsafe(32)
+                        token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+                        created = utc_text()
+                        expires = utc_text(utc_now() + timedelta(minutes=30))
+                        db.execute("""
+                            INSERT INTO password_reset_tokens(
+                                user_id, token_hash, expires_at, used_at, created_at
+                            ) VALUES (?, ?, ?, NULL, ?)
+                        """, (user["id"], token_hash, expires, created))
+                        reset_url = PUBLIC_BASE_URL + url_for("reset_password", token=raw_token)
+                        delivery = (user["email"], reset_url, token_hash)
+        if delivery:
+            recipient, reset_url, token_hash = delivery
+            try:
+                _send_password_reset_email(recipient, reset_url)
+            except Exception:
+                app.logger.exception("Password reset email delivery failed")
+                with connect() as db:
+                    db.execute(
+                        "UPDATE password_reset_tokens SET used_at=? WHERE token_hash=? AND used_at IS NULL",
+                        (utc_text(), token_hash),
+                    )
         flash(generic_message, "info")
         return redirect(url_for("forgot_password"))
     response = app.make_response(render_template("forgot_password.html"))
