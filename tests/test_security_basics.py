@@ -821,12 +821,26 @@ def test_role_revocation_blocks_simulation_blueprint_routes_immediately():
 
 
 
-def test_cloud_ai_consent_copy_discloses_actual_providers():
+def _test_admin_client():
     client = app.test_client()
+    with app.app_context():
+        from app import connect
+        with connect() as db:
+            admin = db.execute(
+                "SELECT id FROM users WHERE email=?",
+                (os.environ["RESCUEIQ_ADMIN_EMAIL"],),
+            ).fetchone()
+            assert admin is not None
+            db.execute("UPDATE users SET role='admin' WHERE id=?", (admin["id"],))
     with client.session_transaction() as session_data:
-        session_data["user_id"] = 1
+        session_data["user_id"] = admin["id"]
         session_data["role"] = "admin"
         session_data["name"] = "Test Admin"
+    return client
+
+
+def test_cloud_ai_consent_copy_discloses_actual_providers():
+    client = _test_admin_client()
 
     report = client.get("/report")
     profile = client.get("/profile")
@@ -848,11 +862,7 @@ def test_cloud_ai_consent_copy_discloses_actual_providers():
 
 
 def test_ai_and_simulation_json_endpoints_reject_non_object_payloads():
-    client = app.test_client()
-    with client.session_transaction() as session_data:
-        session_data["user_id"] = 1
-        session_data["role"] = "admin"
-        session_data["name"] = "Test Admin"
+    client = _test_admin_client()
 
     token = csrf_token(client, "/dashboard")
     headers = {"X-CSRFToken": token}
