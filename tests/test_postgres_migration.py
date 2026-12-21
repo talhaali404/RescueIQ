@@ -14,6 +14,7 @@ TABLES = (
     "incidents",
     "response_teams",
     "users",
+    "password_reset_tokens",
 )
 
 
@@ -98,6 +99,14 @@ def create_legacy_sqlite(path):
                 9, 7, 'incident.created', 'incident', 12, '{}',
                 '2026-12-03T12:00:00'
             );
+            CREATE TABLE password_reset_tokens (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL, token_hash TEXT NOT NULL UNIQUE,
+                expires_at TEXT NOT NULL, used_at TEXT, created_at TEXT NOT NULL
+            );
+            INSERT INTO password_reset_tokens VALUES (
+                6, 7, 'test-token-hash', '2026-12-30T12:00:00', NULL, '2026-12-21T12:00:00'
+            );
             CREATE TABLE notifications (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id INTEGER NOT NULL, incident_id INTEGER,
@@ -123,6 +132,7 @@ def test_migration_copies_data_preserves_ids_and_refuses_nonempty_target(
 
     assert copied == {
         "users": 1,
+        "password_reset_tokens": 1,
         "response_teams": 1,
         "incidents": 1,
         "app_settings": 1,
@@ -147,6 +157,9 @@ def test_migration_copies_data_preserves_ids_and_refuses_nonempty_target(
         assert db.execute(
             "SELECT id, user_id, incident_id, is_read FROM notifications"
         ).fetchone() == (5, 7, 12, 0)
+        assert db.execute(
+            "SELECT id, user_id, token_hash, used_at FROM password_reset_tokens"
+        ).fetchone() == (6, 7, "test-token-hash", None)
 
         # Identity sequences are advanced beyond preserved legacy IDs.
         inserted = db.execute(
