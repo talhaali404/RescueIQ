@@ -1320,8 +1320,15 @@ def dashboard():
 # REPORT INCIDENT
 # ==========================================
 
+def report_rate_limit_key():
+    """Apply citizen-report limits per signed-in account, not shared public IP."""
+    user_id = session.get("user_id")
+    return f"account:{user_id}" if user_id is not None else get_remote_address()
+
+
 @app.route("/report", methods=["GET", "POST"])
 @login_required
+@limiter.limit("10 per hour", key_func=report_rate_limit_key, methods=["POST"])
 def report():
     with connect() as db:
         preference = db.execute(
