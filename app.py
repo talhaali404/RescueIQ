@@ -3,6 +3,8 @@ import csv
 import io
 import math
 import json
+import base64
+import hashlib
 import secrets
 import re
 import sqlite3
@@ -17,6 +19,8 @@ from flask import (
     url_for, session, flash, jsonify
 )
 from werkzeug.security import generate_password_hash, check_password_hash
+from cryptography.fernet import Fernet, InvalidToken
+import pyotp
 from flask_wtf.csrf import CSRFProtect, CSRFError, generate_csrf
 from dotenv import load_dotenv
 
@@ -135,6 +139,86 @@ if IS_PRODUCTION and (not _secret_key or len(_secret_key) < 32):
         "SECRET_KEY must be configured with at least 32 characters before starting RescueIQ in production."
     )
 app.secret_key = _secret_key or secrets.token_hex(32)
+# Production administrators must complete TOTP MFA before receiving a session.
+ADMIN_MFA_REQUIRED = IS_PRODUCTION or os.environ.get("RESCUEIQ_ADMIN_MFA_REQUIRED", "0").strip().lower() in {"1", "true", "yes"}
+
+
+def _totp_cipher():
+    key = base64.urlsafe_b64encode(hashlib.sha256(app.secret_key.encode("utf-8")).digest())
+    return Fernet(key)
+
+
+def _protect_totp_secret(secret):
+    return "fernet:" + _totp_cipher().encrypt(secret.encode("utf-8")).decode("ascii")
+
+
+def _unprotect_totp_secret(value):
+    if not value:
+        return None
+    if not value.startswith("fernet:"):
+        # Legacy/plaintext values are accepted only for migration compatibility.
+        return value
+    try:
+        return _totp_cipher().decrypt(value[7:].encode("ascii")).decode("utf-8")
+    except (InvalidToken, ValueError, UnicodeDecodeError):
+        app.logger.error("Unable to decrypt an administrator TOTP secret")
+        return None
+
+
+def _verify_totp(secret, code, last_counter=None):
+    if not secret or not re.fullmatch(r"\\d{6}", str(code or "").strip()):
+        return None
+    totp = pyotp.TOTP(secret)
+    current = totp.timecode(utc_now())
+    for counter in (current - 1, current, current + 1):
+        if last_counter is not None and counter <= last_counter:
+            continue
+        moment = datetime.fromtimestamp(counter * totp.interval, tz=timezone.utc)
+        if totp.verify(str(code).strip(), for_time=moment):
+            return counter
+    return None
+
+
+def _new_recovery_codes(count=10):
+    return [secrets.token_hex(5).upper() for _ in range(count)]
+
+
+def _hash_recovery_codes(codes):
+    return json.dumps([generate_password_hash(code) for code in codes])
+
+
+def _consume_recovery_code(db, user_id, submitted_code):
+    normalized = re.sub(r"[^A-Fa-f0-9]", "", str(submitted_code or "")).upper()
+    if len(normalized) != 10:
+        return False
+    row = db.execute("SELECT recovery_codes FROM users WHERE id=?", (user_id,)).fetchone()
+    if not row or not row["recovery_codes"]:
+        return False
+    stored = row["recovery_codes"]
+    try:
+        hashes = json.loads(stored)
+    except (TypeError, ValueError):
+        app.logger.error("Invalid MFA recovery-code data for user %s", user_id)
+        return False
+    matched = None
+    for index, code_hash in enumerate(hashes):
+        if check_password_hash(code_hash, normalized):
+            matched = index
+    if matched is None:
+        return False
+    remaining = hashes[:matched] + hashes[matched + 1:]
+    updated = db.execute(
+        "UPDATE users SET recovery_codes=? WHERE id=? AND recovery_codes=?",
+        (json.dumps(remaining), user_id, stored),
+    )
+    return updated.rowcount == 1
+
+
+def _complete_admin_login(user):
+    session.clear()
+    session.update(user_id=user["id"], name=user["name"], role=user["role"], mfa_verified=True)
+    session.permanent = True
+
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SECURE=IS_PRODUCTION,
@@ -301,7 +385,7 @@ def refresh_signed_in_account():
     try:
         with connect() as db:
             user = db.execute(
-                "SELECT id, name, role FROM users WHERE id=?",
+                "SELECT id, name, role, totp_enabled FROM users WHERE id=?",
                 (user_id,),
             ).fetchone()
     except Exception:
@@ -314,6 +398,11 @@ def refresh_signed_in_account():
         return redirect(url_for("login"))
     session["name"] = user["name"]
     session["role"] = user["role"]
+    if ADMIN_MFA_REQUIRED and user["role"] == "admin" and not session.get("mfa_verified"):
+        session.clear()
+        session["mfa_pending_user_id"] = user["id"]
+        session["mfa_pending_kind"] = "challenge" if user["totp_enabled"] else "enroll"
+        return redirect(url_for("mfa_challenge" if user["totp_enabled"] else "mfa_setup"))
     return None
 
 
@@ -561,7 +650,12 @@ def init_db():
                     email TEXT UNIQUE NOT NULL,
                     password TEXT NOT NULL,
                     role TEXT NOT NULL DEFAULT 'user',
-                    cloud_ai_consent INTEGER NOT NULL DEFAULT 0
+                    cloud_ai_consent INTEGER NOT NULL DEFAULT 0,
+                    totp_secret TEXT,
+                    totp_pending_secret TEXT,
+                    totp_enabled INTEGER NOT NULL DEFAULT 0,
+                    totp_last_counter INTEGER,
+                    recovery_codes TEXT
                 )
             """)
             db.execute("""
@@ -685,11 +779,18 @@ def init_db():
             user_columns = {
                 row["name"] for row in db.execute("PRAGMA table_info(users)")
             }
-        if "cloud_ai_consent" not in user_columns:
-            suffix = " IF NOT EXISTS" if USE_POSTGRES else ""
-            db.execute(
-                f"ALTER TABLE users ADD COLUMN{suffix} cloud_ai_consent INTEGER NOT NULL DEFAULT 0"
-            )
+        user_migrations = {
+            "cloud_ai_consent": "INTEGER NOT NULL DEFAULT 0",
+            "totp_secret": "TEXT",
+            "totp_pending_secret": "TEXT",
+            "totp_enabled": "INTEGER NOT NULL DEFAULT 0",
+            "totp_last_counter": "BIGINT",
+            "recovery_codes": "TEXT",
+        }
+        for column, definition in user_migrations.items():
+            if column not in user_columns:
+                suffix = " IF NOT EXISTS" if USE_POSTGRES else ""
+                db.execute(f"ALTER TABLE users ADD COLUMN{suffix} {column} {definition}")
 
         # Existing unassigned Critical Pending records start their timer at migration.
         db.execute("""
@@ -1255,6 +1356,12 @@ def login():
             ).fetchone()
 
         if user and check_password_hash(user["password"], password):
+            if ADMIN_MFA_REQUIRED and user["role"] == "admin":
+                session.clear()
+                session["mfa_pending_user_id"] = user["id"]
+                session["mfa_pending_kind"] = "challenge" if user["totp_enabled"] else "enroll"
+                session.permanent = True
+                return redirect(url_for("mfa_challenge" if user["totp_enabled"] else "mfa_setup"))
             session.clear()
             session.update(
                 user_id=user["id"], name=user["name"], role=user["role"]
@@ -1264,6 +1371,97 @@ def login():
         flash("Incorrect email or password.", "error")
 
     return render_template("login.html")
+
+
+@app.route("/security/mfa/setup", methods=["GET", "POST"])
+@limiter.limit("5 per minute", methods=["POST"])
+def mfa_setup():
+    """Enroll an administrator in TOTP MFA and issue one-time recovery codes."""
+    user_id = session.get("mfa_pending_user_id") or session.get("user_id")
+    if not user_id:
+        return redirect(url_for("login"))
+    with connect() as db:
+        user = db.execute(
+            "SELECT id, name, email, role, totp_enabled, totp_pending_secret FROM users WHERE id=?",
+            (user_id,),
+        ).fetchone()
+    if not user or user["role"] != "admin":
+        session.clear()
+        return redirect(url_for("login"))
+    if user["totp_enabled"]:
+        if session.get("mfa_pending_kind") == "enroll":
+            session["mfa_pending_kind"] = "challenge"
+            return redirect(url_for("mfa_challenge"))
+        flash("Administrator MFA is already enabled.", "info")
+        return redirect(url_for("profile"))
+    if request.method == "GET":
+        secret = user["totp_pending_secret"]
+        if not secret:
+            secret = _protect_totp_secret(pyotp.random_base32())
+            with connect() as db:
+                db.execute("UPDATE users SET totp_pending_secret=? WHERE id=?", (secret, user_id))
+        raw_secret = _unprotect_totp_secret(secret)
+        if not raw_secret:
+            return "MFA setup is temporarily unavailable. Contact an administrator.", 503
+        uri = pyotp.TOTP(raw_secret).provisioning_uri(name=user["email"], issuer_name="RescueIQ")
+        return render_template("mfa_setup.html", secret=raw_secret, provisioning_uri=uri)
+
+    pending_secret = _unprotect_totp_secret(user["totp_pending_secret"])
+    counter = _verify_totp(pending_secret, request.form.get("code"))
+    if counter is None:
+        flash("Verification code is invalid or expired. Try the latest code from your authenticator.", "error")
+        return redirect(url_for("mfa_setup"))
+    recovery_codes = _new_recovery_codes()
+    with connect() as db:
+        db.execute("""
+            UPDATE users SET totp_secret=?, totp_pending_secret=NULL, totp_enabled=1,
+                totp_last_counter=?, recovery_codes=? WHERE id=? AND totp_enabled=0
+        """, (_protect_totp_secret(pending_secret), counter, _hash_recovery_codes(recovery_codes), user_id))
+        db.execute("""
+            INSERT INTO audit_events(actor_user_id, action, entity_type, entity_id, details_json, created_at)
+            VALUES (?, 'security.mfa_enabled', 'user', ?, ?, ?)
+        """, (user_id, user_id, json.dumps({"method": "totp", "recovery_codes_issued": len(recovery_codes)}), utc_text()))
+    if session.get("mfa_pending_user_id"):
+        _complete_admin_login(user)
+    else:
+        session["mfa_verified"] = True
+    return render_template("mfa_recovery_codes.html", recovery_codes=recovery_codes)
+
+
+@app.route("/security/mfa/challenge", methods=["GET", "POST"])
+@limiter.limit("5 per minute", methods=["POST"])
+def mfa_challenge():
+    user_id = session.get("mfa_pending_user_id")
+    if not user_id:
+        return redirect(url_for("login"))
+    with connect() as db:
+        user = db.execute(
+            "SELECT id, name, email, role, totp_secret, totp_last_counter, recovery_codes, totp_enabled FROM users WHERE id=?",
+            (user_id,),
+        ).fetchone()
+    if not user or user["role"] != "admin" or not user["totp_enabled"]:
+        session["mfa_pending_kind"] = "enroll"
+        return redirect(url_for("mfa_setup"))
+    if request.method == "POST":
+        submitted = request.form.get("code", "").strip()
+        raw_secret = _unprotect_totp_secret(user["totp_secret"])
+        counter = _verify_totp(raw_secret, submitted, user["totp_last_counter"])
+        valid = False
+        if counter is not None:
+            with connect() as db:
+                updated = db.execute(
+                    "UPDATE users SET totp_last_counter=? WHERE id=? AND (totp_last_counter IS NULL OR totp_last_counter < ?)",
+                    (counter, user_id, counter),
+                )
+                valid = updated.rowcount == 1
+        elif submitted:
+            with connect() as db:
+                valid = _consume_recovery_code(db, user_id, submitted)
+        if valid:
+            _complete_admin_login(user)
+            return redirect(url_for("dashboard"))
+        flash("Code is invalid, expired, or already used. Try again.", "error")
+    return render_template("mfa_challenge.html")
 
 
 @app.route("/logout", methods=["POST"])
@@ -2414,7 +2612,7 @@ def users():
 def profile():
     with connect() as db:
         user = db.execute(
-            "SELECT id, name, email, role, password, cloud_ai_consent FROM users WHERE id=?",
+            "SELECT id, name, email, role, password, cloud_ai_consent, totp_enabled FROM users WHERE id=?",
             (session["user_id"],)
         ).fetchone()
     if not user:
