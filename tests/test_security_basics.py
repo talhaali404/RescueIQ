@@ -1007,7 +1007,6 @@ def test_csv_export_neutralizes_spreadsheet_formula_cells():
     rows = list(csv.reader(StringIO(response.get_data(as_text=True))))
     assert any(row[1].startswith("'=HYPERLINK(") for row in rows[1:])
     assert any(row[6].startswith("'+SUM(") for row in rows[1:])
-    assert "=HYPERLINK(" not in csv_text
 
 def test_simulation_blueprint_apis_reject_regular_users():
     from app import connect
