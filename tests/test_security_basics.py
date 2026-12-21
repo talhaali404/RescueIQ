@@ -1026,10 +1026,12 @@ def test_gemini_assistant_is_rate_limited_per_account(monkeypatch):
     import app as rescueiq_module
 
     client = _test_admin_client()
+    with client.session_transaction() as session_data:
+        user_id = session_data["user_id"]
     with rescueiq_module.connect() as db:
         db.execute(
             "UPDATE users SET cloud_ai_consent=1 WHERE id=?",
-            (rescueiq_module.session.get("user_id"),)
+            (user_id,)
         )
     monkeypatch.setattr(rescueiq_module, "_gemini_cloud_text", lambda guidance, context: "Test briefing.")
     token = csrf_token(client, "/dashboard")
