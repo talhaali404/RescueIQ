@@ -122,3 +122,27 @@ def test_worker_health_fails_until_worker_reports_and_when_heartbeat_is_stale(mo
     stale = client.get("/health/worker")
     assert stale.status_code == 503
     assert stale.get_json() == {"status": "worker_unhealthy"}
+
+
+
+def test_worker_process_persists_heartbeat(monkeypatch):
+    import worker
+
+    monkeypatch.setattr(worker, "connect", rescueiq.connect)
+    worker.record_worker_heartbeat()
+
+    with rescueiq.connect() as db:
+        row = db.execute(
+            "SELECT last_seen_at FROM worker_heartbeat WHERE worker_name=?",
+            ("escalation",),
+        ).fetchone()
+
+    assert row is not None
+    assert rescueiq.datetime.fromisoformat(row["last_seen_at"]).tzinfo is None
+
+
+def test_worker_health_invalid_stale_setting_fails_closed(monkeypatch):
+    monkeypatch.setenv("RESCUEIQ_WORKER_STALE_SECONDS", "not-a-number")
+    response = rescueiq.app.test_client().get("/health/worker")
+    assert response.status_code == 503
+    assert response.get_json() == {"status": "worker_unhealthy"}
