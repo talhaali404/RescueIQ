@@ -100,7 +100,7 @@ def test_browser_public_admin_citizen_and_simulation_workflows(running_app):
         page.goto(running_app + "/login", wait_until="domcontentloaded")
         page.locator('input[name="email"]').fill("admin@rescueiq.local")
         page.locator('input[name="password"]').fill("RescueIQ@123")
-        page.locator('button[type="submit"]').click()
+        page.locator(".auth-form button").click()
         page.wait_for_url("**/dashboard")
         assert page.locator("#rescueiq-ai-launch").is_visible()
 
@@ -177,12 +177,12 @@ def test_browser_public_admin_citizen_and_simulation_workflows(running_app):
         page.locator('input[name="name"]').fill("Browser Test Citizen")
         page.locator('input[name="email"]').fill("browser-e2e@example.test")
         page.locator('input[name="password"]').fill("Browser-E2E-Password-123!")
-        page.locator('button[type="submit"]').click()
+        page.locator(".auth-form button").click()
         page.wait_for_url("**/login")
 
         page.locator('input[name="email"]').fill("browser-e2e@example.test")
         page.locator('input[name="password"]').fill("Browser-E2E-Password-123!")
-        page.locator('button[type="submit"]').click()
+        page.locator(".auth-form button").click()
         page.wait_for_url("**/my-reports")
 
         page.goto(running_app + "/report", wait_until="domcontentloaded")
