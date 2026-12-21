@@ -2292,6 +2292,15 @@ def analytics():
         date_from=date_from, date_to=date_to)
 
 
+def _csv_safe_cell(value):
+    """Prevent spreadsheet formula execution from untrusted exported text."""
+    if isinstance(value, str):
+        trimmed = value.lstrip(" \\t\\r\\n")
+        if value.startswith(("\\t", "\\r", "\\n")) or trimmed.startswith(("=", "+", "-", "@")):
+            return "'" + value
+    return value
+
+
 @app.route("/admin/reports.csv")
 @login_required
 @admin_required
@@ -2307,7 +2316,7 @@ def export_incidents_csv():
             FROM incidents ORDER BY id DESC
         """).fetchall()
     for row in rows:
-        writer.writerow([row[key] for key in (
+        writer.writerow([_csv_safe_cell(row[key]) for key in (
             "id","title","category","severity","priority","status","location",
             "latitude","longitude","assigned_to","created_at"
         )])
