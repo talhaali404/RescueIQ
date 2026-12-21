@@ -1,5 +1,8 @@
-# RescueIQ
-AI-Powered Emergency Intelligence & Response Platform
+<div align="center">
+  <img src="static/images/rescueiq-logo.svg" alt="RescueIQ logo" width="180">
+  <h1>RescueIQ</h1>
+  <p><strong>AI-Powered Emergency Intelligence &amp; Response Platform</strong></p>
+</div>
 
 A hardware-free exhibition MVP built with Flask, SQLite/PostgreSQL, scikit-learn, Leaflet and Chart.js.
 
