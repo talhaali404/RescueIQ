@@ -21,6 +21,7 @@ Set these values in the hosting provider's secret/configuration manager, not in 
 - `RESCUEIQ_RATE_LIMIT_STORAGE_URI`: private Redis endpoint; prefer `rediss://` with certificate validation when traffic crosses an untrusted network. Require authentication and network restrictions.
 - `RESCUEIQ_DATABASE_URL`: dedicated PostgreSQL database URL after migration and restore verification. Keep credentials least-privileged and rotate them.
 - `GEMINI_API_KEY`: optional; enable only if cloud analysis is required. Keep citizen consent enabled and do not send sensitive personal data to the provider.
+- `RESCUEIQ_SMTP_HOST`, `RESCUEIQ_SMTP_PORT`, `RESCUEIQ_SMTP_USERNAME`, `RESCUEIQ_SMTP_PASSWORD`, `RESCUEIQ_SMTP_FROM`, `RESCUEIQ_SMTP_USE_SSL`, and `RESCUEIQ_PUBLIC_BASE_URL`: configure these together to enable email password recovery. Use STARTTLS by default or implicit TLS where the provider requires it; the public URL must be HTTPS in production. See `docs/ACCOUNT_RECOVERY.md`.
 
 The app intentionally refuses production startup when the demo mode is enabled, the signing key is missing/too short, or shared Redis rate-limit storage is not configured. Do not reuse the README's exhibition admin credentials. A pre-existing demo account in a database is not removed merely by changing environment variables; use a fresh production database and verify the admin account list before opening access.
 
