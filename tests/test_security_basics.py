@@ -1008,3 +1008,36 @@ def test_csv_export_neutralizes_spreadsheet_formula_cells():
     assert any(row[1].startswith("'=HYPERLINK(") for row in rows[1:])
     assert any(row[6].startswith("'+SUM(") for row in rows[1:])
     assert "=HYPERLINK(" not in csv_text
+
+def test_simulation_blueprint_apis_reject_regular_users():
+    from app import connect
+    from werkzeug.security import generate_password_hash
+
+    with connect() as db:
+        db.execute("""
+            INSERT OR IGNORE INTO users(name, email, password, role)
+            VALUES (?, ?, ?, ?)
+        """, (
+            "Simulation Access Test", "simulation-access@example.test",
+            generate_password_hash("unused-test-password"), "user"
+        ))
+        user = db.execute(
+            "SELECT id FROM users WHERE email=?",
+            ("simulation-access@example.test",)
+        ).fetchone()
+
+    client = app.test_client()
+    with client.session_transaction() as session_data:
+        session_data["user_id"] = user["id"]
+        session_data["role"] = "admin"  # Must be refreshed from the database.
+
+    protected_paths = [
+        "/api/butterfly/history",
+        "/api/butterfly/analytics",
+        "/api/drone/mission",
+        "/api/drone/history",
+    ]
+    for path in protected_paths:
+        response = client.get(path)
+        assert response.status_code == 302
+        assert response.headers["Location"].endswith("/dashboard")
