@@ -1,0 +1,54 @@
+# RescueIQ Flask/Jinja staging blueprint.
+# This is intentionally a FREE, disposable staging profile:
+# - Free Postgres expires after 30 days and has no backups.
+# - Free Key Value is in-memory and resets on restart.
+# - Free web filesystem is ephemeral; Butterfly/Drone SQLite history is not durable.
+# - No paid background worker or persistent disk is provisioned here.
+# Never use this profile for real emergency operations or real citizen data.
+
+databases:
+  - name: rescueiq-staging-db
+    databaseName: rescueiq_staging
+    user: rescueiq_staging
+    plan: free
+    region: singapore
+
+services:
+  - type: keyvalue
+    name: rescueiq-staging-redis
+    plan: free
+    region: singapore
+    maxmemoryPolicy: noeviction
+
+  - type: web
+    name: rescueiq-flask-staging
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements-postgres.txt gunicorn
+    startCommand: gunicorn --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT wsgi:application
+    healthCheckPath: /health/ready
+    envVars:
+      - key: RESCUEIQ_ENV
+        value: production
+      - key: RESCUEIQ_DEMO_MODE
+        value: "0"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: RESCUEIQ_DATABASE_URL
+        fromDatabase:
+          name: rescueiq-staging-db
+          property: connectionString
+      - key: RESCUEIQ_RATE_LIMIT_STORAGE_URI
+        fromService:
+          name: rescueiq-staging-redis
+          type: keyvalue
+          property: connectionString
+      - key: RESCUEIQ_ADMIN_EMAIL
+        sync: false
+      - key: RESCUEIQ_ADMIN_PASSWORD
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
