@@ -1,4 +1,4 @@
-"""Restore a verified SQLite backup set into a new isolated directory.
+""""Restore a verified SQLite backup set into a new isolated directory.
 
 This utility never overwrites existing files and intentionally does not alter
 application environment variables or live database paths.
@@ -6,6 +6,7 @@ application environment variables or live database paths.
 from __future__ import annotations
 
 import argparse
+import json
 import shutil
 import sqlite3
 import tempfile
@@ -19,7 +20,6 @@ def restore_sqlite_backup(backup_dir: Path, destination: Path) -> Path:
     destination = destination.expanduser().resolve()
     verified = verify_backup(backup_dir)
 
-    import json
     manifest = json.loads((backup_dir / "manifest.json").read_text(encoding="utf-8"))
     entries = [entry for entry in manifest["files"] if entry.get("backend") == "sqlite"]
     if len(entries) != len(verified):
@@ -31,21 +31,33 @@ def restore_sqlite_backup(backup_dir: Path, destination: Path) -> Path:
 
     destination.parent.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix=".rescueiq-restore-", dir=destination.parent))
+    destination_created = False
     try:
+        # Stage and integrity-check every database before publishing any output.
         for entry in entries:
             source = backup_dir / entry["file"]
             target_name = entry["file"]
-            shutil.copy2(source, staging / target_name)
-            with sqlite3.connect(f"file:{(staging / target_name).as_posix()}?mode=ro", uri=True) as db:
+            staged_file = staging / target_name
+            shutil.copy2(source, staged_file)
+            with sqlite3.connect(f"file:{staged_file.as_posix()}?mode=ro", uri=True) as db:
                 integrity = db.execute("PRAGMA integrity_check").fetchone()
             if not integrity or integrity[0] != "ok":
                 raise RuntimeError(f"Restored SQLite database failed integrity check: {target_name}")
+
         if destination.exists():
             destination.rmdir()
-        staging.rename(destination)
+        # Avoid Path.rename/os.rename: Windows security filters can deny directory
+        # renames even when directory creation and file copies are permitted.
+        destination.mkdir()
+        destination_created = True
+        for entry in entries:
+            shutil.copy2(staging / entry["file"], destination / entry["file"])
+        shutil.rmtree(staging, ignore_errors=True)
         return destination
     except Exception:
         shutil.rmtree(staging, ignore_errors=True)
+        if destination_created:
+            shutil.rmtree(destination, ignore_errors=True)
         raise
 
 
