@@ -736,3 +736,14 @@ body:has(.auth-wrap) footer{display:none}
 .dashboard-grid>.chart-panel .chart-visual{height:250px;min-height:0;max-height:250px;}
 .dashboard-grid>.chart-panel .chart-note{margin:10px 0 0;}
 @media(max-width:560px){.dashboard-grid>.chart-panel .chart-visual{height:220px;max-height:220px}}
+
+/* RescueIQ brand refresh */
+.brand{gap:10px;font-size:21px;letter-spacing:-.7px}
+.brand-logo{display:block;width:43px;height:43px;object-fit:contain;filter:drop-shadow(0 0 10px #a855f755)}
+.brand-name{font:700 21px 'Space Grotesk';color:#f7f8ff;letter-spacing:-.8px}
+.brand-name .accent{color:#a855f7}
+.brand small{display:none}
+.map-center b{display:none}
+.map-center:has(img){background:transparent;border:0;box-shadow:none}
+.map-center img{width:74px;height:74px;object-fit:contain;filter:drop-shadow(0 0 12px #a855f766)}
+@media(max-width:560px){.brand-logo{width:37px;height:37px}.brand-name{font-size:18px}}
