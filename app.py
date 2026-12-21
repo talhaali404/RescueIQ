@@ -1833,6 +1833,19 @@ def health_live():
     return response
 
 
+def _check_sqlite_dependency(path, required_tables):
+    """Verify an auxiliary SQLite store is readable and has its expected schema."""
+    with sqlite3.connect(f"file:{Path(path).resolve().as_posix()}?mode=ro", uri=True, timeout=2) as db:
+        existing = {
+            row[0] for row in db.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).fetchall()
+        }
+    missing = set(required_tables) - existing
+    if missing:
+        raise RuntimeError("An auxiliary database is missing required tables.")
+
+
 @app.route("/health/ready")
 def health_ready():
     """Readiness probe verifies that the primary application database responds."""
@@ -1860,6 +1873,18 @@ def health_ready():
             missing = sorted(required_tables - existing_tables)
             if missing:
                 raise RuntimeError("Required database tables are missing.")
+
+        root = Path(__file__).resolve().parent
+        butterfly_path = os.environ.get(
+            "RESCUEIQ_BUTTERFLY_DB_PATH", root / "butterfly_effect.db"
+        )
+        drone_path = os.environ.get(
+            "RESCUEIQ_DRONE_DB_PATH", root / "drone_rescue.db"
+        )
+        _check_sqlite_dependency(butterfly_path, {"butterfly_runs"})
+        _check_sqlite_dependency(
+            drone_path, {"drone_missions", "rescue_drones", "simulated_victims"}
+        )
     except Exception:
         app.logger.exception("RescueIQ readiness check failed.")
         response = jsonify({"status": "not_ready"})
