@@ -70,7 +70,7 @@ For a PostgreSQL migration rollback, the documented SQLite source is left unchan
 
 ## 5. Monitoring and response
 
-- Probe `GET /health/live` for process liveness and `GET /health/ready` for primary database and production Redis readiness. Alert on sustained readiness failures; a live process is not necessarily ready to serve requests.
+- Probe `GET /health/live` for process liveness and `GET /health/ready` for primary database, Butterfly SQLite, Drone SQLite, and production Redis readiness. Readiness returns only a generic failure response; dependency details remain in restricted server logs. Alert on sustained readiness failures; a live process is not necessarily ready to serve requests.
 - Collect WSGI, worker, reverse-proxy, PostgreSQL and Redis logs centrally. Restrict log access and retention; never log secrets, session cookies, API keys, database URLs, or full incident payloads.
 - Alert on repeated 5xx responses, sustained 429 spikes, worker crash/restart loops, database connection exhaustion, Redis failures, disk pressure, backup failures, and missed restore drills.
 - Review the authenticated `GET /api/audit-events?limit=50` endpoint for recent incident lifecycle activity. It is an application audit view, not a tamper-proof external audit archive.
