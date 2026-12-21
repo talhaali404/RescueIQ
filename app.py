@@ -1769,7 +1769,7 @@ def handle_csrf_error(error):
 
 @app.route("/api/ai/assist", methods=["POST"])
 @login_required
-@limiter.limit("20 per hour", methods=["POST"])
+@limiter.limit("20 per hour", key_func=report_rate_limit_key, methods=["POST"])
 def ai_assist():
     """Shared Gemini intelligence endpoint for authorized RescueIQ modules."""
     data = request.get_json(silent=True)
