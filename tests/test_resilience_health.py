@@ -104,7 +104,8 @@ def test_worker_health_fails_until_worker_reports_and_when_heartbeat_is_stale(mo
             )
         """)
         db.execute(
-            "INSERT OR REPLACE INTO worker_heartbeat(worker_name, last_seen_at) VALUES (?, ?)",
+            """INSERT INTO worker_heartbeat(worker_name, last_seen_at) VALUES (?, ?)
+               ON CONFLICT(worker_name) DO UPDATE SET last_seen_at=excluded.last_seen_at""",
             ("escalation", rescueiq.utc_text()),
         )
 
