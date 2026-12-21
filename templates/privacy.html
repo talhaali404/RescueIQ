@@ -12,7 +12,7 @@
     <li>Essential session cookies and basic application logs needed to operate authentication.</li>
   </ul>
   <h2>AI Processing</h2>
-  <p>When a Gemini API key is configured by the server operator, submitted incident descriptions may be processed by the Google Gemini API for classification and severity estimation. Avoid entering unnecessary personal IDs, medical records, or sensitive secrets inside reports.</p>
+  <p>When cloud AI consent is enabled, incident descriptions are processed by Google Gemini when the server operator configures GEMINI_API_KEY. If Gemini is not configured, the legacy OpenAI incident-analysis fallback may be used only when OPENAI_API_KEY is configured. If neither provider is configured, RescueIQ uses its local assessment. The in-app AI assistant uses Google Gemini. Avoid entering unnecessary personal IDs, medical records, or sensitive secrets inside reports.</p>
   <h2>Storage &amp; Location</h2>
   <p>Location inputs are used only for incident plotting and coordination views inside the application. Data is stored in the database configured by the operator. Use the <a href="{{ url_for('legal.contact') }}">Contact page</a> for repository inquiries.</p>
 </main>
