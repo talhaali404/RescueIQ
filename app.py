@@ -2295,8 +2295,8 @@ def analytics():
 def _csv_safe_cell(value):
     """Prevent spreadsheet formula execution from untrusted exported text."""
     if isinstance(value, str):
-        trimmed = value.lstrip(" \\t\\r\\n")
-        if value.startswith(("\\t", "\\r", "\\n")) or trimmed.startswith(("=", "+", "-", "@")):
+        trimmed = value.lstrip(" \t\r\n")
+        if value.startswith(("\t", "\r", "\n")) or trimmed.startswith(("=", "+", "-", "@")):
             return "'" + value
     return value
 
