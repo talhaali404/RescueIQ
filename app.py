@@ -1403,7 +1403,12 @@ def mfa_setup():
         if not raw_secret:
             return "MFA setup is temporarily unavailable. Contact an administrator.", 503
         uri = pyotp.TOTP(raw_secret).provisioning_uri(name=user["email"], issuer_name="RescueIQ")
-        return render_template("mfa_setup.html", secret=raw_secret, provisioning_uri=uri)
+        response = app.make_response(render_template(
+            "mfa_setup.html", secret=raw_secret, provisioning_uri=uri
+        ))
+        response.headers["Cache-Control"] = "no-store, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        return response
 
     pending_secret = _unprotect_totp_secret(user["totp_pending_secret"])
     counter = _verify_totp(pending_secret, request.form.get("code"))
@@ -1424,7 +1429,12 @@ def mfa_setup():
         _complete_admin_login(user)
     else:
         session["mfa_verified"] = True
-    return render_template("mfa_recovery_codes.html", recovery_codes=recovery_codes)
+    response = app.make_response(render_template(
+        "mfa_recovery_codes.html", recovery_codes=recovery_codes
+    ))
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    return response
 
 
 @app.route("/security/mfa/challenge", methods=["GET", "POST"])
