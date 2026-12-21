@@ -1633,7 +1633,8 @@ def reset_password(token):
     if not valid_token:
         response = app.make_response(render_template(
             "reset_password.html", token_invalid=True
-        ), 400)
+        ))
+        response.status_code = 400
         response.headers["Cache-Control"] = "no-store, max-age=0"
         return response
 
