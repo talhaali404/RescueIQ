@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='mobile-responsive-overhaul-1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile-ui-overhaul.css', v='iphone-ui-1') }}">
   {% block head %}{% endblock %}
 </head>
 <body data-role="{{ session.get('role', '') }}">
@@ -58,6 +59,19 @@
   {% endwith %}
   {% block content %}{% endblock %}
 </main>
+{% if session.get('user_id') %}
+<nav class="mobile-bottom-nav" aria-label="Mobile quick navigation">
+  <a href="{{ url_for('dashboard') }}" class="{% if request.endpoint == 'dashboard' %}active{% endif %}"><span aria-hidden="true">⌂</span><small>Home</small></a>
+  <a href="{{ url_for('notifications_page') }}" class="{% if request.endpoint == 'notifications_page' %}active{% endif %}"><span aria-hidden="true">◎</span><small>Alerts</small></a>
+  <a href="{{ url_for('report') }}" class="mobile-nav-report {% if request.endpoint == 'report' %}active{% endif %}"><span aria-hidden="true">＋</span><small>Report</small></a>
+  {% if session.get('role') == 'admin' %}
+  <a href="{{ url_for('simulation_3d') }}" class="{% if request.endpoint == 'simulation_3d' %}active{% endif %}"><span aria-hidden="true">◈</span><small>Ops</small></a>
+  {% else %}
+  <a href="{{ url_for('my_reports') }}" class="{% if request.endpoint == 'my_reports' %}active{% endif %}"><span aria-hidden="true">▤</span><small>Reports</small></a>
+  {% endif %}
+  <a href="{{ url_for('profile') }}" class="{% if request.endpoint == 'profile' %}active{% endif %}"><span aria-hidden="true">○</span><small>Profile</small></a>
+</nav>
+{% endif %}
 <footer>RESCUEIQ <span>•</span> AI-ASSISTED EMERGENCY COORDINATION <span class="footer-note">Academic prototype — human verification required</span>
   <nav aria-label="Legal and info" style="margin-top:0.5rem;display:flex;gap:1rem;flex-wrap:wrap;justify-content:center;font-size:0.85rem;"><a href="{{ url_for('legal.about') }}" style="color:inherit;opacity:0.85;">About</a><a href="{{ url_for('legal.privacy') }}" style="color:inherit;opacity:0.85;">Privacy</a><a href="{{ url_for('legal.terms') }}" style="color:inherit;opacity:0.85;">Terms</a><a href="{{ url_for('legal.disclaimer') }}" style="color:inherit;opacity:0.85;">Emergency Disclaimer</a><a href="{{ url_for('legal.contact') }}" style="color:inherit;opacity:0.85;">Contact</a></nav>
 </footer>
