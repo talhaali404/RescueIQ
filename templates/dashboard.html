@@ -124,7 +124,8 @@
   moveToNext();
   mapTourTimer=window.setInterval(moveToNext,6500);
  }
- map.on('dragstart',()=>{if(!mapTourMoving){mapTourPaused=true;stopMapTour();}});
+ let followUserLocation=true;
+ map.on('dragstart',()=>{followUserLocation=false;if(!mapTourMoving){mapTourPaused=true;stopMapTour();}});
  map.on('zoomstart',()=>{if(!mapTourMoving){mapTourPaused=true;stopMapTour();}});
  let markerLayer = L.layerGroup().addTo(map);
  let heatCanvas = null;
@@ -138,6 +139,36 @@
  let heatOn = true;
  let markersOn = true;
  let mapCleared = false;
+
+ // On phones, keep the incident map centered on the user's live GPS position.
+ if (L.Browser.mobile && 'geolocation' in navigator) {
+  const userLocationLayer=L.layerGroup().addTo(map);
+  let userLocationMarker=null,userAccuracyCircle=null,lastUserLatLng=null;
+  navigator.geolocation.watchPosition(position=>{
+   const latlng=L.latLng(position.coords.latitude,position.coords.longitude);
+   const accuracy=Math.max(8,Number(position.coords.accuracy)||25);
+   if(!userLocationMarker){
+    userLocationMarker=L.circleMarker(latlng,{radius:8,color:'#ffffff',weight:3,fillColor:'#278cff',fillOpacity:1});
+    userLocationMarker.bindTooltip('Your location',{direction:'top',offset:[0,-8]});
+    userLocationMarker.addTo(userLocationLayer);
+    userAccuracyCircle=L.circle(latlng,{radius:accuracy,color:'#278cff',weight:1,opacity:.45,fillColor:'#278cff',fillOpacity:.10}).addTo(userLocationLayer);
+    stopMapTour();
+    const noGpsMsg=document.getElementById('noGpsMsg');if(noGpsMsg)noGpsMsg.remove();
+    map.setView(latlng,16,{animate:true});
+   }else{
+    userLocationMarker.setLatLng(latlng);
+    userAccuracyCircle.setLatLng(latlng).setRadius(accuracy);
+    if(followUserLocation && (!lastUserLatLng || lastUserLatLng.distanceTo(latlng)>20)){
+     stopMapTour();
+     const noGpsMsg=document.getElementById('noGpsMsg');if(noGpsMsg)noGpsMsg.remove();
+     map.panTo(latlng,{animate:true,duration:.7});
+    }
+   }
+   lastUserLatLng=latlng;
+  },error=>console.warn('Live location unavailable:',error.message),{
+   enableHighAccuracy:true,maximumAge:5000,timeout:20000
+  });
+ }
 
  function ensureHeatCanvas() {
   if (heatCanvas) return;
