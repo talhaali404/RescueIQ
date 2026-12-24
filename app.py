@@ -2189,7 +2189,7 @@ def dashboard():
         stats = {
             "total": db.execute("SELECT COUNT(*) FROM incidents").fetchone()[0],
             "critical": db.execute(
-                "SELECT COUNT(*) FROM incidents WHERE severity='Critical'"
+                "SELECT COUNT(*) FROM incidents WHERE severity='Critical' AND status!='Resolved'"
             ).fetchone()[0],
             "pending": db.execute(
                 "SELECT COUNT(*) FROM incidents WHERE status='Pending'"
@@ -2816,7 +2816,7 @@ def api_dashboard_data():
         stats = {
             "total": db.execute("SELECT COUNT(*) FROM incidents").fetchone()[0],
             "critical": db.execute(
-                "SELECT COUNT(*) FROM incidents WHERE severity='Critical'"
+                "SELECT COUNT(*) FROM incidents WHERE severity='Critical' AND status!='Resolved'"
             ).fetchone()[0],
             "pending": db.execute(
                 "SELECT COUNT(*) FROM incidents WHERE status='Pending'"
