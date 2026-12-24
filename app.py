@@ -698,10 +698,23 @@ def vercel_cron_escalations():
         return jsonify({"error": "unauthorized"}), 401
     try:
         process_escalations()
+        record_worker_heartbeat("escalation")
     except Exception:
         app.logger.exception("Scheduled escalation processing failed.")
         return jsonify({"status": "error"}), 500
     return jsonify({"status": "ok"}), 200
+
+
+def record_worker_heartbeat(worker_name):
+    """Persist the latest successful scheduler/worker check-in."""
+    stamp = utc_text(utc_now())
+    with connect() as db:
+        db.execute("""
+            INSERT INTO worker_heartbeat(worker_name, last_seen_at)
+            VALUES (?, ?)
+            ON CONFLICT(worker_name) DO UPDATE
+            SET last_seen_at=excluded.last_seen_at
+        """, (worker_name, stamp))
 
 
 def escalation_worker():
@@ -709,6 +722,7 @@ def escalation_worker():
     while True:
         try:
             process_escalations()
+            record_worker_heartbeat("escalation")
         except Exception as exc:
             app.logger.exception("Escalation worker error: %s", exc)
         time.sleep(ESCALATION_POLL_SECONDS)
@@ -821,6 +835,12 @@ def _init_schema():
                 CREATE TABLE IF NOT EXISTS app_settings(
                     setting_key TEXT PRIMARY KEY,
                     setting_value TEXT NOT NULL
+                )
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS worker_heartbeat(
+                    worker_name TEXT PRIMARY KEY,
+                    last_seen_at TEXT NOT NULL
                 )
             """)
             db.execute("""
@@ -1811,7 +1831,7 @@ def reset_password(token):
 def health_worker():
     """Report whether the standalone escalation worker has checked in recently."""
     try:
-        stale_after = max(10, int(os.environ.get("RESCUEIQ_WORKER_STALE_SECONDS", "30")))
+        stale_after = max(90, int(os.environ.get("RESCUEIQ_WORKER_STALE_SECONDS", "90")))
         with connect() as db:
             row = db.execute(
                 "SELECT last_seen_at FROM worker_heartbeat WHERE worker_name=?",
