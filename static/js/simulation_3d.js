@@ -820,6 +820,10 @@
       stopSecurity(){securityRunning=false;securityGroup.visible=false;map.triggerRepaint();},
       refreshTerrain(){updateWaterWidth(currentWaterWidth);map.triggerRepaint();},
       start(){running=true;startAt=0;water.visible=true;
+      // Restore only the response assets explicitly enabled in the flood controls.
+      boats.forEach(asset=>asset.visible=!!($('asset-boats')&&$('asset-boats').checked));
+      helicopters.forEach(asset=>asset.group.visible=!!($('asset-helicopter')&&$('asset-helicopter').checked));
+      trucks.forEach(asset=>asset.visible=!!($('asset-truck')&&$('asset-truck').checked));
       bridges.forEach(bridge=>bridge.visible=$('layer-road-bridge').checked);
       allRescueTags.forEach(tag=>tag.getElement().style.display='flex');
       const reveal=(id,control)=>{if(map.getLayer(id))map.setLayoutProperty(id,'visibility',$(control)&&$(control).checked?'visible':'none');};
@@ -839,7 +843,17 @@
         if(name==='truck')trucks.forEach(asset=>asset.visible=visible);
         map.triggerRepaint();
       },
-      stop(){running=false;rise=0;water.visible=false;bridges.forEach(bridge=>bridge.visible=false);waterUniforms.uRise.value=0;waterUniforms.uTime.value=0;allRescueTags.forEach(tag=>tag.getElement().style.display='none');map.triggerRepaint();}
+      stop(){
+        running=false;rise=0;water.visible=false;
+        bridges.forEach(bridge=>bridge.visible=false);
+        boats.forEach(asset=>asset.visible=false);
+        helicopters.forEach(asset=>asset.group.visible=false);
+        trucks.forEach(asset=>asset.visible=false);
+        Object.values(responseFleetGroups).forEach(group=>group.visible=false);
+        waterUniforms.uRise.value=0;waterUniforms.uTime.value=0;
+        allRescueTags.forEach(tag=>tag.getElement().style.display='none');
+        map.triggerRepaint();
+      }
     };
     map.addLayer(layer);threeDDisaster=layer;return layer;
   };
@@ -1399,7 +1413,10 @@
     scenarioRunButton.textContent='Stop '+selected+' scenario';
   });
   $('sim-scenario').addEventListener('change',event=>{
+    // Changing the selector is a hard boundary between exercises: stop every prior fleet.
+    if(floodVisible)stopFlood();
     if(activeScenarioOverlay)hideScenarioOverlay();
+    else if(threeDDisaster)threeDDisaster.hideResponseFleets();
     const names={flood:['Flash flood','Training-only flood overlay available for the Mingora area. It is illustrative and is not a live flood observation or forecast.'],landslide:['Landslide','Animated training exercise: rocks and debris tumble down an illustrative hillside with a moving dust plume and runout path. Not a real-time landslide forecast.'],earthquake:['Earthquake','Prepare an earthquake-response scenario. No structural damage or seismic prediction is active yet.'],fire:['Wildfire / fire','Animated training exercise: visible flames and rising smoke at illustrative fire points. Not a live fire report or spread forecast.'],collapse:['Building collapse','Animated training exercise: a fictional multi-storey building collapses into scattered rubble with a rising dust cloud. Not a real damage assessment.'],accident:['Road accident','Animated training exercise: two detailed vehicles collide on the marked road, scatter debris and raise a dust cloud. Not a real crash report.'],security:['Security emergency','Animated training checkpoint with moving barrier arms, flashing warning beacons and expanding radar pulses. Fictional exercise only; no live security event data is connected.']};
     const item=names[event.target.value]||names.flood;
     $('brief-title').textContent=item[0];$('brief-description').textContent=item[1];
