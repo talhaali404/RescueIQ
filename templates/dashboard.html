@@ -386,23 +386,35 @@
  function focusIncident(incidentId) {
   const id=Number(incidentId);
   const incident=allItems.find(item=>Number(item.id)===id);
-  const lat=Number(incident?.latitude), lng=Number(incident?.longitude);
+  const lat=Number(incident?.latitude),lng=Number(incident?.longitude);
   const mapPanel=document.querySelector('.map-panel');
-  if(mapPanel) mapPanel.scrollIntoView({behavior:'smooth',block:'center'});
-  if(!incident || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat)>90 || Math.abs(lng)>180) {
+  if(mapPanel)mapPanel.scrollIntoView({behavior:'smooth',block:'center'});
+  if(!incident||!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){
    showToast({title:'Location unavailable',message:'This report has no valid GPS coordinates. Open the incident to review its address.',incidentId:id,locationAvailable:false});
    return;
   }
   mapCleared=false;
-  loadIncidents(false).then(()=>{
-   map.setView([lat,lng],16,{animate:true});
-   const marker=markersByIncident.get(id);
-   if(marker){
-    marker.setStyle({radius:15,weight:4,color:'#ffffff',fillColor:'#ff647c',fillOpacity:1});
-    marker.openPopup();
-    window.setTimeout(()=>drawMap(),6500);
-   }
-  }).catch(error=>console.warn('Could not focus incident:',error));
+  stopMapTour();
+  mapTourPaused=true;
+  if(incidentReturnTimer){clearTimeout(incidentReturnTimer);incidentReturnTimer=null;}
+  if(!markersOn){
+   markersOn=true;
+   const toggle=document.getElementById('markersToggle');
+   if(toggle){toggle.textContent='Markers: ON';toggle.setAttribute('aria-pressed','true');}
+  }
+  if(!map.hasLayer(markerLayer))markerLayer.addTo(map);
+  drawMap();
+  window.setTimeout(()=>{
+   map.invalidateSize();
+   map.flyTo([lat,lng],16,{animate:true,duration:1.8});
+   window.setTimeout(()=>{
+    const marker=markersByIncident.get(id);
+    if(marker){
+     marker.setStyle({radius:15,weight:4,color:'#ffffff',fillColor:'#ff647c',fillOpacity:1});
+     marker.openPopup();
+    }
+   },1900);
+  },250);
  }
  window.focusIncident = focusIncident;
 
