@@ -1629,7 +1629,7 @@ def verify_email():
         return redirect(url_for("register"))
     with connect() as db:
         pending = db.execute(
-            "SELECT email,expires_at FROM signup_email_verifications WHERE email=?", (email,)
+            "SELECT email,expires_at,created_at FROM signup_email_verifications WHERE email=?", (email,)
         ).fetchone()
     if not pending:
         flash("No pending verification was found. Please create your account again.", "error")
