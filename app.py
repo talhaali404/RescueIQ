@@ -2397,19 +2397,16 @@ def _check_sqlite_dependency(path, required_tables):
 
 @app.route("/health/ready")
 def health_ready():
-    """Verify primary and auxiliary databases and shared rate-limit storage."""
+    """Verify primary and auxiliary persistent database tables."""
     try:
         with connect() as db:
             db.execute("SELECT 1").fetchone()
-
-            if rate_limit_redis is not None:
-                rate_limit_redis.ping()
-
             required_tables = {
                 "users", "incidents", "response_teams",
-                "audit_events", "password_reset_tokens"
+                "audit_events", "password_reset_tokens",
+                "butterfly_runs", "drone_missions",
+                "rescue_drones", "simulated_victims",
             }
-
             if USE_POSTGRES:
                 existing_tables = {
                     row["table_name"]
@@ -2425,35 +2422,17 @@ def health_ready():
                         "SELECT name FROM sqlite_master WHERE type='table'"
                     ).fetchall()
                 }
-
-            if required_tables - existing_tables:
-                raise RuntimeError("Required database tables are missing.")
-
-        root = Path(__file__).resolve().parent
-        butterfly_path = os.environ.get(
-            "RESCUEIQ_BUTTERFLY_DB_PATH",
-            root / "butterfly_effect.db"
-        )
-        drone_path = os.environ.get(
-            "RESCUEIQ_DRONE_DB_PATH",
-            root / "drone_rescue.db"
-        )
-
-        _check_sqlite_dependency(
-            butterfly_path, {"butterfly_runs"}
-        )
-        _check_sqlite_dependency(
-            drone_path,
-            {"drone_missions", "rescue_drones", "simulated_victims"}
-        )
-
+            missing = required_tables - existing_tables
+            if missing:
+                raise RuntimeError(
+                    "Required database tables are missing: " + ", ".join(sorted(missing))
+                )
     except Exception:
         app.logger.exception("RescueIQ readiness check failed.")
         response = jsonify({"status": "not_ready"})
         response.status_code = 503
     else:
         response = jsonify({"status": "ready"})
-
     response.headers["Cache-Control"] = "no-store, max-age=0"
     return response
 
