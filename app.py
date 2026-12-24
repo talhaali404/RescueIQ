@@ -284,7 +284,15 @@ def inject_unread_notification_count():
                 "SELECT COUNT(*) FROM notifications WHERE user_id=? AND is_read=0",
                 (user_id,)
             ).fetchone()[0]
-        return {"nav_unread_notifications": count}
+            account = db.execute(
+                "SELECT name, profile_image_data FROM users WHERE id=?",
+                (user_id,)
+            ).fetchone()
+        return {
+            "nav_unread_notifications": count,
+            "mobile_profile_name": account["name"] if account else "",
+            "mobile_profile_image": account["profile_image_data"] if account else None
+        }
     except Exception:
         # Keep public/auth pages renderable during initial setup or DB recovery.
         app.logger.exception("Unable to load navigation notification count")
