@@ -60,15 +60,32 @@
   {% block content %}{% endblock %}
 </main>
 {% if session.get('user_id') %}
+<div class="mobile-ops-sheet" id="mobileOpsSheet" hidden aria-label="Operations menu">
+  <div class="mobile-ops-heading"><div><small>RESCUEIQ / QUICK ACCESS</small><b>Operations</b></div><button type="button" id="mobileOpsClose" aria-label="Close operations menu">×</button></div>
+  <div class="mobile-ops-links">
+    <a href="{{ url_for('report') }}"><span>＋</span><div><b>Report Incident</b><small>Submit a new emergency</small></div></a>
+    {% if session.get('role') != 'admin' %}
+    <a href="{{ url_for('my_reports') }}"><span>▤</span><div><b>My Reports</b><small>Track your submissions</small></div></a>
+    {% endif %}
+    {% if session.get('role') == 'admin' %}
+    <div class="mobile-ops-label">MANAGEMENT</div>
+    <a href="{{ url_for('teams') }}"><span>⌖</span><div><b>Response Teams</b><small>Manage response units</small></div></a>
+    <a href="{{ url_for('users') }}"><span>♙</span><div><b>Users</b><small>Account administration</small></div></a>
+    <a href="{{ url_for('audit_log') }}"><span>≡</span><div><b>Audit Log</b><small>Review system activity</small></div></a>
+    <div class="mobile-ops-label">SIMULATIONS</div>
+    <a href="{{ url_for('butterfly.butterfly_home') }}"><span>✳</span><div><b>Butterfly Effect</b><small>Explore cascading impact</small></div></a>
+    <a href="{{ url_for('drone.drone_home') }}"><span>⌁</span><div><b>Drone Rescue</b><small>Virtual rescue missions</small></div></a>
+    <a href="{{ url_for('simulation_3d') }}"><span>◈</span><div><b>3D Simulation</b><small>Terrain and disaster scenarios</small></div></a>
+    {% endif %}
+    <a href="{{ url_for('profile') }}"><span>○</span><div><b>Profile & Account</b><small>Personal settings</small></div></a>
+    <form method="post" action="{{ url_for('logout') }}" class="mobile-ops-logout"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit"><span>↗</span><b>Sign out</b></button></form>
+  </div>
+</div>
 <nav class="mobile-bottom-nav" aria-label="Mobile quick navigation">
   <a href="{{ url_for('dashboard') }}" class="{% if request.endpoint == 'dashboard' %}active{% endif %}"><span aria-hidden="true">⌂</span><small>Home</small></a>
-  <a href="{{ url_for('notifications_page') }}" class="{% if request.endpoint == 'notifications_page' %}active{% endif %}"><span aria-hidden="true">◎</span><small>Alerts</small></a>
+  <a href="{{ url_for('notifications_page') }}" class="{% if request.endpoint == 'notifications_page' %}active{% endif %}"><span aria-hidden="true">◎</span><small>Alerts</small>{% if nav_unread_notifications %}<i class="mobile-alert-count">{{ nav_unread_notifications if nav_unread_notifications < 100 else '99+' }}</i>{% endif %}</a>
   <a href="{{ url_for('report') }}" class="mobile-nav-report {% if request.endpoint == 'report' %}active{% endif %}"><span aria-hidden="true">＋</span><small>Report</small></a>
-  {% if session.get('role') == 'admin' %}
-  <a href="{{ url_for('simulation_3d') }}" class="{% if request.endpoint == 'simulation_3d' %}active{% endif %}"><span aria-hidden="true">◈</span><small>Ops</small></a>
-  {% else %}
-  <a href="{{ url_for('my_reports') }}" class="{% if request.endpoint == 'my_reports' %}active{% endif %}"><span aria-hidden="true">▤</span><small>Reports</small></a>
-  {% endif %}
+  <button type="button" id="mobileOpsToggle" aria-controls="mobileOpsSheet" aria-expanded="false" class="{% if request.endpoint in ['teams','users','audit_log','simulation_3d','drone.drone_home','butterfly.butterfly_home','my_reports'] %}active{% endif %}"><span aria-hidden="true">◈</span><small>Ops</small></button>
   <a href="{{ url_for('profile') }}" class="{% if request.endpoint == 'profile' %}active{% endif %}"><span aria-hidden="true">○</span><small>Profile</small></a>
 </nav>
 {% endif %}
@@ -115,6 +132,17 @@ document.getElementById('rescueiq-ai-send').addEventListener('click',async()=>{c
 </script>
 {% endif %}
 
+<script>
+(()=>{const sheet=document.getElementById('mobileOpsSheet'),toggle=document.getElementById('mobileOpsToggle'),closeBtn=document.getElementById('mobileOpsClose');if(!sheet||!toggle||!closeBtn)return;
+const close=()=>{sheet.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.classList.remove('active-open');};
+const open=()=>{sheet.hidden=false;toggle.setAttribute('aria-expanded','true');toggle.classList.add('active-open');};
+toggle.addEventListener('click',()=>sheet.hidden?open():close());
+closeBtn.addEventListener('click',close);
+sheet.addEventListener('click',event=>{if(event.target.closest('a'))close();});
+document.addEventListener('click',event=>{if(!sheet.hidden&&!sheet.contains(event.target)&&!toggle.contains(event.target))close();});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!sheet.hidden){close();toggle.focus();}});
+})();
+</script>
 <script>
 (()=>{const header=document.querySelector('.topbar'),toggle=document.querySelector('.mobile-nav-toggle'),nav=document.querySelector('.main-nav');if(!header||!toggle||!nav)return;
 const close=()=>{header.classList.remove('nav-open');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label','Open navigation');toggle.querySelector('.menu-bars').textContent='☰';};
