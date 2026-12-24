@@ -259,7 +259,8 @@ def login_account_key():
 
 from redis import Redis
 
-# Constructing the client is lazy; readiness performs the actual connectivity check.
+# Only construct a Redis client when shared Redis storage is configured.
+# Vercel exhibition deployments may explicitly use Flask-Limiter's memory:// fallback.
 rate_limit_redis = (
     Redis.from_url(
         RATE_LIMIT_STORAGE_URI,
@@ -267,7 +268,7 @@ rate_limit_redis = (
         socket_timeout=2,
         health_check_interval=30,
     )
-    if IS_PRODUCTION else None
+    if RATE_LIMIT_STORAGE_URI.startswith(("redis://", "rediss://")) else None
 )
 
 
