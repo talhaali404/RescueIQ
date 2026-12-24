@@ -174,6 +174,10 @@ if IS_PRODUCTION and (not _secret_key or len(_secret_key) < 32):
     )
 app.secret_key = _secret_key or secrets.token_hex(32)
 
+# Vercel Functions have ephemeral filesystems; never silently fall back to SQLite.
+if IS_PRODUCTION and os.environ.get("VERCEL", "").strip() == "1" and not USE_POSTGRES:
+    raise RuntimeError("Vercel production requires RESCUEIQ_DATABASE_URL pointing to Supabase PostgreSQL.")
+
 # Administrator MFA and password-reset email configuration.
 ADMIN_MFA_REQUIRED = IS_PRODUCTION or os.environ.get(
     "RESCUEIQ_ADMIN_MFA_REQUIRED", "0"
@@ -209,10 +213,15 @@ app.config.update(
 RATE_LIMIT_STORAGE_URI = os.environ.get(
     "RESCUEIQ_RATE_LIMIT_STORAGE_URI", "memory://"
 ).strip()
-if IS_PRODUCTION and not RATE_LIMIT_STORAGE_URI.startswith(("redis://", "rediss://")):
+ALLOW_EPHEMERAL_RATE_LIMIT = (
+    os.environ.get("VERCEL", "").strip() == "1"
+    and os.environ.get("RESCUEIQ_ALLOW_EPHEMERAL_RATE_LIMIT", "0").strip().lower()
+    in {"1", "true", "yes"}
+)
+if IS_PRODUCTION and not RATE_LIMIT_STORAGE_URI.startswith(("redis://", "rediss://")) and not ALLOW_EPHEMERAL_RATE_LIMIT:
     raise RuntimeError(
-        "Production requires RESCUEIQ_RATE_LIMIT_STORAGE_URI to use Redis "
-        "(redis:// or rediss://) for shared rate-limit storage."
+        "Production requires shared Redis rate-limit storage. For a limited Vercel "
+        "exhibition deployment only, explicitly set RESCUEIQ_ALLOW_EPHEMERAL_RATE_LIMIT=1."
     )
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -671,6 +680,22 @@ def process_escalations():
             ))
 
         db.commit()
+
+
+@app.route("/api/cron/escalations", methods=["GET", "POST"])
+@limiter.exempt
+def vercel_cron_escalations():
+    """Authenticated, idempotent escalation trigger for an external scheduler."""
+    expected = os.environ.get("CRON_SECRET", "").strip()
+    supplied = request.headers.get("Authorization", "")
+    if not expected or not secrets.compare_digest(supplied, f"Bearer {expected}"):
+        return jsonify({"error": "unauthorized"}), 401
+    try:
+        process_escalations()
+    except Exception:
+        app.logger.exception("Scheduled escalation processing failed.")
+        return jsonify({"status": "error"}), 500
+    return jsonify({"status": "ok"}), 200
 
 
 def escalation_worker():
@@ -3162,7 +3187,7 @@ init_db()
 
 # Gunicorn imports this module as WSGI (not as __main__). Start the
 # escalation poller in the single configured production worker as well.
-if IS_PRODUCTION and __name__ != "__main__":
+if IS_PRODUCTION and __name__ != "__main__" and os.environ.get("VERCEL", "").strip() != "1":
     start_escalation_worker()
 
 if __name__ == "__main__" and IS_PRODUCTION:
