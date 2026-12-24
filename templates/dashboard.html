@@ -219,7 +219,11 @@
   try{
    const response=await fetch("/api/admin-presence",{headers:{"Accept":"application/json"}});
    if(!response.ok)return;
-   const admins=await response.json();
+   const presenceData=await response.json();
+   const admins=Array.isArray(presenceData)?presenceData:(presenceData.admins||[]);
+   if(!Array.isArray(presenceData)&&presenceData.sharing_enabled===true&&!adminSharing&&adminLocationWatch===null){
+    startAdminLocationSharing();
+   }
    const seen=new Set();
    admins.forEach(admin=>{
     const id=Number(admin.id),lat=Number(admin.latitude),lng=Number(admin.longitude);
