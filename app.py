@@ -1536,13 +1536,13 @@ def register():
         confirm_password = request.form.get("confirm_password", "")
         valid_email = (
             len(email) <= 254
-            and re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", email) is not None
+            and re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) is not None
         )
         valid_names = (
             bool(first_name) and bool(last_name)
             and len(first_name) <= 40 and len(last_name) <= 40
-            and re.fullmatch(r"[\\w][\\w .'-]*", first_name, re.UNICODE) is not None
-            and re.fullmatch(r"[\\w][\\w .'-]*", last_name, re.UNICODE) is not None
+            and re.fullmatch(r"[\w][\w .'-]*", first_name, re.UNICODE) is not None
+            and re.fullmatch(r"[\w][\w .'-]*", last_name, re.UNICODE) is not None
         )
         if not valid_names or len(name) > 80 or not valid_email or len(password) < 8 or len(password) > 128:
             flash("Enter your first and last name, a valid email and a password (8–128 characters).", "error")
