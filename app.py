@@ -2135,7 +2135,29 @@ def health_worker():
 @login_required
 def dashboard():
     if session.get("role") != "admin":
-        return redirect(url_for("my_reports"))
+        with connect() as db:
+            reports = db.execute("""
+                SELECT id, title, category, severity, status, created_at,
+                       assigned_to, estimated_time
+                FROM incidents
+                WHERE reporter_id = ?
+                ORDER BY id DESC LIMIT 5
+            """, (session["user_id"],)).fetchall()
+            counts = {
+                "total": db.execute(
+                    "SELECT COUNT(*) FROM incidents WHERE reporter_id=?",
+                    (session["user_id"],)
+                ).fetchone()[0],
+                "active": db.execute(
+                    "SELECT COUNT(*) FROM incidents WHERE reporter_id=? AND status!='Resolved'",
+                    (session["user_id"],)
+                ).fetchone()[0],
+                "resolved": db.execute(
+                    "SELECT COUNT(*) FROM incidents WHERE reporter_id=? AND status='Resolved'",
+                    (session["user_id"],)
+                ).fetchone()[0]
+            }
+        return render_template("citizen_home.html", reports=reports, counts=counts)
 
     with connect() as db:
         incidents = db.execute("""
