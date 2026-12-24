@@ -202,7 +202,8 @@ if not 1 <= SMTP_PORT <= 65535:
 if bool(SMTP_USERNAME) != bool(SMTP_PASSWORD):
     raise RuntimeError("Configure both SMTP username and password, or neither.")
 
-PASSWORD_RESET_EMAIL_CONFIGURED = bool(SMTP_HOST and SMTP_FROM and PUBLIC_BASE_URL)
+SMTP_EMAIL_CONFIGURED = bool(SMTP_HOST and SMTP_FROM)
+PASSWORD_RESET_EMAIL_CONFIGURED = bool(SMTP_EMAIL_CONFIGURED and PUBLIC_BASE_URL)
 
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
@@ -977,6 +978,20 @@ def _init_schema():
             suffix = " IF NOT EXISTS" if USE_POSTGRES else ""
             db.execute(f"ALTER TABLE users ADD COLUMN{suffix} profile_image_data TEXT")
 
+        # Pending email-verification records are separate from active accounts.
+        # Only a hash of the one-time code and a password hash are stored.
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS signup_email_verifications(
+                email TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                password_hash TEXT NOT NULL,
+                code_hash TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 0
+            )
+        """)
+
         # Existing unassigned Critical Pending records start their timer at migration.
         db.execute("""
             UPDATE incidents
@@ -1509,39 +1524,116 @@ def index():
 
 
 @app.route("/register", methods=["GET", "POST"])
-@limiter.limit(REGISTER_LIMIT, methods=["POST"], key_func=get_remote_address)
+@limiter.limit("8 per hour", methods=["POST"], key_func=get_remote_address)
 def register():
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
-
         valid_email = (
             len(email) <= 254
-            and re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) is not None
+            and re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", email) is not None
         )
-        if (
-            not name or len(name) > 80 or not valid_email
-            or len(password) < 8 or len(password) > 128
-        ):
-            flash(
-                "Enter a name (maximum 80 characters), valid email and a password between 8 and 128 characters.",
-                "error"
-            )
+        if not name or len(name) > 80 or not valid_email or len(password) < 8 or len(password) > 128:
+            flash("Enter a valid name, email and password (8–128 characters).", "error")
             return render_template("register.html")
-
+        if not SMTP_EMAIL_CONFIGURED:
+            flash("Email verification is not configured yet. Please try again later.", "error")
+            return render_template("register.html")
+        with connect() as db:
+            existing = db.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
+            if existing:
+                flash("That email is already registered.", "error")
+                return render_template("register.html")
+            pending = db.execute(
+                "SELECT created_at FROM signup_email_verifications WHERE email=?", (email,)
+            ).fetchone()
+            if pending:
+                try:
+                    last_sent = datetime.fromisoformat(pending["created_at"]).replace(tzinfo=timezone.utc)
+                except (TypeError, ValueError):
+                    last_sent = utc_now() - timedelta(minutes=2)
+                if utc_now() - last_sent < timedelta(seconds=60):
+                    flash("A verification code was just sent. Check your inbox or wait one minute before requesting another.", "info")
+                    return redirect(url_for("verify_email", email=email))
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        created = utc_text()
+        expires = utc_text(utc_now() + timedelta(minutes=10))
+        code_hash = hashlib.sha256(f"{email}:{code}".encode("utf-8")).hexdigest()
+        with connect() as db:
+            db.execute("""
+                INSERT INTO signup_email_verifications(
+                    email,name,password_hash,code_hash,expires_at,created_at,attempts
+                ) VALUES(?,?,?,?,?,?,0)
+                ON CONFLICT(email) DO UPDATE SET
+                    name=excluded.name,password_hash=excluded.password_hash,
+                    code_hash=excluded.code_hash,expires_at=excluded.expires_at,
+                    created_at=excluded.created_at,attempts=0
+            """, (email, name, hash_password(password), code_hash, expires, created))
         try:
+            _send_signup_otp_email(email, code)
+        except Exception:
+            app.logger.exception("Signup verification email delivery failed")
             with connect() as db:
-                db.execute("""
-                    INSERT INTO users(name, email, password, role)
-                    VALUES (?, ?, ?, 'user')
-                """, (name, email, hash_password(password)))
-            flash("Account created. Please sign in.", "success")
-            return redirect(url_for("login"))
-        except DB_INTEGRITY_ERRORS:
-            flash("That email is already registered.", "error")
-
+                db.execute("DELETE FROM signup_email_verifications WHERE email=?", (email,))
+            flash("We couldn't send the verification email. Please try again later.", "error")
+            return render_template("register.html")
+        flash("A 6-digit verification code has been sent to your email. It expires in 10 minutes.", "success")
+        return redirect(url_for("verify_email", email=email))
     return render_template("register.html")
+
+
+@app.route("/verify-email", methods=["GET", "POST"])
+@limiter.limit("5 per 10 minutes", methods=["POST"])
+def verify_email():
+    email = request.args.get("email", "").strip().lower()[:254]
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()[:254]
+        code = request.form.get("code", "").strip()
+        if not re.fullmatch(r"\\d{6}", code):
+            flash("Enter the 6-digit code from your email.", "error")
+            return redirect(url_for("verify_email", email=email))
+        with connect() as db:
+            pending = db.execute(
+                "SELECT * FROM signup_email_verifications WHERE email=?", (email,)
+            ).fetchone()
+            if not pending:
+                flash("Verification request expired. Please create your account again.", "error")
+                return redirect(url_for("register"))
+            if pending["attempts"] >= 5 or pending["expires_at"] <= utc_text():
+                db.execute("DELETE FROM signup_email_verifications WHERE email=?", (email,))
+                flash("Verification code expired or too many attempts. Please register again.", "error")
+                return redirect(url_for("register"))
+            submitted_hash = hashlib.sha256(f"{email}:{code}".encode("utf-8")).hexdigest()
+            if not secrets.compare_digest(submitted_hash, pending["code_hash"]):
+                db.execute(
+                    "UPDATE signup_email_verifications SET attempts=attempts+1 WHERE email=?",
+                    (email,),
+                )
+                flash("That verification code is incorrect.", "error")
+                return render_template("verify_email.html", email=email)
+            try:
+                db.execute("""
+                    INSERT INTO users(name,email,password,role)
+                    VALUES(?,?,?,'user')
+                """, (pending["name"], email, pending["password_hash"]))
+            except DB_INTEGRITY_ERRORS:
+                db.execute("DELETE FROM signup_email_verifications WHERE email=?", (email,))
+                flash("That email is already registered.", "error")
+                return redirect(url_for("login"))
+            db.execute("DELETE FROM signup_email_verifications WHERE email=?", (email,))
+        flash("Email verified and account created. You can now sign in.", "success")
+        return redirect(url_for("login"))
+    if not email:
+        return redirect(url_for("register"))
+    with connect() as db:
+        pending = db.execute(
+            "SELECT email,expires_at FROM signup_email_verifications WHERE email=?", (email,)
+        ).fetchone()
+    if not pending:
+        flash("No pending verification was found. Please create your account again.", "error")
+        return redirect(url_for("register"))
+    return render_template("verify_email.html", email=email)
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -1725,7 +1817,7 @@ def mfa_manage():
         if not user["totp_enabled"]:
             flash("Authenticator MFA is already disabled.", "info")
             return redirect(url_for("profile"))
-        db.execute("""
+        updated = db.execute("""
             UPDATE users SET totp_secret=NULL, totp_pending_secret=NULL,
                 totp_enabled=0, totp_last_counter=NULL, recovery_codes=NULL,
                 session_version=session_version+1
@@ -1733,9 +1825,15 @@ def mfa_manage():
         """, (user_id,))
         record_audit_event(db, "security.mfa_disabled", "user", user_id,
                            {"method": "password_reauthentication"})
-    session.clear()
-    flash("Authenticator MFA has been disabled. Please sign in again.", "success")
-    return redirect(url_for("login"))
+        new_version = db.execute(
+            "SELECT session_version FROM users WHERE id=?", (user_id,)
+        ).fetchone()["session_version"]
+    # Keep this verified, password-reauthenticated session active while
+    # invalidating any other sessions for the same account.
+    session["session_version"] = new_version
+    session.pop("mfa_verified", None)
+    flash("Authenticator MFA has been disabled. Your current session is still active.", "success")
+    return redirect(url_for("profile"))
 
 
 @app.route("/security/mfa/challenge", methods=["GET", "POST"])
@@ -1776,6 +1874,36 @@ def mfa_challenge():
             return redirect(url_for("dashboard"))
         flash("Code is invalid, expired, or already used. Try again.", "error")
     return render_template("mfa_challenge.html")
+
+def _send_signup_otp_email(recipient, code):
+    """Send a short-lived signup verification code using configured SMTP."""
+    if not SMTP_EMAIL_CONFIGURED:
+        raise RuntimeError("Signup email delivery is not configured.")
+    message = EmailMessage()
+    message["Subject"] = "Your RescueIQ verification code"
+    message["From"] = SMTP_FROM
+    message["To"] = recipient
+    message.set_content(
+        f"Your RescueIQ account verification code is: {code}\\n\\n"
+        "This code expires in 10 minutes and can be used only once. "
+        "If you did not request this, you can ignore this email."
+    )
+    context = ssl.create_default_context()
+    if SMTP_USE_SSL:
+        with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=10, context=context) as server:
+            if SMTP_USERNAME:
+                server.login(SMTP_USERNAME, SMTP_PASSWORD)
+            server.send_message(message)
+    else:
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as server:
+            server.ehlo()
+            server.starttls(context=context)
+            server.ehlo()
+            if SMTP_USERNAME:
+                server.login(SMTP_USERNAME, SMTP_PASSWORD)
+            server.send_message(message)
+    return True
+
 
 def _send_password_reset_email(recipient, reset_url):
     """Send a password reset link through explicitly configured SMTP."""
