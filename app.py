@@ -689,6 +689,7 @@ def process_escalations():
 
 @app.route("/api/cron/escalations", methods=["GET", "POST"])
 @limiter.exempt
+@csrf.exempt
 def vercel_cron_escalations():
     """Authenticated, idempotent escalation trigger for an external scheduler."""
     expected = os.environ.get("CRON_SECRET", "").strip()
