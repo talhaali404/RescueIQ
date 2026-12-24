@@ -1,0 +1,44 @@
+/* RescueIQ iPhone UI implementation — desktop styles remain unchanged */
+.mobile-bottom-nav{display:none}
+@media(max-width:760px){
+ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+ .topbar,.topbar.nav-open{z-index:120}
+ body:has(.topbar.nav-open)::before{content:"";position:fixed;inset:0;background:rgba(1,7,15,.68);backdrop-filter:blur(3px);z-index:110}
+ .mobile-nav-toggle{position:relative;z-index:125}
+ .main-nav{position:fixed!important;top:0!important;bottom:0!important;left:auto!important;right:0!important;width:min(88vw,360px)!important;height:100dvh!important;max-height:100dvh!important;display:flex!important;visibility:hidden;transform:translateX(105%);transition:transform .24s ease,visibility .24s;z-index:130!important;padding:88px 16px calc(26px + env(safe-area-inset-bottom))!important;border:0!important;border-left:1px solid #29445d!important;border-radius:18px 0 0 18px;background:linear-gradient(165deg,#101e30,#081321 65%)!important;box-shadow:-22px 0 65px rgba(0,0,0,.48)!important}
+ .topbar.nav-open .main-nav{visibility:visible;transform:translateX(0);display:flex!important}
+ .main-nav:before{content:"RESCUEIQ  /  NAVIGATION";position:absolute;top:36px;left:20px;color:#54d9e8;font:700 10px 'DM Sans';letter-spacing:1.7px}
+ .main-nav>a,.main-nav .nav-menu>summary{min-height:48px!important;padding:12px 14px!important;border:1px solid transparent;border-radius:11px!important;background:rgba(255,255,255,.025);font-size:13px!important}
+ .main-nav .nav-menu{border:0}.main-nav .nav-menu>summary{list-style:none}.main-nav .nav-menu>summary::-webkit-details-marker{display:none}
+ .nav-dropdown,.nav-dropdown-sim{max-height:none!important;overflow:visible!important;background:#0d1a29!important;border:1px solid #23384d;padding:8px!important}
+ .nav-account{margin-top:auto!important;padding-top:14px!important}
+ .mobile-bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:105;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;min-height:68px;padding:7px 8px calc(7px + env(safe-area-inset-bottom));background:rgba(8,17,29,.97);border-top:1px solid #263b52;box-shadow:0 -12px 34px rgba(0,0,0,.25);backdrop-filter:blur(18px)}
+ .mobile-bottom-nav>a{min-width:0;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#91a5ba;border-radius:11px}
+ .mobile-bottom-nav>a>span{font:700 20px 'DM Sans';line-height:1.1}.mobile-bottom-nav>a>small{font:600 9px 'DM Sans'}
+ .mobile-bottom-nav>a.active{color:#54d9e8}
+ .mobile-bottom-nav>a.mobile-nav-report>span{width:30px;height:27px;display:grid;place-items:center;border-radius:9px;background:#54d9e8;color:#071522;font-size:22px}
+ body:has(.auth-wrap) .mobile-bottom-nav{display:none}body:has(.auth-wrap){padding-bottom:0}
+ .page{padding-top:23px;padding-bottom:32px}
+ .section-head{align-items:flex-start}.section-head h1{font-size:clamp(27px,7.5vw,35px);line-height:1.12;letter-spacing:-1px}.section-head p{font-size:12px;line-height:1.55}
+ .dashboard-head-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}.dashboard-head-actions .btn{min-height:42px;padding:10px 8px;font-size:11px}.dashboard-head-actions .btn:last-child{grid-column:1/-1}
+ .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px;margin-bottom:12px}.stat-card{padding:14px 13px;border-radius:13px;min-width:0}.stat-card strong{font-size:clamp(25px,7vw,31px);margin:8px 0 3px}.stat-card small{font-size:8px;letter-spacing:.8px}.stat-card span{font-size:9px;line-height:1.35}
+ .dashboard-grid{grid-template-columns:minmax(0,1fr)!important;gap:12px}.panel,.chart-panel,.table-panel{border-radius:14px}#incident-map{height:250px!important;min-height:250px!important}
+ .dashboard-map-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-map-actions button{min-height:40px}
+ .dashboard-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.dashboard-filters input,.filter-count{grid-column:1/-1}
+ .table-wrap{overflow:visible!important}.table-wrap table{min-width:0!important;white-space:normal}
+ #recentIncidentsBody{display:grid;gap:9px}
+ #recentIncidentsBody tr:not(:has(.empty)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:13px;border:1px solid #263b52;border-radius:12px;background:#101c2b}
+ #recentIncidentsBody tr:not(:has(.empty)) td{display:block;padding:3px 2px;border:0;white-space:normal;overflow-wrap:anywhere;font-size:11px}
+ #recentIncidentsBody tr:not(:has(.empty)) td:first-child{grid-column:1/-1;font-size:13px}
+ #recentIncidentsBody tr:not(:has(.empty)) td:first-child small{display:block;margin-top:4px;color:#91a5ba;font-size:10px}
+ #recentIncidentsBody tr:not(:has(.empty)) td:last-child{grid-column:1/-1;display:flex;align-items:center;gap:14px;border-top:1px solid #263b52;padding-top:9px}
+ #recentIncidentsBody tr:not(:has(.empty)) td:last-child .delete-incident-form{margin-left:auto}
+ #recentIncidentsBody tr:has(.empty){display:block}
+ .page .btn,.page button{min-height:42px}.page input:not([type=checkbox]):not([type=radio]):not([type=range]),.page select{min-height:43px}
+ .auth-wrap{grid-template-columns:minmax(0,1fr)!important;gap:18px!important;margin:12px auto!important}.auth-aside h1{font-size:clamp(37px,10vw,48px)!important}.auth-form{padding:19px!important}
+ .profile-form{grid-template-columns:minmax(0,1fr)!important}.profile-panel{padding:17px}.profile-actions{grid-column:auto}
+ #rescueiq-ai-launch{bottom:calc(84px + env(safe-area-inset-bottom))!important;right:13px!important}
+ #rescueiq-ai-panel{bottom:calc(136px + env(safe-area-inset-bottom))!important;max-height:calc(100dvh - 155px)!important}
+}
+@media(max-width:390px){.topbar{padding-left:12px;padding-right:12px}.brand-logo{width:34px;height:34px}.brand-name{font-size:17px}.mobile-nav-toggle{padding:0 10px;min-height:40px}.page{padding-left:11px;padding-right:11px}.stat-card{padding:12px 10px}.stat-card strong{font-size:24px}.mobile-bottom-nav{padding-left:4px;padding-right:4px}.mobile-bottom-nav>a>small{font-size:8px}}
+@media(prefers-reduced-motion:reduce){.main-nav{transition:none}}
