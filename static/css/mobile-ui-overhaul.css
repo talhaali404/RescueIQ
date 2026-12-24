@@ -239,3 +239,27 @@
  .mobile-bottom-nav>button.active-open{color:#54d9e8;background:rgba(84,217,232,.1)}
 }
 @keyframes quick-pop{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
+
+
+/* Only Ops gets the tighter, smaller popover; Profile keeps its existing size. */
+@media(max-width:760px){
+ .mobile-quick-sheet:has(.mobile-quick-links[data-menu="ops"]:not([hidden])){
+   width:min(340px,calc(100vw - 44px));
+   max-height:min(46dvh,360px);
+   padding:11px;
+ }
+ .mobile-quick-sheet:has(.mobile-quick-links[data-menu="ops"]:not([hidden])) .mobile-quick-heading{
+   margin-bottom:8px;padding-bottom:8px;
+ }
+ .mobile-quick-sheet:has(.mobile-quick-links[data-menu="ops"]:not([hidden])) .mobile-quick-heading b{font-size:17px}
+ .mobile-quick-sheet:has(.mobile-quick-links[data-menu="ops"]:not([hidden])) .mobile-quick-links{gap:5px}
+ .mobile-quick-sheet:has(.mobile-quick-links[data-menu="ops"]:not([hidden])) .mobile-quick-links>a{
+   min-height:40px;padding:6px 8px;gap:9px;border-radius:10px;
+ }
+ .mobile-quick-sheet:has(.mobile-quick-links[data-menu="ops"]:not([hidden])) .mobile-quick-links>a>span{
+   width:27px;height:27px;flex-basis:27px;font-size:15px;border-radius:8px;
+ }
+ .mobile-quick-sheet:has(.mobile-quick-links[data-menu="ops"]:not([hidden])) .mobile-quick-links>a b{font-size:11px}
+ .mobile-quick-sheet:has(.mobile-quick-links[data-menu="ops"]:not([hidden])) .mobile-quick-links>a small{font-size:9px;margin-top:1px}
+ .mobile-quick-sheet:has(.mobile-quick-links[data-menu="ops"]:not([hidden])) .mobile-quick-label{padding-top:4px;font-size:8px}
+}
