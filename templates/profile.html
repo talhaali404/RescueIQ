@@ -1,12 +1,22 @@
 {% extends "base.html" %}
 {% block title %}Account Settings | RescueIQ{% endblock %}
+{% block scripts %}
+<script>
+(()=>{const input=document.getElementById('profilePictureInput'),preview=document.getElementById('profileAvatarPreview');if(!input||!preview)return;input.addEventListener('change',()=>{const file=input.files&&input.files[0];if(!file)return;if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>512*1024){input.value='';return;}const reader=new FileReader();reader.onload=()=>{preview.innerHTML='';const img=document.createElement('img');img.src=reader.result;img.alt='Profile picture preview';preview.appendChild(img);};reader.readAsDataURL(file);});})();
+</script>
+{% endblock %}
 {% block content %}
 <div class="profile-page">
  <div class="section-head profile-heading"><div><div class="eyebrow">ACCOUNT / PREFERENCES</div><h1>Account <span>settings.</span></h1><p>Manage your personal information and keep your RescueIQ account secure.</p></div><div class="profile-heading-chip"><span class="online-dot"></span> ACCOUNT ACTIVE</div></div>
- <form class="profile-form" method="post">
+ <form class="profile-form" method="post" enctype="multipart/form-data">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <section class="panel profile-panel">
-   <div class="profile-panel-head"><div class="profile-avatar">{{ (user.name or 'U')[:1]|upper }}</div><div><div class="panel-kicker">YOUR PROFILE</div><h2>Personal information</h2><p>These details identify your account across RescueIQ.</p></div></div>
+   <div class="profile-panel-head"><div class="profile-avatar profile-avatar-preview" id="profileAvatarPreview">{% if user.profile_image_data %}<img src="{{ user.profile_image_data }}" alt="Profile picture">{% else %}{{ (user.name or 'U')[:1]|upper }}{% endif %}</div><div><div class="panel-kicker">YOUR PROFILE</div><h2>Personal information</h2><p>These details identify your account across RescueIQ.</p></div></div>
+   <div class="profile-picture-field">
+    <label for="profilePictureInput">PROFILE PICTURE</label>
+    <input id="profilePictureInput" type="file" name="profile_picture" accept="image/png,image/jpeg,image/webp">
+    <small>PNG, JPG, or WEBP · Maximum 512 KB. Your photo appears in the bottom Profile tab.</small>
+   </div>
    <div class="profile-fields">
     <label>DISPLAY NAME<input name="name" required maxlength="80" autocomplete="name" value="{{ user.name }}"></label>
     <label>EMAIL ADDRESS<input value="{{ user.email }}" readonly aria-readonly="true"><small>Email changes are managed by an administrator.</small></label>
