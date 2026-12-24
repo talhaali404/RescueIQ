@@ -2,17 +2,17 @@
 {% block title %}Notifications | RescueIQ{% endblock %}
 {% block scripts %}
 <style>
-.notification-item{position:relative;overflow:hidden;touch-action:pan-y}
-.notification-swipe-menu{position:absolute;inset:0 auto 0 0;width:148px;display:flex;align-items:center;justify-content:center;gap:9px;padding:8px;opacity:0;pointer-events:none;transition:opacity .18s ease}
+.notification-item{position:relative;overflow:hidden;touch-action:pan-y;padding:12px 14px!important;gap:8px!important}
+.notification-swipe-menu{position:absolute;inset:0 0 0 auto;width:112px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px;opacity:0;pointer-events:none;transition:opacity .18s ease}
 .notification-swipe-menu form{margin:0}
-.notification-swipe-menu button{width:58px;height:58px;border:0;border-radius:14px;color:#fff;font-size:11px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer}
+.notification-swipe-menu button{width:50px;height:42px;border:0;border-radius:14px;color:#fff;font-size:11px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer}
 .notification-swipe-menu .swipe-read{background:#167d72}
 .notification-swipe-menu .swipe-delete{background:#b83e50}
-.notification-main{position:relative;z-index:1;display:flex;justify-content:space-between;gap:16px;background:inherit;transition:transform .22s ease;will-change:transform}
-.notification-item.swiped .notification-main{transform:translateX(148px)}
-.notification-item.swiped .notification-swipe-menu{opacity:1;pointer-events:auto}
+.notification-main{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:10px;background:inherit;transition:transform .22s ease;will-change:transform}
+.notification-item.swiped .notification-main{transform:translateX(-112px)}
+.notification-item.swiped .notification-swipe-menu{opacity:1;pointer-events:auto}\n.notification-item h3{margin:4px 0;font-size:14px}\n.notification-item p{margin:3px 0;font-size:12px;line-height:1.45}\n.notification-meta{display:block;margin-top:5px;font-size:10px}\n.notification-card-top{margin-bottom:2px}
 .notification-swipe-hint{font-size:11px;opacity:.58;margin:0 0 8px 2px}
-@media(max-width:760px){.notification-main{display:block}.notification-item.swiped .notification-main{transform:translateX(142px)}.notification-swipe-menu{width:142px}}
+@media(max-width:760px){.notification-main{display:block}.notification-item.swiped .notification-main{transform:translateX(-112px)}.notification-swipe-menu{width:112px}}
 @media(prefers-reduced-motion:reduce){.notification-main,.notification-swipe-menu{transition:none}}
 </style>
 <script>
@@ -36,8 +36,8 @@ document.addEventListener('DOMContentLoaded',()=>{
    if(active!==card)return;
    const dx=e.clientX-startX,dy=e.clientY-startY;
    if(Math.abs(dx)>Math.abs(dy)+18){
-    if(dx>55){list.querySelectorAll('.notification-item.swiped').forEach(c=>{if(c!==card)c.classList.remove('swiped')});card.classList.add('swiped')}
-    else if(dx< -35)card.classList.remove('swiped');
+    if(dx< -55){list.querySelectorAll('.notification-item.swiped').forEach(c=>{if(c!==card)c.classList.remove('swiped')});card.classList.add('swiped')}
+    else if(dx>35)card.classList.remove('swiped');
    }
    active=null;
   });
@@ -67,7 +67,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 </div>
 {% if notifications %}
 <div class="notification-filters"><select id="notificationFilter" aria-label="Filter notifications"><option value="all">All notifications</option><option value="unread">Unread only</option><option value="read">Read only</option></select><span class="filter-count" id="notificationFilterCount">{{ notifications|length }} notifications</span></div>
-<p class="notification-swipe-hint">Swipe a notification right to mark it as read or delete it.</p>
+<p class="notification-swipe-hint">Swipe a notification left for quick actions.</p>
 <div class="notification-list" id="notificationList">
   {% for item in notifications %}
   <article class="notification-item {{ 'unread' if not item.is_read else 'read' }}" data-read="{{ 'read' if item.is_read else 'unread' }}">
