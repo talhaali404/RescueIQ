@@ -180,6 +180,7 @@
  // Admin locations are shared only after each administrator opts in.
  const adminPresenceLayer=L.layerGroup().addTo(map);
  const adminPresenceMarkers=new Map();
+ let ownAdminId=null,adminReturnTimer=null;
  let adminLocationWatch=null,adminSharing=false,lastPresenceSentAt=0;
  const presenceButton=document.getElementById('adminPresenceToggle');
  const presenceStatus=document.getElementById('adminPresenceStatus');
@@ -228,6 +229,7 @@
    if(!response.ok)return;
    const presenceData=await response.json();
    const admins=Array.isArray(presenceData)?presenceData:(presenceData.admins||[]);
+   if(!Array.isArray(presenceData)&&presenceData.own_admin_id!=null)ownAdminId=Number(presenceData.own_admin_id);
    if(!Array.isArray(presenceData)&&presenceData.sharing_enabled===true&&!adminSharing&&adminLocationWatch===null){
     startAdminLocationSharing();
    }
@@ -248,6 +250,25 @@
  }
  refreshAdminPresence();
  window.setInterval(refreshAdminPresence,10000);
+
+ // With no unresolved incidents, a manual map drag briefly returns to this admin's live blip.
+ map.on('dragend',()=>{
+  if(allItems.some(isIncidentActive)||mapCleared)return;
+  stopMapTour();
+  mapTourPaused=true;
+  if(adminReturnTimer){clearTimeout(adminReturnTimer);adminReturnTimer=null;}
+  const ownMarker=ownAdminId==null?null:adminPresenceMarkers.get(ownAdminId);
+  if(ownMarker){
+   const point=ownMarker.getLatLng();
+   map.flyTo(point,Math.max(map.getZoom(),15),{animate:true,duration:1.6});
+  }
+  adminReturnTimer=window.setTimeout(()=>{
+   adminReturnTimer=null;
+   if(allItems.some(isIncidentActive)||mapCleared)return;
+   mapTourPaused=false;
+   startMapTour();
+  },ownMarker?11600:10000);
+ });
 
  function ensureHeatCanvas() {
   if (heatCanvas) return;
