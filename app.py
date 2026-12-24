@@ -2935,6 +2935,72 @@ def export_incidents_csv():
     return response
 
 
+@app.route("/admin/users/<int:user_id>/role", methods=["POST"])
+@login_required
+@admin_required
+def update_user_role(user_id):
+    """Allow an authenticated administrator to grant or revoke admin access."""
+    action = request.form.get("action", "").strip()
+    role_by_action = {"make_admin": "admin", "remove_admin": "user"}
+    if action not in role_by_action:
+        flash("Invalid account role action.", "error")
+        return redirect(url_for("users"))
+
+    if user_id == session.get("user_id"):
+        flash("You cannot change your own administrator access.", "error")
+        return redirect(url_for("users"))
+
+    new_role = role_by_action[action]
+    try:
+        with connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            target = db.execute(
+                "SELECT id, name, email, role FROM users WHERE id=?",
+                (user_id,),
+            ).fetchone()
+            if target is None:
+                flash("Account not found.", "error")
+                return redirect(url_for("users"))
+
+            if target["role"] == new_role:
+                flash("This account already has that access level.", "info")
+                return redirect(url_for("users"))
+
+            if target["role"] not in ("user", "admin"):
+                flash("This account has an unsupported role and was not changed.", "error")
+                return redirect(url_for("users"))
+
+            if new_role == "user":
+                admin_count = db.execute(
+                    "SELECT COUNT(*) FROM users WHERE role='admin'"
+                ).fetchone()[0]
+                if admin_count <= 1:
+                    flash("The last administrator cannot be removed.", "error")
+                    return redirect(url_for("users"))
+
+            db.execute(
+                "UPDATE users SET role=?, session_version=session_version+1 WHERE id=?",
+                (new_role, user_id),
+            )
+            record_audit_event(
+                db,
+                "user.admin_granted" if new_role == "admin" else "user.admin_revoked",
+                "user",
+                user_id,
+                {"email": target["email"], "previous_role": target["role"], "new_role": new_role},
+            )
+    except Exception:
+        app.logger.exception("Unable to update administrator role for user %s", user_id)
+        flash("The account role could not be updated. Please try again.", "error")
+        return redirect(url_for("users"))
+
+    if new_role == "admin":
+        flash(f"Administrator access granted to {target['name']}. They must sign in again.", "success")
+    else:
+        flash(f"Administrator access removed from {target['name']}. Their active sessions have been revoked.", "success")
+    return redirect(url_for("users"))
+
+
 @app.route("/admin/users")
 @login_required
 @admin_required
