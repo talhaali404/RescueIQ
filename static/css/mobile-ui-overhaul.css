@@ -339,3 +339,15 @@
  .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:last-child{gap:9px}
  .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:last-child .locate-incident-btn{padding:8px 10px}
 }
+
+
+/* Keep incident priority and status badges side by side on phone cards. */
+@media(max-width:760px){
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(2){grid-column:1/-1}
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(3){grid-column:1}
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(4){grid-column:2}
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(3),
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(4){align-self:center}
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(3) .severity,
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(4) .status{display:inline-flex;align-items:center;min-height:28px;white-space:nowrap}
+}
