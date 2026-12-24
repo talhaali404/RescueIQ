@@ -7,10 +7,57 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="email" value="{{ email }}">
   <div class="panel-kicker">SECURE SIGNUP</div><h2>Verify your email</h2>
-  <p class="form-foot">We sent a 6-digit code to <strong>{{ email }}</strong>. It expires in 10 minutes.</p>
+  <p class="form-foot">We sent a 6-digit code to <strong>{{ email }}</strong>.</p>
+  <div class="otp-countdown" role="status" aria-live="polite"><span>Code expires in</span><strong id="otp-expiry-timer">10:00</strong></div>
   <label>Verification code<input name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="one-time-code" required placeholder="000000"></label>
-  <button class="btn primary full" type="submit">Verify email <b>→</b></button>
+  <button class="btn primary full" id="verify-otp-button" type="submit">Verify email <b>→</b></button>
+  <div class="otp-resend-row"><span id="otp-resend-status">Resend available in <strong id="otp-resend-timer">01:00</strong></span>
+   <button class="btn secondary" id="otp-resend-button" type="submit" form="otp-resend-form" disabled>Resend code</button>
+  </div>
   <p class="form-foot">Wrong email? <a href="{{ url_for('register') }}">Start again</a></p>
  </form>
+ <form method="post" action="{{ url_for('resend_signup_otp') }}" id="otp-resend-form" hidden>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="email" value="{{ email }}">
+ </form>
 </section>
+<style>
+.otp-countdown{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0;padding:12px 14px;border:1px solid var(--border,rgba(255,255,255,.12));border-radius:12px;background:rgba(255,255,255,.035)}
+.otp-countdown strong{font-variant-numeric:tabular-nums;font-size:20px;letter-spacing:1px}
+.otp-resend-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;flex-wrap:wrap}
+.otp-resend-row span{font-size:13px;opacity:.8}.otp-resend-row button:disabled{opacity:.5;cursor:not-allowed}
+</style>
+<script>
+(() => {
+ const expiryAt = Number({{ expires_ms|default(0)|tojson }});
+ const resendAt = Number({{ (created_ms|default(0) + 60000)|tojson }});
+ const expiry = document.getElementById("otp-expiry-timer");
+ const resend = document.getElementById("otp-resend-timer");
+ const resendButton = document.getElementById("otp-resend-button");
+ const resendStatus = document.getElementById("otp-resend-status");
+ const verifyButton = document.getElementById("verify-otp-button");
+ const codeInput = document.querySelector('input[name="code"]');
+ const format = ms => {
+   const seconds = Math.max(0, Math.ceil(ms / 1000));
+   return String(Math.floor(seconds / 60)).padStart(2,"0") + ":" + String(seconds % 60).padStart(2,"0");
+ };
+ const tick = () => {
+   const now = Date.now(), remaining = expiryAt - now, wait = resendAt - now;
+   expiry.textContent = format(remaining);
+   if (remaining <= 0) {
+     expiry.textContent = "00:00";
+     expiry.parentElement.querySelector("span").textContent = "Verification code expired";
+     verifyButton.disabled = true;
+     codeInput.disabled = true;
+   }
+   if (wait <= 0) {
+     resendStatus.textContent = "Didn't receive the code?";
+     resendButton.disabled = false;
+   } else {
+     resend.textContent = format(wait);
+   }
+ };
+ tick();
+ window.setInterval(tick, 250);
+})();
+</script>
 {% endblock %}
