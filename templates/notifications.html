@@ -46,7 +46,7 @@ document.getElementById('notificationFilter')?.addEventListener('change',functio
 document.addEventListener('DOMContentLoaded',()=>{
  const list=document.getElementById('notificationList');
  if(!list)return;
- let startX=0,startY=0,active=null;
+ let startX=0,startY=0,active=null,suppressNextClick=false;
  list.querySelectorAll('.notification-item').forEach(card=>{
   const main=card.querySelector('.notification-main');
   main.addEventListener('pointerdown',e=>{
@@ -62,12 +62,15 @@ document.addEventListener('DOMContentLoaded',()=>{
     card.classList.remove('swiped-left','swiped-right');
     if(dx<0 && card.querySelector('.swipe-read-menu'))card.classList.add('swiped-left');
     else if(dx>0)card.classList.add('swiped-right');
+    suppressNextClick=true;
    }
    }
    active=null;
   });
   main.addEventListener('pointercancel',()=>{active=null});
-  main.addEventListener('click',e=>{if(card.classList.contains('swiped-left')||card.classList.contains('swiped-right')){e.preventDefault();e.stopPropagation();}});
+  main.addEventListener('click',e=>{
+   if(suppressNextClick){e.preventDefault();e.stopPropagation();suppressNextClick=false;}
+  });
  });
  document.addEventListener('pointerdown',e=>{
   if(!e.target.closest('.notification-item'))list.querySelectorAll('.notification-item.swiped-left,.notification-item.swiped-right').forEach(c=>c.classList.remove('swiped-left','swiped-right'));
