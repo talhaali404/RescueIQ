@@ -183,7 +183,9 @@ if IS_PRODUCTION and (not _secret_key or len(_secret_key) < 32):
 app.secret_key = _secret_key or secrets.token_hex(32)
 
 # Administrator MFA and password-reset email configuration.
-ADMIN_MFA_REQUIRED = IS_PRODUCTION or os.environ.get(
+# Set RESCUEIQ_ADMIN_MFA_REQUIRED=1 to enforce enrollment for every admin.
+# Otherwise, admins can manage MFA themselves from Account Settings.
+ADMIN_MFA_REQUIRED = os.environ.get(
     "RESCUEIQ_ADMIN_MFA_REQUIRED", "0"
 ).strip().lower() in {"1", "true", "yes"}
 
@@ -486,7 +488,7 @@ def refresh_signed_in_account():
     session["role"] = user["role"]
     if user["role"] != "admin":
         session.pop("mfa_verified", None)
-    if ADMIN_MFA_REQUIRED and user["role"] == "admin" and not session.get("mfa_verified"):
+    if user["role"] == "admin" and (ADMIN_MFA_REQUIRED or user["totp_enabled"]) and not session.get("mfa_verified"):
         session.clear()
         session["mfa_pending_user_id"] = user["id"]
         session["mfa_pending_session_version"] = user["session_version"]
@@ -1559,7 +1561,7 @@ def login():
             ).fetchone()
 
         if user and verify_password(user["password"], password):
-            if ADMIN_MFA_REQUIRED and user["role"] == "admin":
+            if user["role"] == "admin" and (ADMIN_MFA_REQUIRED or user["totp_enabled"]):
                 session.clear()
                 session["mfa_pending_user_id"] = user["id"]
                 session["mfa_pending_session_version"] = user["session_version"]
@@ -1617,6 +1619,9 @@ def mfa_setup():
     if not user or user["role"] != "admin":
         session.clear()
         return redirect(url_for("login"))
+    if not session.get("mfa_pending_user_id") and not session.get("mfa_enable_authorized"):
+        flash("Confirm your password from Account Settings before enabling MFA.", "error")
+        return redirect(url_for("profile"))
     if session.get("mfa_pending_user_id") and session.get("mfa_pending_session_version") != user["session_version"]:
         session.clear()
         flash("Your sign-in expired because account security changed. Please sign in again.", "error")
@@ -1677,6 +1682,7 @@ def mfa_setup():
             INSERT INTO audit_events(actor_user_id, action, entity_type, entity_id, details_json, created_at)
             VALUES (?, 'security.mfa_enabled', 'user', ?, ?, ?)
         """, (user_id, user_id, json.dumps({"method": "totp", "recovery_codes_issued": len(recovery_codes)}), utc_text()))
+    session.pop("mfa_enable_authorized", None)
     if session.get("mfa_pending_user_id"):
         _complete_admin_login(user)
     else:
@@ -1687,6 +1693,50 @@ def mfa_setup():
     response.headers["Cache-Control"] = "no-store, max-age=0"
     response.headers["Pragma"] = "no-cache"
     return response
+
+@app.route("/security/mfa/manage", methods=["POST"])
+@login_required
+@limiter.limit("5 per minute", methods=["POST"])
+def mfa_manage():
+    """Change administrator MFA only after current-password confirmation."""
+    user_id = session["user_id"]
+    action = request.form.get("action", "").strip().lower()
+    password = request.form.get("mfa_password", "")
+    if action not in {"enable", "disable"} or not password or len(password) > 128:
+        flash("Enter your current password to change MFA settings.", "error")
+        return redirect(url_for("profile"))
+    with connect() as db:
+        user = db.execute(
+            "SELECT id, role, password, totp_enabled FROM users WHERE id=?",
+            (user_id,),
+        ).fetchone()
+        if not user or user["role"] != "admin":
+            flash("MFA settings are only available to administrators.", "error")
+            return redirect(url_for("profile"))
+        if not verify_password(user["password"], password):
+            flash("Current password is incorrect. MFA settings were not changed.", "error")
+            return redirect(url_for("profile"))
+        if action == "enable":
+            if user["totp_enabled"]:
+                flash("Authenticator MFA is already enabled.", "info")
+                return redirect(url_for("profile"))
+            session["mfa_enable_authorized"] = True
+            return redirect(url_for("mfa_setup"))
+        if not user["totp_enabled"]:
+            flash("Authenticator MFA is already disabled.", "info")
+            return redirect(url_for("profile"))
+        db.execute("""
+            UPDATE users SET totp_secret=NULL, totp_pending_secret=NULL,
+                totp_enabled=0, totp_last_counter=NULL, recovery_codes=NULL,
+                session_version=session_version+1
+            WHERE id=? AND totp_enabled=1
+        """, (user_id,))
+        record_audit_event(db, "security.mfa_disabled", "user", user_id,
+                           {"method": "password_reauthentication"})
+    session.clear()
+    flash("Authenticator MFA has been disabled. Please sign in again.", "success")
+    return redirect(url_for("login"))
+
 
 @app.route("/security/mfa/challenge", methods=["GET", "POST"])
 @limiter.limit("5 per minute", methods=["POST"])
