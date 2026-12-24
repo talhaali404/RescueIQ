@@ -35,7 +35,7 @@
 <div class="dashboard-grid">
  <section class="panel map-panel">
   <div class="panel-heading"><div><div class="panel-kicker">GEOSPATIAL OVERVIEW</div><h2>Incident map</h2></div><span class="mini-pill">LOCATION DATA</span></div>
-  <div style="position:relative;isolation:isolate;z-index:1"><div id="incident-map" style="height:390px;min-height:320px;border-radius:10px"></div><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" aria-label="Map data © OpenStreetMap contributors" style="position:absolute;right:7px;bottom:5px;z-index:5;font-size:8px;line-height:1;color:#fff;background:rgba(10,16,28,.48);padding:2px 4px;border-radius:3px;opacity:.55;text-decoration:none">© OpenStreetMap</a></div>
+  <div style="position:relative;isolation:isolate;z-index:1"><div id="incident-map" style="height:390px;min-height:320px;border-radius:10px"></div><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" aria-label="Map data © OpenStreetMap contributors and CARTO" style="position:absolute;right:7px;bottom:5px;z-index:5;font-size:8px;line-height:1;color:#fff;background:rgba(10,16,28,.48);padding:2px 4px;border-radius:3px;opacity:.55;text-decoration:none">© OpenStreetMap · © CARTO</a></div>
   <div class="dashboard-map-actions">
    <button type="button" id="adminPresenceToggle">Share my location: OFF</button><span id="adminPresenceStatus" style="align-self:center;font-size:11px;color:var(--muted,#98a2b3)">Your location is hidden</span>
    <button type="button" id="heatmapToggle" aria-pressed="true">Heatmap: ON</button>
@@ -103,7 +103,36 @@
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
  }[ch]));
  const map = L.map('incident-map', { attributionControl:false, zoomControl:!L.Browser.mobile }).setView([25.396, 68.358], 13);
- L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution:'', maxZoom:19 }).addTo(map);
+ // Automatically use a light OSM map during daylight and a dark CARTO map at night.
+ const dayMapTiles='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+ const nightMapTiles='https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+ const mapBaseLayer=L.tileLayer(dayMapTiles,{attribution:'',maxZoom:19}).addTo(map);
+ let activeMapTheme='';
+ function getLocalSunWindow(date,latitude,longitude){
+  const dayOfYear=Math.floor((Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())-Date.UTC(date.getFullYear(),0,0))/86400000);
+  const gamma=2*Math.PI/365*(dayOfYear-1);
+  const equationOfTime=229.18*(0.000075+0.001868*Math.cos(gamma)-0.032077*Math.sin(gamma)-0.014615*Math.cos(2*gamma)-0.040849*Math.sin(2*gamma));
+  const declination=0.006918-0.399912*Math.cos(gamma)+0.070257*Math.sin(gamma)-0.006758*Math.cos(2*gamma)+0.000907*Math.sin(2*gamma)-0.002697*Math.cos(3*gamma)+0.00148*Math.sin(3*gamma);
+  const latitudeRadians=latitude*Math.PI/180;
+  const cosineHourAngle=(Math.cos(90.833*Math.PI/180)/(Math.cos(latitudeRadians)*Math.cos(declination)))-Math.tan(latitudeRadians)*Math.tan(declination);
+  if(cosineHourAngle<=-1)return {sunrise:0,sunset:1440};
+  if(cosineHourAngle>=1)return {sunrise:720,sunset:720};
+  const hourAngle=Math.acos(cosineHourAngle)*180/Math.PI;
+  const solarNoon=720-4*longitude-equationOfTime-date.getTimezoneOffset();
+  return {sunrise:solarNoon-4*hourAngle,sunset:solarNoon+4*hourAngle};
+ }
+ function updateAutomaticMapTheme(){
+  const now=new Date();
+  // Hyderabad coordinates keep the day/night cycle tied to the project's Pakistan operating region.
+  const sun=getLocalSunWindow(now,25.396,68.358);
+  const minutes=now.getHours()*60+now.getMinutes();
+  const nextTheme=minutes>=sun.sunrise&&minutes<sun.sunset?'day':'night';
+  if(nextTheme===activeMapTheme)return;
+  activeMapTheme=nextTheme;
+  mapBaseLayer.setUrl(nextTheme==='day'?dayMapTiles:nightMapTiles);
+ }
+ updateAutomaticMapTheme();
+ window.setInterval(updateAutomaticMapTheme,60000);
  const mapTourStops=[
   {name:'Pakistan',center:[30.3753,69.3451],zoom:5},
   {name:'Islamabad',center:[33.6844,73.0479],zoom:8},
