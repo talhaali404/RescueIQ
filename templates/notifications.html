@@ -46,7 +46,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  list.querySelectorAll('.notification-item').forEach(card=>{
   const main=card.querySelector('.notification-main');
   main.addEventListener('pointerdown',e=>{
-   if(e.target.closest('a,button,form'))return;
+   if(e.target.closest('button,form'))return;
    startX=e.clientX;startY=e.clientY;active=card;
   });
   main.addEventListener('pointerup',e=>{
@@ -59,6 +59,7 @@ document.addEventListener('DOMContentLoaded',()=>{
    active=null;
   });
   main.addEventListener('pointercancel',()=>{active=null});
+  main.addEventListener('click',e=>{if(card.classList.contains('swiped')){e.preventDefault();e.stopPropagation();}});
  });
  document.addEventListener('pointerdown',e=>{
   if(!e.target.closest('.notification-item'))list.querySelectorAll('.notification-item.swiped').forEach(c=>c.classList.remove('swiped'));
