@@ -7,6 +7,14 @@
 .dashboard-map-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
 .dashboard-map-actions button{border:1px solid var(--line, #344054);border-radius:8px;padding:8px 12px;background:var(--panel-2, #182334);color:inherit;cursor:pointer}
 .dashboard-map-actions button:hover{filter:brightness(1.15)}
+@keyframes presenceGlowPulse{
+ 0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,.18),0 0 8px rgba(34,197,94,.38);border-color:rgba(74,222,128,.72)}
+ 50%{box-shadow:0 0 0 4px rgba(34,197,94,.10),0 0 19px rgba(34,197,94,.82);border-color:#4ade80}
+}
+#adminPresenceToggle.is-sharing{background:rgba(22,163,74,.16);color:#86efac;border-color:#4ade80;animation:presenceGlowPulse 1.35s ease-in-out infinite}
+#adminPresenceToggle.is-sharing::before{content:"";display:inline-block;width:7px;height:7px;margin-right:8px;border-radius:50%;background:#4ade80;box-shadow:0 0 8px #4ade80;vertical-align:1px;animation:presenceDotBlink 1s steps(2,end) infinite}
+@keyframes presenceDotBlink{50%{opacity:.22}}
+@media(prefers-reduced-motion:reduce){#adminPresenceToggle.is-sharing,#adminPresenceToggle.is-sharing::before{animation:none}}
 .delete-incident-form{display:inline;margin-left:8px}
 .delete-incident-btn{border:0;background:transparent;color:#ff647c;cursor:pointer;font:inherit;padding:4px}
 .delete-incident-btn:hover{text-decoration:underline}
@@ -197,7 +205,7 @@
   if(adminLocationWatch!==null){navigator.geolocation.clearWatch(adminLocationWatch);adminLocationWatch=null;}
   adminSharing=false;
   sendAdminPresence({sharing:false}).catch(error=>console.warn(error));
-  if(presenceButton)presenceButton.textContent="Share my location: OFF";
+  if(presenceButton){presenceButton.textContent="Share my location: OFF";presenceButton.classList.remove("is-sharing");}
   setPresenceStatus("Your location is hidden");
  }
  function startAdminLocationSharing(){
@@ -211,7 +219,7 @@
     await sendAdminPresence({sharing:true,latitude:position.coords.latitude,
      longitude:position.coords.longitude,accuracy:position.coords.accuracy||0});
     adminSharing=true;
-    if(presenceButton)presenceButton.textContent="Share my location: ON";
+    if(presenceButton){presenceButton.textContent="Share my location: ON";presenceButton.classList.add("is-sharing");}
     setPresenceStatus("");
    }catch(error){setPresenceStatus("Could not share location");console.warn(error);}
   },error=>{
