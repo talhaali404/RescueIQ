@@ -197,7 +197,7 @@
   setPresenceStatus("Waiting for location permission…");
   adminLocationWatch=navigator.geolocation.watchPosition(async position=>{
    const now=Date.now();
-   if(now-lastPresenceSentAt<10000)return;
+   if(now-lastPresenceSentAt<3000)return;
    lastPresenceSentAt=now;
    try{
     await sendAdminPresence({sharing:true,latitude:position.coords.latitude,
