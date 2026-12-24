@@ -13,8 +13,9 @@
 </head>
 <body data-role="{{ session.get('role', '') }}">
 <header class="topbar">
+  {% if not session.get('user_id') %}<a class="public-header-signin" href="{{ url_for('login') }}">Sign In</a>{% endif %}
   <a class="brand" href="{{ url_for('index') }}"><img class="brand-logo" src="{{ url_for('static', filename='images/rescueiq-logo.svg', v='20261221') }}" alt=""><span class="brand-name">Rescue<span class="accent">IQ</span></span></a>
-  <button class="mobile-nav-toggle" type="button" aria-controls="mainNavigation" aria-expanded="false" aria-label="Open navigation"><span class="menu-bars" aria-hidden="true">☰</span><span>Menu</span></button>
+  {% if session.get('user_id') %}<button class="mobile-nav-toggle" type="button" aria-controls="mainNavigation" aria-expanded="false" aria-label="Open navigation"><span class="menu-bars" aria-hidden="true">☰</span><span>Menu</span></button>{% endif %}
   <nav class="main-nav" id="mainNavigation" aria-label="Main navigation">
     {% if session.get('user_id') %}
       <a class="nav-primary" href="{{ url_for('dashboard') }}">{% if session.get('role') == 'admin' %}Command Center{% else %}Home{% endif %}</a>
@@ -45,8 +46,6 @@
         <span class="nav-role">{{ session.get('role')|title }}</span>
         <form method="post" action="{{ url_for('logout') }}" class="nav-logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="nav-logout" type="submit">Sign out</button></form>
       </div>
-    {% else %}
-      <a href="{{ url_for('login') }}">Sign in</a><a class="nav-cta" href="{{ url_for('register') }}">Create account</a>
     {% endif %}
   </nav>
 </header>
@@ -169,6 +168,6 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape'){close();nav
 window.addEventListener('resize',()=>{if(window.innerWidth>760)close();});
 })();
 </script>
-<script src="{{ url_for('static', filename='js/main.js', v='product-polish-3') }}"></script>
+<script src="{{ url_for('static', filename='js/main.js', v='mobile-tab-loader-fix-1') }}"></script>
 {% block scripts %}{% endblock %}
 </body></html>
