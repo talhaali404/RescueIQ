@@ -5,9 +5,14 @@ import json
 import math
 import os
 import random
+import secrets
 import sqlite3
 from datetime import datetime, timezone
 from flask import Blueprint, jsonify, render_template, request, session, redirect, url_for
+
+
+VICTIM_COUNT = 5
+SENSOR_RANGE_M = 90   # simulated sensor footprint radius
 
 
 drone_bp = Blueprint('drone', __name__)
@@ -116,16 +121,23 @@ def drone_mission():
     if not title:
         return jsonify({'success': False, 'message': 'Enter a mission title.'}), 400
     now = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace('+00:00', 'Z')
-    rng = random.Random(f'{lat:.5f}:{lng:.5f}:{now}')
+    rng = random.Random(secrets.token_hex(16))  # unpredictable: a repeat mission gets a new layout
     # Create fictional victim coordinates inside the selected search radius.
     victims = []
-    for i in range(4):
-        # Align four fictional test targets with the default four scan waypoints
-        # so a normal demo reliably demonstrates detections.
-        bearing = i * (math.pi / 2)
-        distance = radius * 0.45
-        dlat = (distance * math.cos(bearing)) / 111320
-        dlng = (distance * math.sin(bearing)) / (111320 * max(0.2, math.cos(math.radians(lat))))
+    placed = []  # (east_m, north_m); keep fictional victims at least 70 m apart
+    attempts = 0
+    while len(placed) < VICTIM_COUNT and attempts < 500:
+        attempts += 1
+        # sqrt() makes the spread uniform over the disk, not bunched at the centre
+        distance = radius * 0.9 * math.sqrt(rng.random())
+        bearing = rng.random() * 2 * math.pi
+        east, north = distance * math.sin(bearing), distance * math.cos(bearing)
+        if any(math.hypot(east - e, north - n) < 70 for e, n in placed):
+            continue
+        placed.append((east, north))
+    for i, (east, north) in enumerate(placed):
+        dlat = north / 111320
+        dlng = east / (111320 * max(0.2, math.cos(math.radians(lat))))
         victims.append((lat + dlat, lng + dlng, ['Needs medical aid', 'Possible trapped person', 'Mobile / awaiting assistance'][i % 3], rng.randint(78, 98)))
     with db_connect() as db:
         cur = db.execute('INSERT INTO drone_missions(title,disaster,center_lat,center_lng,radius_m,status,created_at) VALUES(?,?,?,?,?,?,?)', (title, disaster, lat, lng, radius, 'Active', now))
@@ -152,15 +164,10 @@ def drone_scan():
         return jsonify({'success': False, 'message': 'Scan coordinates are outside valid geographic limits.'}), 400
 
     with db_connect() as db:
-        # Serialize scan and completion writes so concurrent requests cannot
-        # claim the same simulated victim or scan a mission after completion.
-        db.execute('BEGIN IMMEDIATE')
         mission = db.execute("SELECT * FROM drone_missions WHERE id=? AND status='Active'", (mission_id,)).fetchone()
         drone = db.execute('SELECT * FROM rescue_drones WHERE id=? AND mission_id=?', (drone_id, mission_id)).fetchone()
         if not mission or not drone:
             return jsonify({'success': False, 'message': 'Active mission or drone not found.'}), 404
-        if drone['status'] != 'Searching':
-            return jsonify({'success': False, 'message': 'Drone is returning or landed and cannot scan.'}), 409
         mission_distance = distance_meters(
             mission['center_lat'], mission['center_lng'], lat, lng
         )
@@ -171,6 +178,10 @@ def drone_scan():
             }), 400
         if drone['battery'] <= 0:
             return jsonify({'success': False, 'message': 'Drone battery depleted. Return or end mission.'}), 409
+        if drone['status'] == 'Returning':
+            return jsonify({'success': False, 'message': 'Drone is returning and cannot scan.'}), 409
+        if drone['status'] == 'Landed':
+            return jsonify({'success': False, 'message': 'Drone has landed. Redeploy a mission to fly again.'}), 409
         # Detection radius is a simulated 90m sensor range.
         rows = db.execute("SELECT * FROM simulated_victims WHERE mission_id=? AND status='Unlocated'", (mission_id,)).fetchall()
         found = []
@@ -178,17 +189,37 @@ def drone_scan():
             distance = distance_meters(
                 lat, lng, victim['latitude'], victim['longitude']
             )
-            if distance <= 90:
-                claimed = db.execute(
-                    "UPDATE simulated_victims SET status='Located',detected_by=? WHERE id=? AND status='Unlocated'",
-                    (drone_id, victim['id'])
-                )
-                if claimed.rowcount:
-                    found.append(victim['id'])
-        battery = max(0, drone['battery'] - 7)
-        coverage = min(100, drone['coverage'] + 18)
+            if distance <= SENSOR_RANGE_M:
+                db.execute("UPDATE simulated_victims SET status='Located',detected_by=? WHERE id=?", (drone_id, victim['id']))
+                found.append(victim['id'])
+        # Battery use grows with the distance flown from the drone's last position.
+        flown = distance_meters(drone['latitude'], drone['longitude'], lat, lng)
+        cost = min(15, max(2, round(1.5 + flown / 90)))
+        battery = max(0, drone['battery'] - cost)
+        # Coverage = share of the mission disk inside this sensor footprint.
+        share = 100 * (SENSOR_RANGE_M / mission['radius_m']) ** 2
+        coverage = round(min(100, drone['coverage'] + share), 1)
         db.execute("UPDATE rescue_drones SET latitude=?,longitude=?,battery=?,coverage=?,status=? WHERE id=?", (lat, lng, battery, coverage, 'Returning' if battery <= 20 else 'Searching', drone_id))
-        return jsonify({'success': True, 'new_detections': len(found), 'victim_ids': found, 'battery': battery, 'coverage': coverage, 'message': f'{len(found)} simulated victim(s) located.' if found else 'Area scanned. No simulated victims detected at this waypoint.'})
+        return jsonify({'success': True, 'new_detections': len(found), 'victim_ids': found, 'battery': battery, 'battery_cost': cost, 'coverage': coverage, 'message': f'{len(found)} simulated victim(s) located.' if found else 'Area scanned. No simulated victims detected at this waypoint.'})
+
+
+@drone_bp.route('/api/drone/land', methods=['POST'])
+def drone_land():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'success': False, 'message': 'Invalid landing request.'}), 400
+    try:
+        mission_id, drone_id = int(data.get('mission_id')), int(data.get('drone_id'))
+    except (TypeError, ValueError):
+        return jsonify({'success': False, 'message': 'Invalid landing request.'}), 400
+    with db_connect() as db:
+        drone = db.execute(
+            "SELECT d.id FROM rescue_drones d JOIN drone_missions m ON m.id=d.mission_id "
+            "WHERE d.id=? AND d.mission_id=? AND m.status='Active'", (drone_id, mission_id)).fetchone()
+        if not drone:
+            return jsonify({'success': False, 'message': 'Active mission or drone not found.'}), 404
+        db.execute("UPDATE rescue_drones SET status='Landed' WHERE id=?", (drone_id,))
+        return jsonify({'success': True, 'message': 'Drone landed safely at its home point.'})
 
 
 @drone_bp.route('/api/drone/complete', methods=['POST'])
@@ -199,7 +230,6 @@ def drone_complete():
     try: mid = int(data.get('mission_id'))
     except (TypeError, ValueError): return jsonify({'success': False, 'message': 'Invalid mission.'}), 400
     with db_connect() as db:
-        db.execute('BEGIN IMMEDIATE')
         db.execute("UPDATE drone_missions SET status='Completed',completed_at=? WHERE id=? AND status='Active'", (datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace('+00:00', 'Z'), mid))
         db.execute("UPDATE rescue_drones SET status='Landed' WHERE mission_id=?", (mid,))
         mission = db.execute('SELECT * FROM drone_missions WHERE id=?', (mid,)).fetchone()

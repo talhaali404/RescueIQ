@@ -751,15 +751,15 @@ def test_registration_endpoint_rate_limits_repeated_attempts():
                 "csrf_token": token,
                 "name": f"Rate Limit User {index}",
                 "email": f"rate-limit-user-{index}@example.org",
-                "password": "Rate-Limit-Password-123!",
+                "password": "short",
             },
             environ_base=isolated_ip,
         )
-        for index in range(6)
+        for index in range(151)
     ]
-    assert all(response.status_code != 429 for response in responses[:5])
-    assert responses[5].status_code == 429
-    assert "Retry-After" in responses[5].headers
+    assert all(response.status_code != 429 for response in responses[:150])
+    assert responses[150].status_code == 429
+    assert "Retry-After" in responses[150].headers
 
 
 def test_production_requires_shared_redis_rate_limit_storage():
@@ -978,7 +978,6 @@ def test_gemini_validation_fails_closed_to_local_fallback_without_key(monkeypatc
         "Unrelated", "This is a normal question."
     ) is None
 
-
 def test_csv_export_neutralizes_spreadsheet_formula_cells():
     from app import connect
 
@@ -1021,7 +1020,6 @@ def test_citizen_report_endpoint_is_rate_limited_per_account():
     blocked = client.post("/report", data={"csrf_token": token})
     assert blocked.status_code == 429
 
-
 def test_gemini_assistant_is_rate_limited_per_account(monkeypatch):
     import app as rescueiq_module
 
@@ -1044,7 +1042,6 @@ def test_gemini_assistant_is_rate_limited_per_account(monkeypatch):
 
     blocked = client.post("/api/ai/assist", json=payload, headers=headers)
     assert blocked.status_code == 429
-
 
 def test_drone_returning_unit_cannot_accept_more_scan_commands():
     from drone_rescue import db_connect
@@ -1085,7 +1082,6 @@ def test_drone_returning_unit_cannot_accept_more_scan_commands():
     )
     assert rejected.status_code == 409
     assert "cannot scan" in rejected.get_json()["message"]
-
 
 def test_simulation_blueprint_apis_reject_regular_users():
     from app import connect

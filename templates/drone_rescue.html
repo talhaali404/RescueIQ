@@ -2,7 +2,7 @@
 {% block title %}Drone Rescue Simulation | RescueIQ{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/drone.css', v='mobile-responsive-1') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/drone.css', v='flight-1') }}">
 {% endblock %}
 {% block content %}
 <section class="drone-head"><div><div class="drone-kicker">RESCUEIQ / AUTONOMOUS RESPONSE LAB</div><h1>Drone <span>Rescue</span> Simulation</h1><p>Deploy virtual search drones, scan a disaster zone and locate simulated victims.</p></div><div class="sim-badge">● SIMULATION MODE</div></section>
@@ -15,16 +15,19 @@
   <div class="two-fields"><label>Latitude<input id="lat" type="number" step="any" value="25.3960"></label><label>Longitude<input id="lng" type="number" step="any" value="68.3578"></label></div>
   <label>Search radius <b id="radiusValue">500 m</b><input id="radius" type="range" min="100" max="1500" step="50" value="500"></label>
   <button class="drone-btn primary" id="deployBtn">✦ Deploy 2 Drones</button>
-  <button class="drone-btn" id="scanBtn" disabled>⌖ Scan Next Waypoint</button>
+  <button class="drone-btn" id="scanBtn" disabled>⌖ Fly &amp; scan next waypoint</button>
+  <button class="drone-btn" id="autoBtn" disabled>▶ Auto search (lawn-mower)</button>
+  <button class="drone-btn" id="stopAutoBtn" disabled>■ Stop auto search</button>
+  <label>Simulation speed<select id="simSpeed"><option value="1">1× real time</option><option value="4" selected>4× faster</option><option value="10">10× faster</option></select></label>
   <button class="drone-btn danger" id="finishBtn" disabled>End Mission & Land</button>
   <p class="drone-message" id="message">Set the mission area and deploy your drones.</p>
   <div class="waypoint-note">Tip: click anywhere inside the map to move the selected drone's next scan waypoint.</div>
  </aside>
- <div class="drone-panel map-panel"><div class="map-top"><div><h2>Live Search Map</h2><small>Hyderabad default coordinates · choose any valid location</small></div><span id="missionStatus">NO ACTIVE MISSION</span></div><div id="droneMap"></div><div class="map-legend"><span>🛸 Drone</span><span>🟠 Unlocated test point</span><span>🟢 Located test point</span><span>🔵 Mission center</span></div></div>
+ <div class="drone-panel map-panel"><div class="map-top"><div><h2>Live Search Map</h2><small>Hyderabad default coordinates · choose any valid location</small></div><span id="missionStatus">NO ACTIVE MISSION</span></div><div id="droneMap"></div><div class="map-legend"><span>🛸 Drone + flight trail</span><span>◯ 90 m sensor range</span><span>🟠 Unlocated test point</span><span>🟢 Located test point</span><span>🔵 Mission center</span></div></div>
 </section>
 <section class="drone-stats"><div class="drone-stat"><small>ACTIVE DRONES</small><strong id="activeDrones">0</strong></div><div class="drone-stat"><small>VICTIMS LOCATED</small><strong id="victimsFound">0 / 0</strong></div><div class="drone-stat"><small>AVG. BATTERY</small><strong id="avgBattery">—</strong></div><div class="drone-stat"><small>AREA SCANNED</small><strong id="coverage">0%</strong></div></section>
-<section class="drone-panel"><div class="panel-title"><div><h2>Drone Fleet Telemetry</h2><small>Battery and scan status update after each waypoint</small></div></div><div id="fleet" class="fleet-grid"><div class="fleet-empty">No active mission. Deploy drones to begin.</div></div></section>
+<section class="drone-panel"><div class="panel-title"><div><h2>Drone Fleet Telemetry</h2><small>Live speed, altitude and heading; battery and coverage update after each scan</small></div></div><div id="fleet" class="fleet-grid"><div class="fleet-empty">No active mission. Deploy drones to begin.</div></div></section>
 <section class="drone-panel"><div class="panel-title"><div><h2>Victim Detection Register</h2><small>Simulated test victims only — not real people or sensor readings</small></div></div><div class="table-scroll"><table class="drone-table"><thead><tr><th>ID</th><th>SIMULATED CONDITION</th><th>CONFIDENCE</th><th>LOCATION STATUS</th><th>DETECTED BY</th></tr></thead><tbody id="victimRows"><tr><td colspan="5">No mission data yet.</td></tr></tbody></table></div></section>
 <section class="drone-panel"><div class="panel-title"><div><h2>Mission History</h2><small>Last 10 saved missions</small></div><button class="drone-btn small" id="refreshHistory">Refresh</button></div><div class="table-scroll"><table class="drone-table"><thead><tr><th>MISSION</th><th>DISASTER</th><th>VICTIMS LOCATED</th><th>STATUS</th><th>CREATED</th></tr></thead><tbody id="historyRows"><tr><td colspan="5">Loading...</td></tr></tbody></table></div></section>
 {% endblock %}
-{% block scripts %}<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="{{ url_for('static', filename='js/drone.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="{{ url_for('static', filename='js/sim_audio.js', v='sound-1') }}"></script><script src="{{ url_for('static', filename='js/drone_flight.js', v='flight-1') }}"></script><script src="{{ url_for('static', filename='js/drone.js', v='flight-1') }}"></script>{% endblock %}

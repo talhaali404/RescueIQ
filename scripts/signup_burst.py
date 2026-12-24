@@ -1,0 +1,64 @@
+"""Fire N signups at the same instant against a throwaway local server.
+
+Usage: python scripts/signup_burst.py [N]
+Uses temporary databases; your real data is not touched.
+"""
+import os, re, sqlite3, sys, threading, time
+from collections import Counter
+import requests
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _servers import start, stop
+
+N = int(sys.argv[1]) if len(sys.argv) > 1 else 100
+WORKERS = int(os.environ.get("WORKERS", "1"))
+servers, urls, tmp = start(WORKERS)
+
+peak = [0]
+def watch():
+    while any(p.poll() is None for p in servers):
+        total = 0
+        for p in servers:
+            try:
+                for line in open(f"/proc/{p.pid}/status"):
+                    if line.startswith("VmRSS"):
+                        total += int(line.split()[1]) // 1024
+            except OSError:
+                pass
+        peak[0] = max(peak[0], total)
+        time.sleep(0.02)
+threading.Thread(target=watch, daemon=True).start()
+
+barrier = threading.Barrier(N)
+results, times = Counter(), []
+def signup(i):
+    s = requests.Session()
+    try:
+        page = s.get(urls[i % WORKERS] + "/register", timeout=60).text
+        token = re.search(r'name="csrf_token"[^>]*value="([^"]+)"', page).group(1)
+        barrier.wait()
+        start = time.time()
+        r = s.post(urls[(i + 1) % WORKERS] + "/register", allow_redirects=False, timeout=60, data={
+            "csrf_token": token, "name": f"User {i}",
+            "email": f"burst{i}@example.com", "password": "BurstTest#123"})
+        times.append(time.time() - start)
+        results[r.status_code] += 1
+    except Exception as e:
+        results[type(e).__name__] += 1
+        barrier.abort()
+threads = [threading.Thread(target=signup, args=(i,)) for i in range(N)]
+[t.start() for t in threads]; [t.join() for t in threads]
+
+saved = sqlite3.connect(f"{tmp}/main.db").execute(
+    "SELECT COUNT(*) FROM users WHERE email LIKE 'burst%'").fetchone()[0]
+stop(servers)
+times.sort()
+errors = open(f"{tmp}/server.log").read().count("Traceback")
+print(f"workers: {WORKERS}, CPUs: {os.cpu_count()}")
+print(f"signups sent: {N}")
+print(f"responses: {dict(results)}   (302 = success, 429 = rate limited)")
+print(f"accounts saved: {saved}/{N}")
+if times:
+    print(f"wait: median {times[len(times)//2]:.2f}s, slowest {times[-1]:.2f}s")
+print(f"all workers peak memory (sum of RSS): {peak[0]} MB")
+print(f"server crashes/tracebacks: {errors}")
+sys.exit(0 if saved == N and not errors else 1)

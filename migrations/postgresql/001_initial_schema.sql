@@ -7,6 +7,8 @@ CREATE TABLE IF NOT EXISTS users (
     email TEXT UNIQUE NOT NULL,
     password TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'user',
+    cloud_ai_consent INTEGER NOT NULL DEFAULT 0,
+    session_version INTEGER NOT NULL DEFAULT 0,
     totp_secret TEXT,
     totp_pending_secret TEXT,
     totp_enabled INTEGER NOT NULL DEFAULT 0,

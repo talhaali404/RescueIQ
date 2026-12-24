@@ -71,3 +71,16 @@
  .drone-table{min-width:620px}
  .map-top{align-items:flex-start;gap:8px}
 }
+
+.drone-sim-icon{background:none;border:0}
+.drone-sim{width:46px;height:46px;transition:filter .2s}
+.drone-body{width:46px;height:46px;will-change:transform}
+.drone-sim .spin{animation:rotorspin .18s linear infinite;animation-play-state:paused}
+.drone-sim .spin.rev{animation-direction:reverse}
+.drone-sim-icon.flying .spin{animation-play-state:running}
+.drone-sim .nav-light{animation:navblink 1s steps(2) infinite}
+@keyframes rotorspin{to{transform:rotate(360deg)}}
+@keyframes navblink{50%{opacity:.15}}
+.fleet-card .tele{font-family:ui-monospace,Menlo,Consolas,monospace;color:#7fe3ff;font-size:10px;text-align:right}
+.battery-fill.low{background:#ff6b6b}
+@media (prefers-reduced-motion:reduce){.drone-sim .spin,.drone-sim .nav-light{animation:none}}

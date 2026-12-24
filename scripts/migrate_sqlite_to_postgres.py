@@ -77,9 +77,15 @@ def _copy_table(
         ).fetchall()
     ]
     target_columns = _postgres_columns(destination, table)
-    columns = [column for column in source_columns if column in target_columns]
-    if "id" in source_columns and "id" not in columns:
-        raise RuntimeError(f"Target schema for '{table}' is missing its id column.")
+
+    missing_columns = sorted(set(source_columns) - set(target_columns))
+    if missing_columns:
+        raise RuntimeError(
+            f"Target schema for '{table}' is missing source columns: "
+            f"{', '.join(missing_columns)}. Migration stopped to prevent data loss."
+        )
+
+    columns = source_columns
     if not columns:
         return 0
 

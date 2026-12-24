@@ -24,6 +24,5 @@ instance/
 !.env.example
 dist/
 releases/
-
-# Local database backup artifacts
-backups/
+*.init-lock
+reports/

@@ -1,0 +1,44 @@
+name: Production verification
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s
+          --health-timeout 3s --health-retries 10
+    env:
+      RESCUEIQ_TEST_REDIS_URL: redis://localhost:6379/1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - name: Check out the "before" code
+        run: git worktree add ../before 30653b8785407ed2aa24b9db9982ef42862f7c6f
+      - name: Before report (failures are expected)
+        run: python scripts/run_report.py reports/before ../before
+        continue-on-error: true
+      - name: After report
+        run: python scripts/run_report.py reports/after
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: before-after-test-reports
+          path: reports/
+          if-no-files-found: error

@@ -413,9 +413,9 @@
     }
     const flameMeshes=[],smokeMeshes=[];
     const flameMaterials=[
-      new THREE.MeshBasicMaterial({color:0xff3b12,transparent:true,opacity:0.92,depthWrite:false}),
-      new THREE.MeshBasicMaterial({color:0xff9d18,transparent:true,opacity:0.94,depthWrite:false}),
-      new THREE.MeshBasicMaterial({color:0xffdf67,transparent:true,opacity:0.88,depthWrite:false})
+      new THREE.MeshBasicMaterial({color:0xd8280a,transparent:true,opacity:0.7,depthWrite:false,blending:THREE.AdditiveBlending}),
+      new THREE.MeshBasicMaterial({color:0xff8a14,transparent:true,opacity:0.62,depthWrite:false,blending:THREE.AdditiveBlending}),
+      new THREE.MeshBasicMaterial({color:0xffd24a,transparent:true,opacity:0.55,depthWrite:false,blending:THREE.AdditiveBlending})
     ];
     fireSites.forEach((site,index)=>{
       for(let layerIndex=0;layerIndex<2;layerIndex++){
@@ -426,10 +426,18 @@
         fireGroup.add(flame);flameMeshes.push(flame);
       }
     });
-    const smokeMaterial=new THREE.MeshStandardMaterial({color:0x55565b,transparent:true,opacity:0.24,roughness:1,depthWrite:false});
+    const smokeMaterial=new THREE.MeshStandardMaterial({color:0x2f3034,transparent:true,opacity:0.34,roughness:1,depthWrite:false});
     for(let i=0;i<18;i++){
       const puff=new THREE.Mesh(new THREE.SphereGeometry(5.5+(i%4)*1.6,8,7),smokeMaterial.clone());
       puff.userData={phase:i/18,siteIndex:(i*3)%fireSites.length};fireGroup.add(puff);smokeMeshes.push(puff);
+    }
+    // Glowing embers that drift up and away on the wind.
+    const emberMat=new THREE.MeshBasicMaterial({color:0xffa53a,transparent:true,opacity:0.9,depthWrite:false,blending:THREE.AdditiveBlending});
+    const emberMeshes=[];
+    for(let i=0;i<70;i++){
+      const ember=new THREE.Mesh(new THREE.SphereGeometry(0.5,5,4),emberMat);
+      ember.userData={phase:(i*0.618)%1,siteIndex:(i*5)%fireSites.length,drift:0.6+(i%5)*0.25,speed:0.18+(i%7)*0.03};
+      fireGroup.add(ember);emberMeshes.push(ember);
     }
     let fireRunning=false,fireStartAt=0;
     // Training-only building-collapse animation at the fictional marked collapse site.
@@ -489,22 +497,54 @@
       new THREE.MeshStandardMaterial({color:0xffe3a1,emissive:0xffa52e,emissiveIntensity:1.2,depthTest:false,depthWrite:false}),
       new THREE.MeshStandardMaterial({color:0xe52b23,emissive:0x6e0804,emissiveIntensity:0.8,depthTest:false,depthWrite:false})
     ];
+    // Detailed car: bevelled extruded body, glass greenhouse, tyres with rims, lights, bumpers,
+    // mirrors and a soft contact shadow. renderOrder keeps the parts layered correctly because
+    // these overlay materials do not use the depth buffer.
+    const glassMat=new THREE.MeshStandardMaterial({color:0x14222f,metalness:0.85,roughness:0.08,transparent:true,opacity:0.9,emissive:0x0a1620,emissiveIntensity:0.5,depthTest:false,depthWrite:false});
+    const tyreMat=new THREE.MeshStandardMaterial({color:0x0e0f11,roughness:0.95,metalness:0.0,depthTest:false,depthWrite:false});
+    const rimMat=new THREE.MeshStandardMaterial({color:0xcfd5db,metalness:0.9,roughness:0.25,emissive:0x2a2f35,emissiveIntensity:0.4,depthTest:false,depthWrite:false});
+    const trimMat=new THREE.MeshStandardMaterial({color:0x1b1d20,roughness:0.6,metalness:0.2,depthTest:false,depthWrite:false});
+    const plateMat=new THREE.MeshStandardMaterial({color:0xf3f1e4,roughness:0.5,emissive:0x555548,emissiveIntensity:0.4,depthTest:false,depthWrite:false});
+    const carShadowMat=new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.38,depthTest:false,depthWrite:false});
+    const profileGeometry=(pts,width,bevel)=>{
+      const shape=new THREE.Shape();
+      pts.forEach((p,i)=>i?shape.lineTo(p[0],p[1]):shape.moveTo(p[0],p[1]));
+      shape.closePath();
+      const g=new THREE.ExtrudeGeometry(shape,{depth:width-bevel*2,bevelEnabled:true,bevelThickness:bevel,bevelSize:bevel,bevelSegments:2,curveSegments:4});
+      g.translate(0,0,-(width-bevel*2)/2);   // centre across the car width
+      g.rotateX(Math.PI/2);                  // shape x = length, shape y -> height (proper rotation, keeps face winding)
+      return g;
+    };
     const buildTrainingCar=(paint)=>{
       const car=new THREE.Group();
-      const body=new THREE.Mesh(new THREE.BoxGeometry(5.2,2.25,0.72),paint);body.position.z=0.92;car.add(body);
-      const hood=new THREE.Mesh(new THREE.BoxGeometry(1.35,2.12,0.32),paint);hood.position.set(1.85,0,1.38);car.add(hood);
-      const cabin=new THREE.Mesh(new THREE.BoxGeometry(2.45,1.82,0.9),carMaterials[2]);cabin.position.set(-0.25,0,1.68);car.add(cabin);
-      const roof=new THREE.Mesh(new THREE.BoxGeometry(1.9,1.7,0.12),paint);roof.position.set(-0.28,0,2.16);car.add(roof);
-      for(const x of [-1.7,1.65])for(const y of [-1.18,1.18]){
-        const wheel=new THREE.Mesh(new THREE.CylinderGeometry(0.52,0.52,0.28,12),carMaterials[2]);
-        wheel.rotation.x=Math.PI/2;wheel.position.set(x,y,0.55);car.add(wheel);
+      const part=(mesh,order)=>{mesh.renderOrder=order;car.add(mesh);return mesh;};
+      const shadow=part(new THREE.Mesh(new THREE.BoxGeometry(5.5,2.3,0.02),carShadowMat),1);shadow.position.z=0.04;
+      for(const x of [-1.6,1.6])for(const y of [-1.0,1.0]){
+        const tyre=part(new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,0.3,18),tyreMat),2);
+        tyre.rotation.x=Math.PI/2;tyre.position.set(x,y,0.42);
+        const rim=part(new THREE.Mesh(new THREE.CylinderGeometry(0.27,0.27,0.32,12),rimMat),3);
+        rim.rotation.x=Math.PI/2;rim.position.set(x,y*1.01,0.42);
       }
-      for(const y of [-0.72,0.72]){
-        const head=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.42,0.2),carMaterials[3]);head.position.set(2.62,y,1.02);car.add(head);
-        const tail=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.42,0.2),carMaterials[4]);tail.position.set(-2.62,y,1.02);car.add(tail);
+      const body=part(new THREE.Mesh(profileGeometry([[-2.45,0.45],[2.45,0.45],[2.55,0.72],[2.42,0.98],[1.25,1.1],[-1.55,1.12],[-2.38,1.04],[-2.55,0.78]],1.95,0.1),paint),4);
+      const glass=part(new THREE.Mesh(profileGeometry([[-1.5,1.1],[-1.05,1.72],[0.5,1.72],[1.2,1.12]],1.72,0.05),glassMat),5);
+      const roof=part(new THREE.Mesh(new THREE.BoxGeometry(1.5,1.62,0.09),paint),6);roof.position.set(-0.28,0,1.76);
+      for(const x of [-0.45,0.12]){const pillar=part(new THREE.Mesh(new THREE.BoxGeometry(0.1,1.78,0.62),paint),6);pillar.position.set(x,0,1.44);}
+      const front=[];
+      const frontBumper=part(new THREE.Mesh(new THREE.BoxGeometry(0.2,1.98,0.26),trimMat),7);frontBumper.position.set(2.52,0,0.58);front.push(frontBumper);
+      const rearBumper=part(new THREE.Mesh(new THREE.BoxGeometry(0.2,1.98,0.26),trimMat),7);rearBumper.position.set(-2.5,0,0.58);
+      const grille=part(new THREE.Mesh(new THREE.BoxGeometry(0.08,1.0,0.2),trimMat),8);grille.position.set(2.56,0,0.86);front.push(grille);
+      for(const y of [-0.7,0.7]){
+        const head=part(new THREE.Mesh(new THREE.BoxGeometry(0.1,0.42,0.17),carMaterials[3]),9);head.position.set(2.56,y,0.98);front.push(head);
+        const tail=part(new THREE.Mesh(new THREE.BoxGeometry(0.1,0.42,0.17),carMaterials[4]),9);tail.position.set(-2.58,y,0.98);
       }
+      for(const y of [-1.07,1.07]){const mirror=part(new THREE.Mesh(new THREE.BoxGeometry(0.22,0.14,0.14),paint),8);mirror.position.set(0.95,y,1.28);}
+      const plate=part(new THREE.Mesh(new THREE.BoxGeometry(0.04,0.55,0.16),plateMat),9);plate.position.set(2.6,0,0.7);front.push(plate);
+      car.userData={body,front,frontHome:front.map(m=>m.position.x)};
       return car;
     };
+    // Dark tyre marks laid down while car A brakes before the impact.
+    const skidMat=new THREE.MeshBasicMaterial({color:0x08090a,transparent:true,opacity:0,depthTest:false,depthWrite:false});
+    const skidMarks=[-0.75,0.75].map(y=>{const m=new THREE.Mesh(new THREE.BoxGeometry(11,0.24,0.02),skidMat.clone());m.position.set(-7.5,y,0.06);m.renderOrder=0;accidentGroup.add(m);return m;});
     const accidentCarA=buildTrainingCar(carMaterials[0]),accidentCarB=buildTrainingCar(carMaterials[1]);
     accidentGroup.add(accidentCarA,accidentCarB);
     const accidentDebris=[];
@@ -660,6 +700,16 @@
             puff.scale.set(size,size,size);
             puff.material.opacity=0.20*(1-cycle)* (0.8+0.2*Math.sin(elapsed*2+index));
           });
+          emberMeshes.forEach((ember,index)=>{
+            const d=ember.userData,site=fireSites[d.siteIndex],cycle=(elapsed*d.speed+d.phase)%1;
+            const lng=site[0]+Math.sin(elapsed*1.3+index)*0.00004+cycle*0.00016*d.drift;
+            const lat=site[1]+Math.cos(elapsed*1.1+index)*0.00003+cycle*0.00006;
+            const merc=toMercator(lng,lat,terrainHeight(lng,lat,6+cycle*70));
+            ember.position.set(merc.x,merc.y,merc.z);
+            const size=scale*(0.9+0.6*Math.sin(elapsed*14+index))*(1-cycle*0.7);
+            ember.scale.set(size,size,size);
+            ember.visible=size>0;
+          });
           map.triggerRepaint();
         }
         let responseFleetAnimating=false;
@@ -706,6 +756,9 @@
           accidentCarA.rotation.z=impact*0.18+settle*0.10;
           accidentCarB.rotation.z=Math.PI-impact*0.32-settle*0.18;
           accidentCarA.rotation.y=impact*0.16;accidentCarB.rotation.y=-impact*0.12;
+          [accidentCarA,accidentCarB].forEach(car=>{const u=car.userData;
+            u.body.scale.x=1-0.07*impact;u.front.forEach((m,i)=>{m.position.x=u.frontHome[i]-0.38*impact;m.rotation.z=impact*0.12*(i%2?1:-1);});});
+          skidMarks.forEach((m,i)=>{m.material.opacity=Math.min(0.55,approach*0.7)*(elapsed<4.5?1:Math.max(0,1-(elapsed-4.5)/3));m.position.x=-13+13*approach-5.5-(i?0.4:0);});
           accidentDebris.forEach((piece,index)=>{
             const d=piece.userData,progress=Math.max(0,Math.min(1,(elapsed-1.65-(index%4)*0.045)/1.2));
             piece.visible=elapsed>1.65;
@@ -753,17 +806,17 @@
         camera.projectionMatrix.fromArray(matrix);camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
         renderer.resetState();renderer.render(scene,camera);
       },
-      startLandslide(){landslideRunning=true;landslideStartAt=performance.now();landslideGroup.visible=true;landslideDust.visible=true;map.triggerRepaint();},
+      startLandslide(){window.RescueAudio&&RescueAudio.play('landslide');landslideRunning=true;landslideStartAt=performance.now();landslideGroup.visible=true;landslideDust.visible=true;map.triggerRepaint();},
       showResponseFleet(name){Object.values(responseFleetGroups).forEach(group=>group.visible=false);if(responseFleetGroups[name]){responseFleetGroups[name].visible=true;responseFleetGroups[name].userData.startedAt=performance.now();}map.triggerRepaint();},
       hideResponseFleets(){Object.values(responseFleetGroups).forEach(group=>group.visible=false);map.triggerRepaint();},
       stopLandslide(){landslideRunning=false;landslideGroup.visible=false;landslideDust.visible=false;map.triggerRepaint();},
-      startFire(){fireRunning=true;fireStartAt=performance.now();fireGroup.visible=true;map.triggerRepaint();},
+      startFire(){window.RescueAudio&&RescueAudio.play('fire');fireRunning=true;fireStartAt=performance.now();fireGroup.visible=true;map.triggerRepaint();},
       stopFire(){fireRunning=false;fireGroup.visible=false;map.triggerRepaint();},
-      startCollapse(){collapseRunning=true;collapseStartAt=performance.now();collapseGroup.visible=true;structureGroup.visible=true;concreteMat.opacity=1;collapseDebris.forEach(chunk=>chunk.visible=false);map.triggerRepaint();},
+      startCollapse(){window.RescueAudio&&RescueAudio.play('collapse');collapseRunning=true;collapseStartAt=performance.now();collapseGroup.visible=true;structureGroup.visible=true;concreteMat.opacity=1;collapseDebris.forEach(chunk=>chunk.visible=false);map.triggerRepaint();},
       stopCollapse(){collapseRunning=false;collapseGroup.visible=false;structureGroup.visible=true;concreteMat.opacity=1;map.triggerRepaint();},
-      startAccident(){accidentRunning=true;accidentStartAt=performance.now();accidentGroup.visible=true;accidentCarA.position.set(-13,0,0);accidentCarB.position.set(13,0,0);accidentCarA.rotation.set(0,0,0);accidentCarB.rotation.set(0,0,Math.PI);accidentDebris.forEach(piece=>piece.visible=false);accidentDust.forEach(puff=>puff.material.opacity=0);map.triggerRepaint();},
-      stopAccident(){accidentRunning=false;accidentGroup.visible=false;accidentDebris.forEach(piece=>piece.visible=false);map.triggerRepaint();},
-      startSecurity(){securityRunning=true;securityStartAt=performance.now();securityGroup.visible=true;map.triggerRepaint();},
+      startAccident(){window.RescueAudio&&RescueAudio.play('accident');accidentRunning=true;accidentStartAt=performance.now();accidentGroup.visible=true;accidentCarA.position.set(-13,0,0);accidentCarB.position.set(13,0,0);accidentCarA.rotation.set(0,0,0);accidentCarB.rotation.set(0,0,Math.PI);accidentDebris.forEach(piece=>piece.visible=false);accidentDust.forEach(puff=>puff.material.opacity=0);map.triggerRepaint();},
+      stopAccident(){accidentRunning=false;accidentGroup.visible=false;accidentDebris.forEach(piece=>piece.visible=false);skidMarks.forEach(m=>m.material.opacity=0);accidentCarA.userData.body.scale.x=1;accidentCarB.userData.body.scale.x=1;[accidentCarA,accidentCarB].forEach(c=>c.userData.front.forEach((m,i)=>{m.position.x=c.userData.frontHome[i];m.rotation.z=0;}));map.triggerRepaint();},
+      startSecurity(){window.RescueAudio&&RescueAudio.play('security');securityRunning=true;securityStartAt=performance.now();securityGroup.visible=true;map.triggerRepaint();},
       stopSecurity(){securityRunning=false;securityGroup.visible=false;map.triggerRepaint();},
       refreshTerrain(){updateWaterWidth(currentWaterWidth);map.triggerRepaint();},
       start(){running=true;startAt=0;water.visible=true;
@@ -849,7 +902,7 @@
       ['earthquake-shockwave-ring','earthquake-epicentre-core','earthquake-epicentre-labels'].forEach(id=>map.setLayoutProperty(id,'visibility',visible?'visible':'none'));
     };
     startEarthquakeEffect=()=>{
-      earthquakeRunning=true;earthquakeStartAt=performance.now();
+      earthquakeRunning=true;earthquakeStartAt=performance.now();window.RescueAudio&&RescueAudio.play('earthquake');
       earthquakeBaseBearing=map.getBearing();earthquakeBasePitch=map.getPitch();
       setEarthquakeLayers(true);map.triggerRepaint();
     };
@@ -1217,6 +1270,7 @@
       'training-medical-points','training-medical-labels','training-evacuation-route','training-road-lines','training-bridge-lines','training-bridge-points','training-bridge-labels']
       .forEach(id=>{if(map.getLayer(id))map.setLayoutProperty(id,'visibility','none');});
     if(floodAnimation){clearInterval(floodAnimation);floodAnimation=null;}
+    window.RescueAudio&&RescueAudio.stop('flood');
     if(threeDDisaster)threeDDisaster.stop();
     if(floodButton)floodButton.textContent='Run 3D flood simulation';
   };
@@ -1228,6 +1282,7 @@
     }
     if(activeScenarioOverlay)hideScenarioOverlay();
     floodVisible=true;
+    window.RescueAudio&&RescueAudio.play('flood');
     // Fetch mapped building footprints when the operator starts the training exercise.
     // OSM heights can be estimated; these are visualization assets, not verified damage records.
     if($('layer-osm-buildings').checked&&!osmBuildingsVisible&&!osmBuildingsLoading)loadOsmBuildings();
@@ -1280,6 +1335,7 @@
   };
   const hideScenarioOverlay=()=>{
     activeScenarioOverlay=false;
+    window.RescueAudio&&RescueAudio.stopAll();
     if(threeDDisaster&&threeDDisaster.stopLandslide)threeDDisaster.stopLandslide();
     if(threeDDisaster&&threeDDisaster.stopFire)threeDDisaster.stopFire();
     if(threeDDisaster&&threeDDisaster.stopCollapse)threeDDisaster.stopCollapse();

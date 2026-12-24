@@ -1,0 +1,30 @@
+name: Visual capture (drone + disaster simulator)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -r requirements.txt -r requirements-e2e.txt
+      - run: python -m playwright install --with-deps chromium
+      - name: Capture screenshots and video
+        run: python scripts/capture_visuals.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulation-screenshots-and-video
+          path: reports/visuals/
+          if-no-files-found: error

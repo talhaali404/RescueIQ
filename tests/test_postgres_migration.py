@@ -14,6 +14,7 @@ TABLES = (
     "incidents",
     "response_teams",
     "users",
+    "notifications",
     "password_reset_tokens",
 )
 
@@ -45,7 +46,9 @@ def create_legacy_sqlite(path):
             CREATE TABLE users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL, email TEXT UNIQUE NOT NULL,
-                password TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'user'
+                password TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'user',
+                cloud_ai_consent INTEGER NOT NULL DEFAULT 0,
+                session_version INTEGER NOT NULL DEFAULT 0
             );
             CREATE TABLE response_teams (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -79,7 +82,9 @@ def create_legacy_sqlite(path):
                 entity_type TEXT NOT NULL, entity_id INTEGER,
                 details_json TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL
             );
-            INSERT INTO users VALUES (7, 'Admin', 'admin@example.test', 'hashed', 'admin');
+            INSERT INTO users (
+                id, name, email, password, role, cloud_ai_consent, session_version
+            ) VALUES (7, 'Admin', 'admin@example.test', 'hashed', 'admin', 1, 4);
             INSERT INTO response_teams VALUES (4, 'Unit A', 'Ambulance', 25.4, 68.3, 'Available');
             INSERT INTO incidents (
                 id, title, description, category, severity, priority, location,
@@ -145,6 +150,9 @@ def test_migration_copies_data_preserves_ids_and_refuses_nonempty_target(
         assert db.execute(
             "SELECT id, email, role FROM users"
         ).fetchone() == (7, "admin@example.test", "admin")
+        assert db.execute(
+            "SELECT cloud_ai_consent, session_version FROM users WHERE id=7"
+        ).fetchone() == (1, 4)
         assert db.execute(
             "SELECT id, title, reporter_id FROM incidents"
         ).fetchone() == (12, "Test incident", 7)

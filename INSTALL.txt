@@ -1,0 +1,202 @@
+﻿RESCUEIQ - INSTALLATION AND OPERATIONS
+======================================
+
+1. WINDOWS LOCAL DEVELOPMENT
+----------------------------
+
+Requirements:
+- Python 3.12 recommended (CI currently tests Python 3.10, 3.11 and 3.12).
+- Git, if using the repository workflow.
+
+Open PowerShell in the RescueIQ project folder:
+
+    py -3.12 -m venv venv
+    .\venv\Scripts\Activate.ps1
+    python -m pip install --upgrade pip
+    python -m pip install -r requirements.txt
+
+Create your local environment file:
+
+    Copy-Item .env.example .env
+
+Edit .env and add your Gemini API key if AI features are required.
+
+Start the web application:
+
+    python app.py
+
+In a second PowerShell window, activate the same virtual environment and run:
+
+    python worker.py
+
+The worker handles background incident escalation. Keep it running while testing
+the application. For SQLite, run only one escalation worker.
+
+Open the local URL printed by the application. After frontend updates, use
+Ctrl+F5 in the browser to refresh cached JavaScript and CSS.
+
+2. OPTIONAL DEPENDENCIES
+------------------------
+
+Install only the profiles you need:
+
+PostgreSQL migration/runtime support:
+
+    python -m pip install -r requirements-postgres.txt
+
+Machine-learning classifier:
+
+    python -m pip install -r requirements-ml.txt
+
+Browser end-to-end tests:
+
+    python -m pip install -r requirements-e2e.txt
+    python -m playwright install chromium
+
+Production-hardening / Gunicorn dependency profile:
+
+    python -m pip install -r requirements-load.txt
+
+The main requirements.txt includes the core Flask application dependencies
+and pytest. Optional profiles include their own requirements.txt dependency.
+
+3. DATABASE AND MIGRATION SAFETY
+--------------------------------
+
+SQLite is the local development default.
+
+The PostgreSQL migration utility is a one-way migration tool. Before using it:
+
+- Make a separate verified backup of the source SQLite database.
+- Prepare a dedicated, empty PostgreSQL target database.
+- Confirm the target connection string and schema.
+- Read docs/POSTGRESQL_MIGRATION.md completely.
+- Never point migration tests at a production or personal database.
+
+Do not assume the migration has been executed just because the utility exists.
+
+Butterfly Effect and Drone Rescue use separate SQLite database paths by default.
+Check their backup and recovery arrangements independently.
+
+4. PRODUCTION DEPLOYMENT
+------------------------
+
+IMPORTANT: `python app.py` is for local development. It is not the production
+web-server command.
+
+Production requires deliberate infrastructure configuration, including:
+
+- A supported Python runtime.
+- PostgreSQL for the primary production database.
+- Redis shared storage for rate limiting.
+- A strong SECRET_KEY of at least 32 characters.
+- RESCUEIQ_ENV=production.
+- RESCUEIQ_DEMO_MODE=false.
+- HTTPS and a correctly configured reverse proxy.
+- A valid RESCUEIQ_PUBLIC_BASE_URL using HTTPS.
+- SMTP configuration if password-reset emails are required.
+- Administrator MFA (production enforces MFA).
+- Database backups, monitoring, logging and recovery procedures.
+
+Install the production WSGI dependency profile:
+
+    python -m pip install -r requirements-load.txt
+
+Example Gunicorn command on a suitable Linux production host:
+
+    gunicorn --workers 2 --bind 127.0.0.1:8000 "app:app"
+
+This is an example, not a complete deployment configuration. Configure the
+reverse proxy, TLS, environment secrets, process supervision and health checks
+for the actual hosting environment.
+
+Run the escalation worker separately under a process supervisor:
+
+    python worker.py
+
+PostgreSQL deployments can run multiple workers where appropriate. SQLite
+deployments should run only one escalation worker.
+
+Do not expose the Gunicorn development/internal bind directly to the public
+internet. Put a correctly configured HTTPS reverse proxy in front of it.
+
+5. ALERTS
+---------
+
+Optional Telegram configuration:
+
+    RESCUEIQ_ALERT_TELEGRAM_TOKEN=your_bot_token
+    RESCUEIQ_ALERT_TELEGRAM_CHAT_ID=your_chat_id
+
+Or configure a supported webhook:
+
+    RESCUEIQ_ALERT_WEBHOOK_URL=your_webhook_url
+
+Test configured alerts with:
+
+    python alerts.py
+
+Never commit real tokens or webhook URLs.
+
+6. REVERSE PROXY CONFIGURATION
+------------------------------
+
+RESCUEIQ_TRUSTED_PROXIES is the number of trusted reverse proxies, not a
+simple on/off switch.
+
+Keep it at 0 when no trusted proxy is configured. Set it to the exact number
+of trusted proxies only after configuring the proxy chain correctly.
+Incorrect proxy trust can compromise client IP handling and rate limiting.
+
+7. VERIFICATION
+---------------
+
+Run Python syntax validation:
+
+    python -m py_compile app.py worker.py drone_rescue.py
+
+Run the test suite:
+
+    python -m pytest
+
+Check dependency consistency:
+
+    python -m pip check
+
+Check whitespace and patch errors:
+
+    git diff --check
+
+CI workflows can perform additional PostgreSQL, Redis, browser and security
+checks. A passing test suite alone does not certify the system for real
+emergency operations.
+
+8. FRONTEND / DRONE INTERFACE
+-----------------------------
+
+After updating frontend files, hard-refresh the browser with Ctrl+F5.
+
+Open /drone-rescue to test the drone interface. Use Deploy and Auto search
+only in the intended simulation environment.
+
+9. BACKUPS AND SECRETS
+----------------------
+
+Back up the primary database and auxiliary databases independently.
+Test restoration, not just backup creation.
+
+Keep .env, API keys, SMTP credentials, database passwords, Telegram tokens,
+recovery codes and SECRET_KEY private.
+
+Do not delete existing backups or migration evidence until the recovery and
+release review is complete.
+
+10. DEPLOYMENT STATUS
+---------------------
+
+The production verification workflow performs checks; it does not deploy
+RescueIQ automatically.
+
+A production release still requires infrastructure setup, configuration,
+database migration planning, security review, monitoring and operational
+acceptance testing.
