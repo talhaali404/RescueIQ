@@ -925,3 +925,18 @@ body:has(.auth-wrap) footer{display:none}
 .security-panel .profile-panel-head p{line-height:1.4}
 .security-panel .profile-account-note small{margin-top:2px}
 .security-panel>.btn{align-self:flex-start}
+
+
+/* Floating auto-dismissing notifications */
+.toast-notification{position:fixed;z-index:2000;top:96px;right:24px;width:min(430px,calc(100vw - 32px));margin:0;padding:16px 42px 17px 18px;border-radius:12px;display:flex;align-items:center;min-height:54px;box-shadow:0 18px 50px #0008;backdrop-filter:blur(18px);animation:toastEnter .28s ease-out both;overflow:hidden}
+.toast-notification.error{background:rgba(68,27,39,.97);border:1px solid #a84a60;color:#ffd4dc}
+.toast-notification:not(.error){background:rgba(17,58,55,.97);border:1px solid #347e70;color:#c5ffeb}
+.toast-close{position:absolute;right:12px;top:9px;border:0;background:transparent;color:inherit;font-size:23px;line-height:1;cursor:pointer;opacity:.75;padding:3px}
+.toast-close:hover{opacity:1}
+.toast-progress{position:absolute;left:0;bottom:0;height:3px;width:100%;background:currentColor;transform-origin:left;animation:toastProgress 5s linear forwards;opacity:.55}
+.toast-notification.is-leaving{animation:toastLeave .28s ease-in forwards;pointer-events:none}
+@keyframes toastEnter{from{opacity:0;transform:translate3d(0,-12px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes toastLeave{to{opacity:0;transform:translate3d(0,-10px,0)}}
+@keyframes toastProgress{to{transform:scaleX(0)}}
+@media(max-width:600px){.toast-notification{top:82px;right:12px;width:calc(100vw - 24px);font-size:13px}}
+@media(prefers-reduced-motion:reduce){.toast-notification,.toast-notification.is-leaving{animation:none}.toast-progress{animation:none;display:none}}
