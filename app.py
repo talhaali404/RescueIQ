@@ -913,6 +913,29 @@ def _init_schema():
 
 
         if USE_POSTGRES:
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS admin_presence(
+                    user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                    latitude DOUBLE PRECISION,
+                    longitude DOUBLE PRECISION,
+                    accuracy DOUBLE PRECISION,
+                    sharing_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+                    updated_at TEXT NOT NULL
+                )
+            """)
+        else:
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS admin_presence(
+                    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                    latitude REAL,
+                    longitude REAL,
+                    accuracy REAL,
+                    sharing_enabled INTEGER NOT NULL DEFAULT 0,
+                    updated_at TEXT NOT NULL
+                )
+            """)
+
+        if USE_POSTGRES:
             columns = {
                 row["column_name"] for row in db.execute("""
                     SELECT column_name FROM information_schema.columns
@@ -2825,6 +2848,52 @@ def api_dashboard_data():
         "status_counts": status_counts,
         "escalations": [dict(a) for a in alerts]
     })
+
+
+@app.route("/api/admin-presence", methods=["GET", "POST"])
+@login_required
+@admin_required
+def api_admin_presence():
+    if request.method == "POST":
+        payload = request.get_json(silent=True) or {}
+        sharing = payload.get("sharing") is True
+        if sharing:
+            try:
+                latitude = float(payload.get("latitude"))
+                longitude = float(payload.get("longitude"))
+                accuracy = float(payload.get("accuracy", 0))
+            except (TypeError, ValueError):
+                return jsonify({"error": "Valid GPS coordinates are required."}), 400
+            if not (math.isfinite(latitude) and math.isfinite(longitude)
+                    and -90 <= latitude <= 90 and -180 <= longitude <= 180
+                    and math.isfinite(accuracy) and 0 <= accuracy <= 100000):
+                return jsonify({"error": "Invalid GPS coordinates."}), 400
+        else:
+            latitude = longitude = accuracy = None
+
+        with connect() as db:
+            db.execute("""
+                INSERT INTO admin_presence(user_id, latitude, longitude, accuracy, sharing_enabled, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(user_id) DO UPDATE SET
+                    latitude=excluded.latitude, longitude=excluded.longitude,
+                    accuracy=excluded.accuracy, sharing_enabled=excluded.sharing_enabled,
+                    updated_at=excluded.updated_at
+            """, (session["user_id"], latitude, longitude, accuracy,
+                  sharing if USE_POSTGRES else int(sharing), utc_text()))
+        return jsonify({"status": "sharing" if sharing else "hidden"})
+
+    with connect() as db:
+        rows = db.execute("""
+            SELECT u.id, u.name, p.latitude, p.longitude, p.accuracy, p.updated_at
+            FROM admin_presence p
+            JOIN users u ON u.id=p.user_id
+            WHERE u.role='admin' AND p.sharing_enabled=TRUE
+              AND p.latitude IS NOT NULL AND p.longitude IS NOT NULL
+              AND p.updated_at >= ?
+            ORDER BY u.name
+        """, (utc_text(utc_now() - timedelta(minutes=2)),)).fetchall()
+    return jsonify([dict(row) for row in rows])
 
 
 @app.route("/api/incidents")
