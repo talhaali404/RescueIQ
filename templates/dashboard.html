@@ -95,7 +95,7 @@
  const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
  }[ch]));
- const map = L.map('incident-map', { attributionControl:false }).setView([25.396, 68.358], 13);
+ const map = L.map('incident-map', { attributionControl:false, zoomControl:!L.Browser.mobile }).setView([25.396, 68.358], 13);
  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution:'', maxZoom:19 }).addTo(map);
  const mapTourStops=[
   {name:'Pakistan',center:[30.3753,69.3451],zoom:5},
