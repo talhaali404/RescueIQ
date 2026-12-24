@@ -5,6 +5,6 @@ Flask-Limiter[redis]>=3.8,<5
 requests>=2.32,<3
 python-dotenv>=1.0,<2
 pyotp==2.9.0
-cryptography>=50,<51
+cryptography>=51.0.1,<52
 psycopg[binary]>=3.2,<4
 qrcode[pil]==8.2
