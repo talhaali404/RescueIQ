@@ -59,6 +59,15 @@
   {% endwith %}
   {% block content %}{% endblock %}
 </main>
+<style>
+.mobile-quick-profile-link{display:flex;align-items:center;gap:12px}
+.mobile-quick-profile-photo,.mobile-quick-profile-initial{width:42px;height:42px;flex:0 0 42px;border-radius:50%;object-fit:cover;display:grid;place-items:center;border:1px solid rgba(75,213,229,.4);background:#14283d;color:#b8eaf0;font-weight:800}
+.mfa-management-panel{max-width:100%;margin-top:16px}
+.mfa-management-panel .mfa-password-label{display:grid;gap:7px;margin:12px 0;color:#b9cadd;font-size:10px;font-weight:800;letter-spacing:.75px}
+.mfa-management-panel .mfa-password-label input{width:100%;min-height:44px;padding:11px 12px;border:1px solid #2b4057;border-radius:9px;background:#091525;color:#edf5ff;font:13px 'DM Sans';letter-spacing:0}
+.mfa-management-panel>.btn{align-self:flex-start}
+@media(max-width:600px){.mfa-management-panel>.btn{width:100%}}
+</style>
 {% if session.get('user_id') %}
 <div class="mobile-quick-sheet" id="mobileQuickSheet" hidden aria-label="Quick navigation">
   <div class="mobile-quick-heading"><div><small>RESCUEIQ / QUICK ACCESS</small><b id="mobileQuickTitle">Operations</b></div><button type="button" id="mobileQuickClose" aria-label="Close menu">×</button></div>
@@ -77,7 +86,10 @@
     {% endif %}
   </div>
   <div class="mobile-quick-links" data-menu="profile" hidden>
-    <a href="{{ url_for('profile') }}"><span>○</span><div><b>Profile & Account</b><small>Personal settings</small></div></a>
+    <a href="{{ url_for('profile') }}" class="mobile-quick-profile-link">
+      {% if mobile_profile_image %}<img class="mobile-quick-profile-photo" src="{{ mobile_profile_image }}" alt="">{% else %}<span class="mobile-quick-profile-initial">{{ mobile_profile_name[:1]|upper if mobile_profile_name else '○' }}</span>{% endif %}
+      <div><b>Profile & Account</b><small>Personal settings</small></div>
+    </a>
     <form method="post" action="{{ url_for('logout') }}" class="mobile-quick-logout"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit"><span>↗</span><b>Sign out</b></button></form>
   </div>
 </div>
