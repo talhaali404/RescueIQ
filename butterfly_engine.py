@@ -286,7 +286,7 @@ def analyze_butterfly():
 @butterfly_bp.route("/api/butterfly/history")
 def butterfly_history():
 
-    with connect_database(DB_PATH) as db
+    with connect_database(DB_PATH) as db:
 
         rows = db.execute("""
             SELECT id, scenario, events, created_at
@@ -330,7 +330,7 @@ def compare_butterfly():
 
 @butterfly_bp.route("/api/butterfly/history/<int:run_id>")
 def butterfly_run_detail(run_id):
-    with connect_database(DB_PATH) as db
+    with connect_database(DB_PATH) as db:
         row = db.execute("SELECT id, scenario, events, created_at FROM butterfly_runs WHERE id=?", (run_id,)).fetchone()
     if row is None:
         return jsonify({"success": False, "message": "Simulation not found."}), 404
@@ -339,7 +339,7 @@ def butterfly_run_detail(run_id):
 
 @butterfly_bp.route("/api/butterfly/analytics")
 def butterfly_analytics():
-    with connect_database(DB_PATH) as db
+    with connect_database(DB_PATH) as db:
         total = db.execute("SELECT COUNT(*) AS n FROM butterfly_runs").fetchone()["n"]
         rows = db.execute("SELECT scenario, events FROM butterfly_runs ORDER BY id DESC LIMIT 100").fetchall()
     counts, scores = {}, []
