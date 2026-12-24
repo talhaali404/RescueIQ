@@ -40,7 +40,6 @@
    <button type="button" id="adminPresenceToggle">Share my location: OFF</button><span id="adminPresenceStatus" style="align-self:center;font-size:11px;color:var(--muted,#98a2b3)">Your location is hidden</span>
    <button type="button" id="heatmapToggle" aria-pressed="true">Heatmap: ON</button>
    <button type="button" id="markersToggle" aria-pressed="true">Markers: ON</button>
-   <button type="button" id="clearMapBtn">Clear Map</button>
   </div>
   <div class="map-legend"><span><i class="legend-dot critical"></i> Critical / High</span><span><i class="legend-dot medium"></i> Medium</span><span><i class="legend-dot low"></i> Low</span></div>
  </section>
@@ -121,7 +120,7 @@
   mapTourActive=false;
  }
  function startMapTour(){
-  if(mapTourActive||mapTourPaused||mapCleared)return;
+  if(mapTourActive||mapTourPaused)return;
   mapTourActive=true;
   const moveToNext=()=>{
    if(!mapTourActive)return;
@@ -151,7 +150,7 @@
   return String(incident?.status||'').trim().toLowerCase()!=='resolved';
  }
  function syncMapTourWithIncidents(){
-  if(mapCleared)return;
+  
   const active=[...allItems].filter(isIncidentActive).sort((a,b)=>Number(b.id)-Number(a.id));
   if(active.length){
    stopMapTour();
@@ -182,8 +181,7 @@
  let toastActive = false;
  let heatOn = true;
  let markersOn = true;
- let mapCleared = false;
-
+ 
  // Admin locations are shared only after each administrator opts in.
  const adminPresenceLayer=L.layerGroup().addTo(map);
  const adminPresenceMarkers=new Map();
@@ -300,7 +298,7 @@
   heatCanvas.height = Math.round(size.y*dpr);
   heatContext.setTransform(dpr,0,0,dpr,0,0);
   heatContext.clearRect(0,0,size.x,size.y);
-  if (!heatOn || mapCleared || !points.length) return;
+  if (!heatOn || !points.length) return;
 
   points.forEach(([lat,lng,weight])=>{
    const p = map.latLngToContainerPoint([lat,lng]);
@@ -320,10 +318,6 @@
  function drawMap() {
   markerLayer.clearLayers();
   markersByIncident.clear();
-  if (mapCleared) {
-   if (heatContext) heatContext.clearRect(0,0,heatCanvas.width,heatCanvas.height);
-   return;
-  }
   const heatPoints = [];
   allItems.forEach(i => {
    if(String(i.status||'').trim().toLowerCase()==='resolved') return;
@@ -358,7 +352,7 @@
   const currentIds=new Set(allItems.map(i=>Number(i.id)));
   knownIncidentIds=currentIds;
   const noGpsMsg=document.getElementById('noGpsMsg');
-  if(!valid.length&&!mapCleared){
+  if(!valid.length){
    if(!noGpsMsg)document.getElementById('incident-map').insertAdjacentHTML('beforeend','<div id="noGpsMsg" style="position:absolute;left:10px;top:10px;z-index:500;padding:7px 10px;border-radius:7px;background:rgba(10,16,28,.72);color:#d5deeb;font-size:11px;pointer-events:none">Exploring Pakistan · Hyderabad</div>');
   }else if(noGpsMsg)noGpsMsg.remove();
   syncMapTourWithIncidents();
@@ -415,7 +409,6 @@
    showToast({title:'Location unavailable',message:'This report has no valid GPS coordinates. Open the incident to review its address.',incidentId:id,locationAvailable:false});
    return;
   }
-  mapCleared=false;
   stopMapTour();
   mapTourPaused=true;
   if(incidentReturnTimer){clearTimeout(incidentReturnTimer);incidentReturnTimer=null;}
