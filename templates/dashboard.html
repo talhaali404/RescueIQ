@@ -41,7 +41,6 @@
    <button type="button" id="heatmapToggle" aria-pressed="true">Heatmap: ON</button>
    <button type="button" id="markersToggle" aria-pressed="true">Markers: ON</button>
    <button type="button" id="clearMapBtn">Clear Map</button>
-   <button type="button" id="restoreMapBtn">Restore Map</button>
   </div>
   <div class="map-legend"><span><i class="legend-dot critical"></i> Critical / High</span><span><i class="legend-dot medium"></i> Medium</span><span><i class="legend-dot low"></i> Low</span></div>
  </section>
@@ -371,9 +370,6 @@
  });
  document.getElementById('markersToggle').addEventListener('click', function(){
   markersOn=!markersOn; this.textContent='Markers: '+(markersOn?'ON':'OFF'); this.setAttribute('aria-pressed',String(markersOn)); drawMap();
- });
- document.getElementById('restoreMapBtn').addEventListener('click', function(){
-  mapCleared=false; loadIncidents().catch(err=>console.error('Map restore failed:',err));
  });
 
  try {
