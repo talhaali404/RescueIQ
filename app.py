@@ -2413,7 +2413,21 @@ def my_reports():
         "active": sum(1 for item in reports if item["status"] != "Resolved"),
         "resolved": sum(1 for item in reports if item["status"] == "Resolved")
     }
-    return render_template("my_reports.html", reports=reports, counts=counts)
+    focus_id = request.args.get("focus", "", type=str)
+    focus_id = int(focus_id) if focus_id.isdigit() else None
+    map_reports = [
+        {
+            "id": item["id"], "title": item["title"], "category": item["category"],
+            "severity": item["severity"], "status": item["status"],
+            "location": item["location"], "latitude": item["latitude"],
+            "longitude": item["longitude"]
+        }
+        for item in reports
+    ]
+    return render_template(
+        "my_reports.html", reports=reports, counts=counts,
+        map_reports=map_reports, focus_id=focus_id
+    )
 
 
 # ==========================================
