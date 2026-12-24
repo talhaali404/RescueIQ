@@ -952,3 +952,22 @@ body:has(.auth-wrap) footer{display:none}
   .toast-close{right:8px;top:6px;font-size:19px;padding:2px}
   .toast-progress{height:2px}
 }
+
+
+/* Compact footer spacing */
+footer{
+  padding:14px 5% 12px;
+  line-height:1.4;
+}
+footer nav[aria-label="Legal and info"]{
+  margin-top:6px!important;
+  gap:14px;
+  line-height:1.35;
+}
+footer nav[aria-label="Legal and info"] a{
+  padding:0;
+}
+@media(max-width:900px){
+  footer{padding:12px 14px 10px}
+  footer nav[aria-label="Legal and info"]{margin-top:5px!important;gap:10px}
+}
