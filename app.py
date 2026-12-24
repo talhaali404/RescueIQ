@@ -1532,7 +1532,7 @@ def register():
         password = request.form.get("password", "")
         valid_email = (
             len(email) <= 254
-            and re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", email) is not None
+            and re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) is not None
         )
         if not name or len(name) > 80 or not valid_email or len(password) < 8 or len(password) > 128:
             flash("Enter a valid name, email and password (8–128 characters).", "error")
@@ -1590,7 +1590,7 @@ def verify_email():
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()[:254]
         code = request.form.get("code", "").strip()
-        if not re.fullmatch(r"\\d{6}", code):
+        if not re.fullmatch(r"\d{6}", code):
             flash("Enter the 6-digit code from your email.", "error")
             return redirect(url_for("verify_email", email=email))
         with connect() as db:
@@ -1884,7 +1884,7 @@ def _send_signup_otp_email(recipient, code):
     message["From"] = SMTP_FROM
     message["To"] = recipient
     message.set_content(
-        f"Your RescueIQ account verification code is: {code}\\n\\n"
+        f"Your RescueIQ account verification code is: {code}\n\n"
         "This code expires in 10 minutes and can be used only once. "
         "If you did not request this, you can ignore this email."
     )
