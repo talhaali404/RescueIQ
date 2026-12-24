@@ -74,16 +74,62 @@ function getLocation(){
 
 document.addEventListener('DOMContentLoaded',()=>{
  const bar=document.getElementById('pageLoading');
+ if(!bar)return;
+ let clearTimer=null;
+ const showLoading=()=>{
+  bar.classList.add('active');
+  window.clearTimeout(clearTimer);
+  // Safety fallback for client-side tab changes, blocked navigation or failed requests.
+  clearTimer=window.setTimeout(()=>bar.classList.remove('active'),8000);
+ };
+ const hideLoading=()=>{
+  window.clearTimeout(clearTimer);
+  bar.classList.remove('active');
+ };
  document.querySelectorAll('a[href]').forEach(link=>{
   const href=link.getAttribute('href')||'';
-  if(!bar||link.target==='_blank'||href.startsWith('#')||href.startsWith('javascript:')||link.hasAttribute('download'))return;
-  link.addEventListener('click',()=>bar.classList.add('active'));
+  if(link.target==='_blank'||href.startsWith('#')||href.startsWith('javascript:')||link.hasAttribute('download'))return;
+  link.addEventListener('click',event=>{
+   if(event.defaultPrevented||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+   try{
+    const target=new URL(link.href,window.location.href);
+    if(target.origin!==window.location.origin)return;
+    if(target.pathname===window.location.pathname&&target.search===window.location.search)return;
+   }catch(_){return;}
+   showLoading();
+  });
  });
  document.querySelectorAll('form').forEach(form=>{
   form.addEventListener('submit',()=>{
    const submit=form.querySelector('button[type="submit"],button:not([type]),input[type="submit"]');
    if(submit&&!submit.disabled){submit.disabled=true;submit.setAttribute('aria-busy','true');}
-   bar?.classList.add('active');
+   showLoading();
   });
  });
+ // Clear progress as soon as the destination document finishes loading.
+ window.addEventListener('load',hideLoading,{once:true});
+ window.addEventListener('pageshow',hideLoading);
+ window.addEventListener('pagehide',()=>window.clearTimeout(clearTimer));
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)hideLoading();});
+ window.addEventListener('popstate',hideLoading);
+ // Mobile browsers can restore a page without a normal navigation lifecycle.
+ window.setTimeout(hideLoading,1200);
 });
+
+
+/* Auto-dismiss server flash messages as floating toast notifications. */
+(function initToastNotifications(){
+  function dismissToast(toast){
+    if(!toast||toast.classList.contains("is-leaving"))return;
+    toast.classList.add("is-leaving");
+    window.setTimeout(()=>toast.remove(),300);
+  }
+  document.querySelectorAll(".toast-notification").forEach(toast=>{
+    const timer=window.setTimeout(()=>dismissToast(toast),5000);
+    const close=toast.querySelector(".toast-close");
+    close?.addEventListener("click",()=>{
+      window.clearTimeout(timer);
+      dismissToast(toast);
+    });
+  });
+})();

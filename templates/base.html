@@ -8,32 +8,30 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='mobile-responsive-overhaul-1') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile-ui-overhaul.css', v='iphone-ui-3') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile-ui-overhaul.css', v='iphone-ui-6') }}">
   {% block head %}{% endblock %}
 </head>
 <body data-role="{{ session.get('role', '') }}">
 <header class="topbar">
   <a class="brand" href="{{ url_for('index') }}"><img class="brand-logo" src="{{ url_for('static', filename='images/rescueiq-logo.svg', v='20261221') }}" alt=""><span class="brand-name">Rescue<span class="accent">IQ</span></span></a>
-  <button class="mobile-nav-toggle" type="button" aria-controls="mainNavigation" aria-expanded="false" aria-label="Open navigation"><span class="menu-bars" aria-hidden="true">☰</span><span>Menu</span></button>
+  {% if not session.get('user_id') %}<a class="public-header-signin" href="{{ url_for('login') }}">Sign In</a>{% endif %}
+  {% if session.get('user_id') %}<button class="mobile-nav-toggle" type="button" aria-controls="mainNavigation" aria-expanded="false" aria-label="Open navigation"><span class="menu-bars" aria-hidden="true">☰</span><span>Menu</span></button>{% endif %}
   <nav class="main-nav" id="mainNavigation" aria-label="Main navigation">
     {% if session.get('user_id') %}
-      <a class="nav-primary" href="{{ url_for('dashboard') }}">Command Center</a>
+      <a class="nav-primary" href="{{ url_for('dashboard') }}">{% if session.get('role') == 'admin' %}Command Center{% else %}Home{% endif %}</a>
       <a class="nav-notifications-link" href="{{ url_for('notifications_page') }}"><span>Notifications</span><span class="notification-count" id="navUnreadCount" {% if not nav_unread_notifications %}hidden{% endif %}>{{ nav_unread_notifications if nav_unread_notifications < 100 else '99+' }}</span></a>
+      {% if session.get('role') == 'admin' %}
       <details class="nav-menu">
         <summary>Operations <span class="nav-chevron">⌄</span></summary>
         <div class="nav-dropdown">
-          <span class="nav-group-label">INCIDENTS</span>
-          <a href="{{ url_for('report') }}"><span class="nav-icon">＋</span><span><b>Report Incident</b><small>Submit a new emergency</small></span></a>
-          {% if session.get('role') != 'admin' %}
-          <a href="{{ url_for('my_reports') }}"><span class="nav-icon">▤</span><span><b>My Reports</b><small>Track your submissions</small></span></a>
-          {% endif %}
-          {% if session.get('role') == 'admin' %}
           <span class="nav-group-label">MANAGEMENT</span>
           <a href="{{ url_for('teams') }}"><span class="nav-icon">⌖</span><span><b>Response Teams</b><small>Manage response units</small></span></a>
           <a href="{{ url_for('users') }}"><span class="nav-icon">♙</span><span><b>Users</b><small>Account administration</small></span></a><a href="{{ url_for('audit_log') }}"><span class="nav-icon">≡</span><span><b>Audit Log</b><small>Review system activity</small></span></a>
-          {% endif %}
         </div>
       </details>
+      {% else %}
+      <a class="nav-my-reports" href="{{ url_for('my_reports') }}">My Reports</a>
+      {% endif %}
       {% if session.get('role') == 'admin' %}
       <details class="nav-menu">
         <summary>Simulations <span class="nav-chevron">⌄</span></summary>
@@ -48,28 +46,61 @@
         <span class="nav-role">{{ session.get('role')|title }}</span>
         <form method="post" action="{{ url_for('logout') }}" class="nav-logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="nav-logout" type="submit">Sign out</button></form>
       </div>
-    {% else %}
-      <a href="{{ url_for('login') }}">Sign in</a><a class="nav-cta" href="{{ url_for('register') }}">Create account</a>
     {% endif %}
   </nav>
 </header>
 <div class="page-loading" id="pageLoading" aria-hidden="true"></div><main class="page">
   {% with messages = get_flashed_messages(with_categories=true) %}
-    {% if messages %}{% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}{% endif %}
+    {% if messages %}{% for category, message in messages %}<div class="flash toast-notification {{ category }}" role="{% if category == 'error' %}alert{% else %}status{% endif %}" aria-live="{% if category == 'error' %}assertive{% else %}polite{% endif %}"><span>{{ message }}</span><button class="toast-close" type="button" aria-label="Dismiss notification">×</button><i class="toast-progress" aria-hidden="true"></i></div>{% endfor %}{% endif %}
   {% endwith %}
   {% block content %}{% endblock %}
 </main>
+<style>
+.mobile-quick-profile-link{display:flex;align-items:center;gap:12px}
+.mobile-quick-profile-photo,.mobile-quick-profile-initial{width:42px;height:42px;flex:0 0 42px;border-radius:50%;object-fit:cover;display:grid;place-items:center;border:1px solid rgba(75,213,229,.4);background:#14283d;color:#b8eaf0;font-weight:800}
+.mfa-management-panel{max-width:100%;margin-top:16px}
+.mfa-management-panel .mfa-password-label{display:grid;gap:7px;margin:12px 0;color:#b9cadd;font-size:10px;font-weight:800;letter-spacing:.75px}
+.mfa-management-panel .mfa-password-label input{width:100%;min-height:44px;padding:11px 12px;border:1px solid #2b4057;border-radius:9px;background:#091525;color:#edf5ff;font:13px 'DM Sans';letter-spacing:0}
+.mfa-management-panel>.btn{align-self:flex-start}
+@media(max-width:600px){.mfa-management-panel>.btn{width:100%}}
+</style>
 {% if session.get('user_id') %}
+<div class="mobile-quick-sheet" id="mobileQuickSheet" hidden aria-label="Quick navigation">
+  <div class="mobile-quick-heading"><div><small>RESCUEIQ / QUICK ACCESS</small><b id="mobileQuickTitle">Operations</b></div><button type="button" id="mobileQuickClose" aria-label="Close menu">×</button></div>
+  <div class="mobile-quick-links" data-menu="ops" hidden>
+    {% if session.get('role') == 'admin' %}
+    <div class="mobile-quick-label">MANAGEMENT</div>
+    <a href="{{ url_for('teams') }}"><span>⌖</span><div><b>Response Teams</b><small>Manage response units</small></div></a>
+    <a href="{{ url_for('users') }}"><span>♙</span><div><b>Users</b><small>Account administration</small></div></a>
+    <a href="{{ url_for('audit_log') }}"><span>≡</span><div><b>Audit Log</b><small>Review system activity</small></div></a>
+    <div class="mobile-quick-label">SIMULATIONS</div>
+    <a href="{{ url_for('butterfly.butterfly_home') }}"><span>✳</span><div><b>Butterfly Effect</b><small>Explore cascading impact</small></div></a>
+    <a href="{{ url_for('drone.drone_home') }}"><span>⌁</span><div><b>Drone Rescue</b><small>Virtual rescue missions</small></div></a>
+    <a href="{{ url_for('simulation_3d') }}"><span>◈</span><div><b>3D Simulation</b><small>Terrain and disaster scenarios</small></div></a>
+    {% else %}
+    <a href="{{ url_for('my_reports') }}"><span>▤</span><div><b>My Reports</b><small>Track your submissions</small></div></a>
+    {% endif %}
+  </div>
+  <div class="mobile-quick-links" data-menu="profile" hidden>
+    <a href="{{ url_for('profile') }}" class="mobile-quick-profile-link">
+      {% if mobile_profile_image %}<img class="mobile-quick-profile-photo" src="{{ mobile_profile_image }}" alt="">{% else %}<span class="mobile-quick-profile-initial">{{ mobile_profile_name[:1]|upper if mobile_profile_name else '○' }}</span>{% endif %}
+      <div><b>Profile & Account</b><small>Personal settings</small></div>
+    </a>
+    <form method="post" action="{{ url_for('logout') }}" class="mobile-quick-logout"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit"><span>↗</span><b>Sign out</b></button></form>
+  </div>
+</div>
 <nav class="mobile-bottom-nav" aria-label="Mobile quick navigation">
-  <a href="{{ url_for('dashboard') }}" class="{% if request.endpoint == 'dashboard' %}active{% endif %}"><span aria-hidden="true">⌂</span><small>Home</small></a>
-  <a href="{{ url_for('notifications_page') }}" class="{% if request.endpoint == 'notifications_page' %}active{% endif %}"><span aria-hidden="true">◎</span><small>Alerts</small></a>
-  <a href="{{ url_for('report') }}" class="mobile-nav-report {% if request.endpoint == 'report' %}active{% endif %}"><span aria-hidden="true">＋</span><small>Report</small></a>
+  <a href="{{ url_for('dashboard') }}" class="{% if request.endpoint == 'dashboard' %}active{% endif %}"><span>⌂</span><small>Home</small></a>
+  <a href="{{ url_for('notifications_page') }}" class="{% if request.endpoint == 'notifications_page' %}active{% endif %}"><span>◎</span><small>Alerts</small>{% if nav_unread_notifications %}<i class="mobile-alert-count">{{ nav_unread_notifications if nav_unread_notifications < 100 else '99+' }}</i>{% endif %}</a>
+  <a href="{{ url_for('report') }}" class="mobile-nav-report {% if request.endpoint == 'report' %}active{% endif %}"><span>＋</span><small>Report</small></a>
   {% if session.get('role') == 'admin' %}
-  <a href="{{ url_for('simulation_3d') }}" class="{% if request.endpoint == 'simulation_3d' %}active{% endif %}"><span aria-hidden="true">◈</span><small>Ops</small></a>
+  <button type="button" data-quick-menu="ops" aria-controls="mobileQuickSheet" aria-expanded="false" class="{% if request.endpoint in ['teams','users','audit_log','simulation_3d','drone.drone_home','butterfly.butterfly_home'] %}active{% endif %}"><span>◈</span><small>Ops</small></button>
   {% else %}
-  <a href="{{ url_for('my_reports') }}" class="{% if request.endpoint == 'my_reports' %}active{% endif %}"><span aria-hidden="true">▤</span><small>Reports</small></a>
+  <a href="{{ url_for('my_reports') }}" class="{% if request.endpoint == 'my_reports' %}active{% endif %}"><span>▤</span><small>My Reports</small></a>
   {% endif %}
-  <a href="{{ url_for('profile') }}" class="{% if request.endpoint == 'profile' %}active{% endif %}"><span aria-hidden="true">○</span><small>Profile</small></a>
+  <button type="button" data-quick-menu="profile" aria-controls="mobileQuickSheet" aria-expanded="false" class="mobile-profile-nav {% if request.endpoint == 'profile' %}active{% endif %}">
+    {% if mobile_profile_image %}<img class="mobile-profile-photo" src="{{ mobile_profile_image }}" alt="">{% else %}<span class="mobile-profile-initial">{{ mobile_profile_name[:1]|upper if mobile_profile_name else '○' }}</span>{% endif %}
+    <small>Profile</small></button>
 </nav>
 {% endif %}
 <footer>RESCUEIQ <span>•</span> AI-ASSISTED EMERGENCY COORDINATION <span class="footer-note">Academic prototype — human verification required</span>
@@ -116,6 +147,18 @@ document.getElementById('rescueiq-ai-send').addEventListener('click',async()=>{c
 {% endif %}
 
 <script>
+(()=>{const sheet=document.getElementById('mobileQuickSheet'),title=document.getElementById('mobileQuickTitle'),closeBtn=document.getElementById('mobileQuickClose'),triggers=[...document.querySelectorAll('[data-quick-menu]')];if(!sheet||!title||!closeBtn||!triggers.length)return;
+let active=null;
+const close=()=>{sheet.hidden=true;triggers.forEach(b=>{b.setAttribute('aria-expanded','false');b.classList.remove('active-open');});active=null;};
+const open=(name,button)=>{sheet.querySelectorAll('[data-menu]').forEach(p=>p.hidden=p.dataset.menu!==name);title.textContent=({home:'Home',alerts:'Alerts',report:'Report',ops:'Operations',profile:'Profile'})[name]||'Quick Access';sheet.hidden=false;triggers.forEach(b=>{const selected=b===button;b.setAttribute('aria-expanded',String(selected));b.classList.toggle('active-open',selected);});active=name;};
+triggers.forEach(button=>button.addEventListener('click',()=>{if(active===button.dataset.quickMenu&&!sheet.hidden)close();else open(button.dataset.quickMenu,button);}));
+closeBtn.addEventListener('click',close);
+sheet.addEventListener('click',event=>{if(event.target.closest('a'))close();});
+document.addEventListener('click',event=>{if(!sheet.hidden&&!sheet.contains(event.target)&&!triggers.some(b=>b.contains(event.target)))close();});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!sheet.hidden){close();}});
+})();
+</script>
+<script>
 (()=>{const header=document.querySelector('.topbar'),toggle=document.querySelector('.mobile-nav-toggle'),nav=document.querySelector('.main-nav');if(!header||!toggle||!nav)return;
 const close=()=>{header.classList.remove('nav-open');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label','Open navigation');toggle.querySelector('.menu-bars').textContent='☰';};
 toggle.addEventListener('click',()=>{const open=header.classList.toggle('nav-open');toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'Close navigation':'Open navigation');toggle.querySelector('.menu-bars').textContent=open?'×':'☰';});
@@ -125,6 +168,6 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape'){close();nav
 window.addEventListener('resize',()=>{if(window.innerWidth>760)close();});
 })();
 </script>
-<script src="{{ url_for('static', filename='js/main.js', v='product-polish-3') }}"></script>
+<script src="{{ url_for('static', filename='js/main.js', v='mobile-tab-loader-fix-1') }}"></script>
 {% block scripts %}{% endblock %}
 </body></html>

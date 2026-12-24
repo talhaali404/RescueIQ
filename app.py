@@ -9,6 +9,7 @@ import sqlite3
 import threading
 import base64
 import hashlib
+import hmac
 import smtplib
 import ssl
 from email.message import EmailMessage
@@ -183,7 +184,9 @@ if IS_PRODUCTION and (not _secret_key or len(_secret_key) < 32):
 app.secret_key = _secret_key or secrets.token_hex(32)
 
 # Administrator MFA and password-reset email configuration.
-ADMIN_MFA_REQUIRED = IS_PRODUCTION or os.environ.get(
+# Set RESCUEIQ_ADMIN_MFA_REQUIRED=1 to enforce enrollment for every admin.
+# Otherwise, admins can manage MFA themselves from Account Settings.
+ADMIN_MFA_REQUIRED = os.environ.get(
     "RESCUEIQ_ADMIN_MFA_REQUIRED", "0"
 ).strip().lower() in {"1", "true", "yes"}
 
@@ -200,7 +203,8 @@ if not 1 <= SMTP_PORT <= 65535:
 if bool(SMTP_USERNAME) != bool(SMTP_PASSWORD):
     raise RuntimeError("Configure both SMTP username and password, or neither.")
 
-PASSWORD_RESET_EMAIL_CONFIGURED = bool(SMTP_HOST and SMTP_FROM and PUBLIC_BASE_URL)
+SMTP_EMAIL_CONFIGURED = bool(SMTP_HOST and SMTP_FROM)
+PASSWORD_RESET_EMAIL_CONFIGURED = bool(SMTP_EMAIL_CONFIGURED and PUBLIC_BASE_URL)
 
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
@@ -284,7 +288,15 @@ def inject_unread_notification_count():
                 "SELECT COUNT(*) FROM notifications WHERE user_id=? AND is_read=0",
                 (user_id,)
             ).fetchone()[0]
-        return {"nav_unread_notifications": count}
+            account = db.execute(
+                "SELECT name, profile_image_data FROM users WHERE id=?",
+                (user_id,)
+            ).fetchone()
+        return {
+            "nav_unread_notifications": count,
+            "mobile_profile_name": account["name"] if account else "",
+            "mobile_profile_image": account["profile_image_data"] if account else None
+        }
     except Exception:
         # Keep public/auth pages renderable during initial setup or DB recovery.
         app.logger.exception("Unable to load navigation notification count")
@@ -478,7 +490,7 @@ def refresh_signed_in_account():
     session["role"] = user["role"]
     if user["role"] != "admin":
         session.pop("mfa_verified", None)
-    if ADMIN_MFA_REQUIRED and user["role"] == "admin" and not session.get("mfa_verified"):
+    if user["role"] == "admin" and (ADMIN_MFA_REQUIRED or user["totp_enabled"]) and not session.get("mfa_verified"):
         session.clear()
         session["mfa_pending_user_id"] = user["id"]
         session["mfa_pending_session_version"] = user["session_version"]
@@ -962,6 +974,24 @@ def _init_schema():
                 db.execute(
                     f"ALTER TABLE users ADD COLUMN{suffix} {column} {definition}"
                 )
+
+        if "profile_image_data" not in user_columns:
+            suffix = " IF NOT EXISTS" if USE_POSTGRES else ""
+            db.execute(f"ALTER TABLE users ADD COLUMN{suffix} profile_image_data TEXT")
+
+        # Pending email-verification records are separate from active accounts.
+        # Only a hash of the one-time code and a password hash are stored.
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS signup_email_verifications(
+                email TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                password_hash TEXT NOT NULL,
+                code_hash TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 0
+            )
+        """)
 
         # Existing unassigned Critical Pending records start their timer at migration.
         db.execute("""
@@ -1495,39 +1525,163 @@ def index():
 
 
 @app.route("/register", methods=["GET", "POST"])
-@limiter.limit(REGISTER_LIMIT, methods=["POST"], key_func=get_remote_address)
+@limiter.limit("8 per hour", methods=["POST"], key_func=get_remote_address)
 def register():
     if request.method == "POST":
-        name = request.form.get("name", "").strip()
+        first_name = request.form.get("first_name", "").strip()
+        last_name = request.form.get("last_name", "").strip()
+        name = f"{first_name} {last_name}".strip()
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
-
+        confirm_password = request.form.get("confirm_password", "")
         valid_email = (
             len(email) <= 254
             and re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) is not None
         )
-        if (
-            not name or len(name) > 80 or not valid_email
-            or len(password) < 8 or len(password) > 128
-        ):
-            flash(
-                "Enter a name (maximum 80 characters), valid email and a password between 8 and 128 characters.",
-                "error"
-            )
+        valid_names = (
+            bool(first_name) and bool(last_name)
+            and len(first_name) <= 40 and len(last_name) <= 40
+            and re.fullmatch(r"[\w][\w .'-]*", first_name, re.UNICODE) is not None
+            and re.fullmatch(r"[\w][\w .'-]*", last_name, re.UNICODE) is not None
+        )
+        if not valid_names or len(name) > 80 or not valid_email or len(password) < 8 or len(password) > 128:
+            flash("Enter your first and last name, a valid email and a password (8–128 characters).", "error")
             return render_template("register.html")
-
+        if password != confirm_password:
+            flash("Passwords do not match. Please confirm your password.", "error")
+            return render_template("register.html")
+        if not SMTP_EMAIL_CONFIGURED:
+            flash("Email verification is not configured yet. Please try again later.", "error")
+            return render_template("register.html")
+        with connect() as db:
+            existing = db.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
+            if existing:
+                flash("That email is already registered.", "error")
+                return render_template("register.html")
+            pending = db.execute(
+                "SELECT created_at FROM signup_email_verifications WHERE email=?", (email,)
+            ).fetchone()
+            if pending:
+                try:
+                    last_sent = datetime.fromisoformat(pending["created_at"]).replace(tzinfo=timezone.utc)
+                except (TypeError, ValueError):
+                    last_sent = utc_now() - timedelta(minutes=2)
+                if utc_now() - last_sent < timedelta(seconds=60):
+                    flash("A verification code was just sent. Check your inbox or wait one minute before requesting another.", "info")
+                    return redirect(url_for("verify_email", email=email))
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        created = utc_text()
+        expires = utc_text(utc_now() + timedelta(minutes=10))
+        code_hash = hmac.new(app.secret_key.encode("utf-8"), f"{email}:{code}".encode("utf-8"), hashlib.sha256).hexdigest()
+        with connect() as db:
+            db.execute("""
+                INSERT INTO signup_email_verifications(
+                    email,name,password_hash,code_hash,expires_at,created_at,attempts
+                ) VALUES(?,?,?,?,?,?,0)
+                ON CONFLICT(email) DO UPDATE SET
+                    name=excluded.name,password_hash=excluded.password_hash,
+                    code_hash=excluded.code_hash,expires_at=excluded.expires_at,
+                    created_at=excluded.created_at,attempts=0
+            """, (email, name, hash_password(password), code_hash, expires, created))
         try:
+            _send_signup_otp_email(email, code)
+        except Exception:
+            app.logger.exception("Signup verification email delivery failed")
             with connect() as db:
-                db.execute("""
-                    INSERT INTO users(name, email, password, role)
-                    VALUES (?, ?, ?, 'user')
-                """, (name, email, hash_password(password)))
-            flash("Account created. Please sign in.", "success")
-            return redirect(url_for("login"))
-        except DB_INTEGRITY_ERRORS:
-            flash("That email is already registered.", "error")
-
+                db.execute("DELETE FROM signup_email_verifications WHERE email=?", (email,))
+            flash("We couldn't send the verification email. Please try again later.", "error")
+            return render_template("register.html")
+        flash("A 6-digit verification code has been sent to your email. It expires in 10 minutes.", "success")
+        return redirect(url_for("verify_email", email=email))
     return render_template("register.html")
+
+
+@app.route("/verify-email", methods=["GET", "POST"])
+@limiter.limit("5 per 10 minutes", methods=["POST"])
+def verify_email():
+    email = request.args.get("email", "").strip().lower()[:254]
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()[:254]
+        code = request.form.get("code", "").strip()
+        if not re.fullmatch(r"\d{6}", code):
+            flash("Enter the 6-digit code from your email.", "error")
+            return redirect(url_for("verify_email", email=email))
+        with connect() as db:
+            pending = db.execute(
+                "SELECT * FROM signup_email_verifications WHERE email=?", (email,)
+            ).fetchone()
+            if not pending:
+                flash("Verification request expired. Please create your account again.", "error")
+                return redirect(url_for("register"))
+            if pending["attempts"] >= 5 or pending["expires_at"] <= utc_text():
+                db.execute("DELETE FROM signup_email_verifications WHERE email=?", (email,))
+                flash("Verification code expired or too many attempts. Please register again.", "error")
+                return redirect(url_for("register"))
+            submitted_hash = hmac.new(app.secret_key.encode("utf-8"), f"{email}:{code}".encode("utf-8"), hashlib.sha256).hexdigest()
+            if not secrets.compare_digest(submitted_hash, pending["code_hash"]):
+                db.execute(
+                    "UPDATE signup_email_verifications SET attempts=attempts+1 WHERE email=?",
+                    (email,),
+                )
+                flash("That verification code is incorrect.", "error")
+                return render_template("verify_email.html", email=email)
+            try:
+                db.execute("""
+                    INSERT INTO users(name,email,password,role)
+                    VALUES(?,?,?,'user')
+                """, (pending["name"], email, pending["password_hash"]))
+            except DB_INTEGRITY_ERRORS:
+                db.execute("DELETE FROM signup_email_verifications WHERE email=?", (email,))
+                flash("That email is already registered.", "error")
+                return redirect(url_for("login"))
+            db.execute("DELETE FROM signup_email_verifications WHERE email=?", (email,))
+        flash("Email verified and account created. You can now sign in.", "success")
+        return redirect(url_for("login"))
+    if not email:
+        return redirect(url_for("register"))
+    with connect() as db:
+        pending = db.execute(
+            "SELECT email,expires_at,created_at FROM signup_email_verifications WHERE email=?", (email,)
+        ).fetchone()
+    if not pending:
+        flash("No pending verification was found. Please create your account again.", "error")
+        return redirect(url_for("register"))
+    expires_ms = int(datetime.fromisoformat(pending["expires_at"]).replace(tzinfo=timezone.utc).timestamp() * 1000)
+    created_ms = int(datetime.fromisoformat(pending["created_at"]).replace(tzinfo=timezone.utc).timestamp() * 1000)
+    return render_template("verify_email.html", email=email, expires_ms=expires_ms, created_ms=created_ms)
+
+
+@app.route("/resend-signup-otp", methods=["POST"])
+@limiter.limit("5 per hour")
+def resend_signup_otp():
+    email = request.form.get("email", "").strip().lower()[:254]
+    if not email:
+        return redirect(url_for("register"))
+    with connect() as db:
+        pending = db.execute("SELECT created_at FROM signup_email_verifications WHERE email=?", (email,)).fetchone()
+        if not pending:
+            flash("Verification request expired. Please create your account again.", "error")
+            return redirect(url_for("register"))
+        try:
+            last_sent = datetime.fromisoformat(pending["created_at"]).replace(tzinfo=timezone.utc)
+        except (TypeError, ValueError):
+            last_sent = utc_now() - timedelta(minutes=2)
+        if utc_now() - last_sent < timedelta(seconds=60):
+            flash("Please wait before requesting another code.", "info")
+            return redirect(url_for("verify_email", email=email))
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        created = utc_text()
+        expires = utc_text(utc_now() + timedelta(minutes=10))
+        code_hash = hmac.new(app.secret_key.encode("utf-8"), f"{email}:{code}".encode("utf-8"), hashlib.sha256).hexdigest()
+        db.execute("UPDATE signup_email_verifications SET code_hash=?, expires_at=?, created_at=?, attempts=0 WHERE email=?", (code_hash, expires, created, email))
+    try:
+        _send_signup_otp_email(email, code)
+    except Exception:
+        app.logger.exception("Signup verification resend failed")
+        flash("We couldn't resend the verification email. Please try again later.", "error")
+        return redirect(url_for("verify_email", email=email))
+    flash("A new verification code has been sent. Your 10-minute timer has restarted.", "success")
+    return redirect(url_for("verify_email", email=email))
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -1547,7 +1701,7 @@ def login():
             ).fetchone()
 
         if user and verify_password(user["password"], password):
-            if ADMIN_MFA_REQUIRED and user["role"] == "admin":
+            if user["role"] == "admin" and (ADMIN_MFA_REQUIRED or user["totp_enabled"]):
                 session.clear()
                 session["mfa_pending_user_id"] = user["id"]
                 session["mfa_pending_session_version"] = user["session_version"]
@@ -1605,6 +1759,9 @@ def mfa_setup():
     if not user or user["role"] != "admin":
         session.clear()
         return redirect(url_for("login"))
+    if not session.get("mfa_pending_user_id") and not session.get("mfa_enable_authorized"):
+        flash("Confirm your password from Account Settings before enabling MFA.", "error")
+        return redirect(url_for("profile"))
     if session.get("mfa_pending_user_id") and session.get("mfa_pending_session_version") != user["session_version"]:
         session.clear()
         flash("Your sign-in expired because account security changed. Please sign in again.", "error")
@@ -1665,6 +1822,7 @@ def mfa_setup():
             INSERT INTO audit_events(actor_user_id, action, entity_type, entity_id, details_json, created_at)
             VALUES (?, 'security.mfa_enabled', 'user', ?, ?, ?)
         """, (user_id, user_id, json.dumps({"method": "totp", "recovery_codes_issued": len(recovery_codes)}), utc_text()))
+    session.pop("mfa_enable_authorized", None)
     if session.get("mfa_pending_user_id"):
         _complete_admin_login(user)
     else:
@@ -1675,6 +1833,56 @@ def mfa_setup():
     response.headers["Cache-Control"] = "no-store, max-age=0"
     response.headers["Pragma"] = "no-cache"
     return response
+
+@app.route("/security/mfa/manage", methods=["POST"])
+@login_required
+@limiter.limit("5 per minute", methods=["POST"])
+def mfa_manage():
+    """Change administrator MFA only after current-password confirmation."""
+    user_id = session["user_id"]
+    action = request.form.get("action", "").strip().lower()
+    password = request.form.get("mfa_password", "")
+    if action not in {"enable", "disable"} or not password or len(password) > 128:
+        flash("Enter your current password to change MFA settings.", "error")
+        return redirect(url_for("profile"))
+    with connect() as db:
+        user = db.execute(
+            "SELECT id, role, password, totp_enabled FROM users WHERE id=?",
+            (user_id,),
+        ).fetchone()
+        if not user or user["role"] != "admin":
+            flash("MFA settings are only available to administrators.", "error")
+            return redirect(url_for("profile"))
+        if not verify_password(user["password"], password):
+            flash("Current password is incorrect. MFA settings were not changed.", "error")
+            return redirect(url_for("profile"))
+        if action == "enable":
+            if user["totp_enabled"]:
+                flash("Authenticator MFA is already enabled.", "info")
+                return redirect(url_for("profile"))
+            session["mfa_enable_authorized"] = True
+            return redirect(url_for("mfa_setup"))
+        if not user["totp_enabled"]:
+            flash("Authenticator MFA is already disabled.", "info")
+            return redirect(url_for("profile"))
+        updated = db.execute("""
+            UPDATE users SET totp_secret=NULL, totp_pending_secret=NULL,
+                totp_enabled=0, totp_last_counter=NULL, recovery_codes=NULL,
+                session_version=session_version+1
+            WHERE id=? AND totp_enabled=1
+        """, (user_id,))
+        record_audit_event(db, "security.mfa_disabled", "user", user_id,
+                           {"method": "password_reauthentication"})
+        new_version = db.execute(
+            "SELECT session_version FROM users WHERE id=?", (user_id,)
+        ).fetchone()["session_version"]
+    # Keep this verified, password-reauthenticated session active while
+    # invalidating any other sessions for the same account.
+    session["session_version"] = new_version
+    session.pop("mfa_verified", None)
+    flash("Authenticator MFA has been disabled. Your current session is still active.", "success")
+    return redirect(url_for("profile"))
+
 
 @app.route("/security/mfa/challenge", methods=["GET", "POST"])
 @limiter.limit("5 per minute", methods=["POST"])
@@ -1714,6 +1922,36 @@ def mfa_challenge():
             return redirect(url_for("dashboard"))
         flash("Code is invalid, expired, or already used. Try again.", "error")
     return render_template("mfa_challenge.html")
+
+def _send_signup_otp_email(recipient, code):
+    """Send a short-lived signup verification code using configured SMTP."""
+    if not SMTP_EMAIL_CONFIGURED:
+        raise RuntimeError("Signup email delivery is not configured.")
+    message = EmailMessage()
+    message["Subject"] = "Your RescueIQ verification code"
+    message["From"] = SMTP_FROM
+    message["To"] = recipient
+    message.set_content(
+        f"Your RescueIQ account verification code is: {code}\n\n"
+        "This code expires in 10 minutes and can be used only once. "
+        "If you did not request this, you can ignore this email."
+    )
+    context = ssl.create_default_context()
+    if SMTP_USE_SSL:
+        with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=10, context=context) as server:
+            if SMTP_USERNAME:
+                server.login(SMTP_USERNAME, SMTP_PASSWORD)
+            server.send_message(message)
+    else:
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as server:
+            server.ehlo()
+            server.starttls(context=context)
+            server.ehlo()
+            if SMTP_USERNAME:
+                server.login(SMTP_USERNAME, SMTP_PASSWORD)
+            server.send_message(message)
+    return True
+
 
 def _send_password_reset_email(recipient, reset_url):
     """Send a password reset link through explicitly configured SMTP."""
@@ -1897,7 +2135,29 @@ def health_worker():
 @login_required
 def dashboard():
     if session.get("role") != "admin":
-        return redirect(url_for("my_reports"))
+        with connect() as db:
+            reports = db.execute("""
+                SELECT id, title, category, severity, status, created_at,
+                       assigned_to, estimated_time
+                FROM incidents
+                WHERE reporter_id = ?
+                ORDER BY id DESC LIMIT 5
+            """, (session["user_id"],)).fetchall()
+            counts = {
+                "total": db.execute(
+                    "SELECT COUNT(*) FROM incidents WHERE reporter_id=?",
+                    (session["user_id"],)
+                ).fetchone()[0],
+                "active": db.execute(
+                    "SELECT COUNT(*) FROM incidents WHERE reporter_id=? AND status!='Resolved'",
+                    (session["user_id"],)
+                ).fetchone()[0],
+                "resolved": db.execute(
+                    "SELECT COUNT(*) FROM incidents WHERE reporter_id=? AND status='Resolved'",
+                    (session["user_id"],)
+                ).fetchone()[0]
+            }
+        return render_template("citizen_home.html", reports=reports, counts=counts)
 
     with connect() as db:
         incidents = db.execute("""
@@ -3070,7 +3330,8 @@ def profile():
     with connect() as db:
         user = db.execute(
             """SELECT id, name, email, role, password, cloud_ai_consent,
-                      session_version FROM users WHERE id=?""",
+                      profile_image_data, totp_enabled, session_version
+               FROM users WHERE id=?""",
             (session["user_id"],)
         ).fetchone()
 
@@ -3102,20 +3363,48 @@ def profile():
 
         cloud_ai_consent = request.form.get("cloud_ai_consent") == "on"
 
+        image_file = request.files.get("profile_picture")
+        profile_image_data = user["profile_image_data"]
+        if image_file and image_file.filename:
+            raw_image = image_file.read(5 * 1024 * 1024 + 1)
+            if len(raw_image) > 5 * 1024 * 1024:
+                flash("Profile picture must be 5 MB or smaller.", "error")
+                return redirect(url_for("profile"))
+            try:
+                from io import BytesIO
+                from PIL import Image, ImageOps
+
+                image_stream = BytesIO(raw_image)
+                with Image.open(image_stream) as source_image:
+                    if source_image.format not in ("PNG", "JPEG", "WEBP"):
+                        raise ValueError("Unsupported image format")
+                    source_image.verify()
+                image_stream.seek(0)
+                with Image.open(image_stream) as source_image:
+                    optimized_image = ImageOps.exif_transpose(source_image).convert("RGB")
+                    optimized_image.thumbnail((512, 512), Image.Resampling.LANCZOS)
+                    output = BytesIO()
+                    optimized_image.save(output, format="WEBP", quality=82, method=6)
+                    optimized_bytes = output.getvalue()
+                profile_image_data = "data:image/webp;base64," + base64.b64encode(optimized_bytes).decode("ascii")
+            except Exception:
+                flash("Choose a valid PNG, JPG, or WEBP image.", "error")
+                return redirect(url_for("profile"))
+
         with connect() as db:
             if new_password:
                 db.execute(
                     """UPDATE users
-                       SET name=?, password=?, cloud_ai_consent=?,
+                       SET name=?, password=?, cloud_ai_consent=?, profile_image_data=?,
                            session_version=session_version+1
                        WHERE id=?""",
-                    (name, hash_password(new_password),
-                     int(cloud_ai_consent), session["user_id"])
+                    (name, hash_password(new_password), int(cloud_ai_consent),
+                     profile_image_data, session["user_id"])
                 )
             else:
                 db.execute(
-                    "UPDATE users SET name=?, cloud_ai_consent=? WHERE id=?",
-                    (name, int(cloud_ai_consent), session["user_id"])
+                    "UPDATE users SET name=?, cloud_ai_consent=?, profile_image_data=? WHERE id=?",
+                    (name, int(cloud_ai_consent), profile_image_data, session["user_id"])
                 )
 
             record_audit_event(
@@ -3123,7 +3412,8 @@ def profile():
                 {
                     "name_changed": name != user["name"],
                     "password_changed": bool(new_password),
-                    "cloud_ai_consent": cloud_ai_consent
+                    "cloud_ai_consent": cloud_ai_consent,
+                    "profile_picture_updated": bool(image_file and image_file.filename)
                 }
             )
 

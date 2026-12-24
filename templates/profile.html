@@ -1,12 +1,22 @@
 {% extends "base.html" %}
 {% block title %}Account Settings | RescueIQ{% endblock %}
+{% block scripts %}
+<script>
+(()=>{const input=document.getElementById('profilePictureInput'),preview=document.getElementById('profileAvatarPreview');if(!input||!preview)return;input.addEventListener('change',()=>{const file=input.files&&input.files[0];if(!file)return;if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>5*1024*1024){input.value='';return;}const reader=new FileReader();reader.onload=()=>{preview.innerHTML='';const img=document.createElement('img');img.src=reader.result;img.alt='Profile picture preview';preview.appendChild(img);};reader.readAsDataURL(file);});})();
+</script>
+{% endblock %}
 {% block content %}
 <div class="profile-page">
  <div class="section-head profile-heading"><div><div class="eyebrow">ACCOUNT / PREFERENCES</div><h1>Account <span>settings.</span></h1><p>Manage your personal information and keep your RescueIQ account secure.</p></div><div class="profile-heading-chip"><span class="online-dot"></span> ACCOUNT ACTIVE</div></div>
- <form class="profile-form" method="post">
+ <form class="profile-form" method="post" enctype="multipart/form-data">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <section class="panel profile-panel">
-   <div class="profile-panel-head"><div class="profile-avatar">{{ (user.name or 'U')[:1]|upper }}</div><div><div class="panel-kicker">YOUR PROFILE</div><h2>Personal information</h2><p>These details identify your account across RescueIQ.</p></div></div>
+   <div class="profile-panel-head"><div class="profile-avatar profile-avatar-preview" id="profileAvatarPreview">{% if user.profile_image_data %}<img src="{{ user.profile_image_data }}" alt="Profile picture">{% else %}{{ (user.name or 'U')[:1]|upper }}{% endif %}</div><div><div class="panel-kicker">YOUR PROFILE</div><h2>Personal information</h2><p>These details identify your account across RescueIQ.</p></div></div>
+   <div class="profile-picture-field">
+    <label for="profilePictureInput">PROFILE PICTURE</label>
+    <input id="profilePictureInput" type="file" name="profile_picture" accept="image/png,image/jpeg,image/webp">
+    <small>PNG, JPG, or WEBP · Maximum 5 MB. Image is automatically optimized. Your photo appears in the bottom Profile tab.</small>
+   </div>
    <div class="profile-fields">
     <label>DISPLAY NAME<input name="name" required maxlength="80" autocomplete="name" value="{{ user.name }}"></label>
     <label>EMAIL ADDRESS<input value="{{ user.email }}" readonly aria-readonly="true"><small>Email changes are managed by an administrator.</small></label>
@@ -28,14 +38,23 @@
    </div>
    <div class="password-hint"><span>i</span><span><strong>Password tip</strong><small>Use 12+ characters with a mix of words, numbers and symbols.</small></span></div>
   </section>
-  {% if user.role == 'admin' %}
-  <section class="panel profile-panel security-panel">
-   <div class="profile-panel-head"><div class="profile-avatar security-avatar">⌑</div><div><div class="panel-kicker">ADMINISTRATOR SECURITY</div><h2>Two-factor authentication</h2><p>Use an authenticator app to protect privileged command-center access.</p></div></div>
-   {% if user.totp_enabled %}<div class="profile-account-note"><span class="note-icon">✓</span><span><strong>Authenticator MFA is enabled</strong><small>Administrator sign-ins require a time-based code. Keep your one-time recovery codes somewhere safe.</small></span></div>
-   {% else %}<div class="profile-account-note"><span class="note-icon">!</span><span><strong>MFA is not enrolled</strong><small>In production, administrator access is held until authenticator setup is completed.</small></span></div><a class="btn primary" href="{{ url_for('mfa_setup') }}">Set up authenticator <span aria-hidden="true">→</span></a>{% endif %}
-  </section>
-  {% endif %}
   <div class="profile-actions"><span>Changes are saved securely to your account.</span><button class="btn primary" type="submit">Save changes <span aria-hidden="true">→</span></button></div>
  </form>
+ {% if user.role == 'admin' %}
+ <section class="panel profile-panel security-panel mfa-management-panel">
+  <div class="profile-panel-head"><div class="profile-avatar security-avatar">⌑</div><div><div class="panel-kicker">ADMINISTRATOR SECURITY</div><h2>Two-factor authentication</h2><p>Protect privileged command-center access with an authenticator app.</p></div></div>
+  {% if user.totp_enabled %}
+   <div class="profile-account-note"><span class="note-icon">✓</span><span><strong>Authenticator MFA is enabled</strong><small>You'll enter an authenticator code whenever you sign in. Disabling it requires your current password.</small></span></div>
+   <form id="mfaDisableForm" method="post" action="{{ url_for('mfa_manage') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="disable"></form>
+   <label class="mfa-password-label">CURRENT PASSWORD<input form="mfaDisableForm" type="password" name="mfa_password" required maxlength="128" autocomplete="current-password" placeholder="Confirm your password"></label>
+   <button class="btn danger" type="submit" form="mfaDisableForm">Disable authenticator MFA</button>
+  {% else %}
+   <div class="profile-account-note"><span class="note-icon">!</span><span><strong>MFA is currently disabled</strong><small>Enable it with your current password, then scan the QR code and verify your authenticator app.</small></span></div>
+   <form id="mfaEnableForm" method="post" action="{{ url_for('mfa_manage') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="enable"></form>
+   <label class="mfa-password-label">CURRENT PASSWORD<input form="mfaEnableForm" type="password" name="mfa_password" required maxlength="128" autocomplete="current-password" placeholder="Confirm your password"></label>
+   <button class="btn primary" type="submit" form="mfaEnableForm">Enable authenticator MFA <span aria-hidden="true">→</span></button>
+  {% endif %}
+ </section>
+ {% endif %}
 </div>
 {% endblock %}

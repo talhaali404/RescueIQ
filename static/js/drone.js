@@ -28,10 +28,10 @@
  const RESERVE_BATTERY = 20;       // return home at or below this level
  const COLORS = ['#4dd2e4', '#ffb454', '#9be564', '#ff7aa8'];
 
- const map = L.map('droneMap').setView([25.3960, 68.3578], 14);
+ const map = L.map('droneMap', { attributionControl:false }).setView([25.3960, 68.3578], 14);
  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
-  attribution: '&copy; OpenStreetMap'
+  attribution: ''
  }).addTo(map);
 
  let mission = null;

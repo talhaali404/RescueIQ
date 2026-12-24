@@ -31,7 +31,6 @@
 {% block content %}
 <div class="myreports-head">
  <div><div class="eyebrow"><i class="live-dot"></i> CITIZEN PORTAL / MY REPORTS</div><h1>Track your <span>incidents.</span></h1><p>View the latest status and response information for reports submitted from your account.</p></div>
- <a class="btn primary" href="{{ url_for('report') }}">＋ Report an incident</a>
 </div>
 <div class="myreports-stats">
  <div class="myreports-stat"><small>MY TOTAL REPORTS</small><strong id="myReportsTotal">{{ counts.total }}</strong></div>
@@ -63,7 +62,7 @@
  {% endfor %}
 </div>
 {% else %}
-<div class="empty-reports"><h2>No reports yet</h2><p>When you submit an incident, it will appear here so you can track its progress.</p><a class="btn primary" href="{{ url_for('report') }}">Report your first incident</a></div>
+<div class="empty-reports"><h2>No reports yet</h2><p>When you submit an incident, it will appear here so you can track its progress.</p><a class="table-link" href="{{ url_for('dashboard') }}">Return to Home →</a></div>
 {% endif %}
 {% endblock %}
 
