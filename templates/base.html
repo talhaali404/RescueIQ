@@ -14,7 +14,7 @@
 <body data-role="{{ session.get('role', '') }}">
 <header class="topbar">
   <a class="brand" href="{{ url_for('index') }}"><img class="brand-logo" src="{{ url_for('static', filename='images/rescueiq-logo.svg', v='20261221') }}" alt=""><span class="brand-name">Rescue<span class="accent">IQ</span></span></a>
-  {% if not session.get('user_id') %}<a class="public-header-signin" href="{{ url_for('login') }}">Sign In</a>{% endif %}
+  <a class="public-header-signin" href="{{ url_for('login') }}">Sign In</a>
   {% if session.get('user_id') %}<button class="mobile-nav-toggle" type="button" aria-controls="mainNavigation" aria-expanded="false" aria-label="Open navigation"><span class="menu-bars" aria-hidden="true">☰</span><span>Menu</span></button>{% endif %}
   <nav class="main-nav" id="mainNavigation" aria-label="Main navigation">
     {% if session.get('user_id') %}
