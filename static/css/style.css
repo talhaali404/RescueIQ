@@ -971,3 +971,9 @@ footer nav[aria-label="Legal and info"] a{
   footer{padding:12px 14px 10px}
   footer nav[aria-label="Legal and info"]{margin-top:5px!important;gap:10px}
 }
+
+/* Public header: a single Sign In action placed immediately before the brand. */
+.public-header-signin{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-height:38px;padding:0 15px;margin-right:16px;border:1px solid rgba(168,85,247,.55);border-radius:9px;background:rgba(168,85,247,.12);color:#eadcff;font:700 12px 'DM Sans';letter-spacing:.2px;white-space:nowrap}
+.public-header-signin:hover{background:rgba(168,85,247,.22);border-color:#a855f7}
+.topbar:has(.public-header-signin){justify-content:flex-start}
+@media(max-width:760px){.topbar:has(.public-header-signin){justify-content:flex-start;gap:10px;padding:10px 12px}.public-header-signin{min-height:36px;padding:0 11px;margin-right:0;font-size:11px}.topbar:has(.public-header-signin) .brand{flex:0 1 auto;gap:7px}}
