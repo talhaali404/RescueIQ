@@ -775,6 +775,13 @@ def _init_schema():
             for statement in schema_sql.split(";"):
                 if statement.strip():
                     db.execute(statement)
+            escalation_function_path = (
+                Path(__file__).resolve().parent
+                / "migrations" / "postgresql"
+                / "002_rescueiq_escalation_function.sql"
+            )
+            if escalation_function_path.exists():
+                db.execute(escalation_function_path.read_text(encoding="utf-8"))
         else:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS users(
