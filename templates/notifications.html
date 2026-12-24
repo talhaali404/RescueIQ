@@ -65,7 +65,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(allowed){
      gesture.dragging=true;gesture.lastX=e.clientX;closeOthers(card);
      if(dx<0){if(readMenu){readMenu.style.opacity='1';readMenu.style.width=Math.min(card.getBoundingClientRect().width,Math.abs(dx))+'px';}if(deleteMenu){deleteMenu.style.opacity='0';deleteMenu.style.width='0px';}}
-     else{if(deleteMenu){deleteMenu.style.opacity='1';deleteMenu.style.width=Math.min(112,Math.abs(dx))+'px';}if(readMenu){readMenu.style.opacity='0';readMenu.style.width='0px';}}
+     else{if(deleteMenu){deleteMenu.style.opacity='1';deleteMenu.style.width=Math.min(card.getBoundingClientRect().width,Math.abs(dx))+'px';}if(readMenu){readMenu.style.opacity='0';readMenu.style.width='0px';}}
      const limit=card.getBoundingClientRect().width*.88;
      main.style.transform='translateX('+Math.max(-limit,Math.min(limit,dx))+'px)';
     }
