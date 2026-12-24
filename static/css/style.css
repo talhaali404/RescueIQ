@@ -977,3 +977,37 @@ footer nav[aria-label="Legal and info"] a{
 .public-header-signin:hover{background:rgba(168,85,247,.22);border-color:#a855f7}
 .topbar:has(.public-header-signin){justify-content:flex-start}
 @media(max-width:760px){.topbar:has(.public-header-signin){justify-content:flex-start;gap:10px;padding:10px 12px}.public-header-signin{min-height:36px;padding:0 11px;margin-right:0;font-size:11px}.topbar:has(.public-header-signin) .brand{flex:0 1 auto;gap:7px}}
+
+
+/* Fix Incident Status chart: keep the four legend items inside the chart area
+   and reserve a separate row for the explanatory status line. */
+.dashboard-grid > .chart-panel .chart-visual{
+  height:290px!important;
+  min-height:290px!important;
+  max-height:none!important;
+  overflow:visible;
+}
+.dashboard-grid > .chart-panel .chart-visual > canvas{
+  display:block;
+  height:100%!important;
+  max-height:100%;
+}
+.dashboard-grid > .chart-panel .chart-note{
+  position:relative;
+  display:block;
+  clear:both;
+  min-height:18px;
+  margin:16px 0 2px!important;
+  line-height:1.5;
+  overflow:visible;
+}
+@media(max-width:600px){
+  .dashboard-grid > .chart-panel .chart-visual{
+    height:280px!important;
+    min-height:280px!important;
+  }
+  .dashboard-grid > .chart-panel .chart-note{
+    margin-top:14px!important;
+    padding:0 4px 2px;
+  }
+}
