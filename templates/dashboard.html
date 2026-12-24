@@ -133,33 +133,35 @@
  }
  updateAutomaticMapTheme();
  window.setInterval(updateAutomaticMapTheme,60000);
- const mapTourStops=[
-  {name:'Pakistan',center:[30.3753,69.3451],zoom:5},
-  {name:'Islamabad',center:[33.6844,73.0479],zoom:8},
-  {name:'Lahore',center:[31.5204,74.3587],zoom:8},
-  {name:'Quetta',center:[30.1798,66.975],zoom:8},
-  {name:'Karachi',center:[24.8607,67.0011],zoom:8},
-  {name:'Hyderabad',center:[25.396,68.358],zoom:10},
-  {name:'Peshawar',center:[34.0151,71.5249],zoom:8}
- ];
- let mapTourTimer=null,mapTourIndex=0,mapTourActive=false,mapTourMoving=false,mapTourPaused=false;
+ let mapTourTimer=null,mapTourActive=false,mapTourMoving=false,mapTourPaused=false,lastTourTarget=null;
  let incidentReturnTimer=null,knownIncidentIds=null,lastIncidentOnMap=null;
  function stopMapTour(){
   if(mapTourTimer){clearInterval(mapTourTimer);mapTourTimer=null;}
   mapTourActive=false;
+ }
+ function getRandomPakistanMapTarget(){
+  // Fresh coordinates across the Pakistan region; no fixed city-to-city itinerary.
+  let lat,lng,attempts=0;
+  do{
+   lat=24.5+Math.random()*12.0;
+   lng=61.0+Math.random()*14.0;
+   attempts++;
+  }while(lastTourTarget&&attempts<20&&Math.abs(lat-lastTourTarget[0])<2.2&&Math.abs(lng-lastTourTarget[1])<2.2);
+  lastTourTarget=[lat,lng];
+  return {center:[lat,lng],zoom:5.6+Math.random()*2.0};
  }
  function startMapTour(){
   if(mapTourActive||mapTourPaused)return;
   mapTourActive=true;
   const moveToNext=()=>{
    if(!mapTourActive)return;
-   const stop=mapTourStops[mapTourIndex%mapTourStops.length];mapTourIndex++;
+   const target=getRandomPakistanMapTarget();
    mapTourMoving=true;
-   map.flyTo(stop.center,stop.zoom,{animate:true,duration:4.5,easeLinearity:.2});
-   window.setTimeout(()=>{mapTourMoving=false;},4700);
+   map.flyTo(target.center,target.zoom,{animate:true,duration:6.5,easeLinearity:.18});
+   window.setTimeout(()=>{mapTourMoving=false;},6700);
   };
   moveToNext();
-  mapTourTimer=window.setInterval(moveToNext,6500);
+  mapTourTimer=window.setInterval(moveToNext,14000);
  }
  function showIncidentOnMap(incident){
   const lat=Number(incident?.latitude),lng=Number(incident?.longitude);
