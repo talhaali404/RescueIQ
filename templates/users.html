@@ -30,6 +30,10 @@
           <td>
             {% if p.id == session.get('user_id') %}
               <span class="user-management-note">Your account</span>
+            {% elif session.get('user_id') != primary_admin_id %}
+              <span class="user-management-note">Primary admin only</span>
+            {% elif p.id == primary_admin_id %}
+              <span class="user-management-note">Primary administrator</span>
             {% elif p.role == 'user' %}
               <form method="post" action="{{ url_for('update_user_role', user_id=p.id) }}" onsubmit="return confirm('Grant administrator access to {{ p.name|e }}? This gives access to RescueIQ administration and simulations.');">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -54,7 +58,7 @@
     </table>
   </div>
 </section>
-<p class="user-management-footnote">Admin accounts can manage RescueIQ users and privileged operations. Only grant this role to people you trust.</p>
+<p class="user-management-footnote">Only the primary administrator (the earliest active admin account) can grant or revoke administrator access. Admin access includes privileged RescueIQ operations and simulations.</p>
 <style>
 .role-pill{display:inline-flex;align-items:center;padding:5px 10px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.03em}
 .role-admin{color:#8ee8f2;background:rgba(53,215,233,.12);border:1px solid rgba(53,215,233,.25)}
