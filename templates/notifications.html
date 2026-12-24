@@ -61,6 +61,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   const finish=()=>{
    if(!gesture||gesture.card!==card)return;
    const dx=gesture.lastX-gesture.startX;
+   if(gesture.dragging)main.dataset.swipeClick='1';
    const threshold=Math.max(150,card.getBoundingClientRect().width*.62);
    const form=dx<0?readForm:deleteForm;
    const commit=gesture.dragging&&Math.abs(dx)>=threshold&&!!form;
@@ -114,7 +115,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     </div>
     {% endif %}
     <div class="notification-swipe-menu swipe-delete-menu" aria-label="Delete notification">
-      <form method="post" action="{{ url_for('delete_notification', notification_id=item.id) }}" onsubmit="return confirm('Delete this notification?')">
+      <form method="post" action="{{ url_for('delete_notification', notification_id=item.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="swipe-delete" type="submit"><span aria-hidden="true">×</span>Delete</button>
       </form>
