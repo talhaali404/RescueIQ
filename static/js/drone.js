@@ -270,7 +270,6 @@
      body: JSON.stringify({ mission_id: mission.id })
     });
     render(completed.mission);
-    clearMissionMarkers();
     $('message').textContent =
      `Search complete. Mission automatically closed: ${completed.mission.found} of ${completed.mission.total_victims} simulated victims located.`;
     loadHistory();
