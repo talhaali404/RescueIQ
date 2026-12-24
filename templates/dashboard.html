@@ -140,15 +140,33 @@
   mapTourActive=false;
  }
  function getRandomPakistanMapTarget(){
-  // Fresh coordinates across the Pakistan region; no fixed city-to-city itinerary.
+  // Approximate Pakistan outline: keep every automatic camera target inside the country.
+  const pakistanOutline=[
+   [37.08,72.70],[36.90,74.90],[35.50,77.80],[34.70,75.00],
+   [33.70,74.60],[32.50,74.50],[30.80,73.90],[29.50,71.00],
+   [27.70,69.50],[25.20,68.80],[24.00,67.00],[23.70,68.50],
+   [24.80,70.20],[25.20,70.80],[27.00,71.80],[29.00,71.10],
+   [30.50,71.00],[32.00,70.00],[33.50,69.00],[35.00,68.00],
+   [36.00,67.00],[36.80,69.50]
+  ];
+  const insidePakistan=(lat,lng)=>{
+   let inside=false;
+   for(let i=0,j=pakistanOutline.length-1;i<pakistanOutline.length;j=i++){
+    const [yi,xi]=pakistanOutline[i],[yj,xj]=pakistanOutline[j];
+    const crosses=((xi>lng)!==(xj>lng))&&(lat<(yj-yi)*(lng-xi)/(xj-xi)+yi);
+    if(crosses)inside=!inside;
+   }
+   return inside;
+  };
   let lat,lng,attempts=0;
   do{
-   lat=24.5+Math.random()*12.0;
-   lng=61.0+Math.random()*14.0;
+   lat=23.7+Math.random()*13.4;
+   lng=60.8+Math.random()*17.0;
    attempts++;
-  }while(lastTourTarget&&attempts<20&&Math.abs(lat-lastTourTarget[0])<2.2&&Math.abs(lng-lastTourTarget[1])<2.2);
+  }while((!insidePakistan(lat,lng)||(lastTourTarget&&Math.abs(lat-lastTourTarget[0])<2.2&&Math.abs(lng-lastTourTarget[1])<2.2))&&attempts<500);
+  if(!insidePakistan(lat,lng)){lat=25.396;lng=68.358;}
   lastTourTarget=[lat,lng];
-  return {center:[lat,lng],zoom:5.6+Math.random()*2.0};
+  return {center:[lat,lng],zoom:5.8+Math.random()*1.8};
  }
  function startMapTour(){
   if(mapTourActive||mapTourPaused)return;
