@@ -1,9 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Response Teams | RescueIQ{% endblock %}
 {% block content %}
+<style>
+.teams-subtitle{white-space:nowrap}
+@media(max-width:700px){.teams-subtitle{font-size:clamp(10px,2.8vw,12px);letter-spacing:-.02em}}
+</style>
 <div class="section-head">
- <div><div class="eyebrow">RESCUEIQ / RESOURCE OPERATIONS</div><h1>Response <span>teams.</span></h1><p>Manage responder units, operational availability and dispatch locations.</p></div>
- <a class="btn secondary" href="{{ url_for('dashboard') }}">← Command Center</a>
+ <div><div class="eyebrow">RESCUEIQ / RESOURCE OPERATIONS</div><h1>Response <span>teams.</span></h1><p class="teams-subtitle">Manage units, availability and dispatch locations.</p></div>
 </div>
 <div class="stat-grid">
  <div class="stat-card"><small>TOTAL UNITS</small><strong>{{ teams|length }}</strong><span>Registered response resources</span></div>
