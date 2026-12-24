@@ -9,6 +9,7 @@ import sqlite3
 import threading
 import base64
 import hashlib
+import hmac
 import smtplib
 import ssl
 from email.message import EmailMessage
@@ -1559,7 +1560,7 @@ def register():
         code = f"{secrets.randbelow(1_000_000):06d}"
         created = utc_text()
         expires = utc_text(utc_now() + timedelta(minutes=10))
-        code_hash = hashlib.sha256(f"{email}:{code}".encode("utf-8")).hexdigest()
+        code_hash = hmac.new(app.secret_key.encode("utf-8"), f"{email}:{code}".encode("utf-8"), hashlib.sha256).hexdigest()
         with connect() as db:
             db.execute("""
                 INSERT INTO signup_email_verifications(
@@ -1604,7 +1605,7 @@ def verify_email():
                 db.execute("DELETE FROM signup_email_verifications WHERE email=?", (email,))
                 flash("Verification code expired or too many attempts. Please register again.", "error")
                 return redirect(url_for("register"))
-            submitted_hash = hashlib.sha256(f"{email}:{code}".encode("utf-8")).hexdigest()
+            submitted_hash = hmac.new(app.secret_key.encode("utf-8"), f"{email}:{code}".encode("utf-8"), hashlib.sha256).hexdigest()
             if not secrets.compare_digest(submitted_hash, pending["code_hash"]):
                 db.execute(
                     "UPDATE signup_email_verifications SET attempts=attempts+1 WHERE email=?",
