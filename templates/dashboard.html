@@ -204,7 +204,7 @@
      longitude:position.coords.longitude,accuracy:position.coords.accuracy||0});
     adminSharing=true;
     if(presenceButton)presenceButton.textContent="Share my location: ON";
-    setPresenceStatus("Your location is shared with admins");
+    setPresenceStatus("");
    }catch(error){setPresenceStatus("Could not share location");console.warn(error);}
   },error=>{
    setPresenceStatus(error.code===1?"Location permission denied":"Unable to get your location");
