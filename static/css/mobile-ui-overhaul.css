@@ -471,3 +471,5 @@
  }
  .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(5){font-size:10px}
 }
+
+@media(max-width:760px){.dashboard-subtitle{white-space:nowrap;font-size:clamp(8px,2.6vw,10px)!important;letter-spacing:-.25px;line-height:1.2!important;max-width:100%;}}
