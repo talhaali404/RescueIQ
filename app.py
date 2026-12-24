@@ -1132,6 +1132,24 @@ def admin_required(fn):
     return wrapper
 
 
+def superadmin_required(fn):
+    """Only the earliest active administrator can grant or revoke admin roles."""
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if session.get("role") != "admin":
+            flash("Admin access is required.", "error")
+            return redirect(url_for("dashboard"))
+        with connect() as db:
+            primary_admin = db.execute(
+                "SELECT MIN(id) FROM users WHERE role='admin'"
+            ).fetchone()[0]
+        if primary_admin is None or session.get("user_id") != primary_admin:
+            flash("Only the primary administrator can change account roles.", "error")
+            return redirect(url_for("users"))
+        return fn(*args, **kwargs)
+    return wrapper
+
+
 # ==========================================
 # AI INCIDENT ANALYSIS
 # ==========================================
@@ -2937,7 +2955,7 @@ def export_incidents_csv():
 
 @app.route("/admin/users/<int:user_id>/role", methods=["POST"])
 @login_required
-@admin_required
+@superadmin_required
 def update_user_role(user_id):
     """Allow an authenticated administrator to grant or revoke admin access."""
     action = request.form.get("action", "").strip()
@@ -2968,6 +2986,13 @@ def update_user_role(user_id):
 
             if target["role"] not in ("user", "admin"):
                 flash("This account has an unsupported role and was not changed.", "error")
+                return redirect(url_for("users"))
+
+            primary_admin = db.execute(
+                "SELECT MIN(id) FROM users WHERE role='admin'"
+            ).fetchone()[0]
+            if target["id"] == primary_admin:
+                flash("The primary administrator account is protected.", "error")
                 return redirect(url_for("users"))
 
             if new_role == "user":
@@ -3019,7 +3044,13 @@ def users():
                 SELECT id, name, email, role FROM users ORDER BY id LIMIT 250
             """).fetchall()
         total_users = db.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-    return render_template("users.html", people=people, search=search, total_users=total_users)
+        primary_admin_id = db.execute(
+            "SELECT MIN(id) FROM users WHERE role='admin'"
+        ).fetchone()[0]
+    return render_template(
+        "users.html", people=people, search=search, total_users=total_users,
+        primary_admin_id=primary_admin_id,
+    )
 
 
 
