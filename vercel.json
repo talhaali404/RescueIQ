@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "flask",
+  "functions": {
+    "app.py": {
+      "maxDuration": 60,
+      "regions": ["bom1"],
+      "includeFiles": "{templates/**,static/**,migrations/**,*.py}"
+    }
+  }
+}
