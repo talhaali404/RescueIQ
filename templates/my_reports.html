@@ -23,6 +23,12 @@
 .track-step:first-child:after{left:50%;width:50%}.track-step:last-child:after{width:50%}
 .track-step.done{color:#dce8f5}.track-step.done:before,.track-step.done:after{background:#4ed6ad}
 .report-card-bottom{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line,#29384b);padding-top:12px;margin-top:12px;color:var(--muted,#9aa8ba);font-size:13px}
+.report-locate{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(80,160,255,.35);background:rgba(80,160,255,.09);color:#8fc2ff;border-radius:8px;padding:8px 11px;text-decoration:none;font-size:12px;font-weight:650}
+.report-locate:hover{background:rgba(80,160,255,.16)}
+.report-locate.disabled{opacity:.45;cursor:not-allowed}
+.my-report-map{margin:0 0 20px;padding:14px;background:var(--panel,#111d2c);border:1px solid var(--line,#29384b);border-radius:14px}
+.my-report-map h2{font-size:17px;margin:0 0 10px}
+#my-report-map-canvas{height:340px;border-radius:10px;z-index:0}
 .empty-reports{text-align:center;padding:44px 20px;background:var(--panel,#111d2c);border:1px dashed var(--line,#34445a);border-radius:14px}
 .empty-reports h2{margin:0 0 8px}.empty-reports p{color:var(--muted,#9aa8ba)}
 @media(max-width:650px){.myreports-stats{grid-template-columns:1fr}.tracking{font-size:9px}.report-card{padding:14px}}
@@ -37,6 +43,7 @@
  <div class="myreports-stat"><small>ACTIVE REPORTS</small><strong id="myReportsActive">{{ counts.active }}</strong></div>
  <div class="myreports-stat"><small>RESOLVED REPORTS</small><strong id="myReportsResolved">{{ counts.resolved }}</strong></div>
 </div>
+{% if focus_id %}<section class="my-report-map" id="my-incident-map"><h2>Incident location</h2><div id="my-report-map-canvas" aria-label="Selected incident location map"></div></section>{% endif %}
 <div id="myReportsLiveList">
 {% if reports %}
 <div class="report-list">
@@ -55,8 +62,8 @@
   </div>
   <div class="report-card-bottom">
    <span>Assigned team: <strong>{{ r.assigned_to or 'Awaiting assignment' }}</strong></span>
-   <span>{% if r.estimated_time and r.status != 'Resolved' %}Estimated response: <strong>{{ r.estimated_time }} min</strong>{% elif r.status == 'Resolved' %}Incident marked resolved{% else %}Response estimate not available{% endif %}
-</div></span>
+   <span>{% if r.estimated_time and r.status != 'Resolved' %}Estimated response: <strong>{{ r.estimated_time }} min</strong>{% elif r.status == 'Resolved' %}Incident marked resolved{% else %}Response estimate not available{% endif %}</span>
+   {% if r.latitude is not none and r.longitude is not none %}<a class="report-locate" href="{{ url_for('my_reports', focus=r.id) }}#my-incident-map">◎ Locate on Map</a>{% else %}<span class="report-meta">GPS location unavailable</span>{% endif %}
   </div>
  </article>
  {% endfor %}
@@ -66,4 +73,25 @@
 {% endif %}
 {% endblock %}
 
-{% block scripts %}<script src="{{ url_for('static', filename='js/my_reports_refresh.js') }}"></script>{% endblock %}
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='js/my_reports_refresh.js') }}"></script>
+{% if focus_id %}
+<script>
+(async function(){
+ const reports={{ map_reports|tojson }};
+ const selected=reports.find(item=>Number(item.id)===Number({{ focus_id }}));
+ const host=document.getElementById('my-report-map-canvas');
+ if(!host||!selected)return;
+ const lat=Number(selected.latitude),lng=Number(selected.longitude);
+ if(!Number.isFinite(lat)||!Number.isFinite(lng)){host.textContent='GPS location is unavailable for this report.';return;}
+ const map=L.map(host,{scrollWheelZoom:false}).setView([lat,lng],16);
+ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
+ const marker=L.marker([lat,lng]).addTo(map);
+ const safe=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+ marker.bindPopup('<b>'+safe(selected.title)+'</b><br>Incident #RQ-'+String(selected.id).padStart(4,'0')+' · '+safe(selected.category)+'<br>Status: '+safe(selected.status)).openPopup();
+ setTimeout(()=>map.invalidateSize(),120);
+})();
+</script>
+{% endif %}
+{% endblock %}
