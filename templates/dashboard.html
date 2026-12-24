@@ -55,7 +55,7 @@
   <td><span class="severity {{ i.severity|lower }}">{{ i.severity }} · {{ i.priority }}</span></td>
   <td><span class="status">{{ i.status }}</span></td>
   <td>{{ i.created_at }}</td>
-  <td><a class="table-link" href="{{ url_for('incident_detail', incident_id=i.id) }}">Open →</a>
+  <td><button class="table-link locate-incident-btn" type="button" onclick="focusIncident({{ i.id }})">Locate ↗</button> <a class="table-link" href="{{ url_for('incident_detail', incident_id=i.id) }}">Open →</a>
    <form class="delete-incident-form" method="post" action="{{ url_for('delete_incident', incident_id=i.id) }}" onsubmit="return confirm('Permanently delete incident #{{ i.id }}? This cannot be undone.');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button class="delete-incident-btn" type="submit">Delete</button>
    </form>
@@ -230,7 +230,7 @@
  updateStatusChart({Pending:{{ incidents|selectattr('status','equalto','Pending')|list|length }},Assigned:{{ incidents|selectattr('status','equalto','Assigned')|list|length }},'In Progress':{{ incidents|selectattr('status','equalto','In Progress')|list|length }},Resolved:{{ stats.resolved }}});
  async function refreshLiveData(){try{const r=await fetch("{{ url_for('api_dashboard_data') }}",{headers:{'Accept':'application/json'},cache:'no-store'});if(!r.ok)return;const d=await r.json();const c=d.status_counts||{}, st=d.stats||{};updateStatusChart(c);
   const put=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=Number(value||0).toLocaleString();};put('liveTotal',st.total);put('liveCritical',st.critical);put('livePending',st.pending);put('liveResolved',st.resolved);
-  const body=document.getElementById('recentIncidentsBody');if(body&&Array.isArray(d.incidents)){const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));body.innerHTML=d.incidents.length?d.incidents.map(i=>`<tr><td><b>${esc(i.title)}</b><small>#${i.id} · ${esc(i.location)}</small></td><td>${esc(i.category)}</td><td><span class="severity ${esc(i.severity).toLowerCase()}">${esc(i.severity)} · ${esc(i.priority)}</span></td><td><span class="status">${esc(i.status)}</span></td><td>${esc(i.created_at)}</td><td><a class="table-link" href="/incident/${i.id}">Open →</a><form class="delete-incident-form" method="post" action="/admin/incidents/${i.id}/delete" onsubmit="return confirm('Permanently delete incident #${i.id}? This cannot be undone.');"><input type="hidden" name="csrf_token" value="${csrfToken}"><button class="delete-incident-btn" type="submit">Delete</button></form></td></tr>`).join(''):'<tr><td colspan="6" class="empty">No incidents yet. Submit the first report.</td></tr>';applyIncidentFilters(); }
+  const body=document.getElementById('recentIncidentsBody');if(body&&Array.isArray(d.incidents)){const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));body.innerHTML=d.incidents.length?d.incidents.map(i=>`<tr><td><b>${esc(i.title)}</b><small>#${i.id} · ${esc(i.location)}</small></td><td>${esc(i.category)}</td><td><span class="severity ${esc(i.severity).toLowerCase()}">${esc(i.severity)} · ${esc(i.priority)}</span></td><td><span class="status">${esc(i.status)}</span></td><td>${esc(i.created_at)}</td><td><button class="table-link locate-incident-btn" type="button" onclick="focusIncident(${Number(i.id)})">Locate ↗</button> <a class="table-link" href="/incident/${Number(i.id)}">Open →</a><form class="delete-incident-form" method="post" action="/admin/incidents/${i.id}/delete" onsubmit="return confirm('Permanently delete incident #${i.id}? This cannot be undone.');"><input type="hidden" name="csrf_token" value="${csrfToken}"><button class="delete-incident-btn" type="submit">Delete</button></form></td></tr>`).join(''):'<tr><td colspan="6" class="empty">No incidents yet. Submit the first report.</td></tr>';applyIncidentFilters(); }
   await loadIncidents(false);
  }catch(e){console.warn('Live dashboard refresh failed:',e);}}
 
@@ -255,6 +255,7 @@
    }
   }).catch(error=>console.warn('Could not focus incident:',error));
  }
+ window.focusIncident = focusIncident;
 
  function showToast(item) {
   toastQueue.push(item);
