@@ -3117,26 +3117,30 @@ def profile():
         image_file = request.files.get("profile_picture")
         profile_image_data = user["profile_image_data"]
         if image_file and image_file.filename:
-            raw_image = image_file.read(512 * 1024 + 1)
-            if len(raw_image) > 512 * 1024:
-                flash("Profile picture must be 512 KB or smaller.", "error")
+            raw_image = image_file.read(5 * 1024 * 1024 + 1)
+            if len(raw_image) > 5 * 1024 * 1024:
+                flash("Profile picture must be 5 MB or smaller.", "error")
                 return redirect(url_for("profile"))
-            image_types = {
-                bytes.fromhex("89504e470d0a1a0a"): "image/png",
-                bytes.fromhex("ffd8ff"): "image/jpeg",
-                b"RIFF": "image/webp",
-            }
-            mime = None
-            for signature, content_type in image_types.items():
-                if raw_image.startswith(signature):
-                    mime = content_type
-                    break
-            if mime == "image/webp" and raw_image[8:12] != b"WEBP":
-                mime = None
-            if not mime:
+            try:
+                from io import BytesIO
+                from PIL import Image, ImageOps
+
+                image_stream = BytesIO(raw_image)
+                with Image.open(image_stream) as source_image:
+                    if source_image.format not in ("PNG", "JPEG", "WEBP"):
+                        raise ValueError("Unsupported image format")
+                    source_image.verify()
+                image_stream.seek(0)
+                with Image.open(image_stream) as source_image:
+                    optimized_image = ImageOps.exif_transpose(source_image).convert("RGB")
+                    optimized_image.thumbnail((512, 512), Image.Resampling.LANCZOS)
+                    output = BytesIO()
+                    optimized_image.save(output, format="WEBP", quality=82, method=6)
+                    optimized_bytes = output.getvalue()
+                profile_image_data = "data:image/webp;base64," + base64.b64encode(optimized_bytes).decode("ascii")
+            except Exception:
                 flash("Choose a valid PNG, JPG, or WEBP image.", "error")
                 return redirect(url_for("profile"))
-            profile_image_data = "data:" + mime + ";base64," + base64.b64encode(raw_image).decode("ascii")
 
         with connect() as db:
             if new_password:
