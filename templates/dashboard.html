@@ -107,13 +107,14 @@
   {name:'Peshawar',center:[34.0151,71.5249],zoom:8}
  ];
  let mapTourTimer=null,mapTourIndex=0,mapTourActive=false,mapTourMoving=false,mapTourPaused=false;
+ let incidentReturnTimer=null,knownIncidentIds=null,lastIncidentOnMap=null;
  function stopMapTour(){
   if(mapTourTimer){clearInterval(mapTourTimer);mapTourTimer=null;}
   mapTourActive=false;
  }
  function startMapTour(){
   if(mapTourActive||mapTourPaused||mapCleared)return;
-  mapTourActive=true;mapTourIndex=0;
+  mapTourActive=true;
   const moveToNext=()=>{
    if(!mapTourActive)return;
    const stop=mapTourStops[mapTourIndex%mapTourStops.length];mapTourIndex++;
@@ -124,9 +125,37 @@
   moveToNext();
   mapTourTimer=window.setInterval(moveToNext,6500);
  }
+ function showIncidentOnMap(incident,resumeTour=true){
+  const lat=Number(incident?.latitude),lng=Number(incident?.longitude);
+  if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)return false;
+  stopMapTour();mapTourPaused=false;mapTourMoving=true;
+  lastIncidentOnMap=incident;
+  map.flyTo([lat,lng],16,{animate:true,duration:2.2,easeLinearity:.25});
+  window.setTimeout(()=>{
+   mapTourMoving=false;
+   const marker=markersByIncident.get(Number(incident.id));
+   if(marker)marker.openPopup();
+  },2300);
+  if(incidentReturnTimer)clearTimeout(incidentReturnTimer);
+  if(resumeTour){
+   incidentReturnTimer=window.setTimeout(()=>{
+    incidentReturnTimer=null;
+    if(!mapTourPaused&&!mapCleared)startMapTour();
+   },10000);
+  }
+  return true;
+ }
+ function focusLatestIncident(){
+  const latest=[...allItems].sort((a,b)=>Number(b.id)-Number(a.id)).find(i=>
+   Number.isFinite(Number(i.latitude))&&Number.isFinite(Number(i.longitude))&&Math.abs(Number(i.latitude))<=90&&Math.abs(Number(i.longitude))<=180
+  );
+  if(latest)showIncidentOnMap(latest,true);
+ }
  let followUserLocation=true;
  map.on('dragstart',()=>{followUserLocation=false;if(!mapTourMoving){mapTourPaused=true;stopMapTour();}});
  map.on('zoomstart',()=>{if(!mapTourMoving){mapTourPaused=true;stopMapTour();}});
+ map.on('dragend',()=>{if(!mapTourMoving)focusLatestIncident();});
+ map.on('zoomend',()=>{if(!mapTourMoving)focusLatestIncident();});
  let markerLayer = L.layerGroup().addTo(map);
  let heatCanvas = null;
  let heatContext = null;
@@ -161,7 +190,9 @@
     const movedFromLastCenter=!lastFollowedLatLng || lastFollowedLatLng.distanceTo(latlng)>20;
     if(movedFromLastCenter){
      followUserLocation=true;
+     mapTourPaused=true;
      stopMapTour();
+     if(incidentReturnTimer){clearTimeout(incidentReturnTimer);incidentReturnTimer=null;}
      const noGpsMsg=document.getElementById('noGpsMsg');if(noGpsMsg)noGpsMsg.remove();
      map.panTo(latlng,{animate:true,duration:.7});
      lastFollowedLatLng=latlng;
@@ -245,15 +276,21 @@
   allItems = await response.json();
   const valid = allItems.filter(i => Number.isFinite(Number(i.latitude)) && Number.isFinite(Number(i.longitude)) && Math.abs(Number(i.latitude))<=90 && Math.abs(Number(i.longitude))<=180);
   drawMap();
+  const currentIds=new Set(allItems.map(i=>Number(i.id)));
+  if(knownIncidentIds!==null){
+   const newlyAdded=allItems.filter(i=>!knownIncidentIds.has(Number(i.id))).sort((a,b)=>Number(b.id)-Number(a.id));
+   if(newlyAdded.length){
+    const newestWithGps=newlyAdded.find(i=>Number.isFinite(Number(i.latitude))&&Number.isFinite(Number(i.longitude))&&Math.abs(Number(i.latitude))<=90&&Math.abs(Number(i.longitude))<=180);
+    if(newestWithGps)showIncidentOnMap(newestWithGps,true);
+   }
+  }
+  knownIncidentIds=currentIds;
   const noGpsMsg=document.getElementById('noGpsMsg');
   if(!valid.length&&!mapCleared){
    if(!noGpsMsg)document.getElementById('incident-map').insertAdjacentHTML('beforeend','<div id="noGpsMsg" style="position:absolute;left:10px;top:10px;z-index:500;padding:7px 10px;border-radius:7px;background:rgba(10,16,28,.72);color:#d5deeb;font-size:11px;pointer-events:none">Exploring Pakistan · Hyderabad</div>');
-   startMapTour();
-  }else{
-   if(noGpsMsg)noGpsMsg.remove();
-   if(valid.length){stopMapTour();mapTourPaused=false;}
-  }
-  if (fitMap && valid.length) map.fitBounds(L.latLngBounds(valid.map(i=>[Number(i.latitude),Number(i.longitude)])),{padding:[25,25],maxZoom:14});
+  }else if(noGpsMsg)noGpsMsg.remove();
+  if(!mapCleared&&!mapTourPaused&&!mapTourActive&&!incidentReturnTimer)startMapTour();
+  if (fitMap && valid.length && knownIncidentIds.size===0) map.fitBounds(L.latLngBounds(valid.map(i=>[Number(i.latitude),Number(i.longitude)])),{padding:[25,25],maxZoom:14});
  }
 
  document.getElementById('heatmapToggle').addEventListener('click', function(){
@@ -271,7 +308,7 @@
  });
 
  try {
-  await loadIncidents();
+  await loadIncidents(false);
   const requestedFocusId = new URLSearchParams(window.location.search).get('focus');
   if (requestedFocusId && /^\\d+$/.test(requestedFocusId)) {
    window.setTimeout(() => focusIncident(Number(requestedFocusId)), 180);
