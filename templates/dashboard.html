@@ -97,6 +97,35 @@
  }[ch]));
  const map = L.map('incident-map', { attributionControl:false }).setView([25.396, 68.358], 13);
  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution:'', maxZoom:19 }).addTo(map);
+ const mapTourStops=[
+  {name:'Pakistan',center:[30.3753,69.3451],zoom:5},
+  {name:'Islamabad',center:[33.6844,73.0479],zoom:8},
+  {name:'Lahore',center:[31.5204,74.3587],zoom:8},
+  {name:'Quetta',center:[30.1798,66.975],zoom:8},
+  {name:'Karachi',center:[24.8607,67.0011],zoom:8},
+  {name:'Hyderabad',center:[25.396,68.358],zoom:10},
+  {name:'Peshawar',center:[34.0151,71.5249],zoom:8}
+ ];
+ let mapTourTimer=null,mapTourIndex=0,mapTourActive=false,mapTourMoving=false,mapTourPaused=false;
+ function stopMapTour(){
+  if(mapTourTimer){clearInterval(mapTourTimer);mapTourTimer=null;}
+  mapTourActive=false;
+ }
+ function startMapTour(){
+  if(mapTourActive||mapTourPaused||mapCleared)return;
+  mapTourActive=true;mapTourIndex=0;
+  const moveToNext=()=>{
+   if(!mapTourActive)return;
+   const stop=mapTourStops[mapTourIndex%mapTourStops.length];mapTourIndex++;
+   mapTourMoving=true;
+   map.flyTo(stop.center,stop.zoom,{animate:true,duration:4.5,easeLinearity:.2});
+   window.setTimeout(()=>{mapTourMoving=false;},4700);
+  };
+  moveToNext();
+  mapTourTimer=window.setInterval(moveToNext,6500);
+ }
+ map.on('dragstart',()=>{if(!mapTourMoving){mapTourPaused=true;stopMapTour();}});
+ map.on('zoomstart',()=>{if(!mapTourMoving){mapTourPaused=true;stopMapTour();}});
  let markerLayer = L.layerGroup().addTo(map);
  let heatCanvas = null;
  let heatContext = null;
@@ -183,8 +212,15 @@
   allItems = await response.json();
   const valid = allItems.filter(i => Number.isFinite(Number(i.latitude)) && Number.isFinite(Number(i.longitude)) && Math.abs(Number(i.latitude))<=90 && Math.abs(Number(i.longitude))<=180);
   drawMap();
+  const noGpsMsg=document.getElementById('noGpsMsg');
+  if(!valid.length&&!mapCleared){
+   if(!noGpsMsg)document.getElementById('incident-map').insertAdjacentHTML('beforeend','<div id="noGpsMsg" style="position:absolute;left:10px;top:10px;z-index:500;padding:7px 10px;border-radius:7px;background:rgba(10,16,28,.72);color:#d5deeb;font-size:11px;pointer-events:none">Exploring Pakistan · Hyderabad</div>');
+   startMapTour();
+  }else{
+   if(noGpsMsg)noGpsMsg.remove();
+   if(valid.length){stopMapTour();mapTourPaused=false;}
+  }
   if (fitMap && valid.length) map.fitBounds(L.latLngBounds(valid.map(i=>[Number(i.latitude),Number(i.longitude)])),{padding:[25,25],maxZoom:14});
-  else if (!valid.length && !mapCleared) document.getElementById('incident-map').insertAdjacentHTML('beforeend','<div id="noGpsMsg" style="padding:8px;color:#aab7c8">No incidents with valid GPS coordinates yet.</div>');
  }
 
  document.getElementById('heatmapToggle').addEventListener('click', function(){
