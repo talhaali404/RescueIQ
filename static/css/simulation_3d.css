@@ -67,3 +67,5 @@
 .sim-dispatch-result,.sim-dispatch-recommendation{padding:11px 12px;border:1px solid #29445b;border-radius:9px;background:#091827;color:#d5e2ee;font-size:11px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
 .sim-dispatch-recommendation{border-color:#28634f;color:#a8ebce}
 .sim-review-dispatch{margin-top:2px}
+/* Hide 3D map zoom buttons on phones only; retain desktop map controls. */
+@media(max-width:760px){#rescueiq-terrain-map .maplibregl-ctrl-zoom-in,#rescueiq-terrain-map .maplibregl-ctrl-zoom-out{display:none!important}}
