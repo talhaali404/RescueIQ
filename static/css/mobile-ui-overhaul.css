@@ -416,3 +416,58 @@
    font-size:10px;
  }
 }
+
+
+/* Show Priority, Status and Reported as one clean inline information row. */
+@media(max-width:760px){
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(3),
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(4),
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(5){
+   grid-column:1/-1!important;
+   display:inline-flex!important;
+   align-items:center;
+   justify-self:start;
+   gap:4px;
+   width:auto;
+   min-width:0;
+   padding:5px 0!important;
+   white-space:nowrap;
+   text-align:left;
+ }
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty)){
+   display:flex!important;
+   flex-wrap:wrap;
+   align-items:center;
+   column-gap:13px!important;
+ }
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(1),
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(2),
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:last-child{
+   flex:0 0 100%;
+ }
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(3),
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(4),
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(5){
+   flex:0 0 auto;
+ }
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(3)::before,
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(4)::before,
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(5)::before{
+   display:inline!important;
+   min-height:0;
+   margin:0!important;
+   font-size:8px;
+   letter-spacing:.55px;
+ }
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(3) .severity,
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(4) .status{
+   display:inline!important;
+   min-height:0!important;
+   padding:0!important;
+   border:0!important;
+   background:transparent!important;
+   box-shadow:none!important;
+   white-space:nowrap;
+ }
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(5){font-size:10px}
+}
