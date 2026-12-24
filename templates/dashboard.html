@@ -35,7 +35,7 @@
 <div class="dashboard-grid">
  <section class="panel map-panel">
   <div class="panel-heading"><div><div class="panel-kicker">GEOSPATIAL OVERVIEW</div><h2>Incident map</h2></div><span class="mini-pill">LOCATION DATA</span></div>
-  <div style="position:relative;isolation:isolate;z-index:1"><div id="incident-map" style="height:390px;min-height:320px;border-radius:10px"></div><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" aria-label="Map data © OpenStreetMap contributors" style="position:absolute;right:7px;bottom:5px;z-index:5;font-size:8px;line-height:1;color:#fff;background:rgba(10,16,28,.48);padding:2px 4px;border-radius:3px;opacity:.55;text-decoration:none">© OpenStreetMap</a></div>
+  <div style="position:relative;isolation:isolate;z-index:1"><div id="incident-map" style="height:390px;min-height:320px;border-radius:10px;background:#d8d4c8;overflow:hidden"></div><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" aria-label="Map data © OpenStreetMap contributors" style="position:absolute;right:7px;bottom:5px;z-index:5;font-size:8px;line-height:1;color:#fff;background:rgba(10,16,28,.48);padding:2px 4px;border-radius:3px;opacity:.55;text-decoration:none">© OpenStreetMap</a></div>
   <div class="dashboard-map-actions">
    <button type="button" id="adminPresenceToggle">Share my location: OFF</button><span id="adminPresenceStatus" style="align-self:center;font-size:11px;color:var(--muted,#98a2b3)">Your location is hidden</span>
    <button type="button" id="heatmapToggle" aria-pressed="true">Heatmap: ON</button>
@@ -102,10 +102,10 @@
  const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
  }[ch]));
- const map = L.map('incident-map', { attributionControl:false, zoomControl:!L.Browser.mobile }).setView([25.396, 68.358], 13);
+ const map = L.map('incident-map', { attributionControl:false, zoomControl:!L.Browser.mobile, fadeAnimation:false }).setView([25.396, 68.358], 13);
  // Use the same public OSM tiles in both modes; create the night appearance locally so no API key is needed.
  const dayMapTiles='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
- const mapBaseLayer=L.tileLayer(dayMapTiles,{attribution:'',maxZoom:19}).addTo(map);
+ const mapBaseLayer=L.tileLayer(dayMapTiles,{attribution:'',maxZoom:19,updateWhenZooming:false,updateWhenIdle:true,keepBuffer:8,unloadInvisibleTiles:false,fadeAnimation:false}).addTo(map);
  let activeMapTheme='';
  function getLocalSunWindow(date,latitude,longitude){
   const dayOfYear=Math.floor((Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())-Date.UTC(date.getFullYear(),0,0))/86400000);
@@ -159,7 +159,7 @@
   }while(lastTourTarget&&attempts<100&&Math.abs(target.lat-lastTourTarget[0])<2.2&&Math.abs(target.lng-lastTourTarget[1])<2.2);
   const lat=target?.lat??25.396,lng=target?.lng??68.358;
   lastTourTarget=[lat,lng];
-  return {center:[lat,lng],zoom:6.0+Math.random()*1.7};
+  return {center:[lat,lng],zoom:6.6};
  }
  function startMapTour(){
   if(mapTourActive||mapTourPaused)return;
