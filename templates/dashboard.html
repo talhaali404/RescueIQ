@@ -298,6 +298,7 @@
   }
   const heatPoints = [];
   allItems.forEach(i => {
+   if(String(i.status||'').trim().toLowerCase()==='resolved') return;
    const lat = Number(i.latitude), lng = Number(i.longitude);
    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat)>90 || Math.abs(lng)>180) return;
    const severity = (i.severity || '').toLowerCase();
