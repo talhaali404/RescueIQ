@@ -3160,6 +3160,11 @@ def delete_team(team_id):
 
 init_db()
 
+# Gunicorn imports this module as WSGI (not as __main__). Start the
+# escalation poller in the single configured production worker as well.
+if IS_PRODUCTION and __name__ != "__main__":
+    start_escalation_worker()
+
 if __name__ == "__main__" and IS_PRODUCTION:
     raise RuntimeError(
         "Do not use Flask's development server in production. "
