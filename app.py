@@ -2898,6 +2898,7 @@ def api_admin_presence():
         """, (session["user_id"],)).fetchone()
     return jsonify({
         "admins": [dict(row) for row in rows],
+        "own_admin_id": int(session["user_id"]),
         "sharing_enabled": bool(own_presence and own_presence["sharing_enabled"])
     })
 
