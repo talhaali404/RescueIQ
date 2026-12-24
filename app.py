@@ -1625,8 +1625,18 @@ def mfa_setup():
         if not raw_secret:
             return "MFA setup is temporarily unavailable. Contact an administrator.", 503
         uri = pyotp.TOTP(raw_secret).provisioning_uri(name=user["email"], issuer_name="RescueIQ")
+        # Generate the QR locally on the server. The TOTP URI contains the
+        # enrollment secret, so never send it to a third-party QR service.
+        import qrcode
+        qr_image = qrcode.make(uri)
+        qr_buffer = io.BytesIO()
+        qr_image.save(qr_buffer, format="PNG")
+        qr_data_uri = "data:image/png;base64," + base64.b64encode(
+            qr_buffer.getvalue()
+        ).decode("ascii")
         response = app.make_response(render_template(
-            "mfa_setup.html", secret=raw_secret, provisioning_uri=uri
+            "mfa_setup.html", secret=raw_secret, provisioning_uri=uri,
+            qr_data_uri=qr_data_uri, user_email=user["email"]
         ))
         response.headers["Cache-Control"] = "no-store, max-age=0"
         response.headers["Pragma"] = "no-cache"
