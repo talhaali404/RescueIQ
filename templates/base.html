@@ -60,34 +60,46 @@
   {% block content %}{% endblock %}
 </main>
 {% if session.get('user_id') %}
-<div class="mobile-ops-sheet" id="mobileOpsSheet" hidden aria-label="Operations menu">
-  <div class="mobile-ops-heading"><div><small>RESCUEIQ / QUICK ACCESS</small><b>Operations</b></div><button type="button" id="mobileOpsClose" aria-label="Close operations menu">×</button></div>
-  <div class="mobile-ops-links">
+<div class="mobile-quick-sheet" id="mobileQuickSheet" hidden aria-label="Quick navigation">
+  <div class="mobile-quick-heading"><div><small>RESCUEIQ / QUICK ACCESS</small><b id="mobileQuickTitle">Operations</b></div><button type="button" id="mobileQuickClose" aria-label="Close menu">×</button></div>
+  <div class="mobile-quick-links" data-menu="home" hidden>
+    <a href="{{ url_for('dashboard') }}"><span>⌂</span><div><b>Command Center</b><small>Open emergency overview</small></div></a>
+  </div>
+  <div class="mobile-quick-links" data-menu="alerts" hidden>
+    <a href="{{ url_for('notifications_page') }}"><span>◎</span><div><b>All Alerts</b><small>View notifications and updates</small></div></a>
+  </div>
+  <div class="mobile-quick-links" data-menu="report" hidden>
     <a href="{{ url_for('report') }}"><span>＋</span><div><b>Report Incident</b><small>Submit a new emergency</small></div></a>
     {% if session.get('role') != 'admin' %}
     <a href="{{ url_for('my_reports') }}"><span>▤</span><div><b>My Reports</b><small>Track your submissions</small></div></a>
     {% endif %}
+  </div>
+  <div class="mobile-quick-links" data-menu="ops" hidden>
     {% if session.get('role') == 'admin' %}
-    <div class="mobile-ops-label">MANAGEMENT</div>
+    <div class="mobile-quick-label">MANAGEMENT</div>
     <a href="{{ url_for('teams') }}"><span>⌖</span><div><b>Response Teams</b><small>Manage response units</small></div></a>
     <a href="{{ url_for('users') }}"><span>♙</span><div><b>Users</b><small>Account administration</small></div></a>
     <a href="{{ url_for('audit_log') }}"><span>≡</span><div><b>Audit Log</b><small>Review system activity</small></div></a>
-    <div class="mobile-ops-label">SIMULATIONS</div>
+    <div class="mobile-quick-label">SIMULATIONS</div>
     <a href="{{ url_for('butterfly.butterfly_home') }}"><span>✳</span><div><b>Butterfly Effect</b><small>Explore cascading impact</small></div></a>
     <a href="{{ url_for('drone.drone_home') }}"><span>⌁</span><div><b>Drone Rescue</b><small>Virtual rescue missions</small></div></a>
     <a href="{{ url_for('simulation_3d') }}"><span>◈</span><div><b>3D Simulation</b><small>Terrain and disaster scenarios</small></div></a>
+    {% else %}
+    <a href="{{ url_for('my_reports') }}"><span>▤</span><div><b>My Reports</b><small>Track your submissions</small></div></a>
     {% endif %}
+  </div>
+  <div class="mobile-quick-links" data-menu="profile" hidden>
     <a href="{{ url_for('profile') }}"><span>○</span><div><b>Profile & Account</b><small>Personal settings</small></div></a>
-    <form method="post" action="{{ url_for('logout') }}" class="mobile-ops-logout"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit"><span>↗</span><b>Sign out</b></button></form>
+    <form method="post" action="{{ url_for('logout') }}" class="mobile-quick-logout"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit"><span>↗</span><b>Sign out</b></button></form>
   </div>
 </div>
 <nav class="mobile-bottom-nav" aria-label="Mobile quick navigation">
-  <a href="{{ url_for('dashboard') }}" class="{% if request.endpoint == 'dashboard' %}active{% endif %}"><span aria-hidden="true">⌂</span><small>Home</small></a>
-  <a href="{{ url_for('notifications_page') }}" class="{% if request.endpoint == 'notifications_page' %}active{% endif %}"><span aria-hidden="true">◎</span><small>Alerts</small>{% if nav_unread_notifications %}<i class="mobile-alert-count">{{ nav_unread_notifications if nav_unread_notifications < 100 else '99+' }}</i>{% endif %}</a>
-  <a href="{{ url_for('report') }}" class="mobile-nav-report {% if request.endpoint == 'report' %}active{% endif %}"><span aria-hidden="true">＋</span><small>Report</small></a>
-  <button type="button" id="mobileOpsToggle" aria-controls="mobileOpsSheet" aria-expanded="false" class="{% if request.endpoint in ['teams','users','audit_log','simulation_3d','drone.drone_home','butterfly.butterfly_home','my_reports'] %}active{% endif %}"><span aria-hidden="true">◈</span><small>Ops</small></button>
-  <a href="{{ url_for('profile') }}" class="{% if request.endpoint == 'profile' %}active{% endif %}"><span aria-hidden="true">○</span><small>Profile</small></a>
-</nav>
+  <button type="button" data-quick-menu="home" aria-controls="mobileQuickSheet" aria-expanded="false" class="{% if request.endpoint == 'dashboard' %}active{% endif %}"><span>⌂</span><small>Home</small></button>
+  <button type="button" data-quick-menu="alerts" aria-controls="mobileQuickSheet" aria-expanded="false" class="{% if request.endpoint == 'notifications_page' %}active{% endif %}"><span>◎</span><small>Alerts</small>{% if nav_unread_notifications %}<i class="mobile-alert-count">{{ nav_unread_notifications if nav_unread_notifications < 100 else '99+' }}</i>{% endif %}</button>
+  <button type="button" data-quick-menu="report" aria-controls="mobileQuickSheet" aria-expanded="false" class="{% if request.endpoint == 'report' %}active{% endif %}"><span>＋</span><small>Report</small></button>
+  <button type="button" data-quick-menu="ops" aria-controls="mobileQuickSheet" aria-expanded="false" class="{% if request.endpoint in ['teams','users','audit_log','simulation_3d','drone.drone_home','butterfly.butterfly_home','my_reports'] %}active{% endif %}"><span>◈</span><small>Ops</small></button>
+  <button type="button" data-quick-menu="profile" aria-controls="mobileQuickSheet" aria-expanded="false" class="{% if request.endpoint == 'profile' %}active{% endif %}"><span>○</span><small>Profile</small></button>
+</nav>>
 {% endif %}
 <footer>RESCUEIQ <span>•</span> AI-ASSISTED EMERGENCY COORDINATION <span class="footer-note">Academic prototype — human verification required</span>
   <nav aria-label="Legal and info" style="margin-top:0.5rem;display:flex;gap:1rem;flex-wrap:wrap;justify-content:center;font-size:0.85rem;"><a href="{{ url_for('legal.about') }}" style="color:inherit;opacity:0.85;">About</a><a href="{{ url_for('legal.privacy') }}" style="color:inherit;opacity:0.85;">Privacy</a><a href="{{ url_for('legal.terms') }}" style="color:inherit;opacity:0.85;">Terms</a><a href="{{ url_for('legal.disclaimer') }}" style="color:inherit;opacity:0.85;">Emergency Disclaimer</a><a href="{{ url_for('legal.contact') }}" style="color:inherit;opacity:0.85;">Contact</a></nav>
@@ -133,14 +145,15 @@ document.getElementById('rescueiq-ai-send').addEventListener('click',async()=>{c
 {% endif %}
 
 <script>
-(()=>{const sheet=document.getElementById('mobileOpsSheet'),toggle=document.getElementById('mobileOpsToggle'),closeBtn=document.getElementById('mobileOpsClose');if(!sheet||!toggle||!closeBtn)return;
-const close=()=>{sheet.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.classList.remove('active-open');};
-const open=()=>{sheet.hidden=false;toggle.setAttribute('aria-expanded','true');toggle.classList.add('active-open');};
-toggle.addEventListener('click',()=>sheet.hidden?open():close());
+(()=>{const sheet=document.getElementById('mobileQuickSheet'),title=document.getElementById('mobileQuickTitle'),closeBtn=document.getElementById('mobileQuickClose'),triggers=[...document.querySelectorAll('[data-quick-menu]')];if(!sheet||!title||!closeBtn||!triggers.length)return;
+let active=null;
+const close=()=>{sheet.hidden=true;triggers.forEach(b=>{b.setAttribute('aria-expanded','false');b.classList.remove('active-open');});active=null;};
+const open=(name,button)=>{sheet.querySelectorAll('[data-menu]').forEach(p=>p.hidden=p.dataset.menu!==name);title.textContent=({home:'Home',alerts:'Alerts',report:'Report',ops:'Operations',profile:'Profile'})[name]||'Quick Access';sheet.hidden=false;triggers.forEach(b=>{const selected=b===button;b.setAttribute('aria-expanded',String(selected));b.classList.toggle('active-open',selected);});active=name;};
+triggers.forEach(button=>button.addEventListener('click',()=>{if(active===button.dataset.quickMenu&&!sheet.hidden)close();else open(button.dataset.quickMenu,button);}));
 closeBtn.addEventListener('click',close);
 sheet.addEventListener('click',event=>{if(event.target.closest('a'))close();});
-document.addEventListener('click',event=>{if(!sheet.hidden&&!sheet.contains(event.target)&&!toggle.contains(event.target))close();});
-document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!sheet.hidden){close();toggle.focus();}});
+document.addEventListener('click',event=>{if(!sheet.hidden&&!sheet.contains(event.target)&&!triggers.some(b=>b.contains(event.target)))close();});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!sheet.hidden){close();}});
 })();
 </script>
 <script>
