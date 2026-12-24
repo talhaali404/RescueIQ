@@ -2,7 +2,7 @@ name: RescueIQ tests
 
 on:
   push:
-    branches: [main, production-hardening, feature/rescueiq-full-simulation-upgrade]
+    branches: [main, production-hardening, feature/rescueiq-full-simulation-upgrade, vercel-serverless-deploy]
   pull_request:
     branches: [main]
 
