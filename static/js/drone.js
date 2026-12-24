@@ -261,10 +261,23 @@
    }
    if (auto && myRun === runId && f.state.mode !== 'landed') await returnHome(f);
   }));
-  if (myRun === runId) {
-   auto = false; updateButtons();
-   const m = mission;
-   $('message').textContent = `Auto search complete: ${m.found} of ${m.total_victims} simulated victims located.`;
+  if (myRun === runId && auto) {
+   auto = false;
+   updateButtons();
+   try {
+    const completed = await api('/api/drone/complete', {
+     method: 'POST',
+     body: JSON.stringify({ mission_id: mission.id })
+    });
+    render(completed.mission);
+    clearMissionMarkers();
+    $('message').textContent =
+     `Search complete. Mission automatically closed: ${completed.mission.found} of ${completed.mission.total_victims} simulated victims located.`;
+    loadHistory();
+   } catch (e) {
+    $('message').textContent = `Search finished, but mission could not be closed automatically: ${e.message}`;
+    updateButtons();
+   }
   }
  }
 
