@@ -55,7 +55,7 @@
 </header>
 <div class="page-loading" id="pageLoading" aria-hidden="true"></div><main class="page">
   {% with messages = get_flashed_messages(with_categories=true) %}
-    {% if messages %}{% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}{% endif %}
+    {% if messages %}{% for category, message in messages %}<div class="flash toast-notification {{ category }}" role="{% if category == 'error' %}alert{% else %}status{% endif %}" aria-live="{% if category == 'error' %}assertive{% else %}polite{% endif %}"><span>{{ message }}</span><button class="toast-close" type="button" aria-label="Dismiss notification">×</button><i class="toast-progress" aria-hidden="true"></i></div>{% endfor %}{% endif %}
   {% endwith %}
   {% block content %}{% endblock %}
 </main>
