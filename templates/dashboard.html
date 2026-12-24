@@ -256,9 +256,8 @@
  refreshAdminPresence();
  window.setInterval(refreshAdminPresence,10000);
 
- // When sharing is ON and there are no active incidents, return to this admin's latest GPS blip after a manual drag.
+ // After any manual map drag, return to this admin's live GPS blip, then resume automatic map behavior after 10 seconds.
  map.on('dragend',async()=>{
-  if(allItems.some(isIncidentActive)||mapCleared)return;
   stopMapTour();
   mapTourPaused=true;
   if(adminReturnTimer){clearTimeout(adminReturnTimer);adminReturnTimer=null;}
@@ -267,7 +266,7 @@
    const response=await fetch("/api/admin-presence",{headers:{"Accept":"application/json"},cache:"no-store"});
    if(response.ok){
     const data=await response.json();
-    ownAdminId=data.own_admin_id==null?ownAdminId:Number(data.own_admin_id);
+    if(data.own_admin_id!=null)ownAdminId=Number(data.own_admin_id);
     const own=(data.admins||[]).find(item=>Number(item.id)===Number(ownAdminId));
     if(data.sharing_enabled===true&&own){
      const lat=Number(own.latitude),lng=Number(own.longitude);
@@ -279,13 +278,16 @@
    const ownMarker=ownAdminId==null?null:adminPresenceMarkers.get(ownAdminId);
    if(ownMarker)ownPoint=ownMarker.getLatLng();
   }
-  if(ownPoint)map.flyTo(ownPoint,Math.max(map.getZoom(),15),{animate:true,duration:1.6});
+  if(ownPoint){
+   mapTourMoving=true;
+   map.flyTo(ownPoint,Math.max(map.getZoom(),15),{animate:true,duration:1.6});
+   window.setTimeout(()=>{mapTourMoving=false;},1700);
+  }
   adminReturnTimer=window.setTimeout(()=>{
    adminReturnTimer=null;
-   if(allItems.some(isIncidentActive)||mapCleared)return;
    mapTourPaused=false;
-   startMapTour();
-  },ownPoint?11600:10000);
+   syncMapTourWithIncidents();
+  },10000);
  });
 
  function ensureHeatCanvas() {
