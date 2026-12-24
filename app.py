@@ -1634,7 +1634,42 @@ def verify_email():
     if not pending:
         flash("No pending verification was found. Please create your account again.", "error")
         return redirect(url_for("register"))
-    return render_template("verify_email.html", email=email)
+    expires_ms = int(datetime.fromisoformat(pending["expires_at"]).replace(tzinfo=timezone.utc).timestamp() * 1000)
+    created_ms = int(datetime.fromisoformat(pending["created_at"]).replace(tzinfo=timezone.utc).timestamp() * 1000)
+    return render_template("verify_email.html", email=email, expires_ms=expires_ms, created_ms=created_ms)
+
+
+@app.route("/resend-signup-otp", methods=["POST"])
+@limiter.limit("5 per hour")
+def resend_signup_otp():
+    email = request.form.get("email", "").strip().lower()[:254]
+    if not email:
+        return redirect(url_for("register"))
+    with connect() as db:
+        pending = db.execute("SELECT created_at FROM signup_email_verifications WHERE email=?", (email,)).fetchone()
+        if not pending:
+            flash("Verification request expired. Please create your account again.", "error")
+            return redirect(url_for("register"))
+        try:
+            last_sent = datetime.fromisoformat(pending["created_at"]).replace(tzinfo=timezone.utc)
+        except (TypeError, ValueError):
+            last_sent = utc_now() - timedelta(minutes=2)
+        if utc_now() - last_sent < timedelta(seconds=60):
+            flash("Please wait before requesting another code.", "info")
+            return redirect(url_for("verify_email", email=email))
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        created = utc_text()
+        expires = utc_text(utc_now() + timedelta(minutes=10))
+        code_hash = hmac.new(app.secret_key.encode("utf-8"), f"{email}:{code}".encode("utf-8"), hashlib.sha256).hexdigest()
+        db.execute("UPDATE signup_email_verifications SET code_hash=?, expires_at=?, created_at=?, attempts=0 WHERE email=?", (code_hash, expires, created, email))
+    try:
+        _send_signup_otp_email(email, code)
+    except Exception:
+        app.logger.exception("Signup verification resend failed")
+        flash("We couldn't resend the verification email. Please try again later.", "error")
+        return redirect(url_for("verify_email", email=email))
+    flash("A new verification code has been sent. Your 10-minute timer has restarted.", "success")
+    return redirect(url_for("verify_email", email=email))
 
 
 @app.route("/login", methods=["GET", "POST"])
