@@ -161,6 +161,7 @@
  let heatCanvas = null;
  let heatContext = null;
  let allItems = [];
+ let lastIncidentMapDataSignature = null;
  const markersByIncident = new Map();
  let notificationCursor = 0;
  let notificationBootstrapped = false;
@@ -312,7 +313,11 @@
  async function loadIncidents(fitMap=true) {
   const response = await fetch("{{ url_for('api_incidents') }}", {headers:{'Accept':'application/json'}});
   if (!response.ok) throw new Error('Incident API returned '+response.status);
-  allItems = await response.json();
+  const incomingItems = await response.json();
+  const dataSignature = JSON.stringify(incomingItems);
+  if(dataSignature === lastIncidentMapDataSignature) return;
+  lastIncidentMapDataSignature = dataSignature;
+  allItems = incomingItems;
   const valid = allItems.filter(i => Number.isFinite(Number(i.latitude)) && Number.isFinite(Number(i.longitude)) && Math.abs(Number(i.latitude))<=90 && Math.abs(Number(i.longitude))<=180);
   drawMap();
   const currentIds=new Set(allItems.map(i=>Number(i.id)));
