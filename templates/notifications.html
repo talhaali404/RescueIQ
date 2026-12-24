@@ -5,7 +5,8 @@
 /* Compact notification cards and action strip: remove excess vertical whitespace. */
 .notification-item{position:relative;overflow:hidden;touch-action:pan-y;padding:9px 11px!important;gap:4px!important}
 .notification-swipe-menu{position:absolute;inset:0 auto 0 0;width:104px;display:flex;align-items:center;justify-content:center;gap:4px;padding:0;opacity:0;pointer-events:none;transition:opacity .18s ease}
-.notification-swipe-menu.swipe-delete-menu{inset:0 0 0 auto}
+.notification-swipe-menu.swipe-read-menu{inset:0 0 0 auto}
+.notification-swipe-menu.swipe-delete-menu{inset:0 auto 0 0}
 .notification-item.swiped-left .notification-main{transform:translateX(-104px)}
 .notification-item.swiped-right .notification-main{transform:translateX(104px)}
 .notification-item.swiped-left .swipe-read-menu,.notification-item.swiped-right .swipe-delete-menu{opacity:1;pointer-events:auto}
@@ -59,8 +60,8 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(Math.abs(dx)>55){
     list.querySelectorAll('.notification-item.swiped-left,.notification-item.swiped-right').forEach(c=>{if(c!==card)c.classList.remove('swiped-left','swiped-right')});
     card.classList.remove('swiped-left','swiped-right');
-    if(dx>0 && card.querySelector('.swipe-read-menu'))card.classList.add('swiped-right');
-    else if(dx<0)card.classList.add('swiped-left');
+    if(dx<0 && card.querySelector('.swipe-read-menu'))card.classList.add('swiped-left');
+    else if(dx>0)card.classList.add('swiped-right');
    }
    }
    active=null;
