@@ -152,9 +152,8 @@
     userLocationMarker.bindTooltip('Your location',{direction:'top',offset:[0,-8]});
     userLocationMarker.addTo(userLocationLayer);
     userAccuracyCircle=L.circle(latlng,{radius:accuracy,color:'#278cff',weight:1,opacity:.45,fillColor:'#278cff',fillOpacity:.10}).addTo(userLocationLayer);
-    stopMapTour();
-    const noGpsMsg=document.getElementById('noGpsMsg');if(noGpsMsg)noGpsMsg.remove();
-    map.setView(latlng,16,{animate:true});
+    // Keep the empty-map Pakistan tour running on the initial GPS fix.
+    // Only recenter after the user actually moves from this starting position.
     lastFollowedLatLng=latlng;
    }else{
     userLocationMarker.setLatLng(latlng);
