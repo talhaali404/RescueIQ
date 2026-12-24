@@ -280,3 +280,19 @@
  .profile-avatar-preview{overflow:hidden;display:grid;place-items:center}
  .profile-avatar-preview img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
 }
+
+/* Recent Incidents: restore full-width stacked incident cards on phones.
+   A later generic table rule was forcing this table back to 620px wide. */
+@media(max-width:760px){
+  .table-panel{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+  .table-panel .table-wrap{width:100%;max-width:100%;overflow:visible!important}
+  .table-panel .table-wrap>table{display:table;width:100%!important;min-width:0!important;max-width:100%;table-layout:fixed;white-space:normal}
+  .table-panel .table-wrap>table>thead{display:none}
+  .table-panel #recentIncidentsBody{display:grid;width:100%;min-width:0;gap:10px}
+  .table-panel #recentIncidentsBody>tr:not(:has(.empty)){display:grid;width:100%;min-width:0;box-sizing:border-box;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:13px;border:1px solid #263b52;border-radius:12px;background:#101c2b}
+  .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td{display:block;min-width:0;box-sizing:border-box;padding:3px 2px;border:0;white-space:normal;overflow-wrap:anywhere}
+  .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:first-child{grid-column:1/-1}
+  .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:last-child{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:10px;border-top:1px solid #263b52;padding-top:10px}
+  .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:last-child .locate-incident-btn{flex:0 0 auto}
+  .table-panel #recentIncidentsBody>tr:has(.empty){display:block;width:100%}
+}
