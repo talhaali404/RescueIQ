@@ -263,3 +263,20 @@
  .mobile-quick-sheet:has(.mobile-quick-links[data-menu="ops"]:not([hidden])) .mobile-quick-links>a small{font-size:9px;margin-top:1px}
  .mobile-quick-sheet:has(.mobile-quick-links[data-menu="ops"]:not([hidden])) .mobile-quick-label{padding-top:4px;font-size:8px}
 }
+
+@media(max-width:760px){
+ .mobile-quick-sheet:has(.mobile-quick-links[data-menu="profile"]:not([hidden])){width:min(340px,calc(100vw - 44px));max-height:min(46dvh,360px);padding:11px}
+ .mobile-quick-sheet:has(.mobile-quick-links[data-menu="profile"]:not([hidden])) .mobile-quick-heading{margin-bottom:8px;padding-bottom:8px}
+ .mobile-quick-sheet:has(.mobile-quick-links[data-menu="profile"]:not([hidden])) .mobile-quick-heading b{font-size:17px}
+ .mobile-quick-sheet:has(.mobile-quick-links[data-menu="profile"]:not([hidden])) .mobile-quick-links{gap:5px}
+ .mobile-quick-sheet:has(.mobile-quick-links[data-menu="profile"]:not([hidden])) .mobile-quick-links>a{min-height:40px;padding:6px 8px;gap:9px;border-radius:10px}
+ .mobile-quick-sheet:has(.mobile-quick-links[data-menu="profile"]:not([hidden])) .mobile-quick-links>a>span{width:27px;height:27px;flex-basis:27px;font-size:15px;border-radius:8px}
+ .mobile-quick-sheet:has(.mobile-quick-links[data-menu="profile"]:not([hidden])) .mobile-quick-links>a b{font-size:11px}
+ .mobile-quick-sheet:has(.mobile-quick-links[data-menu="profile"]:not([hidden])) .mobile-quick-logout button{min-height:38px}
+ .mobile-profile-nav{gap:2px!important}
+ .mobile-profile-nav .mobile-profile-photo,.mobile-profile-nav .mobile-profile-initial{width:25px;height:25px;flex:0 0 25px;border-radius:50%;display:grid;place-items:center;object-fit:cover;border:1px solid #54d9e8;background:#18394a;color:#65dce8;font:700 13px 'DM Sans'}
+ .profile-picture-field{display:grid;gap:7px;margin:4px 0 16px;color:#dce9f7;font-size:11px}
+ .profile-picture-field input{width:100%;max-width:100%;padding:10px;border:1px solid #29445d;border-radius:10px;background:#0b1928;color:#dce9f7}
+ .profile-avatar-preview{overflow:hidden;display:grid;place-items:center}
+ .profile-avatar-preview img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+}
