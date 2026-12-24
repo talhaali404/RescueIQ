@@ -159,7 +159,7 @@
    if (body) {
     body.style.transform = `rotate(${s.heading}deg) skewX(${(s.roll * .4).toFixed(1)}deg)`;
     const lift = Math.min(14, s.alt / 4);
-    f.marker.getElement().firstChild.style.filter =
+    body.style.filter =
      `drop-shadow(${lift * .5}px ${lift}px ${2 + lift / 3}px rgba(0,0,0,${s.alt > 1 ? .45 : .2}))`;
     f.marker.getElement().classList.toggle('flying', s.mode !== 'landed');
    }
