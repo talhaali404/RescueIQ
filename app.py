@@ -2893,7 +2893,13 @@ def api_admin_presence():
               AND p.updated_at >= ?
             ORDER BY u.name
         """, (utc_text(utc_now() - timedelta(minutes=2)),)).fetchall()
-    return jsonify([dict(row) for row in rows])
+        own_presence = db.execute("""
+            SELECT sharing_enabled FROM admin_presence WHERE user_id=?
+        """, (session["user_id"],)).fetchone()
+    return jsonify({
+        "admins": [dict(row) for row in rows],
+        "sharing_enabled": bool(own_presence and own_presence["sharing_enabled"])
+    })
 
 
 @app.route("/api/incidents")
