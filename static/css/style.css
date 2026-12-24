@@ -797,8 +797,6 @@ body:has(.auth-wrap) footer{display:none}
    Desktop styles remain untouched; rules below only apply
    to tablet and phone viewports.
    ========================================================= */
-img,video,canvas,svg{max-width:100%}
-.page,.page *{min-width:0}
 @media(max-width:1050px){
   .page{padding:34px 22px 64px}
   .hero{gap:32px}
@@ -808,6 +806,8 @@ img,video,canvas,svg{max-width:100%}
 }
 .mobile-nav-toggle{display:none}
 @media(max-width:760px){
+  img,video,canvas,svg{max-width:100%}
+  .page,.page *{min-width:0}
   html,body{max-width:100%;overflow-x:hidden}
   body{font-size:14px}
   .topbar{
