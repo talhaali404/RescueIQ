@@ -159,7 +159,7 @@
   }while(lastTourTarget&&attempts<100&&Math.abs(target.lat-lastTourTarget[0])<2.2&&Math.abs(target.lng-lastTourTarget[1])<2.2);
   const lat=target?.lat??25.396,lng=target?.lng??68.358;
   lastTourTarget=[lat,lng];
-  return {center:[lat,lng],zoom:6.6};
+  return {center:[lat,lng],zoom:7.4};
  }
  function startMapTour(){
   if(mapTourActive||mapTourPaused)return;
