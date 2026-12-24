@@ -176,3 +176,15 @@
   #droneMap{height:45vh;min-height:280px}
   .notification-toolbar{grid-template-columns:1fr}
 }
+
+/* Final iPhone floating-control and navigation collision fixes */
+@media(max-width:760px){
+  .topbar.nav-open .mobile-nav-toggle{visibility:hidden;pointer-events:none}
+  .topbar.nav-open .main-nav{z-index:130!important}
+  #rescueiq-ai-launch{right:14px!important;bottom:calc(84px + env(safe-area-inset-bottom))!important;z-index:104!important}
+  #rescueiq-ai-panel{z-index:140!important;left:12px!important;right:12px!important;bottom:calc(82px + env(safe-area-inset-bottom))!important;max-height:calc(100dvh - 104px - env(safe-area-inset-bottom))!important}
+  .rescueiq-ai-analyze-page{min-height:46px!important;font-size:13px!important}
+}
+@media(max-width:390px){
+  #rescueiq-ai-panel{left:9px!important;right:9px!important;bottom:calc(80px + env(safe-area-inset-bottom))!important}
+}
