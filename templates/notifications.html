@@ -1,13 +1,54 @@
 {% extends "base.html" %}
 {% block title %}Notifications | RescueIQ{% endblock %}
-{% block scripts %}<script>
+{% block scripts %}
+<style>
+.notification-item{position:relative;overflow:hidden;touch-action:pan-y}
+.notification-swipe-menu{position:absolute;inset:0 auto 0 0;width:148px;display:flex;align-items:center;justify-content:center;gap:9px;padding:8px;opacity:0;pointer-events:none;transition:opacity .18s ease}
+.notification-swipe-menu form{margin:0}
+.notification-swipe-menu button{width:58px;height:58px;border:0;border-radius:14px;color:#fff;font-size:11px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer}
+.notification-swipe-menu .swipe-read{background:#167d72}
+.notification-swipe-menu .swipe-delete{background:#b83e50}
+.notification-main{position:relative;z-index:1;display:flex;justify-content:space-between;gap:16px;background:inherit;transition:transform .22s ease;will-change:transform}
+.notification-item.swiped .notification-main{transform:translateX(148px)}
+.notification-item.swiped .notification-swipe-menu{opacity:1;pointer-events:auto}
+.notification-swipe-hint{font-size:11px;opacity:.58;margin:0 0 8px 2px}
+@media(max-width:760px){.notification-main{display:block}.notification-item.swiped .notification-main{transform:translateX(142px)}.notification-swipe-menu{width:142px}}
+@media(prefers-reduced-motion:reduce){.notification-main,.notification-swipe-menu{transition:none}}
+</style>
+<script>
 document.getElementById('notificationFilter')?.addEventListener('change',function(){
  let count=0;document.querySelectorAll('#notificationList .notification-item').forEach(card=>{
   const show=this.value==='all'||card.dataset.read===this.value;card.hidden=!show;if(show)count++;
  });
  document.getElementById('notificationFilterCount').textContent=count+' notifications';
 });
-</script>{% endblock %}
+document.addEventListener('DOMContentLoaded',()=>{
+ const list=document.getElementById('notificationList');
+ if(!list)return;
+ let startX=0,startY=0,active=null;
+ list.querySelectorAll('.notification-item').forEach(card=>{
+  const main=card.querySelector('.notification-main');
+  main.addEventListener('pointerdown',e=>{
+   if(e.target.closest('a,button,form'))return;
+   startX=e.clientX;startY=e.clientY;active=card;
+  });
+  main.addEventListener('pointerup',e=>{
+   if(active!==card)return;
+   const dx=e.clientX-startX,dy=e.clientY-startY;
+   if(Math.abs(dx)>Math.abs(dy)+18){
+    if(dx>55){list.querySelectorAll('.notification-item.swiped').forEach(c=>{if(c!==card)c.classList.remove('swiped')});card.classList.add('swiped')}
+    else if(dx< -35)card.classList.remove('swiped');
+   }
+   active=null;
+  });
+  main.addEventListener('pointercancel',()=>{active=null});
+ });
+ document.addEventListener('pointerdown',e=>{
+  if(!e.target.closest('.notification-item'))list.querySelectorAll('.notification-item.swiped').forEach(c=>c.classList.remove('swiped'));
+ });
+});
+</script>
+{% endblock %}
 {% block content %}
 <div class="section-head">
   <div><div class="eyebrow">ACCOUNT / ACTIVITY</div><h1>Notifications<span>.</span></h1>
@@ -26,36 +67,41 @@ document.getElementById('notificationFilter')?.addEventListener('change',functio
 </div>
 {% if notifications %}
 <div class="notification-filters"><select id="notificationFilter" aria-label="Filter notifications"><option value="all">All notifications</option><option value="unread">Unread only</option><option value="read">Read only</option></select><span class="filter-count" id="notificationFilterCount">{{ notifications|length }} notifications</span></div>
+<p class="notification-swipe-hint">Swipe a notification right to mark it as read or delete it.</p>
 <div class="notification-list" id="notificationList">
   {% for item in notifications %}
   <article class="notification-item {{ 'unread' if not item.is_read else 'read' }}" data-read="{{ 'read' if item.is_read else 'unread' }}">
-    <div class="notification-content">
-      <div class="notification-card-top">
-        <span class="notification-type">{{ item.notification_type|replace('.', ' ')|replace('_', ' ')|title }}</span>
-        {% if not item.is_read %}<span class="notification-unread-dot">UNREAD</span>{% else %}<span class="notification-read-label">READ</span>{% endif %}
-      </div>
-      <h3>{{ item.title }}</h3>
-      <p>{{ item.message }}</p>
-      <span class="notification-meta">{{ item.created_at }}{% if item.incident_id %} · Incident #{{ item.incident_id }}{% endif %}</span>
-    </div>
-    <div class="notification-actions">
-      {% if item.incident_id and session.get('role') == 'admin' and item.incident_status != 'Resolved' %}
-      <a class="btn primary" href="{{ url_for('dashboard') }}?focus={{ item.incident_id }}">Locate on map</a>
-      {% elif item.incident_id and item.incident_status == 'Resolved' %}
-      <span class="notification-resolved">Incident resolved</span>
-      {% elif item.incident_id and session.get('role') != 'admin' %}
-      <a class="btn secondary" href="{{ url_for('incident_detail', incident_id=item.incident_id) }}">View incident</a>
-      {% endif %}
+    <div class="notification-swipe-menu" aria-label="Notification actions">
       {% if not item.is_read %}
       <form method="post" action="{{ url_for('mark_notification_read', notification_id=item.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="btn secondary" type="submit">Mark read</button>
+        <button class="swipe-read" type="submit"><span aria-hidden="true">✓</span>Mark read</button>
       </form>
       {% endif %}
-      <form method="post" action="{{ url_for('delete_notification', notification_id=item.id) }}">
+      <form method="post" action="{{ url_for('delete_notification', notification_id=item.id) }}" onsubmit="return confirm('Delete this notification?')">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="btn icon-danger" type="submit" aria-label="Delete notification" title="Delete notification">×</button>
+        <button class="swipe-delete" type="submit"><span aria-hidden="true">×</span>Delete</button>
       </form>
+    </div>
+    <div class="notification-main">
+      <div class="notification-content">
+        <div class="notification-card-top">
+          <span class="notification-type">{{ item.notification_type|replace('.', ' ')|replace('_', ' ')|title }}</span>
+          {% if not item.is_read %}<span class="notification-unread-dot">UNREAD</span>{% else %}<span class="notification-read-label">READ</span>{% endif %}
+        </div>
+        <h3>{{ item.title }}</h3>
+        <p>{{ item.message }}</p>
+        <span class="notification-meta">{{ item.created_at }}{% if item.incident_id %} · Incident #{{ item.incident_id }}{% endif %}</span>
+      </div>
+      <div class="notification-actions">
+        {% if item.incident_id and session.get('role') == 'admin' and item.incident_status != 'Resolved' %}
+        <a class="btn primary" href="{{ url_for('dashboard') }}?focus={{ item.incident_id }}">Locate on map</a>
+        {% elif item.incident_id and item.incident_status == 'Resolved' %}
+        <span class="notification-resolved">Incident resolved</span>
+        {% elif item.incident_id and session.get('role') != 'admin' %}
+        <a class="btn secondary" href="{{ url_for('incident_detail', incident_id=item.incident_id) }}">View incident</a>
+        {% endif %}
+      </div>
     </div>
   </article>
   {% endfor %}
