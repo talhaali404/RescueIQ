@@ -2,14 +2,13 @@
 {% block title %}Notifications | RescueIQ{% endblock %}
 {% block scripts %}
 <style>
-/* Swipe-to-act: cards follow the finger, then commit only after a deliberate full swipe. */
 .notification-item{position:relative;overflow:hidden;touch-action:pan-y;padding:8px 10px!important;gap:3px!important}
-.notification-swipe-menu{position:absolute;inset:0 auto 0 0;width:100%;display:flex;align-items:center;justify-content:center;padding:0;opacity:0;pointer-events:none;border-radius:10px}
-.notification-swipe-menu.swipe-read-menu{inset:0 0 0 auto;background:#168b58}
-.notification-swipe-menu.swipe-delete-menu{inset:0 auto 0 0;background:#d9364f}
-.notification-swipe-menu form{margin:0;line-height:0;width:100%;height:100%}
-.notification-swipe-menu button{width:100%;height:100%;min-height:100%;padding:3px 2px;border:0;border-radius:0;background:transparent;color:#fff;font-size:12px;line-height:1.1;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer}
-.notification-main{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:8px;background:inherit;transition:transform .22s ease;will-change:transform}
+.notification-swipe-menu{position:absolute;inset:0;width:100%;display:flex;align-items:center;padding:0;opacity:1;pointer-events:none;border-radius:10px}
+.notification-swipe-menu.swipe-read-menu{justify-content:flex-end;background:#168b58}
+.notification-swipe-menu.swipe-delete-menu{justify-content:flex-start;background:#d9364f}
+.notification-swipe-menu form{margin:0;line-height:0;width:112px;height:100%;flex:0 0 112px}
+.notification-swipe-menu button{width:100%;height:100%;min-height:100%;padding:3px 5px;border:0;border-radius:0;background:transparent;color:#fff;font-size:12px;line-height:1.1;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.notification-main{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:8px;background:inherit;transition:transform .24s cubic-bezier(.2,.75,.25,1);will-change:transform}
 .notification-item h3{margin:1px 0;font-size:12px;line-height:1.3;font-weight:700}
 .notification-item p{margin:1px 0;font-size:10px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
 .notification-meta{display:block;margin-top:2px;font-size:9px;line-height:1.2}
@@ -32,11 +31,10 @@ document.getElementById('notificationFilter')?.addEventListener('change',functio
  document.getElementById('notificationFilterCount').textContent=count+' notifications';
 });
 document.addEventListener('DOMContentLoaded',()=>{
- const list=document.getElementById('notificationList');
- if(!list)return;
+ const list=document.getElementById('notificationList');if(!list)return;
  let gesture=null;
- const closeOthers=(except)=>list.querySelectorAll('.notification-item').forEach(card=>{
-  if(card!==except){const main=card.querySelector('.notification-main');if(main){main.style.transform='';main.style.transition='';}}
+ const closeOthers=except=>list.querySelectorAll('.notification-item').forEach(card=>{
+  if(card!==except){const m=card.querySelector('.notification-main');if(m){m.style.transform='translateX(0px)';}}
  });
  list.querySelectorAll('.notification-item').forEach(card=>{
   const main=card.querySelector('.notification-main');
@@ -47,39 +45,47 @@ document.addEventListener('DOMContentLoaded',()=>{
    if(e.target.closest('button,form'))return;
    gesture={card,main,startX:e.clientX,startY:e.clientY,lastX:e.clientX,dragging:false};
    main.style.transition='none';
+   try{main.setPointerCapture(e.pointerId)}catch(_){}
   });
   main.addEventListener('pointermove',e=>{
    if(!gesture||gesture.card!==card)return;
    const dx=e.clientX-gesture.startX,dy=e.clientY-gesture.startY;
-   if(Math.abs(dy)>Math.abs(dx)+8){gesture=null;main.style.transition='';return;}
-   if(Math.abs(dx)>8){
-    gesture.dragging=true;gesture.lastX=e.clientX;
-    const canSwipe=(dx<0&&readForm)||(dx>0&&deleteForm);
-    if(canSwipe){closeOthers(card);main.style.transform='translateX('+dx+'px)';}
+   if(Math.abs(dy)>Math.abs(dx)+10){gesture=null;main.style.transition='';return;}
+   if(Math.abs(dx)>6){
+    const allowed=(dx<0&&readForm)||(dx>0&&deleteForm);
+    if(allowed){
+     gesture.dragging=true;gesture.lastX=e.clientX;closeOthers(card);
+     const limit=card.getBoundingClientRect().width*.88;
+     main.style.transform='translateX('+Math.max(-limit,Math.min(limit,dx))+'px)';
+    }
    }
   });
-  const finish=()=>{
+  const finish=e=>{
    if(!gesture||gesture.card!==card)return;
+   if(e&&Number.isFinite(e.clientX))gesture.lastX=e.clientX;
    const dx=gesture.lastX-gesture.startX;
-   if(gesture.dragging)main.dataset.swipeClick='1';
-   const threshold=Math.max(150,card.getBoundingClientRect().width*.62);
    const form=dx<0?readForm:deleteForm;
+   const threshold=Math.max(155,card.getBoundingClientRect().width*.64);
    const commit=gesture.dragging&&Math.abs(dx)>=threshold&&!!form;
-   gesture=null;
-   main.style.transition='';
+   if(gesture.dragging)main.dataset.swipeClick='1';
+   gesture=null;main.style.transition='';
    if(commit){
     main.style.transform='translateX('+(dx<0?-card.offsetWidth:card.offsetWidth)+'px)';
-    window.setTimeout(()=>form.requestSubmit(),180);
+    window.setTimeout(()=>form.requestSubmit(),220);
    }else{
-    main.style.transform='';
+    main.style.transform='translateX(0px)';
+    window.setTimeout(()=>{if(main.style.transform==='translateX(0px)')main.style.transform='';},260);
    }
   };
   main.addEventListener('pointerup',finish);
-  main.addEventListener('pointercancel',()=>{gesture=null;main.style.transition='';main.style.transform='';});
+  main.addEventListener('pointercancel',()=>{
+   if(gesture&&gesture.card===card)gesture=null;
+   main.style.transition='';main.style.transform='translateX(0px)';
+   window.setTimeout(()=>{main.style.transform='';},260);
+  });
   main.addEventListener('click',e=>{
    if(main.dataset.swipeClick==='1'){e.preventDefault();e.stopPropagation();main.dataset.swipeClick='0';}
-  });
-  main.addEventListener('pointerup',()=>{if(gesture===null&&Math.abs(main.getBoundingClientRect().left-card.getBoundingClientRect().left)>1)main.dataset.swipeClick='1';},{capture:true});
+  },true);
  });
 });
 </script>
