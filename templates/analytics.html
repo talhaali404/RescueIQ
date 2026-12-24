@@ -1,7 +1,19 @@
 {% extends "base.html" %}
 {% block title %}Analytics | RescueIQ{% endblock %}
 {% block content %}
-<div class="section-head"><div><div class="eyebrow">COMMAND CENTER / INTELLIGENCE</div><h1>Incident <span>analytics.</span></h1><p>Review incident volume and outcomes for a selected reporting period.</p></div><div class="dashboard-head-actions"><a class="btn secondary" href="{{ url_for('export_incidents_csv') }}">Export CSV</a><a class="btn secondary" href="{{ url_for('dashboard') }}">← Command Center</a></div></div>
+<div class="section-head"><div><div class="eyebrow">COMMAND CENTER / INTELLIGENCE</div><h1>Incident <span>analytics.</span></h1><p class="analytics-subtitle">Review incident volume and outcomes for a selected reporting period.</p></div><div class="dashboard-head-actions"><a class="btn secondary" href="{{ url_for('export_incidents_csv') }}">Export CSV</a></div></div>
+<style>
+.analytics-filter{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.analytics-filter .profile-grid{flex:1 1 320px;min-width:0}
+.analytics-filter .dashboard-head-actions{display:flex;align-items:center;justify-content:center;gap:8px;margin:0;align-self:center}
+.analytics-subtitle{white-space:nowrap}
+@media(max-width:700px){
+ .analytics-subtitle{font-size:clamp(9px,2.7vw,12px);letter-spacing:-.02em}
+ .analytics-filter{gap:12px}
+ .analytics-filter .profile-grid{flex:1 1 100%}
+ .analytics-filter .dashboard-head-actions{width:100%;justify-content:center}
+}
+</style>
 <form class="panel analytics-filter" method="get"><div class="profile-grid"><label>FROM<input type="date" name="from" value="{{ date_from }}"></label><label>TO<input type="date" name="to" value="{{ date_to }}"></label></div><div class="dashboard-head-actions"><button class="btn primary" type="submit">Apply date range</button><a class="btn secondary" href="{{ url_for('analytics') }}">Reset</a></div></form>
 <div class="stat-grid"><div class="stat-card"><small>TOTAL INCIDENTS</small><strong>{{ total }}</strong><span>In selected period</span></div><div class="stat-card"><small>RESOLVED</small><strong class="green">{{ resolved }}</strong><span>Marked resolved</span></div><div class="stat-card"><small>ACTIVE</small><strong>{{ total-resolved }}</strong><span>Still requiring attention</span></div><div class="stat-card"><small>RESOLUTION RATE</small><strong>{{ ((resolved / total * 100)|round|int) if total else 0 }}%</strong><span>Resolved / total</span></div></div>
 <div class="grid-two" style="margin-top:16px">
