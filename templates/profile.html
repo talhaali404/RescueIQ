@@ -38,14 +38,23 @@
    </div>
    <div class="password-hint"><span>i</span><span><strong>Password tip</strong><small>Use 12+ characters with a mix of words, numbers and symbols.</small></span></div>
   </section>
-  {% if user.role == 'admin' %}
-  <section class="panel profile-panel security-panel">
-   <div class="profile-panel-head"><div class="profile-avatar security-avatar">⌑</div><div><div class="panel-kicker">ADMINISTRATOR SECURITY</div><h2>Two-factor authentication</h2><p>Use an authenticator app to protect privileged command-center access.</p></div></div>
-   {% if user.totp_enabled %}<div class="profile-account-note"><span class="note-icon">✓</span><span><strong>Authenticator MFA is enabled</strong><small>Administrator sign-ins require a time-based code. Keep your one-time recovery codes somewhere safe.</small></span></div>
-   {% else %}<div class="profile-account-note"><span class="note-icon">!</span><span><strong>MFA is not enrolled</strong><small>In production, administrator access is held until authenticator setup is completed.</small></span></div><a class="btn primary" href="{{ url_for('mfa_setup') }}">Set up authenticator <span aria-hidden="true">→</span></a>{% endif %}
-  </section>
-  {% endif %}
   <div class="profile-actions"><span>Changes are saved securely to your account.</span><button class="btn primary" type="submit">Save changes <span aria-hidden="true">→</span></button></div>
  </form>
+ {% if user.role == 'admin' %}
+ <section class="panel profile-panel security-panel mfa-management-panel">
+  <div class="profile-panel-head"><div class="profile-avatar security-avatar">⌑</div><div><div class="panel-kicker">ADMINISTRATOR SECURITY</div><h2>Two-factor authentication</h2><p>Protect privileged command-center access with an authenticator app.</p></div></div>
+  {% if user.totp_enabled %}
+   <div class="profile-account-note"><span class="note-icon">✓</span><span><strong>Authenticator MFA is enabled</strong><small>You'll enter an authenticator code whenever you sign in. Disabling it requires your current password.</small></span></div>
+   <form id="mfaDisableForm" method="post" action="{{ url_for('mfa_manage') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="disable"></form>
+   <label class="mfa-password-label">CURRENT PASSWORD<input form="mfaDisableForm" type="password" name="mfa_password" required maxlength="128" autocomplete="current-password" placeholder="Confirm your password"></label>
+   <button class="btn danger" type="submit" form="mfaDisableForm">Disable authenticator MFA</button>
+  {% else %}
+   <div class="profile-account-note"><span class="note-icon">!</span><span><strong>MFA is currently disabled</strong><small>Enable it with your current password, then scan the QR code and verify your authenticator app.</small></span></div>
+   <form id="mfaEnableForm" method="post" action="{{ url_for('mfa_manage') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="enable"></form>
+   <label class="mfa-password-label">CURRENT PASSWORD<input form="mfaEnableForm" type="password" name="mfa_password" required maxlength="128" autocomplete="current-password" placeholder="Confirm your password"></label>
+   <button class="btn primary" type="submit" form="mfaEnableForm">Enable authenticator MFA <span aria-hidden="true">→</span></button>
+  {% endif %}
+ </section>
+ {% endif %}
 </div>
 {% endblock %}
