@@ -1,8 +1,91 @@
 {% extends "base.html" %}
 {% block title %}Audit Log | RescueIQ{% endblock %}
 {% block content %}
-<div class="section-head"><div><div class="eyebrow">ADMINISTRATION / SECURITY</div><h1>Activity <span>audit.</span></h1><p>Recent administrative and account activity recorded by RescueIQ.</p></div><a class="btn secondary" href="{{ url_for('dashboard') }}">← Command Center</a></div>
-<div class="panel table-panel"><div class="panel-heading"><div><div class="panel-kicker">APPEND-ONLY EVENT RECORDS</div><h2>Latest activity</h2></div><span class="mini-pill">{{ events|length }} EVENTS</span></div>
-{% if events %}<div class="audit-list">{% for event in events %}<article class="audit-item"><div><strong>{{ event.action|replace('.',' ')|replace('_',' ')|title }}</strong><p>{{ event.entity_type|replace('_',' ')|title }}{% if event.entity_id %} #{{ event.entity_id }}{% endif %} · {{ event.details|tojson }}</p><small>By {{ event.actor_name or 'System' }} · {{ event.created_at }}</small></div><small>Event #{{ event.id }}</small></article>{% endfor %}</div>{% else %}<div class="notification-empty"><h2>No activity recorded yet</h2><p>Administrative changes will appear here.</p></div>{% endif %}
+<style>
+.audit-subtitle{white-space:nowrap}
+.audit-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.audit-controls label{display:flex;align-items:center;gap:8px;color:var(--muted,#9aa4b2);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.audit-controls select{min-width:150px;max-width:100%}
+.audit-item[hidden]{display:none!important}
+@media(max-width:700px){
+ .audit-subtitle{font-size:clamp(9px,2.7vw,12px);letter-spacing:-.02em}
+ .audit-controls{display:grid;grid-template-columns:1fr 1fr;width:100%}
+ .audit-controls label{display:block;min-width:0}
+ .audit-controls select{width:100%;min-width:0;margin-top:5px}
+ .audit-item{min-width:0}
+ .audit-item>div{min-width:0;overflow-wrap:anywhere}
+}
+</style>
+<div class="section-head"><div><div class="eyebrow">ADMINISTRATION / SECURITY</div><h1>Activity <span>audit.</span></h1><p class="audit-subtitle">Review recent administrative and account activity.</p></div></div>
+<div class="panel table-panel">
+ <div class="panel-heading">
+  <div><div class="panel-kicker">APPEND-ONLY EVENT RECORDS</div><h2>Latest activity</h2></div>
+  <span class="mini-pill"><span id="auditVisibleCount">{{ events|length }}</span> / {{ events|length }} EVENTS</span>
+ </div>
+ <div class="audit-controls" style="padding:0 0 16px">
+  <label>Filter type
+   <select id="auditTypeFilter" aria-label="Filter activity type">
+    <option value="all">All activity</option>
+    <option value="account">Accounts</option>
+    <option value="incident">Incidents</option>
+    <option value="team">Responder teams</option>
+    <option value="admin">Administration</option>
+   </select>
+  </label>
+  <label>Sort by
+   <select id="auditSort" aria-label="Sort activity">
+    <option value="newest">Newest first</option>
+    <option value="oldest">Oldest first</option>
+   </select>
+  </label>
+ </div>
+ {% if events %}
+ <div class="audit-list" id="auditList">
+ {% for event in events %}
+ <article class="audit-item" data-action="{{ event.action|lower|e }}" data-entity="{{ event.entity_type|lower|e }}" data-date="{{ event.created_at|e }}">
+  <div><strong>{{ event.action|replace('.',' ')|replace('_',' ')|title }}</strong><p>{{ event.entity_type|replace('_',' ')|title }}{% if event.entity_id %} #{{ event.entity_id }}{% endif %} · {{ event.details|tojson }}</p><small>By {{ event.actor_name or 'System' }} · {{ event.created_at }}</small></div>
+  <small>Event #{{ event.id }}</small>
+ </article>
+ {% endfor %}
+ </div>
+ <div class="notification-empty" id="auditNoResults" hidden><h2>No matching activity</h2><p>Try another activity type.</p></div>
+ {% else %}
+ <div class="notification-empty"><h2>No activity recorded yet</h2><p>Administrative changes will appear here.</p></div>
+ {% endif %}
 </div>
+<script>
+(()=> {
+ const list=document.getElementById('auditList');
+ if(!list)return;
+ const typeFilter=document.getElementById('auditTypeFilter');
+ const sortSelect=document.getElementById('auditSort');
+ const count=document.getElementById('auditVisibleCount');
+ const empty=document.getElementById('auditNoResults');
+ const items=Array.from(list.querySelectorAll('.audit-item'));
+ const classify=item=>{
+  const value=(item.dataset.entity+' '+item.dataset.action).toLowerCase();
+  if(/incident|report/.test(value))return 'incident';
+  if(/team|responder|unit/.test(value))return 'team';
+  if(/user|account|profile|login|password|email/.test(value))return 'account';
+  return 'admin';
+ };
+ const apply=()=>{
+  const selected=typeFilter.value;
+  const visible=items.filter(item=>selected==='all'||classify(item)===selected);
+  items.forEach(item=>item.hidden=!visible.includes(item));
+  visible.sort((a,b)=>{
+   const ta=Date.parse(a.dataset.date)||0;
+   const tb=Date.parse(b.dataset.date)||0;
+   return sortSelect.value==='oldest'?ta-tb:tb-ta;
+  });
+  visible.forEach(item=>list.appendChild(item));
+  count.textContent=visible.length;
+  empty.hidden=visible.length!==0;
+  list.hidden=visible.length===0;
+ };
+ typeFilter.addEventListener('change',apply);
+ sortSelect.addEventListener('change',apply);
+ apply();
+})();
+</script>
 {% endblock %}
