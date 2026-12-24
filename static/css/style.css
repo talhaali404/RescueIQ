@@ -1011,3 +1011,25 @@ footer nav[aria-label="Legal and info"] a{
     padding:0 4px 2px;
   }
 }
+
+
+/* Recent incident row actions: consistent button/link styling and spacing. */
+.locate-incident-btn{
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;
+ min-height:32px;padding:7px 12px;border:1px solid #286477;border-radius:8px;
+ background:linear-gradient(135deg,#123847,#102b3b);color:#75e5ef;
+ font:700 11px 'DM Sans';line-height:1;white-space:nowrap;cursor:pointer;
+ transition:background .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease;
+}
+.locate-incident-btn:hover{background:#17485a;border-color:#54d9e8;color:#b4f8fb;transform:translateY(-1px);box-shadow:0 5px 16px #39c8dc20}
+.locate-incident-btn:focus-visible{outline:2px solid #54d9e8;outline-offset:3px}
+#recentIncidentsBody td:last-child{vertical-align:middle}
+#recentIncidentsBody td:last-child>.table-link:not(.locate-incident-btn){display:inline-flex;align-items:center;min-height:32px;padding:6px 3px}
+#recentIncidentsBody .delete-incident-form{display:inline-flex;margin:0 0 0 8px;vertical-align:middle}
+@media(max-width:760px){
+ #recentIncidentsBody tr:not(:has(.empty)) td:last-child{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:11px}
+ #recentIncidentsBody td:last-child .locate-incident-btn{flex:1 1 112px;min-height:39px;padding:9px 11px;font-size:11px}
+ #recentIncidentsBody td:last-child>.table-link:not(.locate-incident-btn){flex:0 0 auto;min-height:39px;padding:9px 8px}
+ #recentIncidentsBody .delete-incident-form{margin:0 0 0 auto;flex:0 0 auto}
+ #recentIncidentsBody .delete-incident-form .delete-incident-btn{min-height:39px;padding:8px 11px;border-radius:8px}
+}
