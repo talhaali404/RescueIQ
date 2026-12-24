@@ -158,15 +158,15 @@
     const step = type === 'ambulance' ? 0.55 : 0;
     const tick = () => {
       const t = ctx.currentTime;
-      if (type === 'ambulance') {           // two-tone "hi-lo"
+      if (type === 'ambulance') {
         for (let i = 0; i < 40; i++) o.frequency.setValueAtTime(i % 2 ? 640 : 860, t + i * step);
-      } else if (type === 'fire') {          // slow wail
+      } else if (type === 'fire') {
         for (let i = 0; i < 12; i++) {
           o.frequency.setValueAtTime(600, t + i * 3);
           o.frequency.linearRampToValueAtTime(1050, t + i * 3 + 1.5);
           o.frequency.linearRampToValueAtTime(600, t + i * 3 + 3);
         }
-      } else {                               // police yelp
+      } else {
         for (let i = 0; i < 60; i++) {
           o.frequency.setValueAtTime(700, t + i * 0.9);
           o.frequency.linearRampToValueAtTime(1500, t + i * 0.9 + 0.45);
@@ -189,7 +189,6 @@
       v.every(() => tone('sine', rand(180, 260), rand(380, 620), rand(0.08, 0.18), rand(0.06, 0.14), v.bus), 250, 900);
       v.every(() => burst('white', 0.5, 0.05, 'bandpass', rand(900, 2600), 1, v.bus), 600, 1800);
     },
-
     earthquake(v) {
       const sub = v.track(osc('sine', 33, gain(0.9, v.bus)));
       v.track(lfo(2.3, 6, sub.frequency));
@@ -197,13 +196,10 @@
       const rumble = v.track(loopNoise('brown'));
       rumble.connect(filter('lowpass', 150, 0.7, rumbleGain));
       v.track(lfo(3.1, 0.5, rumbleGain.gain));
-      v.every(() => {                               // structure creaks
-        tone('sawtooth', rand(110, 180), rand(50, 80), rand(0.4, 0.9), 0.05, filter('bandpass', rand(300, 900), 9, v.bus));
-      }, 700, 2200);
-      v.every(() => burst('white', 0.35, 0.12, 'highpass', 2500, 0.7, v.bus), 150, 700);   // debris rattle
-      v.every(() => burst('brown', 0.9, 0.5, 'lowpass', 220, 0.7, v.bus), 2500, 6000);     // heavy jolts
+      v.every(() => { tone('sawtooth', rand(110, 180), rand(50, 80), rand(0.4, 0.9), 0.05, filter('bandpass', rand(300, 900), 9, v.bus)); }, 700, 2200);
+      v.every(() => burst('white', 0.35, 0.12, 'highpass', 2500, 0.7, v.bus), 150, 700);
+      v.every(() => burst('brown', 0.9, 0.5, 'lowpass', 220, 0.7, v.bus), 2500, 6000);
     },
-
     fire(v) {
       const roar = v.track(loopNoise('brown'));
       const roarGain = gain(0.9, v.bus);
@@ -212,13 +208,9 @@
       const whoosh = v.track(loopNoise('white'));
       whoosh.connect(filter('highpass', 3200, 0.5, gain(0.035, v.bus)));
       v.every(() => burst('white', rand(0.008, 0.03), rand(0.15, 0.5), 'bandpass', rand(1400, 6500), 2, v.bus), 25, 110);
-      v.every(() => {                               // bigger pops
-        burst('white', 0.09, 0.45, 'lowpass', rand(500, 1100), 1, v.bus);
-        tone('sine', rand(160, 240), 60, 0.12, 0.25, v.bus);
-      }, 1100, 3600);
+      v.every(() => { burst('white', 0.09, 0.45, 'lowpass', rand(500, 1100), 1, v.bus); tone('sine', rand(160, 240), 60, 0.12, 0.25, v.bus); }, 1100, 3600);
       v.after(() => siren(v, 'fire', 0.035), 6000);
     },
-
     landslide(v) {
       const rumbleGain = gain(0.0001, v.bus);
       rumbleGain.gain.linearRampToValueAtTime(1.3, ctx.currentTime + 4);
@@ -226,15 +218,11 @@
       const lp = filter('lowpass', 120, 0.8, rumbleGain);
       r.connect(lp);
       lp.frequency.linearRampToValueAtTime(520, ctx.currentTime + 6);
-      v.every(() => {                               // rock impacts
-        tone('sine', rand(90, 140), 35, rand(0.15, 0.35), rand(0.3, 0.7), v.bus);
-        burst('white', 0.12, rand(0.15, 0.4), 'bandpass', rand(400, 1800), 1.2, v.bus);
-      }, 90, 420);
+      v.every(() => { tone('sine', rand(90, 140), 35, rand(0.15, 0.35), rand(0.3, 0.7), v.bus); burst('white', 0.12, rand(0.15, 0.4), 'bandpass', rand(400, 1800), 1.2, v.bus); }, 90, 420);
       v.every(() => burst('brown', 1.2, 0.7, 'lowpass', 300, 0.7, v.bus), 1800, 4200);
     },
-
     collapse(v) {
-      tone('sine', 70, 22, 2.4, 1.0, v.bus);                                  // main boom
+      tone('sine', 70, 22, 2.4, 1.0, v.bus);
       burst('brown', 2.8, 1.2, 'lowpass', 400, 0.7, v.bus);
       burst('white', 0.5, 0.6, 'lowpass', 3000, 0.7, v.bus);
       const r = v.track(loopNoise('brown'));
@@ -242,70 +230,37 @@
       g.gain.linearRampToValueAtTime(0.9, ctx.currentTime + 0.6);
       g.gain.linearRampToValueAtTime(0.25, ctx.currentTime + 7);
       r.connect(filter('lowpass', 200, 0.7, g));
-      v.every(() => {                                // falling concrete
-        burst('white', 0.18, rand(0.2, 0.55), 'bandpass', rand(250, 1400), 1.1, v.bus);
-        tone('sine', rand(70, 120), 30, 0.2, 0.3, v.bus);
-      }, 80, 380);
+      v.every(() => { burst('white', 0.18, rand(0.2, 0.55), 'bandpass', rand(250, 1400), 1.1, v.bus); tone('sine', rand(70, 120), 30, 0.2, 0.3, v.bus); }, 80, 380);
       const dust = v.track(loopNoise('white'));
       dust.connect(filter('highpass', 4500, 0.5, gain(0.03, v.bus)));
       v.after(() => siren(v, 'ambulance', 0.03), 9000);
     },
-
     accident(v) {
       const t = ctx.currentTime;
-      // tyre screech, then the crash at 1.65 s (matches the 3D animation)
-      const sq = ctx.createBufferSource();
-      sq.buffer = noiseBuffer('white');
-      sq.loop = true;
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass'; bp.Q.value = 14;
-      bp.frequency.setValueAtTime(1400, t);
-      bp.frequency.linearRampToValueAtTime(2300, t + 1.6);
-      const sg = ctx.createGain();
-      sg.gain.setValueAtTime(0.0001, t);
-      sg.gain.linearRampToValueAtTime(0.32, t + 0.25);
-      sg.gain.setValueAtTime(0.32, t + 1.55);
-      sg.gain.linearRampToValueAtTime(0.0001, t + 1.7);
-      sq.connect(bp); bp.connect(sg); sg.connect(v.bus);
-      sq.start(t); sq.stop(t + 1.8);
-
+      const sq = ctx.createBufferSource(); sq.buffer = noiseBuffer('white'); sq.loop = true;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 14;
+      bp.frequency.setValueAtTime(1400, t); bp.frequency.linearRampToValueAtTime(2300, t + 1.6);
+      const sg = ctx.createGain(); sg.gain.setValueAtTime(0.0001, t); sg.gain.linearRampToValueAtTime(0.32, t + 0.25); sg.gain.setValueAtTime(0.32, t + 1.55); sg.gain.linearRampToValueAtTime(0.0001, t + 1.7);
+      sq.connect(bp); bp.connect(sg); sg.connect(v.bus); sq.start(t); sq.stop(t + 1.8);
       const hit = t + 1.65;
-      tone('sine', 140, 38, 0.55, 1.0, v.bus, hit);                          // impact thud
-      burst('white', 0.4, 0.9, 'lowpass', 3200, 0.7, v.bus, hit);            // crunch body
-      for (let i = 0; i < 5; i++) {                                           // bending metal
-        tone(i % 2 ? 'square' : 'sawtooth', rand(180, 420), rand(90, 200), rand(0.25, 0.6), 0.12,
-          filter('bandpass', rand(700, 2400), 6, v.bus), hit + i * 0.03);
-      }
-      for (let i = 0; i < 34; i++) {                                          // glass
-        tone('sine', rand(3200, 9000), rand(2500, 7000), rand(0.03, 0.09), rand(0.03, 0.09), v.bus, hit + 0.03 + Math.random() * 0.9);
-      }
-      for (let i = 0; i < 7; i++) {                                           // debris skitter
-        burst('white', 0.07, 0.25, 'bandpass', rand(1000, 3500), 2, v.bus, hit + 0.5 + i * rand(0.08, 0.25));
-      }
-      // stuck horn after the crash
+      tone('sine', 140, 38, 0.55, 1.0, v.bus, hit); burst('white', 0.4, 0.9, 'lowpass', 3200, 0.7, v.bus, hit);
+      for (let i = 0; i < 5; i++) tone(i % 2 ? 'square' : 'sawtooth', rand(180, 420), rand(90, 200), rand(0.25, 0.6), 0.12, filter('bandpass', rand(700, 2400), 6, v.bus), hit + i * 0.03);
+      for (let i = 0; i < 34; i++) tone('sine', rand(3200, 9000), rand(2500, 7000), rand(0.03, 0.09), rand(0.03, 0.09), v.bus, hit + 0.03 + Math.random() * 0.9);
+      for (let i = 0; i < 7; i++) burst('white', 0.07, 0.25, 'bandpass', rand(1000, 3500), 2, v.bus, hit + 0.5 + i * rand(0.08, 0.25));
       const horn = gain(0.0001, v.bus);
-      horn.gain.setValueAtTime(0.0001, hit + 0.5);
-      horn.gain.linearRampToValueAtTime(0.07, hit + 0.6);
-      horn.gain.setValueAtTime(0.07, hit + 3.6);
-      horn.gain.linearRampToValueAtTime(0.0001, hit + 3.7);
+      horn.gain.setValueAtTime(0.0001, hit + 0.5); horn.gain.linearRampToValueAtTime(0.07, hit + 0.6); horn.gain.setValueAtTime(0.07, hit + 3.6); horn.gain.linearRampToValueAtTime(0.0001, hit + 3.7);
       const lp = filter('lowpass', 1800, 0.7, horn);
       [415, 520].forEach(f => { const o = v.track(ctx.createOscillator()); o.type = 'square'; o.frequency.value = f; o.connect(lp); o.start(); });
-      v.after(() => { siren(v, 'ambulance', 0.045); }, 7000);
-      v.after(() => { siren(v, 'police', 0.03); }, 10500);
+      v.after(() => { siren(v, 'ambulance', 0.045); }, 7000); v.after(() => { siren(v, 'police', 0.03); }, 10500);
     },
-
     security(v) {
       const lp = filter('lowpass', 2500, 0.8, v.bus);
-      v.every(() => {
-        tone('square', 880, 880, 0.18, 0.05, lp);
-        tone('square', 660, 660, 0.18, 0.05, lp, ctx.currentTime + 0.3);
-      }, 1600, 1600);
-      v.every(() => tone('sine', 1250, 1250, 0.9, 0.14, v.bus), 1500, 1500);   // radar ping
+      v.every(() => { tone('square', 880, 880, 0.18, 0.05, lp); tone('square', 660, 660, 0.18, 0.05, lp, ctx.currentTime + 0.3); }, 1600, 1600);
+      v.every(() => tone('sine', 1250, 1250, 0.9, 0.14, v.bus), 1500, 1500);
       v.after(() => siren(v, 'police', 0.035), 2500);
     }
   };
 
-  // ----- continuous drone rotor sound (speed-reactive) -----
   let rotor = null;
   function rotorStart() {
     if (rotor || !ensure()) return;
@@ -314,16 +269,13 @@
     const out = filter('lowpass', 1500, 0.7, outGain);
     const main = v.track(ctx.createOscillator()); main.type = 'sawtooth'; main.frequency.value = 80;
     const second = v.track(ctx.createOscillator()); second.type = 'triangle'; second.frequency.value = 121;
-    const chop = gain(0.6, out);                       // blade-pass flutter
+    const chop = gain(0.6, out);
     const trem = v.track(ctx.createOscillator()); trem.frequency.value = 34;
     const tremDepth = gain(0.28, chop.gain); trem.connect(tremDepth);
-    main.connect(chop); second.connect(chop);
-    main.start(); second.start(); trem.start();
-    const air = v.track(loopNoise('white'));
-    const airGain = gain(0.03, v.bus);
+    main.connect(chop); second.connect(chop); main.start(); second.start(); trem.start();
+    const air = v.track(loopNoise('white')); const airGain = gain(0.03, v.bus);
     air.connect(filter('highpass', 2600, 0.5, airGain));
-    v.fadeIn(1.2);
-    rotor = { v, main, second, trem, airGain, outGain };
+    v.fadeIn(1.2); rotor = { v, main, second, trem, airGain, outGain };
   }
   function rotorSet(speedNorm, count) {
     if (!rotor || !ctx) return;
@@ -335,11 +287,7 @@
     rotor.airGain.gain.setTargetAtTime(0.03 + s * 0.06, t, 0.3);
     rotor.outGain.gain.setTargetAtTime((0.05 + s * 0.05) * (0.7 + 0.15 * n), t, 0.3);
   }
-  function rotorStop() {
-    if (!rotor) return;
-    rotor.v.stop(1.2);
-    rotor = null;
-  }
+  function rotorStop() { if (!rotor) return; rotor.v.stop(1.2); rotor = null; }
 
   const beeps = {
     detect(dest) { const t = ctx.currentTime; tone('sine', 880, 880, 0.11, 0.25, dest, t); tone('sine', 1320, 1320, 0.16, 0.25, dest, t + 0.13); },
@@ -352,18 +300,11 @@
     play(name) {
       if (!builders[name] || !ensure()) return;
       if (active.has(name)) api.stop(name, 0.1);
-      const v = voice(name);
-      builders[name](v);
-      v.fadeIn(name === 'accident' ? 0.02 : 1.0);
-      active.set(name, v);
+      const v = voice(name); builders[name](v);
+      v.fadeIn(name === 'accident' ? 0.02 : 1.0); active.set(name, v);
     },
-    stop(name, fade) {
-      const v = active.get(name);
-      if (v && ctx) { v.stop(fade); active.delete(name); }
-    },
-    stopAll(fade) {
-      Array.from(active.keys()).forEach(n => api.stop(n, fade));
-    },
+    stop(name, fade) { const v = active.get(name); if (v && ctx) { v.stop(fade); active.delete(name); } },
+    stopAll(fade) { Array.from(active.keys()).forEach(n => api.stop(n, fade)); },
     beep(kind) { if (ensure() && beeps[kind]) beeps[kind](master); },
     rotorStart, rotorSet, rotorStop,
     setEnabled(on) {
@@ -371,15 +312,11 @@
       if (master) master.gain.setTargetAtTime(enabled ? volume : 0, ctx.currentTime, 0.05);
       sync();
     },
-    setVolume(v) {
-      volume = Math.min(1, Math.max(0, +v || 0)); persist();
-      if (master && enabled) master.gain.setTargetAtTime(volume, ctx.currentTime, 0.05);
-    },
+    setVolume(v) { volume = Math.min(1, Math.max(0, +v || 0)); persist(); if (master && enabled) master.gain.setTargetAtTime(volume, ctx.currentTime, 0.05); },
     isEnabled() { return enabled; },
     unlock() { ensure(); }
   };
 
-  // ----- small on-screen control -----
   let btn = null, slider = null;
   function sync() { if (btn) { btn.textContent = enabled ? '🔊 Sound on' : '🔇 Sound off'; btn.setAttribute('aria-pressed', String(enabled)); } }
   function buildControl() {
@@ -388,7 +325,8 @@
     css.textContent = '.riq-sound{position:fixed;left:14px;bottom:14px;z-index:9999;display:flex;gap:8px;align-items:center;' +
       'background:rgba(11,20,30,.88);color:#e8f1f8;border:1px solid rgba(120,190,230,.35);border-radius:999px;padding:6px 12px;font:600 13px system-ui,sans-serif}' +
       '.riq-sound button{background:none;border:0;color:inherit;font:inherit;cursor:pointer}' +
-      '.riq-sound input{width:84px;accent-color:#4dbed0}';
+      '.riq-sound input{width:84px;accent-color:#4dbed0}' +
+      '@media(max-width:700px){.riq-sound{left:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:120;max-width:calc(100vw - 24px);padding:7px 10px;gap:6px}.riq-sound button{font-size:12px}.riq-sound input{width:clamp(52px,18vw,76px)}}';
     root.document.head.appendChild(css);
     const box = root.document.createElement('div');
     box.className = 'riq-sound';
@@ -402,7 +340,7 @@
     box.appendChild(btn); box.appendChild(slider);
     root.document.body.appendChild(box);
     sync();
-    root.document.addEventListener('click', ensure, { once: true });   // first gesture unlocks audio
+    root.document.addEventListener('click', ensure, { once: true });
   }
   if (root.document) {
     if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', buildControl);
