@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='mobile-responsive-overhaul-1') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile-ui-overhaul.css', v='iphone-ui-5') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile-ui-overhaul.css', v='iphone-ui-6') }}">
   {% block head %}{% endblock %}
 </head>
 <body data-role="{{ session.get('role', '') }}">
@@ -86,7 +86,9 @@
   <a href="{{ url_for('notifications_page') }}" class="{% if request.endpoint == 'notifications_page' %}active{% endif %}"><span>◎</span><small>Alerts</small>{% if nav_unread_notifications %}<i class="mobile-alert-count">{{ nav_unread_notifications if nav_unread_notifications < 100 else '99+' }}</i>{% endif %}</a>
   <a href="{{ url_for('report') }}" class="mobile-nav-report {% if request.endpoint == 'report' %}active{% endif %}"><span>＋</span><small>Report</small></a>
   <button type="button" data-quick-menu="ops" aria-controls="mobileQuickSheet" aria-expanded="false" class="{% if request.endpoint in ['teams','users','audit_log','simulation_3d','drone.drone_home','butterfly.butterfly_home','my_reports'] %}active{% endif %}"><span>◈</span><small>Ops</small></button>
-  <button type="button" data-quick-menu="profile" aria-controls="mobileQuickSheet" aria-expanded="false" class="{% if request.endpoint == 'profile' %}active{% endif %}"><span>○</span><small>Profile</small></button>
+  <button type="button" data-quick-menu="profile" aria-controls="mobileQuickSheet" aria-expanded="false" class="mobile-profile-nav {% if request.endpoint == 'profile' %}active{% endif %}">
+    {% if mobile_profile_image %}<img class="mobile-profile-photo" src="{{ mobile_profile_image }}" alt="">{% else %}<span class="mobile-profile-initial">{{ mobile_profile_name[:1]|upper if mobile_profile_name else '○' }}</span>{% endif %}
+    <small>Profile</small></button>
 </nav>
 {% endif %}
 <footer>RESCUEIQ <span>•</span> AI-ASSISTED EMERGENCY COORDINATION <span class="footer-note">Academic prototype — human verification required</span>
