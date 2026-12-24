@@ -693,7 +693,11 @@ def process_escalations():
 def vercel_cron_escalations():
     """Authenticated, idempotent escalation trigger for an external scheduler."""
     expected = os.environ.get("RESCUEIQ_CRON_SECRET", os.environ.get("CRON_SECRET", "")).strip()
-    supplied = request.headers.get("Authorization", "")
+    supplied = request.headers.get("X-RescueIQ-Cron-Secret", "").strip()
+    if not supplied:
+        supplied = request.headers.get("Authorization", "").strip()
+    if supplied == expected:
+        supplied = f"Bearer {supplied}"
     if not expected or not secrets.compare_digest(supplied, f"Bearer {expected}"):
         return jsonify({"error": "unauthorized"}), 401
     try:
