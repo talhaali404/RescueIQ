@@ -140,33 +140,26 @@
   mapTourActive=false;
  }
  function getRandomPakistanMapTarget(){
-  // Approximate Pakistan outline: keep every automatic camera target inside the country.
-  const pakistanOutline=[
-   [37.08,72.70],[36.90,74.90],[35.50,77.80],[34.70,75.00],
-   [33.70,74.60],[32.50,74.50],[30.80,73.90],[29.50,71.00],
-   [27.70,69.50],[25.20,68.80],[24.00,67.00],[23.70,68.50],
-   [24.80,70.20],[25.20,70.80],[27.00,71.80],[29.00,71.10],
-   [30.50,71.00],[32.00,70.00],[33.50,69.00],[35.00,68.00],
-   [36.00,67.00],[36.80,69.50]
+  // Sample only from conservative Pakistan land regions; never from the Afghanistan border zone.
+  const safeRegions=[
+   {name:'Sindh',south:24.0,north:28.2,west:66.0,east:70.0},
+   {name:'Punjab',south:28.2,north:33.1,west:70.0,east:74.4},
+   {name:'Balochistan',south:25.0,north:30.0,west:64.0,east:68.5},
+   {name:'Khyber Pakhtunkhwa',south:33.0,north:34.8,west:71.8,east:73.5},
+   {name:'Northern Pakistan',south:34.8,north:36.4,west:73.0,east:74.6}
   ];
-  const insidePakistan=(lat,lng)=>{
-   let inside=false;
-   for(let i=0,j=pakistanOutline.length-1;i<pakistanOutline.length;j=i++){
-    const [yi,xi]=pakistanOutline[i],[yj,xj]=pakistanOutline[j];
-    const crosses=((xi>lng)!==(xj>lng))&&(lat<(yj-yi)*(lng-xi)/(xj-xi)+yi);
-    if(crosses)inside=!inside;
-   }
-   return inside;
-  };
-  let lat,lng,attempts=0;
+  let target=null,attempts=0;
   do{
-   lat=23.7+Math.random()*13.4;
-   lng=60.8+Math.random()*17.0;
+   const region=safeRegions[Math.floor(Math.random()*safeRegions.length)];
+   target={
+    lat:region.south+Math.random()*(region.north-region.south),
+    lng:region.west+Math.random()*(region.east-region.west)
+   };
    attempts++;
-  }while((!insidePakistan(lat,lng)||(lastTourTarget&&Math.abs(lat-lastTourTarget[0])<2.2&&Math.abs(lng-lastTourTarget[1])<2.2))&&attempts<500);
-  if(!insidePakistan(lat,lng)){lat=25.396;lng=68.358;}
+  }while(lastTourTarget&&attempts<100&&Math.abs(target.lat-lastTourTarget[0])<2.2&&Math.abs(target.lng-lastTourTarget[1])<2.2);
+  const lat=target?.lat??25.396,lng=target?.lng??68.358;
   lastTourTarget=[lat,lng];
-  return {center:[lat,lng],zoom:5.8+Math.random()*1.8};
+  return {center:[lat,lng],zoom:6.0+Math.random()*1.7};
  }
  function startMapTour(){
   if(mapTourActive||mapTourPaused)return;
