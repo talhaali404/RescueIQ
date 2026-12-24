@@ -7,13 +7,14 @@
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/rescueiq-logo.svg', v='20261221') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='dashboard-chart-height-1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='mobile-responsive-overhaul-1') }}">
   {% block head %}{% endblock %}
 </head>
 <body data-role="{{ session.get('role', '') }}">
 <header class="topbar">
   <a class="brand" href="{{ url_for('index') }}"><img class="brand-logo" src="{{ url_for('static', filename='images/rescueiq-logo.svg', v='20261221') }}" alt=""><span class="brand-name">Rescue<span class="accent">IQ</span></span></a>
-  <nav class="main-nav" aria-label="Main navigation">
+  <button class="mobile-nav-toggle" type="button" aria-controls="mainNavigation" aria-expanded="false" aria-label="Open navigation"><span class="menu-bars" aria-hidden="true">☰</span><span>Menu</span></button>
+  <nav class="main-nav" id="mainNavigation" aria-label="Main navigation">
     {% if session.get('user_id') %}
       <a class="nav-primary" href="{{ url_for('dashboard') }}">Command Center</a>
       <a class="nav-notifications-link" href="{{ url_for('notifications_page') }}"><span>Notifications</span><span class="notification-count" id="navUnreadCount" {% if not nav_unread_notifications %}hidden{% endif %}>{{ nav_unread_notifications if nav_unread_notifications < 100 else '99+' }}</span></a>
@@ -100,6 +101,16 @@ document.getElementById('rescueiq-ai-send').addEventListener('click',async()=>{c
 </script>
 {% endif %}
 
+<script>
+(()=>{const header=document.querySelector('.topbar'),toggle=document.querySelector('.mobile-nav-toggle'),nav=document.querySelector('.main-nav');if(!header||!toggle||!nav)return;
+const close=()=>{header.classList.remove('nav-open');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label','Open navigation');toggle.querySelector('.menu-bars').textContent='☰';};
+toggle.addEventListener('click',()=>{const open=header.classList.toggle('nav-open');toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'Close navigation':'Open navigation');toggle.querySelector('.menu-bars').textContent=open?'×':'☰';});
+nav.addEventListener('click',event=>{if(event.target.closest('a'))close();});
+document.addEventListener('click',event=>{if(!header.contains(event.target))close();});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'){close();nav.querySelectorAll('details[open]').forEach(item=>item.removeAttribute('open'));toggle.focus();}});
+window.addEventListener('resize',()=>{if(window.innerWidth>760)close();});
+})();
+</script>
 <script src="{{ url_for('static', filename='js/main.js', v='product-polish-3') }}"></script>
 {% block scripts %}{% endblock %}
 </body></html>
