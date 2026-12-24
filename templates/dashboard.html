@@ -143,7 +143,7 @@
  // On phones, keep the incident map centered on the user's live GPS position.
  if (L.Browser.mobile && 'geolocation' in navigator) {
   const userLocationLayer=L.layerGroup().addTo(map);
-  let userLocationMarker=null,userAccuracyCircle=null,lastUserLatLng=null;
+  let userLocationMarker=null,userAccuracyCircle=null,lastFollowedLatLng=null;
   navigator.geolocation.watchPosition(position=>{
    const latlng=L.latLng(position.coords.latitude,position.coords.longitude);
    const accuracy=Math.max(8,Number(position.coords.accuracy)||25);
@@ -155,16 +155,19 @@
     stopMapTour();
     const noGpsMsg=document.getElementById('noGpsMsg');if(noGpsMsg)noGpsMsg.remove();
     map.setView(latlng,16,{animate:true});
+    lastFollowedLatLng=latlng;
    }else{
     userLocationMarker.setLatLng(latlng);
     userAccuracyCircle.setLatLng(latlng).setRadius(accuracy);
-    if(followUserLocation && (!lastUserLatLng || lastUserLatLng.distanceTo(latlng)>20)){
+    const movedFromLastCenter=!lastFollowedLatLng || lastFollowedLatLng.distanceTo(latlng)>20;
+    if(movedFromLastCenter){
+     followUserLocation=true;
      stopMapTour();
      const noGpsMsg=document.getElementById('noGpsMsg');if(noGpsMsg)noGpsMsg.remove();
      map.panTo(latlng,{animate:true,duration:.7});
+     lastFollowedLatLng=latlng;
     }
    }
-   lastUserLatLng=latlng;
   },error=>console.warn('Live location unavailable:',error.message),{
    enableHighAccuracy:true,maximumAge:5000,timeout:20000
   });
