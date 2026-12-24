@@ -5,7 +5,7 @@
     <div class="eyebrow"><i></i> EMERGENCY INTELLIGENCE PLATFORM</div>
     <h1>When every<br>second <span>matters.</span></h1>
     <p>Turn emergency reports into actionable intelligence. RescueIQ helps teams classify incidents, understand urgency and coordinate response from one command center.</p>
-    <div class="hero-actions"><a class="btn primary" href="{{ url_for('register') }}">Get started <b>→</b></a></div>
+    {% if not session.get('user_id') %}<div class="hero-actions"><a class="btn primary" href="{{ url_for('register') }}">Get started <b>→</b></a></div>{% endif %}
     <div class="hero-meta"><span><b>AI</b> incident classification</span><span><b>LIVE</b> command dashboard</span><span><b>MAP</b> incident visibility</span></div>
   </div>
   <div class="hero-visual">
