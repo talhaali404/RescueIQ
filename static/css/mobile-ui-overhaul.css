@@ -296,3 +296,46 @@
   .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:last-child .locate-incident-btn{flex:0 0 auto}
   .table-panel #recentIncidentsBody>tr:has(.empty){display:block;width:100%}
 }
+
+
+/* Refined incident cards: clear labels, balanced spacing and a full-width layout. */
+@media(max-width:760px){
+ .table-panel{padding:15px 12px 12px!important}
+ .table-panel .panel-heading{align-items:center;margin-bottom:14px}
+ .table-panel .table-wrap{overflow:visible!important}
+ .table-panel .table-wrap>table{width:100%!important;min-width:0!important;table-layout:fixed}
+ .table-panel #recentIncidentsBody{gap:11px}
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty)){
+  grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;
+  padding:14px 14px 12px;border:1px solid #263f56;border-radius:13px;
+  background:linear-gradient(145deg,#122337,#0d1928 78%);
+  box-shadow:0 5px 16px rgba(0,0,0,.12)
+ }
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td{padding:9px 0 7px;font-size:11px;line-height:1.4;color:#d7e3ef}
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:first-child{padding:1px 0 11px;margin-bottom:2px;border-bottom:1px solid #263b52}
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:first-child b{display:block;font-size:14px;line-height:1.35;color:#f3f7fc;font-weight:700}
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:first-child small{display:block;margin-top:5px;color:#91a8bd;font-size:10px;line-height:1.45}
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(2)::before,
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(3)::before,
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(4)::before,
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(5)::before{
+  display:block;margin-bottom:4px;color:#7f9ab2;font-size:8px;font-weight:700;letter-spacing:1px;text-transform:uppercase
+ }
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(2)::before{content:'CATEGORY'}
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(3)::before{content:'PRIORITY'}
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(4)::before{content:'STATUS'}
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(5)::before{content:'REPORTED'}
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:last-child{
+  grid-column:1/-1;display:flex;flex-wrap:nowrap;align-items:center;gap:12px;
+  margin-top:5px;padding:11px 0 0;border-top:1px solid #263b52
+ }
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:last-child .locate-incident-btn{min-height:36px;padding:8px 13px}
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:last-child>.table-link:not(.locate-incident-btn){min-height:36px;padding:8px 4px}
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:last-child .delete-incident-form{margin-left:auto}
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:last-child .delete-incident-btn{min-height:36px;padding:7px 5px}
+}
+@media(max-width:390px){
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty)){padding:12px}
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:last-child{gap:9px}
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:last-child .locate-incident-btn{padding:8px 10px}
+}
