@@ -372,10 +372,6 @@
  document.getElementById('markersToggle').addEventListener('click', function(){
   markersOn=!markersOn; this.textContent='Markers: '+(markersOn?'ON':'OFF'); this.setAttribute('aria-pressed',String(markersOn)); drawMap();
  });
- document.getElementById('clearMapBtn').addEventListener('click', function(){
-  mapCleared=true; markerLayer.clearLayers(); if(heatContext)heatContext.clearRect(0,0,heatCanvas.width,heatCanvas.height);
-  const msg=document.getElementById('noGpsMsg'); if(msg) msg.remove();
- });
  document.getElementById('restoreMapBtn').addEventListener('click', function(){
   mapCleared=false; loadIncidents().catch(err=>console.error('Map restore failed:',err));
  });
