@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Home | RescueIQ{% endblock %}
+{% block head %}
+<style>
+.citizen-welcome{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;margin:22px 0 26px;padding:26px;border:1px solid var(--line,#29384b);border-radius:18px;background:linear-gradient(120deg,#10263a,#111d2c 65%)}
+.citizen-welcome h1{font-size:clamp(28px,4vw,40px);margin:7px 0}.citizen-welcome p{color:var(--muted,#9aa8ba);margin:0;max-width:560px}
+.citizen-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 24px}
+.citizen-stat,.citizen-panel{background:var(--panel,#111d2c);border:1px solid var(--line,#29384b);border-radius:14px;padding:18px}
+.citizen-stat small{display:block;color:var(--muted,#9aa8ba);font-size:11px;letter-spacing:.08em}.citizen-stat strong{display:block;font-size:29px;margin-top:7px}
+.citizen-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(250px,.8fr);gap:16px}
+.citizen-panel h2{font-size:18px;margin:0 0 14px}.citizen-recent{display:grid;gap:0}.citizen-recent a{display:flex;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid var(--line,#29384b);color:inherit;text-decoration:none}.citizen-recent a:last-child{border-bottom:0}.citizen-recent small{display:block;color:var(--muted,#9aa8ba);margin-top:4px}.citizen-status{font-size:11px;border:1px solid var(--line,#34445a);border-radius:20px;padding:5px 9px;white-space:nowrap;height:max-content}
+.citizen-actions{display:grid;gap:10px}.citizen-action{display:block;padding:13px;border:1px solid var(--line,#34445a);border-radius:10px;color:inherit;text-decoration:none;background:var(--panel-2,#182334)}.citizen-action b{display:block}.citizen-action small{color:var(--muted,#9aa8ba)}
+@media(max-width:650px){.citizen-stats{gap:8px}.citizen-stat{padding:12px}.citizen-stat strong{font-size:23px}.citizen-grid{grid-template-columns:1fr}.citizen-welcome{padding:19px}}
+</style>
+{% endblock %}
+{% block content %}
+<section class="citizen-welcome">
+ <div><div class="eyebrow"><i class="live-dot"></i> CITIZEN PORTAL / HOME</div><h1>Welcome back, <span>{{ session.get('name','')|e }}.</span></h1><p>Your personal emergency-reporting overview. Submit a new report or check the latest updates on incidents you have reported.</p></div>
+ <a class="btn primary" href="{{ url_for('report') }}">＋ Report an incident</a>
+</section>
+<div class="citizen-stats">
+ <div class="citizen-stat"><small>TOTAL SUBMITTED</small><strong>{{ counts.total }}</strong></div>
+ <div class="citizen-stat"><small>ACTIVE REPORTS</small><strong>{{ counts.active }}</strong></div>
+ <div class="citizen-stat"><small>RESOLVED</small><strong>{{ counts.resolved }}</strong></div>
+</div>
+<div class="citizen-grid">
+ <section class="citizen-panel"><h2>Recent activity</h2>
+  {% if reports %}<div class="citizen-recent">{% for r in reports %}<a href="{{ url_for('my_reports') }}"><span><b>{{ r.title }}</b><small>#RQ-{{ '%04d'|format(r.id) }} · {{ r.category }} · {{ r.created_at }}</small></span><span class="citizen-status">{{ r.status }}</span></a>{% endfor %}</div><a class="table-link" href="{{ url_for('my_reports') }}">View all my reports →</a>
+  {% else %}<p class="report-meta">You have not submitted any incidents yet. Your report activity will appear here.</p>{% endif %}
+ </section>
+ <section class="citizen-panel"><h2>Quick access</h2><div class="citizen-actions">
+  <a class="citizen-action" href="{{ url_for('report') }}"><b>＋ Submit an incident</b><small>Send a new emergency report</small></a>
+  <a class="citizen-action" href="{{ url_for('my_reports') }}"><b>▤ Track my reports</b><small>View progress and response details</small></a>
+  <a class="citizen-action" href="{{ url_for('notifications_page') }}"><b>◎ Notifications</b><small>Check important account updates</small></a>
+ </div></section>
+</div>
+{% endblock %}
