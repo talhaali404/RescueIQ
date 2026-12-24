@@ -7,6 +7,7 @@
 .dashboard-map-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
 .dashboard-map-actions button{border:1px solid var(--line, #344054);border-radius:8px;padding:8px 12px;background:var(--panel-2, #182334);color:inherit;cursor:pointer}
 .dashboard-map-actions button:hover{filter:brightness(1.15)}
+@media(max-width:700px){.dashboard-new-incident{display:none!important}}
 @keyframes presenceGlowPulse{
  0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,.18),0 0 8px rgba(34,197,94,.38);border-color:rgba(74,222,128,.72)}
  50%{box-shadow:0 0 0 4px rgba(34,197,94,.10),0 0 19px rgba(34,197,94,.82);border-color:#4ade80}
@@ -24,7 +25,7 @@
 <div id="live-alerts" class="live-alerts" aria-live="polite" aria-atomic="false"></div>
 <div class="section-head">
  <div><div class="eyebrow"><i class="live-dot"></i> COMMAND CENTER / OVERVIEW</div><h1>Incident <span>overview.</span></h1><p class="dashboard-subtitle">Monitor incoming reports, review AI assessments and coordinate response.</p></div>
- <div class="dashboard-head-actions"><a class="btn secondary" href="{{ url_for('analytics') }}">Analytics</a><a class="btn secondary" href="{{ url_for('export_incidents_csv') }}">Export CSV</a></div>
+ <div class="dashboard-head-actions"><a class="btn secondary" href="{{ url_for('analytics') }}">Analytics</a><a class="btn secondary" href="{{ url_for('export_incidents_csv') }}">Export CSV</a><a class="btn primary dashboard-new-incident" href="{{ url_for('report') }}">＋ New incident</a></div>
 </div>
 <div class="stat-grid">
  <div class="stat-card"><small>TOTAL INCIDENTS</small><strong id="liveTotal">{{ stats.total }}</strong><span>All submitted reports</span></div>
