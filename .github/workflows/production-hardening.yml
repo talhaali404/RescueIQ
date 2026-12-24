@@ -34,7 +34,7 @@ jobs:
       RESCUEIQ_CONCURRENCY_REPORT: artifacts/concurrency-load-report.json
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
