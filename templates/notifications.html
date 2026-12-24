@@ -5,19 +5,22 @@
 /* Compact notification cards and action strip: remove excess vertical whitespace. */
 .notification-item{position:relative;overflow:hidden;touch-action:pan-y;padding:9px 11px!important;gap:4px!important}
 .notification-swipe-menu{position:absolute;inset:0 auto 0 0;width:104px;display:flex;align-items:center;justify-content:center;gap:4px;padding:0;opacity:0;pointer-events:none;transition:opacity .18s ease}
+.notification-swipe-menu.swipe-delete-menu{inset:0 0 0 auto}
+.notification-item.swiped-left .notification-main{transform:translateX(-104px)}
+.notification-item.swiped-right .notification-main{transform:translateX(104px)}
+.notification-item.swiped-left .swipe-read-menu,.notification-item.swiped-right .swipe-delete-menu{opacity:1;pointer-events:auto}
 .notification-swipe-menu form{margin:0;line-height:0}
 .notification-swipe-menu button{width:48px;height:34px;min-height:34px;padding:3px 2px;border:0;border-radius:8px;color:#fff;font-size:10px;line-height:1.1;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer}
 .notification-swipe-menu .swipe-read{background:#167d72}
 .notification-swipe-menu .swipe-delete{background:#b83e50}
 .notification-main{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:8px;background:inherit;transition:transform .22s ease;will-change:transform}
-.notification-item.swiped .notification-main{transform:translateX(104px)}
-.notification-item.swiped .notification-swipe-menu{opacity:1;pointer-events:auto}
+
 .notification-item h3{margin:2px 0;font-size:13px;line-height:1.3}
 .notification-item p{margin:2px 0;font-size:11px;line-height:1.35}
 .notification-meta{display:block;margin-top:3px;font-size:9px;line-height:1.25}
 .notification-card-top{margin-bottom:1px}
 .notification-swipe-hint{font-size:10px;opacity:.58;margin:0 0 6px 2px}
-@media(max-width:760px){.notification-main{display:block}.notification-item.swiped .notification-main{transform:translateX(104px)}.notification-swipe-menu{width:104px}}
+@media(max-width:760px){.notification-main{display:block}.notification-item.swiped-left .notification-main{transform:translateX(-104px)}.notification-item.swiped-right .notification-main{transform:translateX(104px)}.notification-swipe-menu{width:104px}}
 @media(prefers-reduced-motion:reduce){.notification-main,.notification-swipe-menu{transition:none}}
 
 .notification-item{padding:8px 10px!important;gap:3px!important}
@@ -53,16 +56,20 @@ document.addEventListener('DOMContentLoaded',()=>{
    if(active!==card)return;
    const dx=e.clientX-startX,dy=e.clientY-startY;
    if(Math.abs(dx)>Math.abs(dy)+18){
-    if(dx>55){list.querySelectorAll('.notification-item.swiped').forEach(c=>{if(c!==card)c.classList.remove('swiped')});card.classList.add('swiped')}
-    else if(dx< -35)card.classList.remove('swiped');
+    if(Math.abs(dx)>55){
+    list.querySelectorAll('.notification-item.swiped-left,.notification-item.swiped-right').forEach(c=>{if(c!==card)c.classList.remove('swiped-left','swiped-right')});
+    card.classList.remove('swiped-left','swiped-right');
+    if(dx>0 && card.querySelector('.swipe-read-menu'))card.classList.add('swiped-right');
+    else if(dx<0)card.classList.add('swiped-left');
+   }
    }
    active=null;
   });
   main.addEventListener('pointercancel',()=>{active=null});
-  main.addEventListener('click',e=>{if(card.classList.contains('swiped')){e.preventDefault();e.stopPropagation();}});
+  main.addEventListener('click',e=>{if(card.classList.contains('swiped-left')||card.classList.contains('swiped-right')){e.preventDefault();e.stopPropagation();}});
  });
  document.addEventListener('pointerdown',e=>{
-  if(!e.target.closest('.notification-item'))list.querySelectorAll('.notification-item.swiped').forEach(c=>c.classList.remove('swiped'));
+  if(!e.target.closest('.notification-item'))list.querySelectorAll('.notification-item.swiped-left,.notification-item.swiped-right').forEach(c=>c.classList.remove('swiped-left','swiped-right'));
  });
 });
 </script>
@@ -85,17 +92,19 @@ document.addEventListener('DOMContentLoaded',()=>{
 </div>
 {% if notifications %}
 <div class="notification-filters"><select id="notificationFilter" aria-label="Filter notifications"><option value="all">All notifications</option><option value="unread">Unread only</option><option value="read">Read only</option></select><span class="filter-count" id="notificationFilterCount">{{ notifications|length }} notifications</span></div>
-<p class="notification-swipe-hint">Swipe a notification right for quick actions.</p>
+<p class="notification-swipe-hint">Swipe left to mark as read, or right to delete.</p>
 <div class="notification-list" id="notificationList">
   {% for item in notifications %}
   <article class="notification-item {{ 'unread' if not item.is_read else 'read' }}" data-read="{{ 'read' if item.is_read else 'unread' }}">
-    <div class="notification-swipe-menu" aria-label="Notification actions">
-      {% if not item.is_read %}
+    {% if not item.is_read %}
+    <div class="notification-swipe-menu swipe-read-menu" aria-label="Mark notification as read">
       <form method="post" action="{{ url_for('mark_notification_read', notification_id=item.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="swipe-read" type="submit"><span aria-hidden="true">✓</span>Mark read</button>
       </form>
-      {% endif %}
+    </div>
+    {% endif %}
+    <div class="notification-swipe-menu swipe-delete-menu" aria-label="Delete notification">
       <form method="post" action="{{ url_for('delete_notification', notification_id=item.id) }}" onsubmit="return confirm('Delete this notification?')">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="swipe-delete" type="submit"><span aria-hidden="true">×</span>Delete</button>
