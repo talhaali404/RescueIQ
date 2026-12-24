@@ -1,4 +1,67 @@
-{% extends "base.html" %}{% block title %}Users | RescueIQ{% endblock %}
-{% block content %}<div class="section-head"><div><div class="eyebrow">ADMINISTRATION</div><h1>Registered <span>users.</span></h1><p>{{ total_users }} accounts with access to this RescueIQ instance.</p></div><a class="btn secondary" href="{{ url_for('dashboard') }}">← Dashboard</a></div>
-<form class="users-search" method="get"><input type="search" name="q" value="{{ search }}" placeholder="Search by name or email" aria-label="Search users"><button class="btn secondary" type="submit">Search</button>{% if search %}<a class="btn secondary" href="{{ url_for('users') }}">Clear</a>{% endif %}</form>
-<section class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>ID</th><th>NAME</th><th>EMAIL</th><th>ROLE</th></tr></thead><tbody>{% for p in people %}<tr><td>{{ p.id }}</td><td>{{ p.name }}</td><td>{{ p.email }}</td><td>{{ p.role }}</td></tr>{% else %}<tr><td colspan="4" class="empty">No matching accounts found.</td></tr>{% endfor %}</tbody></table></div></section>{% endblock %}
+{% extends "base.html" %}
+{% block title %}User Management | RescueIQ{% endblock %}
+{% block content %}
+<div class="section-head">
+  <div>
+    <div class="eyebrow">ADMINISTRATION</div>
+    <h1>Registered <span>users.</span></h1>
+    <p>{{ total_users }} accounts. Grant administrator access only to trusted team members.</p>
+  </div>
+  <a class="btn secondary" href="{{ url_for('dashboard') }}">← Dashboard</a>
+</div>
+
+<form class="users-search" method="get">
+  <input type="search" name="q" value="{{ search }}" placeholder="Search by name or email" aria-label="Search users">
+  <button class="btn secondary" type="submit">Search</button>
+  {% if search %}<a class="btn secondary" href="{{ url_for('users') }}">Clear</a>{% endif %}
+</form>
+
+<section class="panel table-panel">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>ID</th><th>NAME</th><th>EMAIL</th><th>ROLE</th><th>ACCESS CONTROL</th></tr></thead>
+      <tbody>
+      {% for p in people %}
+        <tr>
+          <td>{{ p.id }}</td>
+          <td>{{ p.name }}</td>
+          <td>{{ p.email }}</td>
+          <td><span class="role-pill {{ 'role-admin' if p.role == 'admin' else 'role-user' }}">{{ p.role|title }}</span></td>
+          <td>
+            {% if p.id == session.get('user_id') %}
+              <span class="user-management-note">Your account</span>
+            {% elif p.role == 'user' %}
+              <form method="post" action="{{ url_for('update_user_role', user_id=p.id) }}" onsubmit="return confirm('Grant administrator access to {{ p.name|e }}? This gives access to RescueIQ administration and simulations.');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="make_admin">
+                <button class="btn primary user-role-action" type="submit">Make Admin</button>
+              </form>
+            {% elif p.role == 'admin' %}
+              <form method="post" action="{{ url_for('update_user_role', user_id=p.id) }}" onsubmit="return confirm('Remove administrator access from {{ p.name|e }}? Their active sessions will be revoked.');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="remove_admin">
+                <button class="btn secondary user-role-action" type="submit">Remove Admin</button>
+              </form>
+            {% else %}
+              <span class="user-management-note">Protected role</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="empty">No matching accounts found.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+<p class="user-management-footnote">Admin accounts can manage RescueIQ users and privileged operations. Only grant this role to people you trust.</p>
+<style>
+.role-pill{display:inline-flex;align-items:center;padding:5px 10px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.03em}
+.role-admin{color:#8ee8f2;background:rgba(53,215,233,.12);border:1px solid rgba(53,215,233,.25)}
+.role-user{color:#b9c8d8;background:rgba(148,163,184,.10);border:1px solid rgba(148,163,184,.18)}
+.user-role-action{min-height:36px;padding:8px 12px;font-size:12px;white-space:nowrap}
+.user-management-note,.user-management-footnote{color:var(--muted,#91a4b8);font-size:12px}
+.user-management-footnote{margin-top:14px;line-height:1.6}
+@media(max-width:760px){.users-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.users-search input{grid-column:1/-1;width:100%}.user-role-action{white-space:normal}.table-wrap table{min-width:760px}}
+</style>
+{% endblock %}
