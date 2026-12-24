@@ -106,11 +106,14 @@ document.addEventListener('DOMContentLoaded',()=>{
    showLoading();
   });
  });
- // Clear stale progress after back/forward cache restores or when the page becomes visible again.
+ // Clear progress as soon as the destination document finishes loading.
+ window.addEventListener('load',hideLoading,{once:true});
  window.addEventListener('pageshow',hideLoading);
  window.addEventListener('pagehide',()=>window.clearTimeout(clearTimer));
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)hideLoading();});
  window.addEventListener('popstate',hideLoading);
+ // Mobile browsers can restore a page without a normal navigation lifecycle.
+ window.setTimeout(hideLoading,1200);
 });
 
 
