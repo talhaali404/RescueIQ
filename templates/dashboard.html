@@ -126,37 +126,43 @@
   moveToNext();
   mapTourTimer=window.setInterval(moveToNext,6500);
  }
- function showIncidentOnMap(incident,resumeTour=true){
+ function showIncidentOnMap(incident){
   const lat=Number(incident?.latitude),lng=Number(incident?.longitude);
   if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)return false;
   stopMapTour();mapTourPaused=false;mapTourMoving=true;
   lastIncidentOnMap=incident;
+  if(incidentReturnTimer){clearTimeout(incidentReturnTimer);incidentReturnTimer=null;}
   map.flyTo([lat,lng],16,{animate:true,duration:2.2,easeLinearity:.25});
   window.setTimeout(()=>{
    mapTourMoving=false;
    const marker=markersByIncident.get(Number(incident.id));
    if(marker)marker.openPopup();
   },2300);
-  if(incidentReturnTimer)clearTimeout(incidentReturnTimer);
-  if(resumeTour){
-   incidentReturnTimer=window.setTimeout(()=>{
-    incidentReturnTimer=null;
-    if(!mapTourPaused&&!mapCleared)startMapTour();
-   },10000);
-  }
   return true;
  }
- function focusLatestIncident(){
-  const latest=[...allItems].sort((a,b)=>Number(b.id)-Number(a.id)).find(i=>
-   Number.isFinite(Number(i.latitude))&&Number.isFinite(Number(i.longitude))&&Math.abs(Number(i.latitude))<=90&&Math.abs(Number(i.longitude))<=180
-  );
-  if(latest)showIncidentOnMap(latest,true);
+ function isIncidentActive(incident){
+  return String(incident?.status||'').trim().toLowerCase()!=='resolved';
+ }
+ function syncMapTourWithIncidents(){
+  if(mapCleared)return;
+  const active=[...allItems].filter(isIncidentActive).sort((a,b)=>Number(b.id)-Number(a.id));
+  if(active.length){
+   stopMapTour();
+   if(incidentReturnTimer){clearTimeout(incidentReturnTimer);incidentReturnTimer=null;}
+   const focus=active.find(i=>Number.isFinite(Number(i.latitude))&&Number.isFinite(Number(i.longitude))&&Math.abs(Number(i.latitude))<=90&&Math.abs(Number(i.longitude))<=180);
+   if(focus&&(!lastIncidentOnMap||Number(lastIncidentOnMap.id)!==Number(focus.id)||String(lastIncidentOnMap.status)!==String(focus.status))){
+    showIncidentOnMap(focus);
+   }
+   return;
+  }
+  lastIncidentOnMap=null;
+  mapTourPaused=false;
+  startMapTour();
  }
  let followUserLocation=true;
  map.on('dragstart',()=>{followUserLocation=false;if(!mapTourMoving){mapTourPaused=true;stopMapTour();}});
  map.on('zoomstart',()=>{if(!mapTourMoving){mapTourPaused=true;stopMapTour();}});
- map.on('dragend',()=>{if(!mapTourMoving)focusLatestIncident();});
- map.on('zoomend',()=>{if(!mapTourMoving)focusLatestIncident();});
+ // Manual map movement is respected; live polling will not pull the map back.
  let markerLayer = L.layerGroup().addTo(map);
  let heatCanvas = null;
  let heatContext = null;
@@ -321,19 +327,12 @@
   const valid = allItems.filter(i => Number.isFinite(Number(i.latitude)) && Number.isFinite(Number(i.longitude)) && Math.abs(Number(i.latitude))<=90 && Math.abs(Number(i.longitude))<=180);
   drawMap();
   const currentIds=new Set(allItems.map(i=>Number(i.id)));
-  if(knownIncidentIds!==null){
-   const newlyAdded=allItems.filter(i=>!knownIncidentIds.has(Number(i.id))).sort((a,b)=>Number(b.id)-Number(a.id));
-   if(newlyAdded.length){
-    const newestWithGps=newlyAdded.find(i=>Number.isFinite(Number(i.latitude))&&Number.isFinite(Number(i.longitude))&&Math.abs(Number(i.latitude))<=90&&Math.abs(Number(i.longitude))<=180);
-    if(newestWithGps)showIncidentOnMap(newestWithGps,true);
-   }
-  }
   knownIncidentIds=currentIds;
   const noGpsMsg=document.getElementById('noGpsMsg');
   if(!valid.length&&!mapCleared){
    if(!noGpsMsg)document.getElementById('incident-map').insertAdjacentHTML('beforeend','<div id="noGpsMsg" style="position:absolute;left:10px;top:10px;z-index:500;padding:7px 10px;border-radius:7px;background:rgba(10,16,28,.72);color:#d5deeb;font-size:11px;pointer-events:none">Exploring Pakistan · Hyderabad</div>');
   }else if(noGpsMsg)noGpsMsg.remove();
-  if(!mapCleared&&!mapTourPaused&&!mapTourActive&&!incidentReturnTimer)startMapTour();
+  syncMapTourWithIncidents();
   if (fitMap && valid.length && knownIncidentIds.size===0) map.fitBounds(L.latLngBounds(valid.map(i=>[Number(i.latitude),Number(i.longitude)])),{padding:[25,25],maxZoom:14});
  }
 
