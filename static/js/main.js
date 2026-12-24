@@ -87,3 +87,21 @@ document.addEventListener('DOMContentLoaded',()=>{
   });
  });
 });
+
+
+/* Auto-dismiss server flash messages as floating toast notifications. */
+(function initToastNotifications(){
+  function dismissToast(toast){
+    if(!toast||toast.classList.contains("is-leaving"))return;
+    toast.classList.add("is-leaving");
+    window.setTimeout(()=>toast.remove(),300);
+  }
+  document.querySelectorAll(".toast-notification").forEach(toast=>{
+    const timer=window.setTimeout(()=>dismissToast(toast),5000);
+    const close=toast.querySelector(".toast-close");
+    close?.addEventListener("click",()=>{
+      window.clearTimeout(timer);
+      dismissToast(toast);
+    });
+  });
+})();
