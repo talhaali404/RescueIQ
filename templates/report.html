@@ -39,7 +39,6 @@
 <div class="intake-wrap">
   <div class="intake-head">
     <div><div class="eyebrow">RESCUEIQ / INCIDENT INTAKE</div><h1>Report an <span>emergency.</span></h1><p class="report-subtitle">Share details so teams can assess and respond.</p></div>
-    <a class="btn secondary" href="{{ url_for('dashboard') }}">← Dashboard</a>
   </div>
   <form class="intake-panel" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="intake-top"><div class="intake-icon">🚨</div><div><strong>Incident information</strong><small>Complete each section carefully before submitting</small><div class="form-progress"><span id="reportProgress"></span></div><small id="reportProgressLabel">0% complete</small></div></div>
