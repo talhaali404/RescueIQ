@@ -1528,15 +1528,27 @@ def index():
 @limiter.limit("8 per hour", methods=["POST"], key_func=get_remote_address)
 def register():
     if request.method == "POST":
-        name = request.form.get("name", "").strip()
+        first_name = request.form.get("first_name", "").strip()
+        last_name = request.form.get("last_name", "").strip()
+        name = f"{first_name} {last_name}".strip()
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
+        confirm_password = request.form.get("confirm_password", "")
         valid_email = (
             len(email) <= 254
-            and re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) is not None
+            and re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", email) is not None
         )
-        if not name or len(name) > 80 or not valid_email or len(password) < 8 or len(password) > 128:
-            flash("Enter a valid name, email and password (8–128 characters).", "error")
+        valid_names = (
+            bool(first_name) and bool(last_name)
+            and len(first_name) <= 40 and len(last_name) <= 40
+            and re.fullmatch(r"[\\w][\\w .'-]*", first_name, re.UNICODE) is not None
+            and re.fullmatch(r"[\\w][\\w .'-]*", last_name, re.UNICODE) is not None
+        )
+        if not valid_names or len(name) > 80 or not valid_email or len(password) < 8 or len(password) > 128:
+            flash("Enter your first and last name, a valid email and a password (8–128 characters).", "error")
+            return render_template("register.html")
+        if password != confirm_password:
+            flash("Passwords do not match. Please confirm your password.", "error")
             return render_template("register.html")
         if not SMTP_EMAIL_CONFIGURED:
             flash("Email verification is not configured yet. Please try again later.", "error")
