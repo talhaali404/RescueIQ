@@ -351,3 +351,28 @@
  .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(3) .severity,
  .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:nth-child(4) .status{display:inline-flex;align-items:center;min-height:28px;white-space:nowrap}
 }
+
+
+/* Incident card actions: Locate stays left; Open and Delete group on the right. */
+@media(max-width:760px){
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:last-child{
+   display:flex;align-items:center;flex-wrap:nowrap;gap:12px;width:100%;
+ }
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:last-child .locate-incident-btn{
+   margin-right:auto;flex:0 0 auto;
+ }
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:last-child>.table-link:not(.locate-incident-btn){
+   flex:0 0 auto;
+ }
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:last-child .delete-incident-form{
+   margin-left:0!important;flex:0 0 auto;
+ }
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:last-child .delete-incident-btn{
+   white-space:nowrap;
+ }
+}
+@media(max-width:390px){
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:last-child{gap:8px}
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:last-child .locate-incident-btn{padding:8px 9px}
+ .table-panel #recentIncidentsBody>tr:not(:has(.empty))>td:last-child>.table-link:not(.locate-incident-btn){padding-left:2px;padding-right:2px}
+}
