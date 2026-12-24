@@ -7,7 +7,6 @@
     <h1>Registered <span>users.</span></h1>
     <p class="users-subtitle">{{ total_users }} accounts. Admin access for trusted team members only.</p>
   </div>
-  <a class="btn secondary" href="{{ url_for('dashboard') }}">← Dashboard</a>
 </div>
 
 <form class="users-search" method="get">
@@ -67,27 +66,29 @@
 .user-management-note,.user-management-footnote{color:var(--muted,#91a4b8);font-size:12px}
 .user-management-footnote{margin-top:14px;line-height:1.6}
 @media(max-width:760px){
-  .users-subtitle{white-space:nowrap;font-size:clamp(10px,2.8vw,12px);letter-spacing:-.02em}
-  .users-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;min-width:0;width:100%}
-  .users-search input{grid-column:1/-1;width:100%;min-width:0;box-sizing:border-box}
+  .users-subtitle{white-space:normal;font-size:12px;line-height:1.45;max-width:100%;overflow-wrap:anywhere}
+  .users-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;min-width:0;width:100%;max-width:100%;box-sizing:border-box}
+  .users-search input{grid-column:1/-1;width:100%;min-width:0;max-width:100%;box-sizing:border-box}
   .users-search .btn{min-width:0;padding-left:12px;padding-right:12px}
-  .table-panel{width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow:hidden;padding:12px}
+  .table-panel{width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow:hidden;padding:10px}
   .table-wrap{width:100%;max-width:100%;min-width:0;overflow:hidden}
-  .table-wrap table{width:100%;min-width:0;max-width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0 10px}
+  .table-wrap table{width:100%;min-width:0;max-width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0 9px}
   .table-wrap thead{display:none}
-  .table-wrap tbody,.table-wrap tr,.table-wrap td{display:block;width:100%;max-width:100%;box-sizing:border-box}
-  .table-wrap tr{overflow:hidden;border:1px solid var(--border,rgba(148,163,184,.2));border-radius:14px;background:rgba(148,163,184,.045);padding:8px 12px}
-  .table-wrap td{display:grid;grid-template-columns:minmax(82px,34%) minmax(0,1fr);gap:10px;align-items:center;padding:9px 0;border:0;border-bottom:1px solid rgba(148,163,184,.12);overflow-wrap:anywhere;word-break:break-word}
+  .table-wrap tbody{display:block;width:100%;max-width:100%;min-width:0}
+  .table-wrap tr{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow:hidden;border:1px solid var(--border,rgba(148,163,184,.2));border-radius:14px;background:rgba(148,163,184,.045);padding:8px 10px}
+  .table-wrap td{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;align-items:start;width:100%;max-width:100%;min-width:0;box-sizing:border-box;padding:9px 0;border:0;border-bottom:1px solid rgba(148,163,184,.12);overflow-wrap:anywhere;word-break:break-word}
   .table-wrap td:last-child{border-bottom:0}
-  .table-wrap td::before{font-size:10px;font-weight:750;letter-spacing:.06em;color:var(--muted,#91a4b8)}
+  .table-wrap td::before{font-size:10px;font-weight:750;letter-spacing:.06em;color:var(--muted,#91a4b8);min-width:0}
   .table-wrap td:nth-child(1)::before{content:"ID"}
   .table-wrap td:nth-child(2)::before{content:"NAME"}
   .table-wrap td:nth-child(3)::before{content:"EMAIL"}
   .table-wrap td:nth-child(4)::before{content:"ROLE"}
   .table-wrap td:nth-child(5)::before{content:"ACCESS"}
-  .table-wrap td form{min-width:0}
+  .table-wrap td>*{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;word-break:break-word}
+  .table-wrap td form{width:100%;min-width:0}
   .user-role-action{max-width:100%;white-space:normal;overflow-wrap:anywhere}
-  .user-management-note{min-width:0;overflow-wrap:anywhere}
+  .user-management-note{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+  .role-pill{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 }
 </style>
 {% endblock %}
