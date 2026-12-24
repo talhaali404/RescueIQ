@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Verify email | RescueIQ{% endblock %}
+{% block content %}
+<section class="auth-wrap">
+ <div class="auth-aside"><div class="eyebrow">EMAIL VERIFICATION</div><h1>One more<br><span>step.</span></h1><p>Confirm your email address to activate your RescueIQ account.</p></div>
+ <form class="panel auth-form" method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="email" value="{{ email }}">
+  <div class="panel-kicker">SECURE SIGNUP</div><h2>Verify your email</h2>
+  <p class="form-foot">We sent a 6-digit code to <strong>{{ email }}</strong>. It expires in 10 minutes.</p>
+  <label>Verification code<input name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="one-time-code" required placeholder="000000"></label>
+  <button class="btn primary full" type="submit">Verify email <b>→</b></button>
+  <p class="form-foot">Wrong email? <a href="{{ url_for('register') }}">Start again</a></p>
+ </form>
+</section>
+{% endblock %}
