@@ -916,3 +916,12 @@ body:has(.auth-wrap) footer{display:none}
 @media(hover:none){
   .btn:hover,.interactive-event:hover,.propagation-card:hover{transform:none}
 }
+
+/* Compact administrator MFA panel: avoid stretching the status note into a large empty gap. */
+.security-panel{align-self:start;gap:12px;padding:20px 22px!important}
+.security-panel .profile-panel-head{padding-bottom:12px;margin-bottom:0}
+.security-panel .profile-account-note{margin-top:0;padding:11px 12px;gap:9px}
+.security-panel .profile-panel-head h2{margin:2px 0;font-size:18px}
+.security-panel .profile-panel-head p{line-height:1.4}
+.security-panel .profile-account-note small{margin-top:2px}
+.security-panel>.btn{align-self:flex-start}
