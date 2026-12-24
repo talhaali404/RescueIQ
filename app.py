@@ -3082,7 +3082,8 @@ def profile():
     with connect() as db:
         user = db.execute(
             """SELECT id, name, email, role, password, cloud_ai_consent,
-                      profile_image_data, session_version FROM users WHERE id=?""",
+                      profile_image_data, totp_enabled, session_version
+               FROM users WHERE id=?""",
             (session["user_id"],)
         ).fetchone()
 
