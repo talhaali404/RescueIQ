@@ -33,6 +33,14 @@ load_dotenv()  # Load local API keys without committing .env
 # PostgreSQL is an optional runtime backend. SQLite remains the local-demo default.
 DATABASE_URL = os.environ.get("RESCUEIQ_DATABASE_URL", "").strip()
 USE_POSTGRES = bool(DATABASE_URL)
+if (
+    os.environ.get("RESCUEIQ_ENV", "").strip().lower() == "production"
+    and os.environ.get("VERCEL", "").strip() == "1"
+    and not USE_POSTGRES
+):
+    raise RuntimeError(
+        "Vercel production requires RESCUEIQ_DATABASE_URL pointing to Supabase PostgreSQL."
+    )
 if USE_POSTGRES and not DATABASE_URL.startswith(("postgresql://", "postgres://")):
     raise RuntimeError("RESCUEIQ_DATABASE_URL must be a PostgreSQL connection URL.")
 
@@ -173,10 +181,6 @@ if IS_PRODUCTION and (not _secret_key or len(_secret_key) < 32):
         "SECRET_KEY must be configured with at least 32 characters before starting RescueIQ in production."
     )
 app.secret_key = _secret_key or secrets.token_hex(32)
-
-# Vercel Functions have ephemeral filesystems; never silently fall back to SQLite.
-if IS_PRODUCTION and os.environ.get("VERCEL", "").strip() == "1" and not USE_POSTGRES:
-    raise RuntimeError("Vercel production requires RESCUEIQ_DATABASE_URL pointing to Supabase PostgreSQL.")
 
 # Administrator MFA and password-reset email configuration.
 ADMIN_MFA_REQUIRED = IS_PRODUCTION or os.environ.get(
