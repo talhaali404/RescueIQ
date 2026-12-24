@@ -29,6 +29,7 @@
   <div class="panel-heading"><div><div class="panel-kicker">GEOSPATIAL OVERVIEW</div><h2>Incident map</h2></div><span class="mini-pill">LOCATION DATA</span></div>
   <div style="position:relative;isolation:isolate;z-index:1"><div id="incident-map" style="height:390px;min-height:320px;border-radius:10px"></div><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" aria-label="Map data © OpenStreetMap contributors" style="position:absolute;right:7px;bottom:5px;z-index:5;font-size:8px;line-height:1;color:#fff;background:rgba(10,16,28,.48);padding:2px 4px;border-radius:3px;opacity:.55;text-decoration:none">© OpenStreetMap</a></div>
   <div class="dashboard-map-actions">
+   <button type="button" id="adminPresenceToggle">Share my location: OFF</button><span id="adminPresenceStatus" style="align-self:center;font-size:11px;color:var(--muted,#98a2b3)">Your location is hidden</span>
    <button type="button" id="heatmapToggle" aria-pressed="true">Heatmap: ON</button>
    <button type="button" id="markersToggle" aria-pressed="true">Markers: ON</button>
    <button type="button" id="clearMapBtn">Clear Map</button>
@@ -169,39 +170,73 @@
  let markersOn = true;
  let mapCleared = false;
 
- // On phones, keep the incident map centered on the user's live GPS position.
- if (L.Browser.mobile && 'geolocation' in navigator) {
-  const userLocationLayer=L.layerGroup().addTo(map);
-  let userLocationMarker=null,userAccuracyCircle=null,lastFollowedLatLng=null;
-  navigator.geolocation.watchPosition(position=>{
-   const latlng=L.latLng(position.coords.latitude,position.coords.longitude);
-   const accuracy=Math.max(8,Number(position.coords.accuracy)||25);
-   if(!userLocationMarker){
-    userLocationMarker=L.circleMarker(latlng,{radius:8,color:'#ffffff',weight:3,fillColor:'#278cff',fillOpacity:1});
-    userLocationMarker.bindTooltip('Your location',{direction:'top',offset:[0,-8]});
-    userLocationMarker.addTo(userLocationLayer);
-    userAccuracyCircle=L.circle(latlng,{radius:accuracy,color:'#278cff',weight:1,opacity:.45,fillColor:'#278cff',fillOpacity:.10}).addTo(userLocationLayer);
-    // Keep the empty-map Pakistan tour running on the initial GPS fix.
-    // Only recenter after the user actually moves from this starting position.
-    lastFollowedLatLng=latlng;
-   }else{
-    userLocationMarker.setLatLng(latlng);
-    userAccuracyCircle.setLatLng(latlng).setRadius(accuracy);
-    const movedFromLastCenter=!lastFollowedLatLng || lastFollowedLatLng.distanceTo(latlng)>20;
-    if(movedFromLastCenter){
-     followUserLocation=true;
-     mapTourPaused=true;
-     stopMapTour();
-     if(incidentReturnTimer){clearTimeout(incidentReturnTimer);incidentReturnTimer=null;}
-     const noGpsMsg=document.getElementById('noGpsMsg');if(noGpsMsg)noGpsMsg.remove();
-     map.panTo(latlng,{animate:true,duration:.7});
-     lastFollowedLatLng=latlng;
-    }
-   }
-  },error=>console.warn('Live location unavailable:',error.message),{
-   enableHighAccuracy:true,maximumAge:5000,timeout:20000
+ // Admin locations are shared only after each administrator opts in.
+ const adminPresenceLayer=L.layerGroup().addTo(map);
+ const adminPresenceMarkers=new Map();
+ let adminLocationWatch=null,adminSharing=false,lastPresenceSentAt=0;
+ const presenceButton=document.getElementById('adminPresenceToggle');
+ const presenceStatus=document.getElementById('adminPresenceStatus');
+ function setPresenceStatus(message){if(presenceStatus)presenceStatus.textContent=message;}
+ async function sendAdminPresence(payload){
+  const response=await fetch("/api/admin-presence",{
+   method:"POST",headers:{"Content-Type":"application/json","X-CSRFToken":csrfToken},
+   body:JSON.stringify(payload)
   });
+  if(!response.ok)throw new Error("Admin location update failed ("+response.status+")");
+  return response.json();
  }
+ function stopAdminLocationSharing(){
+  if(adminLocationWatch!==null){navigator.geolocation.clearWatch(adminLocationWatch);adminLocationWatch=null;}
+  adminSharing=false;
+  sendAdminPresence({sharing:false}).catch(error=>console.warn(error));
+  if(presenceButton)presenceButton.textContent="Share my location: OFF";
+  setPresenceStatus("Your location is hidden");
+ }
+ function startAdminLocationSharing(){
+  if(!("geolocation" in navigator)){setPresenceStatus("Location is not available on this device");return;}
+  setPresenceStatus("Waiting for location permission…");
+  adminLocationWatch=navigator.geolocation.watchPosition(async position=>{
+   const now=Date.now();
+   if(now-lastPresenceSentAt<10000)return;
+   lastPresenceSentAt=now;
+   try{
+    await sendAdminPresence({sharing:true,latitude:position.coords.latitude,
+     longitude:position.coords.longitude,accuracy:position.coords.accuracy||0});
+    adminSharing=true;
+    if(presenceButton)presenceButton.textContent="Share my location: ON";
+    setPresenceStatus("Your location is shared with admins");
+   }catch(error){setPresenceStatus("Could not share location");console.warn(error);}
+  },error=>{
+   setPresenceStatus(error.code===1?"Location permission denied":"Unable to get your location");
+   stopAdminLocationSharing();
+  },{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+ }
+ presenceButton?.addEventListener("click",()=>{
+  if(adminSharing||adminLocationWatch!==null)stopAdminLocationSharing();
+  else startAdminLocationSharing();
+ });
+ async function refreshAdminPresence(){
+  try{
+   const response=await fetch("/api/admin-presence",{headers:{"Accept":"application/json"}});
+   if(!response.ok)return;
+   const admins=await response.json();
+   const seen=new Set();
+   admins.forEach(admin=>{
+    const id=Number(admin.id),lat=Number(admin.latitude),lng=Number(admin.longitude);
+    if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)return;
+    seen.add(id);
+    let marker=adminPresenceMarkers.get(id);
+    if(!marker){
+     marker=L.circleMarker([lat,lng],{radius:8,color:"#ffffff",weight:2,fillColor:"#a78bfa",fillOpacity:.95});
+     marker.bindTooltip(escapeHTML(admin.name||"Admin"),{direction:"top",offset:[0,-8]});
+     marker.addTo(adminPresenceLayer);adminPresenceMarkers.set(id,marker);
+    }else marker.setLatLng([lat,lng]);
+   });
+   for(const [id,marker] of adminPresenceMarkers){if(!seen.has(id)){adminPresenceLayer.removeLayer(marker);adminPresenceMarkers.delete(id);}}
+  }catch(error){console.warn("Admin presence refresh failed:",error);}
+ }
+ refreshAdminPresence();
+ window.setInterval(refreshAdminPresence,10000);
 
  function ensureHeatCanvas() {
   if (heatCanvas) return;
