@@ -19,21 +19,18 @@
     {% if session.get('user_id') %}
       <a class="nav-primary" href="{{ url_for('dashboard') }}">Command Center</a>
       <a class="nav-notifications-link" href="{{ url_for('notifications_page') }}"><span>Notifications</span><span class="notification-count" id="navUnreadCount" {% if not nav_unread_notifications %}hidden{% endif %}>{{ nav_unread_notifications if nav_unread_notifications < 100 else '99+' }}</span></a>
+      {% if session.get('role') == 'admin' %}
       <details class="nav-menu">
         <summary>Operations <span class="nav-chevron">⌄</span></summary>
         <div class="nav-dropdown">
-          <span class="nav-group-label">INCIDENTS</span>
-          <a href="{{ url_for('report') }}"><span class="nav-icon">＋</span><span><b>Report Incident</b><small>Submit a new emergency</small></span></a>
-          {% if session.get('role') != 'admin' %}
-          <a href="{{ url_for('my_reports') }}"><span class="nav-icon">▤</span><span><b>My Reports</b><small>Track your submissions</small></span></a>
-          {% endif %}
-          {% if session.get('role') == 'admin' %}
           <span class="nav-group-label">MANAGEMENT</span>
           <a href="{{ url_for('teams') }}"><span class="nav-icon">⌖</span><span><b>Response Teams</b><small>Manage response units</small></span></a>
           <a href="{{ url_for('users') }}"><span class="nav-icon">♙</span><span><b>Users</b><small>Account administration</small></span></a><a href="{{ url_for('audit_log') }}"><span class="nav-icon">≡</span><span><b>Audit Log</b><small>Review system activity</small></span></a>
-          {% endif %}
         </div>
       </details>
+      {% else %}
+      <a class="nav-my-reports" href="{{ url_for('my_reports') }}">My Reports</a>
+      {% endif %}
       {% if session.get('role') == 'admin' %}
       <details class="nav-menu">
         <summary>Simulations <span class="nav-chevron">⌄</span></summary>
@@ -97,7 +94,11 @@
   <a href="{{ url_for('dashboard') }}" class="{% if request.endpoint == 'dashboard' %}active{% endif %}"><span>⌂</span><small>Home</small></a>
   <a href="{{ url_for('notifications_page') }}" class="{% if request.endpoint == 'notifications_page' %}active{% endif %}"><span>◎</span><small>Alerts</small>{% if nav_unread_notifications %}<i class="mobile-alert-count">{{ nav_unread_notifications if nav_unread_notifications < 100 else '99+' }}</i>{% endif %}</a>
   <a href="{{ url_for('report') }}" class="mobile-nav-report {% if request.endpoint == 'report' %}active{% endif %}"><span>＋</span><small>Report</small></a>
-  <button type="button" data-quick-menu="ops" aria-controls="mobileQuickSheet" aria-expanded="false" class="{% if request.endpoint in ['teams','users','audit_log','simulation_3d','drone.drone_home','butterfly.butterfly_home','my_reports'] %}active{% endif %}"><span>◈</span><small>Ops</small></button>
+  {% if session.get('role') == 'admin' %}
+  <button type="button" data-quick-menu="ops" aria-controls="mobileQuickSheet" aria-expanded="false" class="{% if request.endpoint in ['teams','users','audit_log','simulation_3d','drone.drone_home','butterfly.butterfly_home'] %}active{% endif %}"><span>◈</span><small>Ops</small></button>
+  {% else %}
+  <a href="{{ url_for('my_reports') }}" class="{% if request.endpoint == 'my_reports' %}active{% endif %}"><span>▤</span><small>My Reports</small></a>
+  {% endif %}
   <button type="button" data-quick-menu="profile" aria-controls="mobileQuickSheet" aria-expanded="false" class="mobile-profile-nav {% if request.endpoint == 'profile' %}active{% endif %}">
     {% if mobile_profile_image %}<img class="mobile-profile-photo" src="{{ mobile_profile_image }}" alt="">{% else %}<span class="mobile-profile-initial">{{ mobile_profile_name[:1]|upper if mobile_profile_name else '○' }}</span>{% endif %}
     <small>Profile</small></button>
