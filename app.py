@@ -963,6 +963,10 @@ def _init_schema():
                     f"ALTER TABLE users ADD COLUMN{suffix} {column} {definition}"
                 )
 
+        if "profile_image_data" not in user_columns:
+            suffix = " IF NOT EXISTS" if USE_POSTGRES else ""
+            db.execute(f"ALTER TABLE users ADD COLUMN{suffix} profile_image_data TEXT")
+
         # Existing unassigned Critical Pending records start their timer at migration.
         db.execute("""
             UPDATE incidents
@@ -3070,7 +3074,7 @@ def profile():
     with connect() as db:
         user = db.execute(
             """SELECT id, name, email, role, password, cloud_ai_consent,
-                      session_version FROM users WHERE id=?""",
+                      profile_image_data, session_version FROM users WHERE id=?""",
             (session["user_id"],)
         ).fetchone()
 
@@ -3102,20 +3106,44 @@ def profile():
 
         cloud_ai_consent = request.form.get("cloud_ai_consent") == "on"
 
+        image_file = request.files.get("profile_picture")
+        profile_image_data = user["profile_image_data"]
+        if image_file and image_file.filename:
+            raw_image = image_file.read(512 * 1024 + 1)
+            if len(raw_image) > 512 * 1024:
+                flash("Profile picture must be 512 KB or smaller.", "error")
+                return redirect(url_for("profile"))
+            image_types = {
+                bytes.fromhex("89504e470d0a1a0a"): "image/png",
+                bytes.fromhex("ffd8ff"): "image/jpeg",
+                b"RIFF": "image/webp",
+            }
+            mime = None
+            for signature, content_type in image_types.items():
+                if raw_image.startswith(signature):
+                    mime = content_type
+                    break
+            if mime == "image/webp" and raw_image[8:12] != b"WEBP":
+                mime = None
+            if not mime:
+                flash("Choose a valid PNG, JPG, or WEBP image.", "error")
+                return redirect(url_for("profile"))
+            profile_image_data = "data:" + mime + ";base64," + base64.b64encode(raw_image).decode("ascii")
+
         with connect() as db:
             if new_password:
                 db.execute(
                     """UPDATE users
-                       SET name=?, password=?, cloud_ai_consent=?,
+                       SET name=?, password=?, cloud_ai_consent=?, profile_image_data=?,
                            session_version=session_version+1
                        WHERE id=?""",
-                    (name, hash_password(new_password),
-                     int(cloud_ai_consent), session["user_id"])
+                    (name, hash_password(new_password), int(cloud_ai_consent),
+                     profile_image_data, session["user_id"])
                 )
             else:
                 db.execute(
-                    "UPDATE users SET name=?, cloud_ai_consent=? WHERE id=?",
-                    (name, int(cloud_ai_consent), session["user_id"])
+                    "UPDATE users SET name=?, cloud_ai_consent=?, profile_image_data=? WHERE id=?",
+                    (name, int(cloud_ai_consent), profile_image_data, session["user_id"])
                 )
 
             record_audit_event(
@@ -3123,7 +3151,8 @@ def profile():
                 {
                     "name_changed": name != user["name"],
                     "password_changed": bool(new_password),
-                    "cloud_ai_consent": cloud_ai_consent
+                    "cloud_ai_consent": cloud_ai_consent,
+                    "profile_picture_updated": bool(image_file and image_file.filename)
                 }
             )
 
