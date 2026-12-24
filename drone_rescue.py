@@ -128,7 +128,7 @@ def mission_payload(db, mission):
 def drone_mission():
     if request.method == 'GET':
         with db_connect() as db:
-            mission = db.execute("SELECT * FROM drone_missions ORDER BY id DESC LIMIT 1").fetchone()
+            mission = db.execute("SELECT * FROM drone_missions WHERE status='Active' ORDER BY id DESC LIMIT 1").fetchone()
             return jsonify({'success': True, 'mission': mission_payload(db, mission) if mission else None})
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
