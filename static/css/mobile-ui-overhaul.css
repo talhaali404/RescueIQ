@@ -473,3 +473,64 @@
 }
 
 @media(max-width:760px){.dashboard-subtitle{white-space:nowrap;font-size:clamp(8px,2.6vw,10px)!important;letter-spacing:-.25px;line-height:1.2!important;max-width:100%;}}
+
+
+/* Registered Users: phone-only card layout; override the generic 690px table rule. */
+@media(max-width:760px){
+  .users-search+.table-panel{
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    box-sizing:border-box!important;
+    overflow:hidden!important;
+  }
+  .users-search+.table-panel .table-wrap{
+    display:block!important;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    overflow:hidden!important;
+    box-sizing:border-box!important;
+  }
+  .users-search+.table-panel .table-wrap>table{
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    table-layout:fixed!important;
+    white-space:normal!important;
+    box-sizing:border-box!important;
+  }
+  .users-search+.table-panel .table-wrap>table>tbody{
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+  }
+  .users-search+.table-panel .table-wrap>table>tbody>tr{
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    box-sizing:border-box!important;
+    overflow:hidden!important;
+  }
+  .users-search+.table-panel .table-wrap>table>tbody>tr>td{
+    display:grid!important;
+    grid-template-columns:64px minmax(0,1fr)!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    box-sizing:border-box!important;
+  }
+  .users-search+.table-panel .table-wrap>table>tbody>tr>td>*{
+    min-width:0!important;
+    max-width:100%!important;
+    box-sizing:border-box!important;
+    overflow-wrap:anywhere!important;
+    word-break:break-word!important;
+  }
+  .users-search+.table-panel .table-wrap>table>tbody>tr>td form{
+    width:100%!important;
+  }
+}
