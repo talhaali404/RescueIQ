@@ -764,3 +764,22 @@
     bottom:auto!important;
   }
 }
+
+
+/* Unified open/close motion for RescueIQ AI and mobile quick-access sheets. */
+@media(max-width:760px){
+ #rescueiq-ai-launch.is-snapping{transition:left .28s cubic-bezier(.2,.8,.25,1),top .28s cubic-bezier(.2,.8,.25,1),box-shadow .18s!important}
+ #rescueiq-ai-panel.ai-opening{animation:rescue-ai-in .28s cubic-bezier(.18,.82,.25,1) both!important;transform-origin:bottom right;will-change:transform,opacity}
+ #rescueiq-ai-panel.ai-closing{animation:rescue-ai-out .18s ease-in both!important;pointer-events:none}
+ .mobile-quick-sheet.is-opening{animation:rescue-menu-in .29s cubic-bezier(.18,.82,.25,1) both!important;transform-origin:bottom center;will-change:transform,opacity}
+ .mobile-quick-sheet.is-closing{animation:rescue-menu-out .18s ease-in both!important;pointer-events:none}
+}
+@keyframes rescue-ai-in{from{opacity:0;transform:translateY(12px) scale(.96);filter:blur(2px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
+@keyframes rescue-ai-out{from{opacity:1;transform:translateY(0) scale(1)}to{opacity:0;transform:translateY(9px) scale(.97)}}
+@keyframes rescue-menu-in{from{opacity:0;transform:translate(-50%,14px) scale(.965);filter:blur(2px)}to{opacity:1;transform:translate(-50%,0) scale(1);filter:blur(0)}}
+@keyframes rescue-menu-out{from{opacity:1;transform:translate(-50%,0) scale(1)}to{opacity:0;transform:translate(-50%,10px) scale(.97)}}
+@media(prefers-reduced-motion:reduce){
+ #rescueiq-ai-panel.ai-opening,#rescueiq-ai-panel.ai-closing,
+ .mobile-quick-sheet.is-opening,.mobile-quick-sheet.is-closing{animation:none!important;filter:none!important}
+ #rescueiq-ai-launch.is-snapping{transition:none!important}
+}
