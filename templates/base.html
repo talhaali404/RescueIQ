@@ -136,7 +136,7 @@
  <input id="rescueiq-ai-feature" type="hidden" value="command_center">
  <textarea id="rescueiq-ai-context" maxlength="2000" placeholder="Ask a question about this page..."></textarea>
  <button type="button" id="rescueiq-ai-send">Ask Gemini</button>
- <div id="rescueiq-ai-answer" aria-live="polite"></div>
+ <div id="rescueiq-ai-answer" aria-live="polite" hidden></div>
 </section>
 <script>
 (()=>{const panel=document.getElementById('rescueiq-ai-panel'),launch=document.getElementById('rescueiq-ai-launch');if(!panel||!launch)return;
@@ -173,9 +173,9 @@ window.addEventListener('resize',()=>{if(!mobileAI()){launch.classList.remove('i
 document.getElementById('rescueiq-ai-send').addEventListener('click',async()=>{
  const answer=document.getElementById('rescueiq-ai-answer'),btn=document.getElementById('rescueiq-ai-send'),question=contextBox.value.trim();
  if(!question){answer.textContent='Apna sawal likhein, phir Ask Gemini press karein.';contextBox.focus();return;}
- btn.disabled=true;answer.textContent='RescueIQ AI is reviewing this page...';
+ btn.disabled=true;answer.hidden=false;answer.textContent='RescueIQ AI is reviewing your question...';
  try{
-  const context=buildPageContext()+'\\n\\nUser question:\\n'+question;
+  const context='USER QUESTION:\\n'+question+'\\n\\nCURRENT PAGE DATA (reference only):\\n'+pageText()+'\\n\\nPAGE PURPOSE:\\n'+(labels[feature.value]||labels.command_center);
   const response=await fetch('{{ url_for("ai_assist") }}',{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':document.querySelector('meta[name="csrf-token"]').content},body:JSON.stringify({feature:feature.value,context})});
   const data=await response.json();answer.textContent=data.success?data.answer:(data.message||'AI request failed.');
  }catch(e){answer.textContent='Could not reach RescueIQ AI. Please try again.';}
