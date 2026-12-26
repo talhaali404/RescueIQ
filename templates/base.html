@@ -169,19 +169,28 @@ launch.addEventListener('pointermove',event=>{
 });
 const finishDrag=event=>{
  if(!dragState||dragState.id!==event.pointerId)return;
- if(dragged){const b=launch.getBoundingClientRect();try{localStorage.setItem('rescueiq-ai-float-position',JSON.stringify({x:b.left,y:b.top}));}catch(e){}}
+ if(dragged){
+  const b=launch.getBoundingClientRect(),edge=b.left+b.width/2<window.innerWidth/2?8:window.innerWidth-b.width-8;
+  launch.classList.add('is-snapping');
+  launch.style.left=edge+'px';launch.style.top=Math.max(12,Math.min(window.innerHeight-b.height-112,b.top))+'px';
+  try{localStorage.setItem('rescueiq-ai-float-position',JSON.stringify({x:edge,y:parseFloat(launch.style.top),edge:edge===8?'left':'right'}));}catch(e){}
+  window.setTimeout(()=>launch.classList.remove('is-snapping'),320);
+ }
  dragState=null;
 };
 launch.addEventListener('pointerup',finishDrag);launch.addEventListener('pointercancel',finishDrag);
 launch.addEventListener('click',()=>{
  if(dragged){dragged=false;return;}
- panel.hidden=false;launch.hidden=true;if(!contextBox.value.trim())fillContext();
+ panel.hidden=false;panel.classList.remove('ai-closing');panel.classList.add('ai-opening');launch.hidden=true;if(!contextBox.value.trim())fillContext();
  if(mobileAI())requestAnimationFrame(placePanel);
 });
 window.addEventListener('resize',()=>{if(!panel.hidden&&mobileAI())placePanel();});
-document.getElementById('rescueiq-ai-close').addEventListener('click',()=>{panel.hidden=true;launch.hidden=false;panel.style.left='';panel.style.top='';});
+document.getElementById('rescueiq-ai-close').addEventListener('click',()=>{
+ panel.classList.remove('ai-opening');panel.classList.add('ai-closing');
+ window.setTimeout(()=>{panel.hidden=true;panel.classList.remove('ai-closing');launch.hidden=false;panel.style.left='';panel.style.top='';},190);
+});
 feature.addEventListener('change',fillContext);
-const analyze=document.createElement('button');analyze.type='button';analyze.textContent='✦ Analyze this page with Gemini';analyze.className='rescueiq-ai-analyze-page';analyze.style.cssText='display:block;width:100%;margin:12px 0 4px;padding:11px 13px;border:1px solid #35d7e9;border-radius:10px;background:#123b4a;color:#fff;font-weight:700;text-align:center;cursor:pointer';analyze.addEventListener('click',()=>{panel.hidden=false;launch.hidden=true;fillContext();document.getElementById('rescueiq-ai-answer').textContent='Page context loaded. Press Ask Gemini to analyze it.';if(mobileAI())requestAnimationFrame(placePanel);});panel.insertBefore(analyze,document.getElementById('rescueiq-ai-feature'));
+const analyze=document.createElement('button');analyze.type='button';analyze.textContent='✦ Analyze this page with Gemini';analyze.className='rescueiq-ai-analyze-page';analyze.style.cssText='display:block;width:100%;margin:12px 0 4px;padding:11px 13px;border:1px solid #35d7e9;border-radius:10px;background:#123b4a;color:#fff;font-weight:700;text-align:center;cursor:pointer';analyze.addEventListener('click',()=>{panel.hidden=false;panel.classList.remove('ai-closing');panel.classList.add('ai-opening');launch.hidden=true;fillContext();document.getElementById('rescueiq-ai-answer').textContent='Page context loaded. Press Ask Gemini to analyze it.';if(mobileAI())requestAnimationFrame(placePanel);});panel.insertBefore(analyze,document.getElementById('rescueiq-ai-feature'));
 document.getElementById('rescueiq-ai-send').addEventListener('click',async()=>{const answer=document.getElementById('rescueiq-ai-answer'),btn=document.getElementById('rescueiq-ai-send');const context=contextBox.value.trim();if(!context){answer.textContent='Enter some context first.';return;}btn.disabled=true;answer.textContent='Gemini is analyzing...';try{const response=await fetch('{{ url_for("ai_assist") }}',{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':document.querySelector('meta[name="csrf-token"]').content},body:JSON.stringify({feature:feature.value,context})});const data=await response.json();answer.textContent=data.success?data.answer:(data.message||'AI request failed.');}catch(e){answer.textContent='Could not reach RescueIQ AI. Please try again.';}finally{btn.disabled=false;}});
 })();
 </script>
@@ -189,9 +198,23 @@ document.getElementById('rescueiq-ai-send').addEventListener('click',async()=>{c
 
 <script>
 (()=>{const sheet=document.getElementById('mobileQuickSheet'),title=document.getElementById('mobileQuickTitle'),closeBtn=document.getElementById('mobileQuickClose'),triggers=[...document.querySelectorAll('[data-quick-menu]')];if(!sheet||!title||!closeBtn||!triggers.length)return;
-let active=null;
-const close=()=>{sheet.hidden=true;triggers.forEach(b=>{b.setAttribute('aria-expanded','false');b.classList.remove('active-open');});active=null;};
-const open=(name,button)=>{sheet.querySelectorAll('[data-menu]').forEach(p=>p.hidden=p.dataset.menu!==name);title.textContent=({home:'Home',alerts:'Alerts',report:'Report',ops:'Operations',profile:'Profile'})[name]||'Quick Access';sheet.hidden=false;triggers.forEach(b=>{const selected=b===button;b.setAttribute('aria-expanded',String(selected));b.classList.toggle('active-open',selected);});active=name;};
+let active=null,closeTimer=null;
+const close=()=>{
+ if(sheet.hidden)return;
+ sheet.classList.remove('is-opening');sheet.classList.add('is-closing');
+ triggers.forEach(b=>{b.setAttribute('aria-expanded','false');b.classList.remove('active-open');});
+ active=null;window.clearTimeout(closeTimer);
+ closeTimer=window.setTimeout(()=>{sheet.hidden=true;sheet.classList.remove('is-closing');},190);
+};
+const open=(name,button)=>{
+ window.clearTimeout(closeTimer);
+ sheet.classList.remove('is-closing','is-opening');
+ sheet.querySelectorAll('[data-menu]').forEach(p=>p.hidden=p.dataset.menu!==name);
+ title.textContent=({home:'Home',alerts:'Alerts',report:'Report',ops:'Operations',profile:'Profile'})[name]||'Quick Access';
+ sheet.hidden=false;void sheet.offsetWidth;sheet.classList.add('is-opening');
+ triggers.forEach(b=>{const selected=b===button;b.setAttribute('aria-expanded',String(selected));b.classList.toggle('active-open',selected);});
+ active=name;
+};
 triggers.forEach(button=>button.addEventListener('click',()=>{if(active===button.dataset.quickMenu&&!sheet.hidden)close();else open(button.dataset.quickMenu,button);}));
 closeBtn.addEventListener('click',close);
 sheet.addEventListener('click',event=>{if(event.target.closest('a'))close();});
