@@ -135,7 +135,7 @@
  <div class="ai-head"><span class="ai-orb">✦</span><div><b>RescueIQ Intelligence</b><small>Gemini-powered · Human verification required</small></div></div>
  <input id="rescueiq-ai-feature" type="hidden" value="command_center">
  <textarea id="rescueiq-ai-context" maxlength="2000" placeholder="Ask a question about this page..."></textarea>
- <button type="button" id="rescueiq-ai-send">Ask Gemini</button>
+ <button type="button" id="rescueiq-ai-send">Ask Assistant</button>
  <div id="rescueiq-ai-answer" aria-live="polite" hidden></div>
 </section>
 <script>
@@ -158,8 +158,24 @@ function buildPageContext(){
 }
 let dragged=false,dragState=null,closeTimer=null;
 const mobileAI=()=>window.matchMedia('(max-width:760px)').matches;
-const openAI=()=>{window.clearTimeout(closeTimer);panel.hidden=false;panel.classList.remove('ai-closing','ai-opening');void panel.offsetWidth;panel.classList.add('ai-opening');if(!contextBox.value.trim())contextBox.focus();};
-const closeAI=()=>{if(panel.hidden)return;panel.classList.remove('ai-opening');panel.classList.add('ai-closing');window.clearTimeout(closeTimer);closeTimer=window.setTimeout(()=>{panel.hidden=true;panel.classList.remove('ai-closing');},180);};
+const placePanel=()=>{
+ const r=launch.getBoundingClientRect(),gap=12,margin=10;
+ panel.style.position='fixed';panel.style.left='';panel.style.right='';panel.style.top='';panel.style.bottom='';
+ const mobile=mobileAI(),w=Math.min(mobile?Math.max(260,innerWidth-24):390,innerWidth-20);
+ panel.style.width=w+'px';
+ const h=panel.offsetHeight||300;
+ let left=Math.max(margin,Math.min(innerWidth-w-margin,r.left+r.width/2-w/2));
+ let top=r.top-h-gap;
+ if(top<margin)top=Math.min(innerHeight-h-margin,r.bottom+gap);
+ if(top+h>innerHeight-margin)top=Math.max(margin,innerHeight-h-margin);
+ panel.style.left=left+'px';panel.style.top=top+'px';
+};
+const burst=(kind)=>{
+ const layer=document.createElement('span');layer.className='ai-fx '+kind;launch.appendChild(layer);
+ window.setTimeout(()=>layer.remove(),kind==='ai-bubbles'?850:700);
+};
+const openAI=()=>{window.clearTimeout(closeTimer);panel.hidden=false;panel.classList.remove('ai-closing','ai-opening');void panel.offsetWidth;placePanel();panel.classList.add('ai-opening');launch.classList.add('is-ai-open');burst('ai-bubbles');if(!contextBox.value.trim())contextBox.focus();};
+const closeAI=()=>{if(panel.hidden)return;burst('ai-smoke');launch.classList.remove('is-ai-open');panel.classList.remove('ai-opening');panel.classList.add('ai-closing');window.clearTimeout(closeTimer);closeTimer=window.setTimeout(()=>{panel.hidden=true;panel.classList.remove('ai-closing');panel.style.left='';panel.style.top='';panel.style.width='';},220);};
 try{const saved=JSON.parse(localStorage.getItem('rescueiq-ai-float-position')||'null');if(saved&&mobileAI()){const x=Math.max(8,Math.min(innerWidth-70,Number(saved.x)||innerWidth-90));const y=Math.max(8,Math.min(innerHeight-70,Number(saved.y)||innerHeight-180));launch.classList.add('is-positioned');launch.style.left=x+'px';launch.style.top=y+'px';launch.style.right='auto';launch.style.bottom='auto';}}catch(e){}
 launch.addEventListener('pointerdown',event=>{if(!mobileAI())return;dragged=false;dragState={id:event.pointerId,startX:event.clientX,startY:event.clientY,left:launch.getBoundingClientRect().left,top:launch.getBoundingClientRect().top};launch.setPointerCapture(event.pointerId);});
 launch.addEventListener('pointermove',event=>{if(!dragState||dragState.id!==event.pointerId||!mobileAI())return;const dx=event.clientX-dragState.startX,dy=event.clientY-dragState.startY;if(Math.abs(dx)+Math.abs(dy)>6)dragged=true;if(!dragged)return;const x=Math.max(8,Math.min(innerWidth-launch.offsetWidth-8,dragState.left+dx)),y=Math.max(8,Math.min(innerHeight-launch.offsetHeight-112,dragState.top+dy));launch.classList.add('is-positioned','is-dragging');launch.style.left=x+'px';launch.style.top=y+'px';launch.style.right='auto';launch.style.bottom='auto';});
@@ -169,7 +185,7 @@ launch.addEventListener('click',()=>{if(dragged){dragged=false;return;}if(panel.
 document.addEventListener('click',event=>{if(!panel.hidden&&!panel.contains(event.target)&&event.target!==launch)closeAI();});
 document.addEventListener('keydown',event=>{if(event.key==='Escape')closeAI();});
 document.querySelectorAll('[data-quick-menu]').forEach(button=>button.addEventListener('click',closeAI));
-window.addEventListener('resize',()=>{if(!mobileAI()){launch.classList.remove('is-positioned');launch.style.left='';launch.style.top='';launch.style.right='22px';launch.style.bottom='22px';}});
+window.addEventListener('resize',()=>{if(!panel.hidden)placePanel();if(!mobileAI()){launch.classList.remove('is-positioned');launch.style.left='';launch.style.top='';launch.style.right='22px';launch.style.bottom='22px';}});
 document.getElementById('rescueiq-ai-send').addEventListener('click',async()=>{
  const answer=document.getElementById('rescueiq-ai-answer'),btn=document.getElementById('rescueiq-ai-send'),question=contextBox.value.trim();
  if(!question){answer.textContent='Apna sawal likhein, phir Ask Gemini press karein.';contextBox.focus();return;}
