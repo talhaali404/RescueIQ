@@ -211,11 +211,11 @@ document.querySelectorAll('[data-quick-menu]').forEach(button=>button.addEventLi
 window.addEventListener('resize',()=>{if(!panel.hidden)placePanel();if(!mobileAI()){launch.classList.remove('is-positioned');launch.style.left='';launch.style.top='';launch.style.right='22px';launch.style.bottom='22px';}});
 const answer=document.getElementById('rescueiq-ai-answer'),sendBtn=document.getElementById('rescueiq-ai-send'),sendLabel=sendBtn.querySelector('.ai-send-label');
 let clearHold=null,clearFrame=null,clearStartedAt=0,suppressAskClick=false;
-const clearHoldDuration=950;
+const clearHoldDuration=3000;
 const resetClearHold=()=>{if(clearFrame!==null)cancelAnimationFrame(clearFrame);clearFrame=null;clearHold=null;sendBtn.classList.remove('is-clearing');sendBtn.style.removeProperty('--clear-progress');sendLabel.textContent='Ask Assistant';};
 const completeClear=()=>{if(clearFrame!==null)cancelAnimationFrame(clearFrame);clearFrame=null;clearHold=null;answer.textContent='';answer.hidden=true;sendBtn.classList.remove('is-clearing');sendBtn.style.removeProperty('--clear-progress');sendLabel.textContent='Ask Assistant';suppressAskClick=true;window.setTimeout(()=>{suppressAskClick=false;},450);};
 const updateClearProgress=now=>{if(!clearHold)return;const progress=Math.min(1,(now-clearStartedAt)/clearHoldDuration);sendBtn.style.setProperty('--clear-progress',(progress*100).toFixed(2)+'%');if(progress>=1){completeClear();return;}clearFrame=requestAnimationFrame(updateClearProgress);};
-const beginClearHold=event=>{if(sendBtn.disabled||event.button!==undefined&&event.button!==0)return;event.preventDefault();if(clearHold)return;if(event.pointerId!==undefined){try{sendBtn.setPointerCapture(event.pointerId);}catch(e){}}clearHold=event.pointerId??'keyboard';clearStartedAt=performance.now();sendBtn.classList.add('is-clearing');sendLabel.textContent='Clear Output';sendBtn.style.setProperty('--clear-progress','0%');clearFrame=requestAnimationFrame(updateClearProgress);};
+const beginClearHold=event=>{if(sendBtn.disabled||answer.hidden||!answer.textContent.trim()||event.button!==undefined&&event.button!==0)return;event.preventDefault();if(clearHold)return;if(event.pointerId!==undefined){try{sendBtn.setPointerCapture(event.pointerId);}catch(e){}}clearHold=event.pointerId??'keyboard';clearStartedAt=performance.now();sendBtn.classList.add('is-clearing');sendLabel.textContent='Clear Output';sendBtn.style.setProperty('--clear-progress','0%');clearFrame=requestAnimationFrame(updateClearProgress);};
 const cancelClearHold=()=>{if(!clearHold)return;resetClearHold();};
 sendBtn.addEventListener('pointerdown',beginClearHold);
 sendBtn.addEventListener('pointerup',cancelClearHold);
