@@ -134,7 +134,7 @@
 <section id="rescueiq-ai-panel" hidden aria-label="RescueIQ AI assistant">
  <div class="ai-head"><span class="ai-orb">✦</span><div><b>RescueIQ Intelligence</b><small>Gemini-powered · Human verification required</small></div></div>
  <input id="rescueiq-ai-feature" type="hidden" value="command_center">
- <textarea id="rescueiq-ai-context" maxlength="12000" placeholder="Ask about this page or describe an operational question..."></textarea>
+ <textarea id="rescueiq-ai-context" maxlength="2000" placeholder="Ask a question about this page..."></textarea>
  <button type="button" id="rescueiq-ai-send">Ask Gemini</button>
  <div id="rescueiq-ai-answer" aria-live="polite"></div>
 </section>
@@ -145,11 +145,20 @@ const path=location.pathname;
 const pageFeature=path.includes('butterfly')?'butterfly':path.includes('drone')?'drone':path.includes('crisis')?'crisis':path.includes('analytics')?'analytics':path.includes('/incident/')?'incident':path.includes('teams')?'dispatch':path.includes('report')?'citizen_report':'command_center';
 feature.value=pageFeature;
 const labels={command_center:'Review this RescueIQ command center snapshot. Summarize urgent cases, operational concerns and next review priorities. Do not invent facts.',incident:'Analyze this incident record. Provide a concise summary, risk considerations, immediate response priorities and suitable team type recommendations. Do not prescribe medical treatment.',dispatch:'Review the displayed response team roster and explain suitable team matching, availability constraints and human verification steps. Do not claim dispatch occurred.',butterfly:'Analyze this hypothetical Butterfly Effect disaster simulation. Explain cascading impacts, dependencies, early warnings, resource pressure and prevention options. Clearly label all projections as hypothetical.',drone:'Analyze this fictional Drone Rescue mission, telemetry and simulated detections. Suggest search priorities and mission improvements. Never imply real drones or real victims.',crisis:'Analyze this fictional crisis simulation snapshot. Provide a command briefing, likely pressure points, resource priorities and uncertainties. This is not a real-world forecast.',analytics:'Interpret the displayed incident analytics. Explain trends and limitations, and suggest operational improvements without inferring causation.',citizen_report:'Review the incident reporting page guidance and explain how to submit a clear, factual emergency report.'};
-const pageText=()=>{const main=document.querySelector('main.page');if(!main)return document.body.innerText.trim().slice(0,9000);const visible=(main.innerText||'').trim();const fields=[...main.querySelectorAll('input:not([type=password]):not([type=hidden]):not([type=file]),select,textarea')].filter(el=>!el.disabled).map(el=>{const label=el.labels&&el.labels[0]?el.labels[0].innerText:el.name||el.id||'Field';return label+': '+String(el.value||'').slice(0,400);}).filter(x=>!/:\\s*$/.test(x));return (visible+'\\n\\nCurrent form values:\\n'+fields.join('\\n')).slice(0,9000);};
-function fillContext(){contextBox.value=(labels[feature.value]||labels.command_center)+'\\n\\nCurrent page: '+document.title+'\\n\\nVisible page data:\\n'+pageText();}
+const pageText=()=>{
+ const main=document.querySelector('main.page')||document.querySelector('main')||document.body;
+ const visible=(main.innerText||'').replace(/\\n{3,}/g,'\\n\\n').trim();
+ const fields=[...main.querySelectorAll('input:not([type=password]):not([type=hidden]):not([type=file]),select,textarea')]
+  .filter(el=>!el.disabled&&String(el.value||'').trim())
+  .map(el=>{const label=el.labels&&el.labels[0]?el.labels[0].innerText.trim():el.getAttribute('aria-label')||el.placeholder||'Form field';return label+': '+String(el.value).trim().slice(0,250);});
+ return (visible+(fields.length?'\\n\\nEntered form details:\\n'+fields.join('\\n'):'')).slice(0,7000);
+};
+function buildPageContext(){
+ return (labels[feature.value]||labels.command_center)+'\\n\\nPage: '+document.title+'\\nPage information (internal context; do not repeat technical field names):\\n'+pageText();
+}
 let dragged=false,dragState=null,closeTimer=null;
 const mobileAI=()=>window.matchMedia('(max-width:760px)').matches;
-const openAI=()=>{window.clearTimeout(closeTimer);panel.hidden=false;panel.classList.remove('ai-closing','ai-opening');void panel.offsetWidth;panel.classList.add('ai-opening');if(!contextBox.value.trim())fillContext();};
+const openAI=()=>{window.clearTimeout(closeTimer);panel.hidden=false;panel.classList.remove('ai-closing','ai-opening');void panel.offsetWidth;panel.classList.add('ai-opening');if(!contextBox.value.trim())contextBox.focus();};
 const closeAI=()=>{if(panel.hidden)return;panel.classList.remove('ai-opening');panel.classList.add('ai-closing');window.clearTimeout(closeTimer);closeTimer=window.setTimeout(()=>{panel.hidden=true;panel.classList.remove('ai-closing');},180);};
 try{const saved=JSON.parse(localStorage.getItem('rescueiq-ai-float-position')||'null');if(saved&&mobileAI()){const x=Math.max(8,Math.min(innerWidth-70,Number(saved.x)||innerWidth-90));const y=Math.max(8,Math.min(innerHeight-70,Number(saved.y)||innerHeight-180));launch.classList.add('is-positioned');launch.style.left=x+'px';launch.style.top=y+'px';launch.style.right='auto';launch.style.bottom='auto';}}catch(e){}
 launch.addEventListener('pointerdown',event=>{if(!mobileAI())return;dragged=false;dragState={id:event.pointerId,startX:event.clientX,startY:event.clientY,left:launch.getBoundingClientRect().left,top:launch.getBoundingClientRect().top};launch.setPointerCapture(event.pointerId);});
@@ -161,7 +170,17 @@ document.addEventListener('click',event=>{if(!panel.hidden&&!panel.contains(even
 document.addEventListener('keydown',event=>{if(event.key==='Escape')closeAI();});
 document.querySelectorAll('[data-quick-menu]').forEach(button=>button.addEventListener('click',closeAI));
 window.addEventListener('resize',()=>{if(!mobileAI()){launch.classList.remove('is-positioned');launch.style.left='';launch.style.top='';launch.style.right='22px';launch.style.bottom='22px';}});
-document.getElementById('rescueiq-ai-send').addEventListener('click',async()=>{const answer=document.getElementById('rescueiq-ai-answer'),btn=document.getElementById('rescueiq-ai-send'),context=contextBox.value.trim();if(!context){answer.textContent='Enter some context first.';return;}btn.disabled=true;answer.textContent='Gemini is analyzing...';try{const response=await fetch('{{ url_for("ai_assist") }}',{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':document.querySelector('meta[name="csrf-token"]').content},body:JSON.stringify({feature:feature.value,context})});const data=await response.json();answer.textContent=data.success?data.answer:(data.message||'AI request failed.');}catch(e){answer.textContent='Could not reach RescueIQ AI. Please try again.';}finally{btn.disabled=false;}});
+document.getElementById('rescueiq-ai-send').addEventListener('click',async()=>{
+ const answer=document.getElementById('rescueiq-ai-answer'),btn=document.getElementById('rescueiq-ai-send'),question=contextBox.value.trim();
+ if(!question){answer.textContent='Apna sawal likhein, phir Ask Gemini press karein.';contextBox.focus();return;}
+ btn.disabled=true;answer.textContent='RescueIQ AI is reviewing this page...';
+ try{
+  const context=buildPageContext()+'\\n\\nUser question:\\n'+question;
+  const response=await fetch('{{ url_for("ai_assist") }}',{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':document.querySelector('meta[name="csrf-token"]').content},body:JSON.stringify({feature:feature.value,context})});
+  const data=await response.json();answer.textContent=data.success?data.answer:(data.message||'AI request failed.');
+ }catch(e){answer.textContent='Could not reach RescueIQ AI. Please try again.';}
+ finally{btn.disabled=false;}
+});
 })();
 </script>
 {% endif %}
