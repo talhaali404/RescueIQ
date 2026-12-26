@@ -106,6 +106,54 @@
 <footer>RESCUEIQ <span>•</span> AI-ASSISTED EMERGENCY COORDINATION <span class="footer-note">Academic prototype — human verification required</span>
   <nav aria-label="Legal and info" style="margin-top:0.5rem;display:flex;gap:1rem;flex-wrap:wrap;justify-content:center;font-size:0.85rem;"><a href="{{ url_for('legal.about') }}" style="color:inherit;opacity:0.85;">About</a><a href="{{ url_for('legal.privacy') }}" style="color:inherit;opacity:0.85;">Privacy</a><a href="{{ url_for('legal.terms') }}" style="color:inherit;opacity:0.85;">Terms</a><a href="{{ url_for('legal.disclaimer') }}" style="color:inherit;opacity:0.85;">Emergency Disclaimer</a><a href="{{ url_for('legal.contact') }}" style="color:inherit;opacity:0.85;">Contact</a></nav>
 </footer>
+<script>
+/* Shared audio engine: available on every authenticated page, including Profile. */
+(()=>{
+ let riqAudioContext=null;
+ const getAudioContext=()=>{
+  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+  if(!AudioContextClass)return null;
+  if(!riqAudioContext)riqAudioContext=new AudioContextClass();
+  return riqAudioContext;
+ };
+ const unlockAudio=()=>{
+  try{const ctx=getAudioContext();if(ctx&&ctx.state==='suspended')ctx.resume().catch(()=>{});}catch(_){}
+ };
+ window.playRiqSound=function(kind){
+  try{
+   const ctx=getAudioContext();if(!ctx)return;
+   const schedule=()=>{
+    const now=ctx.currentTime;
+    const makeTone=(frequency,endFrequency,duration,wave,volume,delay=0)=>{
+     const osc=ctx.createOscillator(),gain=ctx.createGain();
+     osc.type=wave||'sine';osc.frequency.setValueAtTime(frequency,now+delay);
+     osc.frequency.exponentialRampToValueAtTime(Math.max(1,endFrequency),now+delay+duration);
+     gain.gain.setValueAtTime(.0001,now+delay);
+     gain.gain.exponentialRampToValueAtTime(volume,now+delay+.025);
+     gain.gain.exponentialRampToValueAtTime(.0001,now+delay+duration);
+     osc.connect(gain);gain.connect(ctx.destination);osc.start(now+delay);osc.stop(now+delay+duration+.03);
+    };
+    if(kind==='tick'){makeTone(1250,780,.075,'square',.035);makeTone(980,620,.07,'square',.025,.105);}
+    else if(kind==='open'){makeTone(260,720,.22,'sine',.055);makeTone(520,980,.18,'triangle',.025,.045);}
+    else if(kind==='close'){makeTone(680,220,.19,'sine',.045);makeTone(920,420,.13,'triangle',.018,.025);}
+    else if(kind==='navigate'){makeTone(420,760,.12,'sine',.035);makeTone(760,560,.09,'triangle',.018,.07);}
+    else if(kind==='tsunami'){makeTone(95,38,1.65,'sawtooth',.075);makeTone(180,65,1.25,'sine',.045,.12);}
+    else if(kind==='fire'){makeTone(150,75,.85,'sawtooth',.055);makeTone(420,115,.5,'square',.018,.1);makeTone(240,90,.55,'triangle',.025,.42);}
+    else if(kind==='earthquake'){makeTone(72,28,1.2,'sawtooth',.085);makeTone(115,42,.9,'triangle',.045,.08);}
+   };
+   if(ctx.state==='suspended')ctx.resume().then(schedule).catch(()=>{});
+   else schedule();
+  }catch(_){}
+ };
+ document.addEventListener('pointerdown',unlockAudio,{capture:true,passive:true});
+ document.addEventListener('touchstart',unlockAudio,{capture:true,passive:true});
+ document.addEventListener('click',event=>{
+  const link=event.target.closest&&event.target.closest('a[href]');
+  if(!link||link.target==='_blank'||link.hasAttribute('download'))return;
+  try{const target=new URL(link.href,location.href);if(target.origin===location.origin&&(target.pathname!==location.pathname||target.search!==location.search))window.playRiqSound('navigate');}catch(_){}
+ },true);
+})();
+</script>
 {% if session.get('user_id') and request.endpoint not in ['profile','notifications_page','users','audit_log','login','register','forgot_password','reset_password'] and not request.endpoint.startswith('legal.') %}
 <style>
 #rescueiq-ai-panel{position:fixed;right:22px;bottom:22px;z-index:1201;width:min(390px,calc(100vw - 28px));background:linear-gradient(155deg,rgba(18,37,57,.98),rgba(7,18,31,.99));border:1px solid rgba(67,211,229,.35);border-radius:24px;padding:17px;box-shadow:0 22px 65px #0009,0 0 32px rgba(40,202,224,.12);color:#e8f2fb;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}
@@ -205,38 +253,7 @@ body.riq-earthquake-active .page,body.riq-earthquake-active .topbar,body.riq-ear
 (()=>{const panel=document.getElementById('rescueiq-ai-panel'),launch=document.getElementById('rescueiq-ai-launch');if(!panel||!launch)return;
 
 const disasterLayer=document.getElementById('riq-disaster');
-let riqAudioContext=null;
-function playRiqSound(kind){
- try{
-  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
-  if(!AudioContextClass)return;
-  riqAudioContext=riqAudioContext||new AudioContextClass();
-  const ctx=riqAudioContext;
-  if(ctx.state==='suspended')ctx.resume();
-  const now=ctx.currentTime;
-  const makeTone=(frequency,endFrequency,duration,wave,volume,delay=0)=>{
-   const osc=ctx.createOscillator(),gain=ctx.createGain();
-   osc.type=wave||'sine';osc.frequency.setValueAtTime(frequency,now+delay);
-   osc.frequency.exponentialRampToValueAtTime(Math.max(1,endFrequency),now+delay+duration);
-   gain.gain.setValueAtTime(.0001,now+delay);
-   gain.gain.exponentialRampToValueAtTime(volume,now+delay+.025);
-   gain.gain.exponentialRampToValueAtTime(.0001,now+delay+duration);
-   osc.connect(gain);gain.connect(ctx.destination);osc.start(now+delay);osc.stop(now+delay+duration+.03);
-  };
-  if(kind==='tick'){makeTone(1250,780,.075,'square',.035);makeTone(980,620,.07,'square',.025,.105);}
-  else if(kind==='open'){makeTone(260,720,.22,'sine',.055);makeTone(520,980,.18,'triangle',.025,.045);}
-  else if(kind==='close'){makeTone(680,220,.19,'sine',.045);makeTone(920,420,.13,'triangle',.018,.025);}
-  else if(kind==='navigate'){makeTone(420,760,.12,'sine',.035);makeTone(760,560,.09,'triangle',.018,.07);}
-  else if(kind==='tsunami'){makeTone(95,38,1.65,'sawtooth',.075);makeTone(180,65,1.25,'sine',.045,.12);}
-  else if(kind==='fire'){makeTone(150,75,.85,'sawtooth',.055);makeTone(420,115,.5,'square',.018,.1);makeTone(240,90,.55,'triangle',.025,.42);}
-  else if(kind==='earthquake'){makeTone(72,28,1.2,'sawtooth',.085);makeTone(115,42,.9,'triangle',.045,.08);}
- }catch(_){}
-}
-document.addEventListener('click',event=>{
- const link=event.target.closest&&event.target.closest('a[href]');
- if(!link||link.target==='_blank'||link.hasAttribute('download'))return;
- try{const target=new URL(link.href,location.href);if(target.origin===location.origin&&(target.pathname!==location.pathname||target.search!==location.search))playRiqSound('navigate');}catch(_){}
-},true);
+const playRiqSound=window.playRiqSound;
 let bubbleHoldTimer=null,bubbleHoldFired=false,bubblePointerId=null,disasterCleanup=null;
 const stopBubbleHold=()=>{if(bubbleHoldTimer!==null)window.clearTimeout(bubbleHoldTimer);bubbleHoldTimer=null;bubblePointerId=null;};
 const runDisaster=()=>{
