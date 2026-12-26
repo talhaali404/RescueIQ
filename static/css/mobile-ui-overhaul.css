@@ -740,3 +740,27 @@
   .mobile-quick-sheet:not([hidden]) .mobile-quick-heading,
   .mobile-quick-sheet:not([hidden]) .mobile-quick-links:not([hidden])>*{animation:none!important;filter:none!important}
 }
+
+
+/* Fix floating AI drag: prevent fixed right/bottom !important rules from stretching it. */
+@media(max-width:760px){
+  #rescueiq-ai-launch{
+    display:inline-flex!important;
+    align-items:center!important;
+    justify-content:center!important;
+    width:max-content!important;
+    min-width:0!important;
+    max-width:calc(100vw - 32px)!important;
+    height:46px!important;
+    min-height:46px!important;
+    max-height:46px!important;
+    padding:0 17px!important;
+    border-radius:999px!important;
+    white-space:nowrap!important;
+    box-sizing:border-box!important;
+  }
+  #rescueiq-ai-launch.is-positioned{
+    right:auto!important;
+    bottom:auto!important;
+  }
+}
