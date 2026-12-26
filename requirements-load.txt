@@ -1,2 +1,2 @@
-# Dependencies for production-hardening smoke tests.
+# Optional WSGI server dependency for deployment/load-test environments.
 gunicorn>=23,<24
