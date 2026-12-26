@@ -181,7 +181,7 @@ const finishDrag=event=>{
 launch.addEventListener('pointerup',finishDrag);launch.addEventListener('pointercancel',finishDrag);
 launch.addEventListener('click',()=>{
  if(dragged){dragged=false;return;}
- panel.hidden=false;panel.classList.remove('ai-closing');panel.classList.add('ai-opening');launch.hidden=true;if(!contextBox.value.trim())fillContext();
+ panel.hidden=false;panel.classList.remove('ai-closing','ai-opening');void panel.offsetWidth;panel.classList.add('ai-opening');launch.hidden=true;if(!contextBox.value.trim())fillContext();
  if(mobileAI())requestAnimationFrame(placePanel);
 });
 window.addEventListener('resize',()=>{if(!panel.hidden&&mobileAI())placePanel();});
