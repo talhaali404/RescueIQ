@@ -783,3 +783,19 @@
  .mobile-quick-sheet.is-opening,.mobile-quick-sheet.is-closing{animation:none!important;filter:none!important}
  #rescueiq-ai-launch.is-snapping{transition:none!important}
 }
+
+
+/* RescueIQ AI compact orb and responsive assistant sheet. */
+#rescueiq-ai-panel{bottom:96px!important}
+#rescueiq-ai-launch{animation:rescue-ai-orb-pulse 3.2s ease-in-out infinite}
+#rescueiq-ai-launch:focus-visible{outline:3px solid rgba(125,238,244,.85);outline-offset:4px}
+@keyframes rescue-ai-orb-pulse{0%,100%{box-shadow:0 8px 28px #0008,0 0 18px rgba(48,214,231,.18)}50%{box-shadow:0 8px 32px #0008,0 0 28px rgba(48,214,231,.38)}}
+@media(max-width:760px){
+ #rescueiq-ai-panel{left:12px!important;right:12px!important;bottom:calc(102px + env(safe-area-inset-bottom))!important;width:auto!important;max-height:calc(100dvh - 126px)!important;padding:15px!important;border-radius:23px!important}
+ #rescueiq-ai-panel .ai-head{padding:2px 1px 9px}
+ #rescueiq-ai-panel textarea{min-height:96px!important;max-height:25vh!important;padding:12px!important;border-radius:14px!important}
+ #rescueiq-ai-send{min-height:46px!important;font-size:14px!important}
+ #rescueiq-ai-answer{max-height:24vh!important;overflow:auto}
+ #rescueiq-ai-launch{width:58px!important;height:58px!important;font-size:24px!important}
+}
+@media(prefers-reduced-motion:reduce){#rescueiq-ai-launch{animation:none!important}}
