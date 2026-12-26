@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from app import app, limiter
+from app import app, limiter, connect, hash_password
 
 
 @pytest.fixture(autouse=True)
@@ -96,18 +96,12 @@ def test_admin_can_access_dashboard_after_login():
 
 def test_regular_user_cannot_access_admin_api():
     client = app.test_client()
-    register_token = csrf_token(client, "/register")
-    register = client.post(
-        "/register",
-        data={
-            "csrf_token": register_token,
-            "name": "Test Citizen",
-            "email": "citizen-test@rescueiq.local",
-            "password": "Citizen-Test-Password-123!",
-        },
-        follow_redirects=True,
-    )
-    assert register.status_code == 200
+    password = "Citizen-Test-Password-123!"
+    with connect() as db:
+        db.execute(
+            "INSERT INTO users(name,email,password,role) VALUES(?,?,?,'user')",
+            ("Test Citizen", "citizen-test@rescueiq.local", hash_password(password)),
+        )
 
     login_token = csrf_token(client, "/login")
     login = client.post(
@@ -127,16 +121,12 @@ def test_regular_user_cannot_access_admin_api():
 
 def test_report_uses_ai_category_when_citizen_leaves_category_blank():
     client = app.test_client()
-    register_token = csrf_token(client, "/register")
-    client.post(
-        "/register",
-        data={
-            "csrf_token": register_token,
-            "name": "Report Test Citizen",
-            "email": "report-test@rescueiq.local",
-            "password": "Report-Test-Password-123!",
-        },
-    )
+    password = "Report-Test-Password-123!"
+    with connect() as db:
+        db.execute(
+            "INSERT INTO users(name,email,password,role) VALUES(?,?,?,'user')",
+            ("Report Test Citizen", "report-test@rescueiq.local", hash_password(password)),
+        )
 
     login_token = csrf_token(client, "/login")
     client.post(

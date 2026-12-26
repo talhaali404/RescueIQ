@@ -228,8 +228,9 @@ ALLOW_EPHEMERAL_RATE_LIMIT = (
 )
 if IS_PRODUCTION and not RATE_LIMIT_STORAGE_URI.startswith(("redis://", "rediss://")) and not ALLOW_EPHEMERAL_RATE_LIMIT:
     raise RuntimeError(
-        "Production requires shared Redis rate-limit storage. For a limited Vercel "
-        "exhibition deployment only, explicitly set RESCUEIQ_ALLOW_EPHEMERAL_RATE_LIMIT=1."
+        "Production requires RESCUEIQ_RATE_LIMIT_STORAGE_URI to point to shared Redis "
+        "storage. For a limited Vercel exhibition deployment only, explicitly set "
+        "RESCUEIQ_ALLOW_EPHEMERAL_RATE_LIMIT=1."
     )
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -486,10 +487,16 @@ def refresh_signed_in_account():
     if session.get("session_version", 0) != user["session_version"]:
         session.clear()
         return redirect(url_for("login"))
+    previous_role = session.get("role")
     session["name"] = user["name"]
     session["role"] = user["role"]
+    role_changed = previous_role is not None and previous_role != user["role"]
     if user["role"] != "admin":
         session.pop("mfa_verified", None)
+    if role_changed and user["role"] != "admin":
+        # Make privilege changes visible to the client and discard any prior
+        # administrator elevation before the downgraded session continues.
+        return redirect(url_for("dashboard"))
     if user["role"] == "admin" and (ADMIN_MFA_REQUIRED or user["totp_enabled"]) and not session.get("mfa_verified"):
         session.clear()
         session["mfa_pending_user_id"] = user["id"]
@@ -1550,7 +1557,7 @@ def index():
 
 
 @app.route("/register", methods=["GET", "POST"])
-@limiter.limit("8 per hour", methods=["POST"], key_func=get_remote_address)
+@limiter.limit(REGISTER_LIMIT, methods=["POST"], key_func=get_remote_address)
 def register():
     if session.get("user_id") and request.method == "GET":
         return redirect(url_for("dashboard"))
@@ -2137,7 +2144,7 @@ def reset_password(token):
 def health_worker():
     """Report whether the standalone escalation worker has checked in recently."""
     try:
-        stale_after = max(90, int(os.environ.get("RESCUEIQ_WORKER_STALE_SECONDS", "90")))
+        stale_after = max(1, int(os.environ.get("RESCUEIQ_WORKER_STALE_SECONDS", "90")))
         with connect() as db:
             row = db.execute(
                 "SELECT last_seen_at FROM worker_heartbeat WHERE worker_name=?",
@@ -2774,17 +2781,19 @@ def _check_sqlite_dependency(path, required_tables):
 
 @app.route("/health/ready")
 def health_ready():
-    """Verify primary and auxiliary persistent database tables."""
+    """Verify the primary store, auxiliary simulation stores and Redis."""
     try:
         with connect() as db:
             db.execute("SELECT 1").fetchone()
-            required_tables = {
+            primary_required_tables = {
                 "users", "incidents", "response_teams",
                 "audit_events", "password_reset_tokens",
-                "butterfly_runs", "drone_missions",
-                "rescue_drones", "simulated_victims",
             }
             if USE_POSTGRES:
+                required_tables = primary_required_tables | {
+                    "butterfly_runs", "drone_missions",
+                    "rescue_drones", "simulated_victims",
+                }
                 existing_tables = {
                     row["table_name"]
                     for row in db.execute("""
@@ -2792,6 +2801,11 @@ def health_ready():
                         WHERE table_schema = current_schema()
                     """).fetchall()
                 }
+                missing = required_tables - existing_tables
+                if missing:
+                    raise RuntimeError(
+                        "Required database tables are missing: " + ", ".join(sorted(missing))
+                    )
             else:
                 existing_tables = {
                     row["name"]
@@ -2799,11 +2813,30 @@ def health_ready():
                         "SELECT name FROM sqlite_master WHERE type='table'"
                     ).fetchall()
                 }
-            missing = required_tables - existing_tables
-            if missing:
-                raise RuntimeError(
-                    "Required database tables are missing: " + ", ".join(sorted(missing))
+                missing = primary_required_tables - existing_tables
+                if missing:
+                    raise RuntimeError(
+                        "Required database tables are missing: " + ", ".join(sorted(missing))
+                    )
+                _check_sqlite_dependency(
+                    os.environ.get(
+                        "RESCUEIQ_BUTTERFLY_DB_PATH",
+                        os.path.join(os.path.dirname(__file__), "butterfly_effect.db"),
+                    ),
+                    {"butterfly_runs"},
                 )
+                _check_sqlite_dependency(
+                    os.environ.get(
+                        "RESCUEIQ_DRONE_DB_PATH",
+                        os.path.join(os.path.dirname(__file__), "drone_rescue.db"),
+                    ),
+                    {"drone_missions", "rescue_drones", "simulated_victims"},
+                )
+
+        # memory:// deployments have no external Redis dependency. When shared
+        # Redis is configured, readiness must reflect its actual availability.
+        if rate_limit_redis is not None:
+            rate_limit_redis.ping()
     except Exception:
         app.logger.exception("RescueIQ readiness check failed.")
         response = jsonify({"status": "not_ready"})

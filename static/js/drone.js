@@ -271,7 +271,7 @@
     });
     render(completed.mission);
     $('message').textContent =
-     `Search complete. Mission automatically closed: ${completed.mission.found} of ${completed.mission.total_victims} simulated victims located.`;
+     `Auto search complete. Mission automatically closed: ${completed.mission.found} of ${completed.mission.total_victims} simulated victims located.`;
     loadHistory();
    } catch (e) {
     $('message').textContent = `Search finished, but mission could not be closed automatically: ${e.message}`;
