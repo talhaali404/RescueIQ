@@ -147,14 +147,14 @@ feature.value=pageFeature;
 const labels={command_center:'Review this RescueIQ command center snapshot. Summarize urgent cases, operational concerns and next review priorities. Do not invent facts.',incident:'Analyze this incident record. Provide a concise summary, risk considerations, immediate response priorities and suitable team type recommendations. Do not prescribe medical treatment.',dispatch:'Review the displayed response team roster and explain suitable team matching, availability constraints and human verification steps. Do not claim dispatch occurred.',butterfly:'Analyze this hypothetical Butterfly Effect disaster simulation. Explain cascading impacts, dependencies, early warnings, resource pressure and prevention options. Clearly label all projections as hypothetical.',drone:'Analyze this fictional Drone Rescue mission, telemetry and simulated detections. Suggest search priorities and mission improvements. Never imply real drones or real victims.',crisis:'Analyze this fictional crisis simulation snapshot. Provide a command briefing, likely pressure points, resource priorities and uncertainties. This is not a real-world forecast.',analytics:'Interpret the displayed incident analytics. Explain trends and limitations, and suggest operational improvements without inferring causation.',citizen_report:'Review the incident reporting page guidance and explain how to submit a clear, factual emergency report.'};
 const pageText=()=>{
  const main=document.querySelector('main.page')||document.querySelector('main')||document.body;
- const visible=(main.innerText||'').replace(/\\n{3,}/g,'\\n\\n').trim();
+ const visible=(main.innerText||'').replace(/\n{3,}/g,'\n\n').trim();
  const fields=[...main.querySelectorAll('input:not([type=password]):not([type=hidden]):not([type=file]),select,textarea')]
   .filter(el=>!el.disabled&&String(el.value||'').trim())
   .map(el=>{const label=el.labels&&el.labels[0]?el.labels[0].innerText.trim():el.getAttribute('aria-label')||el.placeholder||'Form field';return label+': '+String(el.value).trim().slice(0,250);});
- return (visible+(fields.length?'\\n\\nEntered form details:\\n'+fields.join('\\n'):'')).slice(0,7000);
+ return (visible+(fields.length?'\n\nEntered form details:\n'+fields.join('\n'):'')).slice(0,7000);
 };
 function buildPageContext(){
- return (labels[feature.value]||labels.command_center)+'\\n\\nPage: '+document.title+'\\nPage information (internal context; do not repeat technical field names):\\n'+pageText();
+ return (labels[feature.value]||labels.command_center)+'\n\nPage: '+document.title+'\nPage information (internal context; do not repeat technical field names):\n'+pageText();
 }
 let dragged=false,dragState=null,closeTimer=null;
 const mobileAI=()=>window.matchMedia('(max-width:760px)').matches;
