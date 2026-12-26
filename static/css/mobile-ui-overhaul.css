@@ -534,3 +534,41 @@
     width:100%!important;
   }
 }
+
+
+/* Keep long welcome names compact in the mobile header. */
+@media(max-width:760px){
+  .topbar:has(.public-header-signin){
+    min-width:0;
+    width:100%;
+    box-sizing:border-box;
+    gap:8px!important;
+  }
+  .topbar:has(.public-header-signin)>.brand{
+    min-width:0;
+    flex:0 1 auto!important;
+    overflow:hidden;
+  }
+  .topbar:has(.public-header-signin)>.brand .brand-name{
+    min-width:0;
+    white-space:nowrap;
+  }
+  .topbar:has(.public-header-signin)>.public-header-signin{
+    flex:0 1 auto!important;
+    min-width:0!important;
+    max-width:clamp(88px,42vw,190px)!important;
+    margin-left:auto!important;
+    padding-left:9px!important;
+    padding-right:9px!important;
+    overflow:hidden!important;
+    text-overflow:ellipsis!important;
+    white-space:nowrap!important;
+    box-sizing:border-box!important;
+  }
+}
+@media(max-width:390px){
+  .topbar:has(.public-header-signin)>.public-header-signin{
+    max-width:38vw!important;
+    font-size:10px!important;
+  }
+}
