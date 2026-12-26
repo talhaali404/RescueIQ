@@ -116,7 +116,12 @@
 #rescueiq-ai-panel .ai-head small{display:block;margin-top:3px;color:#91a9bf;font-size:10px}
 #rescueiq-ai-panel textarea{display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;min-height:118px;max-height:32vh;resize:vertical;overflow:auto;margin:12px 0;padding:13px;border-radius:15px;background:rgba(7,19,33,.88);color:#fff;border:1px solid #2b4a63;font:13px/1.55 'DM Sans'}
 #rescueiq-ai-panel button{cursor:pointer;border:1px solid rgba(53,215,233,.48);border-radius:12px;padding:11px 14px;background:linear-gradient(135deg,#145064,#123b4a);color:#fff;margin:3px;font-weight:700}
+#rescueiq-ai-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:8px;width:100%;margin-top:8px}
+#rescueiq-ai-actions button{min-width:0;min-height:43px;margin:0;padding:10px 14px;white-space:nowrap}
 #rescueiq-ai-send{width:100%;min-height:45px;border-radius:14px!important;background:linear-gradient(110deg,#1a7b8d,#145064)!important}
+#rescueiq-ai-clear{border-color:rgba(145,169,191,.35)!important;background:rgba(20,37,55,.92)!important;color:#b9cadd!important;font-size:12px}
+#rescueiq-ai-clear:disabled{opacity:.42;cursor:default}
+@media(max-width:360px){#rescueiq-ai-actions{grid-template-columns:minmax(0,1fr) auto;gap:6px}#rescueiq-ai-actions button{padding:9px 10px;font-size:11px}}
 #rescueiq-ai-answer{white-space:pre-wrap;max-height:220px;overflow:auto;margin-top:12px;padding:10px 2px 2px;font-size:13px;line-height:1.55;color:#d6e6f3}
 #rescueiq-ai-launch{position:fixed;right:22px;bottom:22px;z-index:1200;width:62px;height:62px;display:grid;place-items:center;border:1px solid rgba(112,242,247,.55);border-radius:50%;padding:0;background:radial-gradient(circle at 32% 25%,#3bd6e5 0%,#13718a 42%,#10344c 100%);color:#fff;box-shadow:0 8px 28px #0008,0 0 24px rgba(48,214,231,.26);cursor:pointer;font-size:25px;touch-action:none;user-select:none;-webkit-user-select:none;transition:box-shadow .2s,transform .2s}
 #rescueiq-ai-launch:after{content:'AI';position:absolute;right:-2px;bottom:-1px;min-width:21px;height:17px;padding:0 3px;display:grid;place-items:center;border:2px solid #0b1929;border-radius:10px;background:#a7f2ef;color:#073044;font:800 9px 'DM Sans'}
@@ -135,7 +140,10 @@
  <div class="ai-head"><span class="ai-orb">✦</span><div><b>RescueIQ Intelligence</b><small>Gemini-powered · Human verification required</small></div></div>
  <input id="rescueiq-ai-feature" type="hidden" value="command_center">
  <textarea id="rescueiq-ai-context" maxlength="2000" placeholder="Ask a question about this page..."></textarea>
- <button type="button" id="rescueiq-ai-send">Ask Assistant</button>
+ <div id="rescueiq-ai-actions">
+  <button type="button" id="rescueiq-ai-send">Ask Assistant</button>
+  <button type="button" id="rescueiq-ai-clear" disabled>Clear Output</button>
+ </div>
  <div id="rescueiq-ai-answer" aria-live="polite" hidden></div>
 </section>
 <script>
@@ -201,16 +209,18 @@ document.addEventListener('click',event=>{if(!panel.hidden&&!panel.contains(even
 document.addEventListener('keydown',event=>{if(event.key==='Escape')closeAI();});
 document.querySelectorAll('[data-quick-menu]').forEach(button=>button.addEventListener('click',closeAI));
 window.addEventListener('resize',()=>{if(!panel.hidden)placePanel();if(!mobileAI()){launch.classList.remove('is-positioned');launch.style.left='';launch.style.top='';launch.style.right='22px';launch.style.bottom='22px';}});
+const answer=document.getElementById('rescueiq-ai-answer'),sendBtn=document.getElementById('rescueiq-ai-send'),clearBtn=document.getElementById('rescueiq-ai-clear');
+clearBtn.addEventListener('click',()=>{answer.textContent='';answer.hidden=true;clearBtn.disabled=true;});
 document.getElementById('rescueiq-ai-send').addEventListener('click',async()=>{
  const answer=document.getElementById('rescueiq-ai-answer'),btn=document.getElementById('rescueiq-ai-send'),question=contextBox.value.trim();
- if(!question){answer.textContent='Apna sawal likhein, phir Ask Gemini press karein.';contextBox.focus();return;}
- btn.disabled=true;answer.hidden=false;answer.textContent='RescueIQ AI is reviewing your question...';
+ if(!question){answer.hidden=false;answer.textContent='Apna sawal likhein, phir Ask Assistant press karein.';clearBtn.disabled=false;contextBox.focus();return;}
+ btn.disabled=true;clearBtn.disabled=true;answer.hidden=false;answer.textContent='RescueIQ AI is reviewing your question...';
  try{
   const context='USER QUESTION:\\n'+question+'\\n\\nCURRENT PAGE DATA (reference only):\\n'+pageText()+'\\n\\nPAGE PURPOSE:\\n'+(labels[feature.value]||labels.command_center);
   const response=await fetch('{{ url_for("ai_assist") }}',{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':document.querySelector('meta[name="csrf-token"]').content},body:JSON.stringify({feature:feature.value,context})});
   const data=await response.json();answer.textContent=data.success?data.answer:(data.message||'AI request failed.');
  }catch(e){answer.textContent='Could not reach RescueIQ AI. Please try again.';}
- finally{btn.disabled=false;}
+ finally{btn.disabled=false;clearBtn.disabled=!String(answer.textContent||'').trim();}
 });
 })();
 </script>
