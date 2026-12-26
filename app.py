@@ -1544,12 +1544,16 @@ def analyze_incident(description, use_cloud=False):
 
 @app.route("/")
 def index():
+    if session.get("user_id"):
+        return redirect(url_for("dashboard"))
     return render_template("index.html", ml_available=ML_AVAILABLE)
 
 
 @app.route("/register", methods=["GET", "POST"])
 @limiter.limit("8 per hour", methods=["POST"], key_func=get_remote_address)
 def register():
+    if session.get("user_id") and request.method == "GET":
+        return redirect(url_for("dashboard"))
     if request.method == "POST":
         first_name = request.form.get("first_name", "").strip()
         last_name = request.form.get("last_name", "").strip()
@@ -1711,6 +1715,8 @@ def resend_signup_otp():
 @limiter.limit("5 per minute", methods=["POST"], key_func=login_account_key)
 @limiter.limit("120 per minute", methods=["POST"], key_func=get_remote_address)
 def login():
+    if session.get("user_id") and request.method == "GET":
+        return redirect(url_for("dashboard"))
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
