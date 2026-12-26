@@ -894,3 +894,62 @@
     animation-duration:1.65s!important;
   }
 }
+
+
+/* RescueIQ AI: compact anchored popup; launcher rises above it and returns on close. */
+#rescueiq-ai-panel{
+  box-sizing:border-box!important;
+  width:min(350px,calc(100vw - 24px))!important;
+  max-width:calc(100vw - 24px)!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:min(62vh,540px)!important;
+  left:auto;
+  right:auto;
+  bottom:auto;
+  overflow-x:hidden!important;
+  z-index:1201!important;
+}
+#rescueiq-ai-launch{
+  transform:translateY(0);
+  transition:transform .34s cubic-bezier(.2,.8,.25,1),box-shadow .2s!important;
+  z-index:1202!important;
+}
+#rescueiq-ai-launch.is-ai-lifted{
+  transform:translateY(calc(-1 * var(--ai-lift, 0px))) scale(1.04)!important;
+}
+#rescueiq-ai-panel.ai-opening{animation:rescue-ai-panel-in .34s cubic-bezier(.2,.8,.25,1) both!important;transform-origin:top center}
+#rescueiq-ai-panel.ai-closing{animation:rescue-ai-panel-out .2s ease-in both!important}
+@keyframes rescue-ai-panel-in{from{opacity:0;transform:translateY(12px) scale(.97);filter:blur(2px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
+@keyframes rescue-ai-panel-out{from{opacity:1;transform:translateY(0) scale(1)}to{opacity:0;transform:translateY(8px) scale(.98)}}
+/* Soft smoke continuously drifts around the AI launcher, whether popup is open or closed. */
+#rescueiq-ai-launch:before,
+#rescueiq-ai-launch:after{
+  content:"";
+  position:absolute;
+  z-index:-1;
+  pointer-events:none;
+  border-radius:50%;
+  filter:blur(5px);
+  background:radial-gradient(circle,rgba(190,220,225,.34),rgba(125,174,190,.13) 48%,transparent 72%);
+  animation:rescue-ai-ever-smoke 3.4s ease-in-out infinite;
+}
+#rescueiq-ai-launch:before{width:40px;height:40px;left:-13px;top:-19px}
+#rescueiq-ai-launch:after{width:48px;height:48px;right:-16px;bottom:-20px;animation-delay:-1.7s}
+@keyframes rescue-ai-ever-smoke{
+  0%,100%{opacity:.28;transform:translate3d(0,7px,0) scale(.72)}
+  50%{opacity:.82;transform:translate3d(2px,-11px,0) scale(1.16)}
+}
+@media(max-width:760px){
+  #rescueiq-ai-panel{
+    width:min(350px,calc(100vw - 24px))!important;
+    max-width:calc(100vw - 24px)!important;
+    max-height:62vh!important;
+    padding:12px!important;
+    border-radius:19px!important;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  #rescueiq-ai-launch{transition:none!important}
+  #rescueiq-ai-panel.ai-opening,#rescueiq-ai-panel.ai-closing{animation:none!important}
+}
