@@ -165,6 +165,30 @@
 @keyframes riqDust{to{transform:translateY(-18px);opacity:.45}}
 @keyframes riqQuake{0%{transform:translate(0,0)}25%{transform:translate(5px,-3px)}50%{transform:translate(-4px,4px)}75%{transform:translate(3px,3px)}100%{transform:translate(-3px,-4px)}}
 @media(prefers-reduced-motion:reduce){ #riq-disaster .riq-scene{animation:none!important}#riq-disaster .riq-water{animation:none;top:0}}
+
+/* Disaster effects act on the actual RescueIQ interface, not just a solid overlay. */
+#riq-disaster{background:transparent!important}
+#riq-disaster .riq-scene{background:transparent}
+#riq-disaster .riq-label{z-index:20;box-shadow:0 8px 30px #0008}
+#riq-disaster.tsunami .riq-water{opacity:.82;background:linear-gradient(180deg,#c7fbff 0%,#36c6e8 10%,#087eae 36%,#043c70 100%);box-shadow:inset 0 22px 42px #e2ffff88,0 -12px 35px #65eaff88;backdrop-filter:blur(1.5px);animation:riqFlood 3.6s cubic-bezier(.2,.72,.2,1) forwards}
+#riq-disaster.tsunami .riq-spray{background:radial-gradient(ellipse at 50% 50%,#c9ffff66,transparent 56%),linear-gradient(180deg,transparent 35%,#58d9f233)}
+#riq-disaster .riq-bubbles{position:absolute;inset:0;background:radial-gradient(circle at 18% 80%,#eaffff99 0 3px,transparent 5px),radial-gradient(circle at 75% 66%,#eaffff88 0 4px,transparent 7px),radial-gradient(circle at 52% 91%,#eaffff88 0 3px,transparent 6px);animation:riqBubbles 1.8s ease-in-out infinite alternate}
+#riq-disaster.fire{background:linear-gradient(0deg,#f0440c22,transparent 75%)!important}
+#riq-disaster .riq-smoke{position:absolute;inset:-15% -10% 20%;opacity:.7;background:radial-gradient(ellipse at 22% 35%,#5b606b88,transparent 32%),radial-gradient(ellipse at 68% 28%,#353c49aa,transparent 38%),radial-gradient(ellipse at 48% 58%,#6b657055,transparent 40%);filter:blur(24px);animation:riqSmoke 2.4s ease-in-out infinite alternate}
+#riq-disaster .riq-flames{inset:16% -15% -25%;opacity:.88;background:repeating-radial-gradient(ellipse at 50% 100%,#fffbd2 0 2%,#ffd34f 4%,#ff751c 10%,#e52d12 17%,transparent 33%);filter:blur(5px);mix-blend-mode:screen}
+#riq-disaster .riq-embers{position:absolute;inset:0;background:radial-gradient(circle at 17% 65%,#ffe39a 0 2px,transparent 4px),radial-gradient(circle at 81% 47%,#ffb24d 0 2px,transparent 4px),radial-gradient(circle at 43% 76%,#fff0a8 0 2px,transparent 4px),radial-gradient(circle at 66% 88%,#ff9a3d 0 2px,transparent 4px);animation:riqEmbers .8s ease-in-out infinite alternate}
+#riq-disaster.earthquake{background:linear-gradient(135deg,#161b20aa,#090d12aa)!important}
+#riq-disaster.earthquake .riq-cracks{opacity:.92;background:linear-gradient(72deg,transparent 49.55%,#fff0d5 49.8%,#3d3530 50.2%,transparent 50.65%),linear-gradient(112deg,transparent 39.55%,#fff0d5 39.8%,#403a35 40.2%,transparent 40.65%),linear-gradient(18deg,transparent 65.55%,#fff0d5 65.8%,#403a35 66.2%,transparent 66.65%),linear-gradient(155deg,transparent 27.55%,#fff0d5 27.8%,#403a35 28.2%,transparent 28.65%)}
+#riq-disaster .riq-rubble{position:absolute;inset:0;background:linear-gradient(155deg,transparent 73%,#b3a18b55 73.3%,transparent 74%),linear-gradient(25deg,transparent 83%,#d1c2aa55 83.3%,transparent 84%);animation:riqDust .8s ease-in-out infinite alternate}
+body.riq-tsunami-active .page,body.riq-tsunami-active .topbar,body.riq-tsunami-active footer{filter:saturate(.72) brightness(.78) hue-rotate(8deg);transition:filter .3s}
+body.riq-fire-active .page,body.riq-fire-active .topbar,body.riq-fire-active footer{filter:sepia(.45) saturate(1.65) brightness(.83);transition:filter .25s}
+body.riq-earthquake-active .page,body.riq-earthquake-active .topbar,body.riq-earthquake-active footer{animation:riqWebsiteQuake .14s linear infinite;filter:contrast(1.12) saturate(.7)}
+@keyframes riqBubbles{to{transform:translateY(-35px);opacity:.25}}
+@keyframes riqSmoke{to{transform:translate(16px,-20px) scale(1.12);opacity:.48}}
+@keyframes riqEmbers{to{transform:translateY(-24px);opacity:.35}}
+@keyframes riqWebsiteQuake{0%{transform:translate(0,0) rotate(0)}25%{transform:translate(3px,-2px) rotate(.15deg)}50%{transform:translate(-3px,2px) rotate(-.12deg)}75%{transform:translate(2px,3px) rotate(.1deg)}100%{transform:translate(-2px,-2px) rotate(0)}}
+@media(prefers-reduced-motion:reduce){body.riq-earthquake-active .page,body.riq-earthquake-active .topbar,body.riq-earthquake-active footer{animation:none}}
+
 </style>
 <div id="riq-disaster" hidden aria-hidden="true"></div>
 <button id="rescueiq-ai-launch" type="button" aria-label="Open RescueIQ AI assistant">✦<span class="ai-ever-smoke" aria-hidden="true"></span></button>
@@ -181,15 +205,47 @@
 (()=>{const panel=document.getElementById('rescueiq-ai-panel'),launch=document.getElementById('rescueiq-ai-launch');if(!panel||!launch)return;
 
 const disasterLayer=document.getElementById('riq-disaster');
+let riqAudioContext=null;
+function playRiqSound(kind){
+ try{
+  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+  if(!AudioContextClass)return;
+  riqAudioContext=riqAudioContext||new AudioContextClass();
+  const ctx=riqAudioContext;
+  if(ctx.state==='suspended')ctx.resume();
+  const now=ctx.currentTime;
+  const makeTone=(frequency,endFrequency,duration,wave,volume,delay=0)=>{
+   const osc=ctx.createOscillator(),gain=ctx.createGain();
+   osc.type=wave||'sine';osc.frequency.setValueAtTime(frequency,now+delay);
+   osc.frequency.exponentialRampToValueAtTime(Math.max(1,endFrequency),now+delay+duration);
+   gain.gain.setValueAtTime(.0001,now+delay);
+   gain.gain.exponentialRampToValueAtTime(volume,now+delay+.025);
+   gain.gain.exponentialRampToValueAtTime(.0001,now+delay+duration);
+   osc.connect(gain);gain.connect(ctx.destination);osc.start(now+delay);osc.stop(now+delay+duration+.03);
+  };
+  if(kind==='tick'){makeTone(1250,780,.075,'square',.035);makeTone(980,620,.07,'square',.025,.105);}
+  else if(kind==='open'){makeTone(260,720,.22,'sine',.055);makeTone(520,980,.18,'triangle',.025,.045);}
+  else if(kind==='close'){makeTone(680,220,.19,'sine',.045);makeTone(920,420,.13,'triangle',.018,.025);}
+  else if(kind==='navigate'){makeTone(420,760,.12,'sine',.035);makeTone(760,560,.09,'triangle',.018,.07);}
+  else if(kind==='tsunami'){makeTone(95,38,1.65,'sawtooth',.075);makeTone(180,65,1.25,'sine',.045,.12);}
+  else if(kind==='fire'){makeTone(150,75,.85,'sawtooth',.055);makeTone(420,115,.5,'square',.018,.1);makeTone(240,90,.55,'triangle',.025,.42);}
+  else if(kind==='earthquake'){makeTone(72,28,1.2,'sawtooth',.085);makeTone(115,42,.9,'triangle',.045,.08);}
+ }catch(_){}
+}
+document.addEventListener('click',event=>{
+ const link=event.target.closest&&event.target.closest('a[href]');
+ if(!link||link.target==='_blank'||link.hasAttribute('download'))return;
+ try{const target=new URL(link.href,location.href);if(target.origin===location.origin&&(target.pathname!==location.pathname||target.search!==location.search))playRiqSound('navigate');}catch(_){}
+},true);
 let bubbleHoldTimer=null,bubbleHoldFired=false,bubblePointerId=null,disasterCleanup=null;
 const stopBubbleHold=()=>{if(bubbleHoldTimer!==null)window.clearTimeout(bubbleHoldTimer);bubbleHoldTimer=null;bubblePointerId=null;};
 const runDisaster=()=>{
  const types=['tsunami','fire','earthquake'],type=types[Math.floor(Math.random()*types.length)];
- const labels={tsunami:'TSUNAMI WARNING',fire:'FIRE EMERGENCY',earthquake:'EARTHQUAKE ALERT'};
- const contents={tsunami:'<div class="riq-scene"><div class="riq-label">🌊 '+labels.tsunami+'</div><div class="riq-spray"></div><div class="riq-water"></div></div>',fire:'<div class="riq-scene"><div class="riq-label">🔥 '+labels.fire+'</div><div class="riq-flames"></div><div class="riq-glow"></div></div>',earthquake:'<div class="riq-scene"><div class="riq-label">🌍 '+labels.earthquake+'</div><div class="riq-cracks"></div><div class="riq-dust"></div></div>'};
+ const labels={tsunami:'TSUNAMI WARNING',fire:'FIRE EMERGENCY',earthquake:'EARTHQUAKE ALERT'};playRiqSound(type);document.body.classList.remove('riq-tsunami-active','riq-fire-active','riq-earthquake-active');document.body.classList.add('riq-'+type+'-active');
+ const contents={tsunami:'<div class="riq-scene"><div class="riq-label">🌊 '+labels.tsunami+'</div><div class="riq-spray"></div><div class="riq-water"></div><div class="riq-bubbles"></div></div>',fire:'<div class="riq-scene"><div class="riq-label">🔥 '+labels.fire+'</div><div class="riq-smoke"></div><div class="riq-flames"></div><div class="riq-glow"></div><div class="riq-embers"></div></div>',earthquake:'<div class="riq-scene"><div class="riq-label">🌍 '+labels.earthquake+'</div><div class="riq-cracks"></div><div class="riq-rubble"></div><div class="riq-dust"></div></div>'};
  disasterLayer.className=type;disasterLayer.innerHTML=contents[type];disasterLayer.hidden=false;disasterLayer.classList.remove('is-ending');
  window.clearTimeout(disasterCleanup);
- disasterCleanup=window.setTimeout(()=>{disasterLayer.classList.add('is-ending');disasterCleanup=window.setTimeout(()=>{disasterLayer.hidden=true;disasterLayer.className='';disasterLayer.innerHTML='';},700);},type==='tsunami'?4300:3500);
+ disasterCleanup=window.setTimeout(()=>{disasterLayer.classList.add('is-ending');disasterCleanup=window.setTimeout(()=>{disasterLayer.hidden=true;disasterLayer.className='';disasterLayer.innerHTML='';document.body.classList.remove('riq-tsunami-active','riq-fire-active','riq-earthquake-active');},700);},type==='tsunami'?4300:3500);
 };
 launch.addEventListener('pointerdown',event=>{
  if(event.button!==undefined&&event.button!==0)return;
@@ -254,8 +310,8 @@ const burst=(kind)=>{
  const layer=document.createElement('span');layer.className='ai-fx '+kind;launch.appendChild(layer);
  window.setTimeout(()=>layer.remove(),kind==='ai-bubbles'?850:700);
 };
-const openAI=()=>{window.clearTimeout(closeTimer);launchHome=launch.getBoundingClientRect();panel.hidden=false;panel.classList.remove('ai-closing','ai-opening');placePanel();void panel.offsetWidth;panel.classList.add('ai-opening');launch.classList.add('is-ai-open');launch.classList.remove('is-ai-lifted');burst('ai-bubbles');if(!contextBox.value.trim())contextBox.focus();};
-const closeAI=()=>{if(panel.hidden)return;burst('ai-smoke');launch.classList.remove('is-ai-open','is-ai-lifted');panel.classList.remove('ai-opening');panel.classList.add('ai-closing');window.clearTimeout(closeTimer);closeTimer=window.setTimeout(()=>{panel.hidden=true;panel.classList.remove('ai-closing');['left','right','top','bottom','width','max-height','overflow-y','overflow-x'].forEach(k=>panel.style.removeProperty(k));launch.style.removeProperty('--ai-lift');launchHome=null;},220);};
+const openAI=()=>{playRiqSound('open');window.clearTimeout(closeTimer);launchHome=launch.getBoundingClientRect();panel.hidden=false;panel.classList.remove('ai-closing','ai-opening');placePanel();void panel.offsetWidth;panel.classList.add('ai-opening');launch.classList.add('is-ai-open');launch.classList.remove('is-ai-lifted');burst('ai-bubbles');if(!contextBox.value.trim())contextBox.focus();};
+const closeAI=()=>{if(panel.hidden)return;playRiqSound('close');burst('ai-smoke');launch.classList.remove('is-ai-open','is-ai-lifted');panel.classList.remove('ai-opening');panel.classList.add('ai-closing');window.clearTimeout(closeTimer);closeTimer=window.setTimeout(()=>{panel.hidden=true;panel.classList.remove('ai-closing');['left','right','top','bottom','width','max-height','overflow-y','overflow-x'].forEach(k=>panel.style.removeProperty(k));launch.style.removeProperty('--ai-lift');launchHome=null;},220);};
 try{const saved=JSON.parse(localStorage.getItem('rescueiq-ai-float-position')||'null');if(saved&&mobileAI()){const x=Math.max(8,Math.min(innerWidth-70,Number(saved.x)||innerWidth-90));const y=Math.max(8,Math.min(innerHeight-70,Number(saved.y)||innerHeight-180));launch.classList.add('is-positioned');launch.style.left=x+'px';launch.style.top=y+'px';launch.style.right='auto';launch.style.bottom='auto';}}catch(e){}
 launch.addEventListener('pointerdown',event=>{if(!mobileAI())return;dragged=false;dragState={id:event.pointerId,startX:event.clientX,startY:event.clientY,left:launch.getBoundingClientRect().left,top:launch.getBoundingClientRect().top};launch.setPointerCapture(event.pointerId);});
 launch.addEventListener('pointermove',event=>{if(!dragState||dragState.id!==event.pointerId||!mobileAI())return;const dx=event.clientX-dragState.startX,dy=event.clientY-dragState.startY;if(Math.abs(dx)+Math.abs(dy)>6){dragged=true;if(!panel.hidden)closeAI();}if(!dragged)return;const x=Math.max(8,Math.min(innerWidth-launch.offsetWidth-8,dragState.left+dx)),y=Math.max(8,Math.min(innerHeight-launch.offsetHeight-112,dragState.top+dy));launch.classList.add('is-positioned','is-dragging');launch.style.left=x+'px';launch.style.top=y+'px';launch.style.right='auto';launch.style.bottom='auto';});
@@ -305,12 +361,14 @@ sendBtn.addEventListener('click',async()=>{
 let active=null,closeTimer=null;
 const close=()=>{
  if(sheet.hidden)return;
+ playRiqSound('tick');
  sheet.classList.remove('is-opening');sheet.classList.add('is-closing');
  triggers.forEach(b=>{b.setAttribute('aria-expanded','false');b.classList.remove('active-open');});
  active=null;window.clearTimeout(closeTimer);
  closeTimer=window.setTimeout(()=>{sheet.hidden=true;sheet.classList.remove('is-closing');},190);
 };
 const open=(name,button)=>{
+ playRiqSound('tick');
  window.clearTimeout(closeTimer);
  sheet.classList.remove('is-closing','is-opening');
  sheet.querySelectorAll('[data-menu]').forEach(p=>p.hidden=p.dataset.menu!==name);
