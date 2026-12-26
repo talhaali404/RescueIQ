@@ -106,30 +106,35 @@
 <footer>RESCUEIQ <span>•</span> AI-ASSISTED EMERGENCY COORDINATION <span class="footer-note">Academic prototype — human verification required</span>
   <nav aria-label="Legal and info" style="margin-top:0.5rem;display:flex;gap:1rem;flex-wrap:wrap;justify-content:center;font-size:0.85rem;"><a href="{{ url_for('legal.about') }}" style="color:inherit;opacity:0.85;">About</a><a href="{{ url_for('legal.privacy') }}" style="color:inherit;opacity:0.85;">Privacy</a><a href="{{ url_for('legal.terms') }}" style="color:inherit;opacity:0.85;">Terms</a><a href="{{ url_for('legal.disclaimer') }}" style="color:inherit;opacity:0.85;">Emergency Disclaimer</a><a href="{{ url_for('legal.contact') }}" style="color:inherit;opacity:0.85;">Contact</a></nav>
 </footer>
-{% if session.get('user_id') %}
+{% if session.get('user_id') and request.endpoint not in ['profile','notifications_page','users','audit_log','login','register','forgot_password','reset_password'] and not request.endpoint.startswith('legal.') %}
 <style>
-#rescueiq-ai-panel{position:fixed;right:22px;bottom:22px;z-index:1000;width:min(390px,calc(100vw - 28px));background:#101c2b;border:1px solid rgba(53,215,233,.35);border-radius:16px;padding:16px;box-shadow:0 18px 55px #0008;color:#e8f2fb}
-#rescueiq-ai-panel[hidden]{display:none}#rescueiq-ai-panel{box-sizing:border-box;max-height:calc(100vh - 44px);overflow-y:auto;overflow-x:hidden}#rescueiq-ai-panel textarea{display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;min-height:110px;max-height:38vh;resize:vertical;overflow:auto;margin:8px 0;padding:10px;border-radius:9px;background:#17283b;color:#fff;border:1px solid #3b526a}#rescueiq-ai-panel select{box-sizing:border-box;max-width:100%}
-#rescueiq-ai-panel button{cursor:pointer;border:1px solid #35d7e9;border-radius:9px;padding:9px 12px;background:#123b4a;color:#fff;margin:3px}
-#rescueiq-ai-answer{white-space:pre-wrap;max-height:240px;overflow:auto;margin-top:10px;font-size:13px;line-height:1.55}
-#rescueiq-ai-launch{position:fixed;right:22px;bottom:22px;z-index:999;border:0;border-radius:999px;padding:13px 18px;background:#123b4a;color:#fff;box-shadow:0 8px 30px #0006;cursor:pointer}
+#rescueiq-ai-panel{position:fixed;right:22px;bottom:22px;z-index:1201;width:min(390px,calc(100vw - 28px));background:linear-gradient(155deg,rgba(18,37,57,.98),rgba(7,18,31,.99));border:1px solid rgba(67,211,229,.35);border-radius:24px;padding:17px;box-shadow:0 22px 65px #0009,0 0 32px rgba(40,202,224,.12);color:#e8f2fb;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}
+#rescueiq-ai-panel[hidden]{display:none}
+#rescueiq-ai-panel .ai-head{display:flex;align-items:center;gap:11px;margin-bottom:12px}
+#rescueiq-ai-panel .ai-orb{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 35% 25%,#69f0f4,#167a91 55%,#102e4c);box-shadow:0 0 22px rgba(53,215,233,.28);font-size:20px}
+#rescueiq-ai-panel .ai-head b{display:block;font:700 15px 'Space Grotesk';letter-spacing:.1px}
+#rescueiq-ai-panel .ai-head small{display:block;margin-top:3px;color:#91a9bf;font-size:10px}
+#rescueiq-ai-panel textarea{display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;min-height:118px;max-height:32vh;resize:vertical;overflow:auto;margin:12px 0;padding:13px;border-radius:15px;background:rgba(7,19,33,.88);color:#fff;border:1px solid #2b4a63;font:13px/1.55 'DM Sans'}
+#rescueiq-ai-panel button{cursor:pointer;border:1px solid rgba(53,215,233,.48);border-radius:12px;padding:11px 14px;background:linear-gradient(135deg,#145064,#123b4a);color:#fff;margin:3px;font-weight:700}
+#rescueiq-ai-send{width:100%;min-height:45px;border-radius:14px!important;background:linear-gradient(110deg,#1a7b8d,#145064)!important}
+#rescueiq-ai-answer{white-space:pre-wrap;max-height:220px;overflow:auto;margin-top:12px;padding:10px 2px 2px;font-size:13px;line-height:1.55;color:#d6e6f3}
+#rescueiq-ai-launch{position:fixed;right:22px;bottom:22px;z-index:1200;width:62px;height:62px;display:grid;place-items:center;border:1px solid rgba(112,242,247,.55);border-radius:50%;padding:0;background:radial-gradient(circle at 32% 25%,#3bd6e5 0%,#13718a 42%,#10344c 100%);color:#fff;box-shadow:0 8px 28px #0008,0 0 24px rgba(48,214,231,.26);cursor:pointer;font-size:25px;touch-action:none;user-select:none;-webkit-user-select:none;transition:box-shadow .2s,transform .2s}
+#rescueiq-ai-launch:after{content:'AI';position:absolute;right:-2px;bottom:-1px;min-width:21px;height:17px;padding:0 3px;display:grid;place-items:center;border:2px solid #0b1929;border-radius:10px;background:#a7f2ef;color:#073044;font:800 9px 'DM Sans'}
+#rescueiq-ai-launch.is-dragging{cursor:grabbing;box-shadow:0 12px 34px #000a,0 0 28px rgba(48,214,231,.38);transform:scale(1.06)}
+#rescueiq-ai-launch[hidden]{display:none}
 @media(max-width:760px){
- #rescueiq-ai-launch{right:16px;bottom:calc(112px + env(safe-area-inset-bottom));z-index:1200;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;transition:box-shadow .18s}
- #rescueiq-ai-launch.is-dragging{cursor:grabbing;box-shadow:0 12px 34px #000a;transition:none}
- #rescueiq-ai-panel{right:auto;bottom:auto;width:min(390px,calc(100vw - 24px));max-height:calc(100dvh - 32px);z-index:1201}
+ #rescueiq-ai-launch{right:16px;bottom:calc(112px + env(safe-area-inset-bottom));z-index:1200}
+ #rescueiq-ai-launch.is-positioned{right:auto!important;bottom:auto!important}
+ #rescueiq-ai-panel{right:12px;bottom:calc(100px + env(safe-area-inset-bottom));left:12px;width:auto;max-height:calc(100dvh - 128px);overflow-y:auto;overflow-x:hidden;border-radius:23px;padding:15px}
+ #rescueiq-ai-panel textarea{min-height:100px;max-height:26vh;font-size:13px}
+ #rescueiq-ai-answer{max-height:25vh}
 }
 </style>
-<button id="rescueiq-ai-launch" type="button">✦ RescueIQ AI</button>
+<button id="rescueiq-ai-launch" type="button" aria-label="Open RescueIQ AI assistant">✦</button>
 <section id="rescueiq-ai-panel" hidden aria-label="RescueIQ AI assistant">
- <div style="display:flex;justify-content:space-between;align-items:center"><b>RescueIQ Intelligence</b><button type="button" id="rescueiq-ai-close">Close</button></div>
- <small>Gemini-powered assistant · Human verification required</small>
- <select id="rescueiq-ai-feature" style="width:100%;margin-top:10px;padding:8px;border-radius:8px">
-  <option value="command_center">Command Center</option><option value="incident">Incident analysis</option>
-  <option value="dispatch">Dispatch recommendations</option><option value="butterfly">Butterfly simulation</option>
-  <option value="drone">Drone simulation</option><option value="crisis">Crisis simulation</option>
-  <option value="analytics">Analytics</option>
- </select>
- <textarea id="rescueiq-ai-context" maxlength="12000" placeholder="Paste or describe the incident, simulation results, or operational question..."></textarea>
+ <div class="ai-head"><span class="ai-orb">✦</span><div><b>RescueIQ Intelligence</b><small>Gemini-powered · Human verification required</small></div></div>
+ <input id="rescueiq-ai-feature" type="hidden" value="command_center">
+ <textarea id="rescueiq-ai-context" maxlength="12000" placeholder="Ask about this page or describe an operational question..."></textarea>
  <button type="button" id="rescueiq-ai-send">Ask Gemini</button>
  <div id="rescueiq-ai-answer" aria-live="polite"></div>
 </section>
@@ -139,62 +144,29 @@ const feature=document.getElementById('rescueiq-ai-feature'),contextBox=document
 const path=location.pathname;
 const pageFeature=path.includes('butterfly')?'butterfly':path.includes('drone')?'drone':path.includes('crisis')?'crisis':path.includes('analytics')?'analytics':path.includes('/incident/')?'incident':path.includes('teams')?'dispatch':path.includes('report')?'citizen_report':'command_center';
 feature.value=pageFeature;
-const pageText=()=>{const main=document.querySelector('main.page');if(!main)return document.body.innerText.trim().slice(0,10000);const visible=(main.innerText||'').trim();const fields=[...main.querySelectorAll('input:not([type=password]):not([type=hidden]):not([type=file]),select,textarea')].filter(el=>!el.disabled).map(el=>{const label=el.labels&&el.labels[0]?el.labels[0].innerText:el.name||el.id||'Field';return label+': '+String(el.value||'').slice(0,500);}).filter(x=>!/:\\s*$/.test(x));return (visible+'\n\nCurrent form values:\n'+fields.join('\n')).slice(0,10000);};
 const labels={command_center:'Review this RescueIQ command center snapshot. Summarize urgent cases, operational concerns and next review priorities. Do not invent facts.',incident:'Analyze this incident record. Provide a concise summary, risk considerations, immediate response priorities and suitable team type recommendations. Do not prescribe medical treatment.',dispatch:'Review the displayed response team roster and explain suitable team matching, availability constraints and human verification steps. Do not claim dispatch occurred.',butterfly:'Analyze this hypothetical Butterfly Effect disaster simulation. Explain cascading impacts, dependencies, early warnings, resource pressure and prevention options. Clearly label all projections as hypothetical.',drone:'Analyze this fictional Drone Rescue mission, telemetry and simulated detections. Suggest search priorities and mission improvements. Never imply real drones or real victims.',crisis:'Analyze this fictional crisis simulation snapshot. Provide a command briefing, likely pressure points, resource priorities and uncertainties. This is not a real-world forecast.',analytics:'Interpret the displayed incident analytics. Explain trends and limitations, and suggest operational improvements without inferring causation.',citizen_report:'Review the incident reporting page guidance and explain how to submit a clear, factual emergency report.'};
-function fillContext(){contextBox.value=labels[feature.value]+'\n\nVisible page data:\n'+pageText();}
-let dragged=false,dragState=null;
+const pageText=()=>{const main=document.querySelector('main.page');if(!main)return document.body.innerText.trim().slice(0,9000);const visible=(main.innerText||'').trim();const fields=[...main.querySelectorAll('input:not([type=password]):not([type=hidden]):not([type=file]),select,textarea')].filter(el=>!el.disabled).map(el=>{const label=el.labels&&el.labels[0]?el.labels[0].innerText:el.name||el.id||'Field';return label+': '+String(el.value||'').slice(0,400);}).filter(x=>!/:\\s*$/.test(x));return (visible+'\\n\\nCurrent form values:\\n'+fields.join('\\n')).slice(0,9000);};
+function fillContext(){contextBox.value=(labels[feature.value]||labels.command_center)+'\\n\\nCurrent page: '+document.title+'\\n\\nVisible page data:\\n'+pageText();}
+let dragged=false,dragState=null,closeTimer=null;
 const mobileAI=()=>window.matchMedia('(max-width:760px)').matches;
-const placePanel=()=>{
- if(!mobileAI())return;
- const b=launch.getBoundingClientRect(),w=Math.min(390,window.innerWidth-24),h=panel.offsetHeight||420;
- const left=Math.max(12,Math.min(window.innerWidth-w-12,b.left+b.width/2-w/2));
- const above=b.top-h-12;
- const top=above>=12?above:Math.min(window.innerHeight-h-12,b.bottom+12);
- panel.style.left=left+'px';panel.style.top=Math.max(12,top)+'px';
-};
-try{const saved=JSON.parse(localStorage.getItem('rescueiq-ai-float-position')||'null');if(saved&&mobileAI()){const x=Math.max(8,Math.min(innerWidth-70,Number(saved.x)||innerWidth-90));const y=Math.max(8,Math.min(innerHeight-60,Number(saved.y)||innerHeight-180));launch.classList.add('is-positioned');launch.style.left=x+'px';launch.style.top=y+'px';launch.style.right='auto';launch.style.bottom='auto';}}catch(e){}
-launch.addEventListener('pointerdown',event=>{
- if(!mobileAI())return;
- dragged=false;dragState={id:event.pointerId,startX:event.clientX,startY:event.clientY,left:launch.getBoundingClientRect().left,top:launch.getBoundingClientRect().top};
- launch.setPointerCapture(event.pointerId);
-});
-launch.addEventListener('pointermove',event=>{
- if(!dragState||dragState.id!==event.pointerId||!mobileAI())return;
- const dx=event.clientX-dragState.startX,dy=event.clientY-dragState.startY;
- if(Math.abs(dx)+Math.abs(dy)>6)dragged=true;
- if(!dragged)return;
- const x=Math.max(8,Math.min(window.innerWidth-launch.offsetWidth-8,dragState.left+dx));
- const y=Math.max(8,Math.min(window.innerHeight-launch.offsetHeight-8,dragState.top+dy));
- launch.classList.add('is-positioned');launch.style.left=x+'px';launch.style.top=y+'px';launch.style.right='auto';launch.style.bottom='auto';
-});
-const finishDrag=event=>{
- if(!dragState||dragState.id!==event.pointerId)return;
- if(dragged){
-  const b=launch.getBoundingClientRect(),edge=b.left+b.width/2<window.innerWidth/2?8:window.innerWidth-b.width-8;
-  launch.classList.add('is-snapping');
-  launch.style.left=edge+'px';launch.style.top=Math.max(12,Math.min(window.innerHeight-b.height-112,b.top))+'px';
-  try{localStorage.setItem('rescueiq-ai-float-position',JSON.stringify({x:edge,y:parseFloat(launch.style.top),edge:edge===8?'left':'right'}));}catch(e){}
-  window.setTimeout(()=>launch.classList.remove('is-snapping'),320);
- }
- dragState=null;
-};
+const openAI=()=>{window.clearTimeout(closeTimer);panel.hidden=false;panel.classList.remove('ai-closing','ai-opening');void panel.offsetWidth;panel.classList.add('ai-opening');launch.hidden=true;if(!contextBox.value.trim())fillContext();};
+const closeAI=()=>{if(panel.hidden)return;panel.classList.remove('ai-opening');panel.classList.add('ai-closing');window.clearTimeout(closeTimer);closeTimer=window.setTimeout(()=>{panel.hidden=true;panel.classList.remove('ai-closing');launch.hidden=false;},180);};
+try{const saved=JSON.parse(localStorage.getItem('rescueiq-ai-float-position')||'null');if(saved&&mobileAI()){const x=Math.max(8,Math.min(innerWidth-70,Number(saved.x)||innerWidth-90));const y=Math.max(8,Math.min(innerHeight-70,Number(saved.y)||innerHeight-180));launch.classList.add('is-positioned');launch.style.left=x+'px';launch.style.top=y+'px';launch.style.right='auto';launch.style.bottom='auto';}}catch(e){}
+launch.addEventListener('pointerdown',event=>{if(!mobileAI())return;dragged=false;dragState={id:event.pointerId,startX:event.clientX,startY:event.clientY,left:launch.getBoundingClientRect().left,top:launch.getBoundingClientRect().top};launch.setPointerCapture(event.pointerId);});
+launch.addEventListener('pointermove',event=>{if(!dragState||dragState.id!==event.pointerId||!mobileAI())return;const dx=event.clientX-dragState.startX,dy=event.clientY-dragState.startY;if(Math.abs(dx)+Math.abs(dy)>6)dragged=true;if(!dragged)return;const x=Math.max(8,Math.min(innerWidth-launch.offsetWidth-8,dragState.left+dx)),y=Math.max(8,Math.min(innerHeight-launch.offsetHeight-112,dragState.top+dy));launch.classList.add('is-positioned','is-dragging');launch.style.left=x+'px';launch.style.top=y+'px';launch.style.right='auto';launch.style.bottom='auto';});
+const finishDrag=event=>{if(!dragState||dragState.id!==event.pointerId)return;if(dragged){const box=launch.getBoundingClientRect(),edge=box.left+box.width/2<innerWidth/2?8:innerWidth-box.width-8;launch.classList.add('is-snapping');launch.style.left=edge+'px';launch.style.top=Math.max(12,Math.min(innerHeight-box.height-112,box.top))+'px';try{localStorage.setItem('rescueiq-ai-float-position',JSON.stringify({x:edge,y:parseFloat(launch.style.top),edge:edge===8?'left':'right'}));}catch(e){}window.setTimeout(()=>launch.classList.remove('is-snapping','is-dragging'),320);}else launch.classList.remove('is-dragging');dragState=null;};
 launch.addEventListener('pointerup',finishDrag);launch.addEventListener('pointercancel',finishDrag);
-launch.addEventListener('click',()=>{
- if(dragged){dragged=false;return;}
- panel.hidden=false;panel.classList.remove('ai-closing','ai-opening');void panel.offsetWidth;panel.classList.add('ai-opening');launch.hidden=true;if(!contextBox.value.trim())fillContext();
- if(mobileAI())requestAnimationFrame(placePanel);
-});
-window.addEventListener('resize',()=>{if(!panel.hidden&&mobileAI())placePanel();});
-document.getElementById('rescueiq-ai-close').addEventListener('click',()=>{
- panel.classList.remove('ai-opening');panel.classList.add('ai-closing');
- window.setTimeout(()=>{panel.hidden=true;panel.classList.remove('ai-closing');launch.hidden=false;panel.style.left='';panel.style.top='';},190);
-});
-feature.addEventListener('change',fillContext);
-const analyze=document.createElement('button');analyze.type='button';analyze.textContent='✦ Analyze this page with Gemini';analyze.className='rescueiq-ai-analyze-page';analyze.style.cssText='display:block;width:100%;margin:12px 0 4px;padding:11px 13px;border:1px solid #35d7e9;border-radius:10px;background:#123b4a;color:#fff;font-weight:700;text-align:center;cursor:pointer';analyze.addEventListener('click',()=>{panel.hidden=false;panel.classList.remove('ai-closing');panel.classList.add('ai-opening');launch.hidden=true;fillContext();document.getElementById('rescueiq-ai-answer').textContent='Page context loaded. Press Ask Gemini to analyze it.';if(mobileAI())requestAnimationFrame(placePanel);});panel.insertBefore(analyze,document.getElementById('rescueiq-ai-feature'));
-document.getElementById('rescueiq-ai-send').addEventListener('click',async()=>{const answer=document.getElementById('rescueiq-ai-answer'),btn=document.getElementById('rescueiq-ai-send');const context=contextBox.value.trim();if(!context){answer.textContent='Enter some context first.';return;}btn.disabled=true;answer.textContent='Gemini is analyzing...';try{const response=await fetch('{{ url_for("ai_assist") }}',{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':document.querySelector('meta[name="csrf-token"]').content},body:JSON.stringify({feature:feature.value,context})});const data=await response.json();answer.textContent=data.success?data.answer:(data.message||'AI request failed.');}catch(e){answer.textContent='Could not reach RescueIQ AI. Please try again.';}finally{btn.disabled=false;}});
+launch.addEventListener('click',()=>{if(dragged){dragged=false;return;}if(panel.hidden)openAI();else closeAI();});
+document.addEventListener('click',event=>{if(!panel.hidden&&!panel.contains(event.target)&&event.target!==launch)closeAI();});
+document.addEventListener('keydown',event=>{if(event.key==='Escape')closeAI();});
+document.querySelectorAll('[data-quick-menu]').forEach(button=>button.addEventListener('click',closeAI));
+window.addEventListener('resize',()=>{if(!mobileAI()){launch.classList.remove('is-positioned');launch.style.left='';launch.style.top='';launch.style.right='22px';launch.style.bottom='22px';}});
+document.getElementById('rescueiq-ai-send').addEventListener('click',async()=>{const answer=document.getElementById('rescueiq-ai-answer'),btn=document.getElementById('rescueiq-ai-send'),context=contextBox.value.trim();if(!context){answer.textContent='Enter some context first.';return;}btn.disabled=true;answer.textContent='Gemini is analyzing...';try{const response=await fetch('{{ url_for("ai_assist") }}',{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':document.querySelector('meta[name="csrf-token"]').content},body:JSON.stringify({feature:feature.value,context})});const data=await response.json();answer.textContent=data.success?data.answer:(data.message||'AI request failed.');}catch(e){answer.textContent='Could not reach RescueIQ AI. Please try again.';}finally{btn.disabled=false;}});
 })();
 </script>
 {% endif %}
+
+
 
 <script>
 (()=>{const sheet=document.getElementById('mobileQuickSheet'),title=document.getElementById('mobileQuickTitle'),closeBtn=document.getElementById('mobileQuickClose'),triggers=[...document.querySelectorAll('[data-quick-menu]')];if(!sheet||!title||!closeBtn||!triggers.length)return;
