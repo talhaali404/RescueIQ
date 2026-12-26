@@ -228,7 +228,7 @@ sendBtn.addEventListener('blur',cancelClearHold);
 sendBtn.addEventListener('click',async()=>{
  if(suppressAskClick)return;
  const answer=document.getElementById('rescueiq-ai-answer'),btn=document.getElementById('rescueiq-ai-send'),question=contextBox.value.trim();
- if(!question){answer.hidden=false;answer.textContent='Apna sawal likhein, phir Ask Assistant press karein.';contextBox.focus();return;}
+ if(!question){answer.hidden=false;answer.textContent='Please enter your question, then press Ask Assistant.';contextBox.focus();return;}
  btn.disabled=true;answer.hidden=false;answer.textContent='RescueIQ AI is reviewing your question...';
  try{
   const context='USER QUESTION:\\n'+question+'\\n\\nCURRENT PAGE DATA (reference only):\\n'+pageText()+'\\n\\nPAGE PURPOSE:\\n'+(labels[feature.value]||labels.command_center);
