@@ -799,3 +799,31 @@
  #rescueiq-ai-launch{width:58px!important;height:58px!important;font-size:24px!important}
 }
 @media(prefers-reduced-motion:reduce){#rescueiq-ai-launch{animation:none!important}}
+
+
+/* Clear, readable AI answer card shown after Ask Gemini is submitted. */
+#rescueiq-ai-answer[hidden]{display:none!important}
+#rescueiq-ai-answer:not([hidden]){
+ display:block!important;
+ box-sizing:border-box;
+ width:100%;
+ margin:13px 0 2px;
+ padding:14px 15px;
+ border:1px solid rgba(76,210,226,.25);
+ border-radius:16px;
+ background:linear-gradient(145deg,rgba(14,44,62,.94),rgba(9,25,41,.96));
+ color:#e5f1fa;
+ font:400 13px/1.7 'DM Sans',sans-serif;
+ white-space:pre-wrap;
+ overflow-wrap:anywhere;
+ word-break:normal;
+ max-height: min(42vh,360px);
+ overflow-y:auto;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.035),0 8px 22px rgba(0,0,0,.16);
+}
+@media(max-width:760px){
+ #rescueiq-ai-answer:not([hidden]){
+  margin-top:11px;padding:13px;border-radius:14px;
+  font-size:13px;line-height:1.65;max-height:32vh;
+ }
+}
