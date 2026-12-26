@@ -158,41 +158,39 @@ function buildPageContext(){
 }
 let dragged=false,dragState=null,closeTimer=null;
 const mobileAI=()=>window.matchMedia('(max-width:760px)').matches;
-let launchHome=null,launchLift=0;
+let launchHome=null;
 const placePanel=()=>{
- const r=launchHome||launch.getBoundingClientRect(),gap=10,margin=10,mobile=mobileAI();
- const w=Math.min(mobile?350:390,innerWidth-24);
+ const r=launch.getBoundingClientRect(),gap=10,margin=10,mobile=mobileAI();
+ const w=Math.max(0,Math.min(mobile?350:390,innerWidth-margin*2));
  panel.style.setProperty('position','fixed','important');
  panel.style.setProperty('width',w+'px','important');
  panel.style.setProperty('left',Math.max(margin,Math.min(innerWidth-w-margin,r.left+r.width/2-w/2))+'px','important');
  panel.style.setProperty('right','auto','important');
  panel.style.setProperty('bottom','auto','important');
  panel.style.setProperty('overflow-y','auto','important');
- if(mobile){
-  // Lift the launcher only as far as the safe top edge, then place the compact panel below it.
-  launchLift=Math.max(0,r.top-8);
-  launch.style.setProperty('--ai-lift',launchLift+'px');
-  const panelTop=8+r.height+gap;
-  const available=Math.max(150,innerHeight-panelTop-10);
-  const maxH=Math.min(available,Math.max(170,innerHeight*.62));
-  panel.style.setProperty('max-height',maxH+'px','important');
-  panel.style.setProperty('top',panelTop+'px','important');
- }else{
-  const maxH=Math.min(540,innerHeight-24);
-  panel.style.setProperty('max-height',maxH+'px','important');
-  const measured=Math.min(panel.scrollHeight,maxH);
-  const top=Math.max(margin,Math.min(innerHeight-measured-margin,r.bottom-measured-gap));
-  panel.style.setProperty('top',top+'px','important');
-  launchLift=Math.min(Math.max(0,r.top-8),Math.max(0,r.bottom-(top-10)));
-  launch.style.setProperty('--ai-lift',launchLift+'px');
- }
+ panel.style.setProperty('overflow-x','hidden','important');
+ const cap=Math.max(120,Math.min(mobile?innerHeight*.62:540,innerHeight-margin*2));
+ const above=Math.max(0,r.top-gap-margin);
+ const below=Math.max(0,innerHeight-r.bottom-gap-margin);
+ const placeAbove=above>=below;
+ const available=placeAbove?above:below;
+ const maxH=Math.max(80,Math.min(cap,available));
+ panel.style.setProperty('max-height',maxH+'px','important');
+ const measured=Math.min(panel.scrollHeight,maxH);
+ const top=placeAbove
+  ? Math.max(margin,r.top-gap-measured)
+  : Math.min(innerHeight-margin-measured,r.bottom+gap);
+ panel.style.setProperty('top',top+'px','important');
+ // Keep the launcher exactly where the user placed it; only the panel adapts.
+ launch.classList.remove('is-ai-lifted');
+ launch.style.removeProperty('--ai-lift');
 };
 const burst=(kind)=>{
  const layer=document.createElement('span');layer.className='ai-fx '+kind;launch.appendChild(layer);
  window.setTimeout(()=>layer.remove(),kind==='ai-bubbles'?850:700);
 };
-const openAI=()=>{window.clearTimeout(closeTimer);launchHome=launch.getBoundingClientRect();panel.hidden=false;panel.classList.remove('ai-closing','ai-opening');placePanel();void panel.offsetWidth;panel.classList.add('ai-opening');launch.classList.add('is-ai-open','is-ai-lifted');burst('ai-bubbles');if(!contextBox.value.trim())contextBox.focus();};
-const closeAI=()=>{if(panel.hidden)return;burst('ai-smoke');launch.classList.remove('is-ai-open','is-ai-lifted');panel.classList.remove('ai-opening');panel.classList.add('ai-closing');window.clearTimeout(closeTimer);closeTimer=window.setTimeout(()=>{panel.hidden=true;panel.classList.remove('ai-closing');['left','right','top','bottom','width','max-height','overflow-y'].forEach(k=>panel.style.removeProperty(k));launch.style.removeProperty('--ai-lift');launchHome=null;launchLift=0;},220);};
+const openAI=()=>{window.clearTimeout(closeTimer);launchHome=launch.getBoundingClientRect();panel.hidden=false;panel.classList.remove('ai-closing','ai-opening');placePanel();void panel.offsetWidth;panel.classList.add('ai-opening');launch.classList.add('is-ai-open');launch.classList.remove('is-ai-lifted');burst('ai-bubbles');if(!contextBox.value.trim())contextBox.focus();};
+const closeAI=()=>{if(panel.hidden)return;burst('ai-smoke');launch.classList.remove('is-ai-open','is-ai-lifted');panel.classList.remove('ai-opening');panel.classList.add('ai-closing');window.clearTimeout(closeTimer);closeTimer=window.setTimeout(()=>{panel.hidden=true;panel.classList.remove('ai-closing');['left','right','top','bottom','width','max-height','overflow-y','overflow-x'].forEach(k=>panel.style.removeProperty(k));launch.style.removeProperty('--ai-lift');launchHome=null;},220);};
 try{const saved=JSON.parse(localStorage.getItem('rescueiq-ai-float-position')||'null');if(saved&&mobileAI()){const x=Math.max(8,Math.min(innerWidth-70,Number(saved.x)||innerWidth-90));const y=Math.max(8,Math.min(innerHeight-70,Number(saved.y)||innerHeight-180));launch.classList.add('is-positioned');launch.style.left=x+'px';launch.style.top=y+'px';launch.style.right='auto';launch.style.bottom='auto';}}catch(e){}
 launch.addEventListener('pointerdown',event=>{if(!mobileAI())return;dragged=false;dragState={id:event.pointerId,startX:event.clientX,startY:event.clientY,left:launch.getBoundingClientRect().left,top:launch.getBoundingClientRect().top};launch.setPointerCapture(event.pointerId);});
 launch.addEventListener('pointermove',event=>{if(!dragState||dragState.id!==event.pointerId||!mobileAI())return;const dx=event.clientX-dragState.startX,dy=event.clientY-dragState.startY;if(Math.abs(dx)+Math.abs(dy)>6){dragged=true;if(!panel.hidden)closeAI();}if(!dragged)return;const x=Math.max(8,Math.min(innerWidth-launch.offsetWidth-8,dragState.left+dx)),y=Math.max(8,Math.min(innerHeight-launch.offsetHeight-112,dragState.top+dy));launch.classList.add('is-positioned','is-dragging');launch.style.left=x+'px';launch.style.top=y+'px';launch.style.right='auto';launch.style.bottom='auto';});
