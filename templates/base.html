@@ -94,7 +94,7 @@
   <a href="{{ url_for('notifications_page') }}" class="{% if request.endpoint == 'notifications_page' %}active{% endif %}"><span>◎</span><small>Alerts</small>{% if nav_unread_notifications %}<i class="mobile-alert-count">{{ nav_unread_notifications if nav_unread_notifications < 100 else '99+' }}</i>{% endif %}</a>
   <a href="{{ url_for('report') }}" class="mobile-nav-report {% if request.endpoint == 'report' %}active{% endif %}"><span>＋</span><small>Report</small></a>
   {% if session.get('role') == 'admin' %}
-  <button type="button" data-quick-menu="ops" aria-controls="mobileQuickSheet" aria-expanded="false" class="{% if request.endpoint in ['teams','users','audit_log','simulation_3d','drone.drone_home','butterfly.butterfly_home'] %}active{% endif %}"><span>◈</span><small>Ops</small></button>
+  <button type="button" data-quick-menu="ops" aria-controls="mobileQuickSheet" aria-expanded="false" class="{% if request.endpoint in ['teams','users','audit_log','simulation_3d','drone.drone_home','butterfly.butterfly_home'] %}active{% endif %}"><span>◈</span><small>Operations</small></button>
   {% else %}
   <a href="{{ url_for('my_reports') }}" class="{% if request.endpoint == 'my_reports' %}active{% endif %}"><span>▤</span><small>My Reports</small></a>
   {% endif %}
