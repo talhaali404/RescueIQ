@@ -94,7 +94,8 @@ def main():
                     allow_redirects=False,
                 )
                 if response.status_code == 302:
-                    return verify_signup(client, base_url, email, headers=headers)
+                    return verify_signup(client, base_url, email, headers=headers,
+                                         otp_path=str(temp / "email-otp.jsonl"))
                 return response.status_code
 
             started = time.perf_counter()
