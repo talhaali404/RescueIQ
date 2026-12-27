@@ -1,6 +1,7 @@
 import pytest
 
 import alerts
+import app as rescueiq
 from app import app, limiter
 
 
