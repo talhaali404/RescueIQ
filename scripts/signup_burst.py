@@ -8,6 +8,7 @@ from collections import Counter
 import requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _servers import start, stop
+from test_mail import verify_signup
 
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 100
 WORKERS = int(os.environ.get("WORKERS", "1"))
@@ -33,15 +34,22 @@ results, times = Counter(), []
 def signup(i):
     s = requests.Session()
     try:
-        page = s.get(urls[i % WORKERS] + "/register", timeout=60).text
+        url = urls[i % WORKERS]
+        page = s.get(url + "/register", timeout=60).text
         token = re.search(r'name="csrf_token"[^>]*value="([^"]+)"', page).group(1)
+        email = f"burst{i}@example.com"
         barrier.wait()
         start = time.time()
-        r = s.post(urls[(i + 1) % WORKERS] + "/register", allow_redirects=False, timeout=60, data={
-            "csrf_token": token, "name": f"User {i}",
-            "email": f"burst{i}@example.com", "password": "BurstTest#123"})
+        r = s.post(url + "/register", allow_redirects=False, timeout=60, data={
+            "csrf_token": token, "first_name": "Burst", "last_name": f"User{i}",
+            "email": email, "password": "BurstTest#123",
+            "confirm_password": "BurstTest#123"})
+        if r.status_code == 302:
+            verified = verify_signup(s, url, email)
+            results[verified] += 1
+        else:
+            results[r.status_code] += 1
         times.append(time.time() - start)
-        results[r.status_code] += 1
     except Exception as e:
         results[type(e).__name__] += 1
         barrier.abort()
