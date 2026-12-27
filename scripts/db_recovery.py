@@ -3,6 +3,7 @@ import os, re, sqlite3, sys, threading, time
 import requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _servers import start, stop
+from test_mail import verify_signup
 
 procs, urls, tmp = start(2)
 db, failed = f"{tmp}/main.db", []
@@ -19,11 +20,17 @@ def signup(i):
     s = requests.Session()
     page = s.get(urls[0] + "/register", timeout=40).text
     token = re.search(r'name="csrf_token" value="([^"]+)"', page).group(1)
+    email = f"r{i}@example.com"
     t = time.time()
     r = s.post(urls[1] + "/register", allow_redirects=False, timeout=60, data={
-        "csrf_token": token, "name": "R", "email": f"r{i}@example.com",
-        "password": "Recovery#123"})
-    return r.status_code, time.time() - t
+        "csrf_token": token, "first_name": "Recovery", "last_name": str(i),
+        "email": email, "password": "Recovery#123",
+        "confirm_password": "Recovery#123"})
+    if r.status_code == 302:
+        r_status = verify_signup(s, urls[1], email)
+    else:
+        r_status = r.status_code
+    return r_status, time.time() - t
 
 def locked(seconds, i):
     con = sqlite3.connect(db, check_same_thread=False)
