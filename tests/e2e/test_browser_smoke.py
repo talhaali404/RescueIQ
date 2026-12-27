@@ -217,6 +217,6 @@ def test_browser_public_admin_citizen_and_simulation_workflows(running_app):
         # Citizen accounts cannot open admin-only simulation pages.
         response = page.goto(base_url + "/simulation-3d", wait_until="domcontentloaded")
         assert response is not None
-        assert page.url.endswith("/my-reports")
+        assert page.url.endswith("/dashboard")
 
         browser.close()
