@@ -16,6 +16,7 @@ def start(workers, **extra):
     tmp = tempfile.mkdtemp()
     env = dict(os.environ, RESCUEIQ_ENV="development",
                SECRET_KEY="load-test-only-secret-key-shared-by-workers",
+               RESCUEIQ_TRUSTED_PROXIES="1",
                RESCUEIQ_DB_PATH=f"{tmp}/main.db",
                RESCUEIQ_BUTTERFLY_DB_PATH=f"{tmp}/b.db",
                RESCUEIQ_DRONE_DB_PATH=f"{tmp}/d.db",
