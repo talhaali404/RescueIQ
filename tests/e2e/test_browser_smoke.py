@@ -3,6 +3,7 @@
 This suite uses isolated temporary SQLite databases and demo-only credentials.
 It never touches a developer's local database or external AI provider.
 """
+import json
 import os
 import subprocess
 import sys
@@ -10,6 +11,8 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+
+from scripts.test_mail import verification_code
 
 import pytest
 
@@ -33,6 +36,7 @@ def running_app(tmp_path_factory):
         "RESCUEIQ_BUTTERFLY_DB_PATH": str(data_dir / "butterfly.db"),
         "RESCUEIQ_DRONE_DB_PATH": str(data_dir / "drone.db"),
         "RESCUEIQ_RATE_LIMIT_STORAGE_URI": "memory://",
+        "RESCUEIQ_TEST_EMAIL_OTP_FILE": str(data_dir / "email-otp.jsonl"),
     })
     env.pop("RESCUEIQ_DATABASE_URL", None)
     env.pop("GEMINI_API_KEY", None)
@@ -180,10 +184,16 @@ def test_browser_public_admin_citizen_and_simulation_workflows(running_app):
         page.locator(".nav-logout-form button").click()
         page.wait_for_url(running_app + "/")
         page.goto(running_app + "/register", wait_until="domcontentloaded")
-        page.locator('input[name="name"]').fill("Browser Test Citizen")
+        page.locator('input[name="first_name"]').fill("Browser")
+        page.locator('input[name="last_name"]').fill("Test Citizen")
         page.locator('input[name="email"]').fill("browser-e2e@example.test")
         page.locator('input[name="password"]').fill("Browser-E2E-Password-123!")
+        page.locator('input[name="confirm_password"]').fill("Browser-E2E-Password-123!")
         page.locator(".auth-form button").click()
+        page.wait_for_url("**/verify-email**")
+        otp = verification_code(str(data_dir / "email-otp.jsonl"), "browser-e2e@example.test")
+        page.locator('input[name="code"]').fill(otp)
+        page.locator("#verify-otp-button").click()
         page.wait_for_url("**/login")
 
         page.locator('input[name="email"]').fill("browser-e2e@example.test")
