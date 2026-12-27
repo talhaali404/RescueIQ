@@ -13,7 +13,7 @@ from pathlib import Path
 from threading import Barrier
 
 import requests
-from test_mail import verify_signup
+from scripts.test_mail import verify_signup
 
 
 def free_port():
