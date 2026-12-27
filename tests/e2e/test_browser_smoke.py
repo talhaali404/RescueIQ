@@ -63,7 +63,7 @@ def running_app(tmp_path_factory):
                 time.sleep(0.5)
         if not ready:
             raise RuntimeError("RescueIQ server did not become ready within 45 seconds.")
-        yield BASE_URL
+        yield BASE_URL, data_dir
     finally:
         process.terminate()
         try:
@@ -89,6 +89,7 @@ def _json_fetch(page, path, payload):
 
 
 def test_browser_public_admin_citizen_and_simulation_workflows(running_app):
+    base_url, data_dir = running_app
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True, args=["--no-sandbox"])
         context = browser.new_context()
@@ -97,11 +98,11 @@ def test_browser_public_admin_citizen_and_simulation_workflows(running_app):
         # Public pages and legal information must all render.
         for path in ("/", "/login", "/register", "/about", "/privacy",
                      "/terms", "/disclaimer", "/contact"):
-            response = page.goto(running_app + path, wait_until="domcontentloaded")
+            response = page.goto(base_url + path, wait_until="domcontentloaded")
             assert response is not None and response.status == 200, path
 
         # Sign in with the isolated demo administrator.
-        page.goto(running_app + "/login", wait_until="domcontentloaded")
+        page.goto(base_url + "/login", wait_until="domcontentloaded")
         page.locator('input[name="email"]').fill("admin@rescueiq.local")
         page.locator('input[name="password"]').fill("RescueIQ@123")
         page.locator(".auth-form button").click()
@@ -116,26 +117,26 @@ def test_browser_public_admin_citizen_and_simulation_workflows(running_app):
             "/butterfly-effect",
         )
         for path in admin_pages:
-            response = page.goto(running_app + path, wait_until="domcontentloaded")
+            response = page.goto(base_url + path, wait_until="domcontentloaded")
             assert response is not None and response.status == 200, path
 
         # Consent wording must identify the actual cloud AI providers.
-        page.goto(running_app + "/report", wait_until="domcontentloaded")
+        page.goto(base_url + "/report", wait_until="domcontentloaded")
         assert page.get_by_text("Google Gemini", exact=False).count() > 0
         assert page.get_by_text("legacy OpenAI provider", exact=False).count() > 0
 
-        page.goto(running_app + "/profile", wait_until="domcontentloaded")
+        page.goto(base_url + "/profile", wait_until="domcontentloaded")
         assert page.get_by_text("Google Gemini", exact=False).count() > 0
 
         # 3D workspace controls and scenario selector are present.
-        page.goto(running_app + "/simulation-3d", wait_until="domcontentloaded")
+        page.goto(base_url + "/simulation-3d", wait_until="domcontentloaded")
         assert page.locator("#rescueiq-terrain-map").is_visible()
         page.wait_for_selector("#rescueiq-terrain-map canvas.maplibregl-canvas", timeout=20000)
         assert page.locator("#sim-scenario option").count() >= 7
         assert page.locator("#sim-load-area").is_visible()
 
         # Butterfly scenario generation and comparison work through the real browser session.
-        page.goto(running_app + "/butterfly-effect", wait_until="domcontentloaded")
+        page.goto(base_url + "/butterfly-effect", wait_until="domcontentloaded")
         analysis = _json_fetch(page, "/api/butterfly/analyze", {"scenario": "Flood"})
         assert analysis["status"] == 200
         assert analysis["body"]["success"] is True
@@ -151,7 +152,7 @@ def test_browser_public_admin_citizen_and_simulation_workflows(running_app):
         page.locator("#results").wait_for(state="visible")
 
         # Drone mission, waypoint scan and mission completion are exercised end-to-end.
-        page.goto(running_app + "/drone-rescue", wait_until="domcontentloaded")
+        page.goto(base_url + "/drone-rescue", wait_until="domcontentloaded")
         page.wait_for_selector("#droneMap.leaflet-container", timeout=15000)
         assert page.locator("#deployBtn").is_visible()
         mission_result = _json_fetch(page, "/api/drone/mission", {
@@ -182,8 +183,8 @@ def test_browser_public_admin_citizen_and_simulation_workflows(running_app):
 
         # Citizen registration, login and report submission.
         page.locator(".nav-logout-form button").click()
-        page.wait_for_url(running_app + "/")
-        page.goto(running_app + "/register", wait_until="domcontentloaded")
+        page.wait_for_url(base_url + "/")
+        page.goto(base_url + "/register", wait_until="domcontentloaded")
         page.locator('input[name="first_name"]').fill("Browser")
         page.locator('input[name="last_name"]').fill("Test Citizen")
         page.locator('input[name="email"]').fill("browser-e2e@example.test")
@@ -201,7 +202,7 @@ def test_browser_public_admin_citizen_and_simulation_workflows(running_app):
         page.locator(".auth-form button").click()
         page.wait_for_url("**/my-reports")
 
-        page.goto(running_app + "/report", wait_until="domcontentloaded")
+        page.goto(base_url + "/report", wait_until="domcontentloaded")
         assert page.locator('input[name="cloud_ai_consent"]').is_checked() is False
         page.locator('input[name="title"]').fill("Browser E2E fire report")
         page.locator('textarea[name="description"]').fill(
@@ -214,7 +215,7 @@ def test_browser_public_admin_citizen_and_simulation_workflows(running_app):
         assert page.get_by_text("Browser E2E fire report", exact=False).is_visible()
 
         # Citizen accounts cannot open admin-only simulation pages.
-        response = page.goto(running_app + "/simulation-3d", wait_until="domcontentloaded")
+        response = page.goto(base_url + "/simulation-3d", wait_until="domcontentloaded")
         assert response is not None
         assert page.url.endswith("/my-reports")
 
