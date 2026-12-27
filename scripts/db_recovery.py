@@ -28,7 +28,8 @@ def signup(i):
         "email": email, "password": "Recovery#123",
         "confirm_password": "Recovery#123"})
     if r.status_code == 302:
-        r_status = verify_signup(s, urls[1], email, headers=headers)
+        r_status = verify_signup(s, urls[1], email, headers=headers,
+                                 otp_path=f"{tmp}/email-otp.jsonl")
     else:
         r_status = r.status_code
     return r_status, time.time() - t
