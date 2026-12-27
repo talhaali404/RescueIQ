@@ -13,6 +13,7 @@ from pathlib import Path
 from threading import Barrier
 
 import requests
+from scripts.test_mail import verify_signup
 
 
 def free_port():
@@ -37,6 +38,7 @@ def main():
         "RESCUEIQ_DRONE_DB_PATH": str(temp / "drone.db"),
         "RESCUEIQ_RATE_LIMIT_STORAGE_URI": "redis://127.0.0.1:6379/2",
         "RESCUEIQ_ENABLE_TEST_REMOTE_ADDR": "1",
+        "RESCUEIQ_TEST_EMAIL_OTP_FILE": str(temp / "email-otp.jsonl"),
         "RESCUEIQ_ADMIN_EMAIL": "http-load-admin@example.test",
         "RESCUEIQ_ADMIN_PASSWORD": "CI-Only-Admin-Password-123!",
     })
@@ -76,18 +78,23 @@ def main():
                 if not match:
                     return 598
                 gate.wait(timeout=45)
+                email = f"http-{run_id}-{index}@example.test"
                 response = client.post(
                     base_url + "/register",
                     headers=headers,
                     data={
                         "csrf_token": match.group(1),
-                        "name": f"HTTP Load User {index}",
-                        "email": f"http-{run_id}-{index}@example.test",
+                        "first_name": "HTTP",
+                        "last_name": f"Load{index}",
+                        "email": email,
                         "password": "Load-Test-Password-123!",
+                        "confirm_password": "Load-Test-Password-123!",
                     },
                     timeout=45,
                     allow_redirects=False,
                 )
+                if response.status_code == 302:
+                    return verify_signup(client, base_url, email, headers=headers)
                 return response.status_code
 
             started = time.perf_counter()
