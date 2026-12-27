@@ -18,16 +18,17 @@ def ready():
 
 def signup(i):
     s = requests.Session()
-    page = s.get(urls[0] + "/register", timeout=40).text
+    headers = {"X-Forwarded-For": f"198.20.0.{i + 1}"}
+    page = s.get(urls[0] + "/register", headers=headers, timeout=40).text
     token = re.search(r'name="csrf_token" value="([^"]+)"', page).group(1)
     email = f"r{i}@example.com"
     t = time.time()
-    r = s.post(urls[1] + "/register", allow_redirects=False, timeout=60, data={
+    r = s.post(urls[1] + "/register", headers=headers, allow_redirects=False, timeout=60, data={
         "csrf_token": token, "first_name": "Recovery", "last_name": str(i),
         "email": email, "password": "Recovery#123",
         "confirm_password": "Recovery#123"})
     if r.status_code == 302:
-        r_status = verify_signup(s, urls[1], email)
+        r_status = verify_signup(s, urls[1], email, headers=headers)
     else:
         r_status = r.status_code
     return r_status, time.time() - t
