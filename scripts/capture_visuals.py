@@ -28,7 +28,14 @@ try:
                                   record_video_dir=OUT, record_video_size={"width": 1280, "height": 800})
         page = ctx.new_page()
         page.on("pageerror", lambda e: problems.append("pageerror: " + str(e)))
-        page.on("console", lambda m: m.type == "error" and problems.append("console: " + m.text))
+        page.on("requestfailed", lambda req: problems.append(
+            "requestfailed: " + req.url
+        ) if req.url.startswith(base) else None)
+        page.on("response", lambda response: problems.append(
+            "HTTP " + str(response.status) + ": " + response.url
+        ) if response.url.startswith(base) and response.status >= 500 else None)
+        page.on("console", lambda m: problems.append("console: " + m.text)
+                if m.type == "error" and "Failed to load resource:" not in m.text else None)
 
         page.goto(base + "/login")
         page.locator('input[name="email"]').fill("admin@rescueiq.local")
