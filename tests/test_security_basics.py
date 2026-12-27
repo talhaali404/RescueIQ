@@ -155,7 +155,6 @@ def test_report_uses_ai_category_when_citizen_leaves_category_blank():
     assert response.status_code == 200
 
     with app.app_context():
-        from app import connect
         with connect() as db:
             user = db.execute(
                 "SELECT id FROM users WHERE email=?",
@@ -190,7 +189,6 @@ def test_busy_response_team_cannot_be_assigned_twice():
     )
 
     with app.app_context():
-        from app import connect
         with connect() as db:
             team = db.execute(
                 "SELECT team_name FROM response_teams WHERE team_name=?",
@@ -238,7 +236,6 @@ def test_busy_response_team_cannot_be_assigned_twice():
     assert response.status_code == 302
 
     with app.app_context():
-        from app import connect
         with connect() as db:
             first = db.execute(
                 "SELECT assigned_to FROM incidents WHERE id=?", (first_id,)
@@ -308,7 +305,6 @@ def test_report_without_coordinates_is_saved_pending():
     }, follow_redirects=True)
     assert response.status_code == 200
     with app.app_context():
-        from app import connect
         with connect() as db:
             row = db.execute("SELECT latitude, longitude, status, assigned_to FROM incidents ORDER BY id DESC LIMIT 1").fetchone()
     assert row["latitude"] is None
@@ -517,7 +513,6 @@ def test_incident_lifecycle_writes_persistent_audit_events():
     assert report.status_code == 302
 
     with app.app_context():
-        from app import connect
         with connect() as db:
             incident = db.execute(
                 "SELECT id FROM incidents WHERE title=? ORDER BY id DESC LIMIT 1",
@@ -551,7 +546,6 @@ def test_incident_lifecycle_writes_persistent_audit_events():
     assert delete.status_code == 302
 
     with app.app_context():
-        from app import connect
         with connect() as db:
             assert db.execute(
                 "SELECT id FROM incidents WHERE id=?", (incident_id,)
@@ -592,7 +586,6 @@ def test_admin_role_revocation_takes_effect_without_relogin():
     assert client.get("/api/dashboard-data").status_code == 200
 
     with app.app_context():
-        from app import connect
         with connect() as db:
             db.execute(
                 "UPDATE users SET role='user' WHERE email=?",
@@ -606,7 +599,6 @@ def test_admin_role_revocation_takes_effect_without_relogin():
 
     # Restore the shared test administrator for later tests in this module.
     with app.app_context():
-        from app import connect
         with connect() as db:
             db.execute(
                 "UPDATE users SET role='admin' WHERE email=?",
@@ -637,7 +629,6 @@ def test_deleted_account_session_is_invalidated():
     )
 
     with app.app_context():
-        from app import connect
         with connect() as db:
             db.execute(
                 "DELETE FROM users WHERE email=?",
@@ -665,7 +656,6 @@ def test_registration_rejects_invalid_or_oversized_identity_fields():
     )
     assert response.status_code == 200
     with app.app_context():
-        from app import connect
         with connect() as db:
             assert db.execute(
                 "SELECT id FROM users WHERE email='not-an-email'"
@@ -698,7 +688,6 @@ def test_incident_report_rejects_oversized_fields():
     )
     assert response.status_code == 200
     with app.app_context():
-        from app import connect
         with connect() as db:
             assert db.execute(
                 "SELECT id FROM incidents WHERE title=?", ("T" * 101,)
@@ -796,7 +785,6 @@ def test_role_revocation_blocks_simulation_blueprint_routes_immediately():
     assert login.status_code == 302
 
     with app.app_context():
-        from app import connect
         with connect() as db:
             admin_id = db.execute(
                 "SELECT id FROM users WHERE email=?",
@@ -814,7 +802,6 @@ def test_role_revocation_blocks_simulation_blueprint_routes_immediately():
 def _test_admin_client():
     client = app.test_client()
     with app.app_context():
-        from app import connect
         with connect() as db:
             admin = db.execute(
                 "SELECT id FROM users WHERE email=?",
