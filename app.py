@@ -1969,7 +1969,7 @@ def _send_signup_otp_email(recipient, code):
         # Test harness only: persist OTPs outside the app database so the
         # HTTP/browser tests can exercise the real verification flow.
         with open(TEST_EMAIL_OTP_FILE, "a", encoding="utf-8") as capture:
-            capture.write(json.dumps({"email": recipient, "code": code}) + "\\n")
+            capture.write(json.dumps({"email": recipient, "code": code}) + "\n")
         return True
     if not SMTP_EMAIL_CONFIGURED:
         raise RuntimeError("Signup email delivery is not configured.")
