@@ -13,7 +13,9 @@ from pathlib import Path
 from threading import Barrier
 
 import requests
-from test_mail import verify_signup
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts.test_mail import verify_signup
 
 
 def free_port():
