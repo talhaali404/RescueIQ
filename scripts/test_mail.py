@@ -23,9 +23,12 @@ def verification_code(path, email, timeout=30):
     raise TimeoutError(f"No test verification code was captured for {email}")
 
 
-def verify_signup(session, base_url, email, headers=None):
+def verify_signup(session, base_url, email, headers=None, otp_path=None):
     headers = headers or {}
-    code = verification_code(os.environ["RESCUEIQ_TEST_EMAIL_OTP_FILE"], email)
+    otp_path = otp_path or os.environ.get("RESCUEIQ_TEST_EMAIL_OTP_FILE")
+    if not otp_path:
+        raise RuntimeError("Test OTP capture path is not configured.")
+    code = verification_code(otp_path, email)
     page = session.get(base_url + "/verify-email", params={"email": email},
                        headers=headers, timeout=30)
     match = re.search(r'name="csrf_token"[^>]*value="([^"]+)"', page.text)
