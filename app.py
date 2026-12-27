@@ -2790,6 +2790,7 @@ def _check_sqlite_dependency(path, required_tables):
 
 
 @app.route("/health/ready")
+@limiter.exempt
 def health_ready():
     """Verify the primary store, auxiliary simulation stores and Redis."""
     try:
