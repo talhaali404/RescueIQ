@@ -1,6 +1,7 @@
 import pytest
 
 import alerts
+import app as rescueiq
 from app import app, limiter
 
 
@@ -14,10 +15,14 @@ def client(monkeypatch):
     limiter.reset()
 
 
-def test_hundred_signups_from_one_ip_are_allowed(client):
+def test_hundred_signups_from_one_ip_are_allowed(client, monkeypatch):
+    monkeypatch.setattr(rescueiq, "SMTP_EMAIL_CONFIGURED", True)
+    monkeypatch.setattr(rescueiq, "_send_signup_otp_email", lambda email, code: None)
     codes = [client.post("/register", data={
-        "name": "A", "email": f"shared{i}@example.com",
-        "password": "Password#123"}).status_code for i in range(100)]
+        "first_name": "Shared", "last_name": f"User{i}",
+        "email": f"shared{i}@example.com",
+        "password": "Password#123", "confirm_password": "Password#123",
+    }).status_code for i in range(100)]
     assert codes == [302] * 100
 
 

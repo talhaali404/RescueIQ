@@ -16,9 +16,11 @@ def start(workers, **extra):
     tmp = tempfile.mkdtemp()
     env = dict(os.environ, RESCUEIQ_ENV="development",
                SECRET_KEY="load-test-only-secret-key-shared-by-workers",
+               RESCUEIQ_TRUSTED_PROXIES="1",
                RESCUEIQ_DB_PATH=f"{tmp}/main.db",
                RESCUEIQ_BUTTERFLY_DB_PATH=f"{tmp}/b.db",
-               RESCUEIQ_DRONE_DB_PATH=f"{tmp}/d.db", **extra)
+               RESCUEIQ_DRONE_DB_PATH=f"{tmp}/d.db",
+               RESCUEIQ_TEST_EMAIL_OTP_FILE=f"{tmp}/email-otp.jsonl", **extra)
     log = open(f"{tmp}/server.log", "a")
     procs, urls = [], []
     for _ in range(workers):  # started together, on an empty database

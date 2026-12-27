@@ -1,28 +1,42 @@
+# Python environments and bytecode
 venv/
 .venv/
 __pycache__/
-*.pyc
+*.py[cod]
+
+# Local environment and secrets
 .env
-rescueiq.db
-instance/
-.pytest_cache/
-
-# Runtime databases and SQLite journal files (never commit operational records)
-*.db
-*.db-shm
-*.db-wal
-*.sqlite
-*.sqlite3
-
-# Runtime and local environment artifacts
-*.db
-*.db-shm
-*.db-wal
-*.sqlite
-*.sqlite3
 .env.*
 !.env.example
+
+# Runtime databases and SQLite journal files
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+instance/
+
+# Test, coverage, and type-checking artifacts
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.pyright/
+.ruff_cache/
+
+# Browser-test artifacts
+playwright-report/
+test-results/
+
+# Build and deployment artifacts
 dist/
+build/
 releases/
+*.egg-info/
+
+# Application-generated files
+*.log
 *.init-lock
 reports/

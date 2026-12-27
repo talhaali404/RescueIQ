@@ -28,7 +28,14 @@ try:
                                   record_video_dir=OUT, record_video_size={"width": 1280, "height": 800})
         page = ctx.new_page()
         page.on("pageerror", lambda e: problems.append("pageerror: " + str(e)))
-        page.on("console", lambda m: m.type == "error" and problems.append("console: " + m.text))
+        page.on("requestfailed", lambda req: problems.append(
+            "requestfailed: " + req.url
+        ) if req.url.startswith(base) else None)
+        page.on("response", lambda response: problems.append(
+            "HTTP " + str(response.status) + ": " + response.url
+        ) if response.url.startswith(base) and response.status >= 500 else None)
+        page.on("console", lambda m: problems.append("console: " + m.text)
+                if m.type == "error" and "Failed to load resource:" not in m.text else None)
 
         page.goto(base + "/login")
         page.locator('input[name="email"]').fill("admin@rescueiq.local")
@@ -45,7 +52,9 @@ try:
         page.click("#autoBtn")
         for i in range(2, 8):
             page.wait_for_timeout(8000); shot(page, f"drone_{i:02d}_search")
-        page.click("#finishBtn")
+        # Let the simulated mission finish itself before navigating away.
+        # Navigating while its completion POST is in flight cancels the request.
+        page.locator("#message").get_by_text("Auto search complete", exact=False).wait_for(timeout=180000)
 
         # ---- 3D disaster scenarios ----
         page.goto(base + "/simulation-3d")
