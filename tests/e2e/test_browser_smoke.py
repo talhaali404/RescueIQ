@@ -200,7 +200,7 @@ def test_browser_public_admin_citizen_and_simulation_workflows(running_app):
         page.locator('input[name="email"]').fill("browser-e2e@example.test")
         page.locator('input[name="password"]').fill("Browser-E2E-Password-123!")
         page.locator(".auth-form button").click()
-        page.wait_for_url("**/my-reports")
+        page.wait_for_url("**/dashboard")
 
         page.goto(base_url + "/report", wait_until="domcontentloaded")
         assert page.locator('input[name="cloud_ai_consent"]').is_checked() is False
