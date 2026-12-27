@@ -35,17 +35,18 @@ def signup(i):
     s = requests.Session()
     try:
         url = urls[i % WORKERS]
-        page = s.get(url + "/register", timeout=60).text
+        headers = {"X-Forwarded-For": f"198.19.0.{i + 1}"}
+        page = s.get(url + "/register", headers=headers, timeout=60).text
         token = re.search(r'name="csrf_token"[^>]*value="([^"]+)"', page).group(1)
         email = f"burst{i}@example.com"
         barrier.wait()
         start = time.time()
-        r = s.post(url + "/register", allow_redirects=False, timeout=60, data={
+        r = s.post(url + "/register", headers=headers, allow_redirects=False, timeout=60, data={
             "csrf_token": token, "first_name": "Burst", "last_name": f"User{i}",
             "email": email, "password": "BurstTest#123",
             "confirm_password": "BurstTest#123"})
         if r.status_code == 302:
-            verified = verify_signup(s, url, email)
+            verified = verify_signup(s, url, email, headers=headers)
             results[verified] += 1
         else:
             results[r.status_code] += 1
