@@ -63,8 +63,14 @@ async function until(pred, ms, label) {
     out.seconds = (Date.now() - t0) / 1000;
     out.final_message = $el('message').textContent;
     await sleep(2500);                              // let return-to-base finish
-    const state = await (await fetch(BASE_URL + '/api/drone/mission', { headers: { Cookie: COOKIE } })).json();
+    const history = await (await fetch(BASE_URL + '/api/drone/history', { headers: { Cookie: COOKIE } })).json();
+    const latest = history.missions && history.missions[0];
+    if (!latest) throw new Error('Completed mission was not saved to history');
+    const state = await (await fetch(BASE_URL + '/api/drone/mission?mission_id=' + latest.id, {
+      headers: { Cookie: COOKIE }
+    })).json();
     const m = state.mission;
+    if (!m) throw new Error('Saved mission details could not be loaded');
     out.found = m.found; out.total = m.total_victims;
     out.drones = m.drones.map(d => ({ name: d.name, battery: d.battery, status: d.status, coverage: d.coverage }));
     const minFound = Number(process.env.MIN_FOUND_SHARE || 0.6);
