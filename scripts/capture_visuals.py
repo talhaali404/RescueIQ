@@ -52,7 +52,9 @@ try:
         page.click("#autoBtn")
         for i in range(2, 8):
             page.wait_for_timeout(8000); shot(page, f"drone_{i:02d}_search")
-        page.click("#finishBtn")
+        # Let the simulated mission finish itself before navigating away.
+        # Navigating while its completion POST is in flight cancels the request.
+        page.locator("#message").get_by_text("Auto search complete", exact=False).wait_for(timeout=180000)
 
         # ---- 3D disaster scenarios ----
         page.goto(base + "/simulation-3d")
