@@ -196,6 +196,10 @@ SMTP_USERNAME = os.environ.get("RESCUEIQ_SMTP_USERNAME", "").strip()
 SMTP_PASSWORD = os.environ.get("RESCUEIQ_SMTP_PASSWORD", "")
 SMTP_FROM = os.environ.get("RESCUEIQ_SMTP_FROM", "").strip()
 SMTP_USE_SSL = os.environ.get("RESCUEIQ_SMTP_USE_SSL", "0").strip().lower() in {"1", "true", "yes"}
+# Explicit local/CI-only OTP capture. Never enabled in production.
+TEST_EMAIL_OTP_FILE = os.environ.get("RESCUEIQ_TEST_EMAIL_OTP_FILE", "").strip()
+if IS_PRODUCTION and TEST_EMAIL_OTP_FILE:
+    raise RuntimeError("RESCUEIQ_TEST_EMAIL_OTP_FILE is not permitted in production.")
 PUBLIC_BASE_URL = os.environ.get("RESCUEIQ_PUBLIC_BASE_URL", "").strip().rstrip("/")
 
 if not 1 <= SMTP_PORT <= 65535:
@@ -203,7 +207,7 @@ if not 1 <= SMTP_PORT <= 65535:
 if bool(SMTP_USERNAME) != bool(SMTP_PASSWORD):
     raise RuntimeError("Configure both SMTP username and password, or neither.")
 
-SMTP_EMAIL_CONFIGURED = bool(SMTP_HOST and SMTP_FROM)
+SMTP_EMAIL_CONFIGURED = bool(SMTP_HOST and SMTP_FROM) or bool(TEST_EMAIL_OTP_FILE and not IS_PRODUCTION)
 PASSWORD_RESET_EMAIL_CONFIGURED = bool(SMTP_EMAIL_CONFIGURED and PUBLIC_BASE_URL)
 
 app.config.update(
@@ -1961,6 +1965,12 @@ def mfa_challenge():
 
 def _send_signup_otp_email(recipient, code):
     """Send a short-lived signup verification code using configured SMTP."""
+    if TEST_EMAIL_OTP_FILE and not IS_PRODUCTION:
+        # Test harness only: persist OTPs outside the app database so the
+        # HTTP/browser tests can exercise the real verification flow.
+        with open(TEST_EMAIL_OTP_FILE, "a", encoding="utf-8") as capture:
+            capture.write(json.dumps({"email": recipient, "code": code}) + "\\n")
+        return True
     if not SMTP_EMAIL_CONFIGURED:
         raise RuntimeError("Signup email delivery is not configured.")
     message = EmailMessage()
