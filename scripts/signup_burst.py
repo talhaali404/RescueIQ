@@ -46,7 +46,8 @@ def signup(i):
             "email": email, "password": "BurstTest#123",
             "confirm_password": "BurstTest#123"})
         if r.status_code == 302:
-            verified = verify_signup(s, url, email, headers=headers)
+            verified = verify_signup(s, url, email, headers=headers,
+                                     otp_path=f"{tmp}/email-otp.jsonl")
             results[verified] += 1
         else:
             results[r.status_code] += 1
