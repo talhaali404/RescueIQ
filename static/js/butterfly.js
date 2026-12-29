@@ -91,6 +91,7 @@ async function analyzeScenario() {
         renderEarlyWarnings(data.events);
         renderPreventionRecommendations(data.events);
         renderDependencyGraph(data.events);
+        runButterflyIntelligence();
         window.currentButterflyReport = { scenario, events: data.events, score: calculateScoreValue(data.events) };
         results.style.display = "block";
         message.textContent = data.message;
@@ -493,3 +494,126 @@ function exportButterflyPDF() {
  w.document.write(`<!doctype html><html><head><title>RescueIQ Butterfly Report</title><style>body{font:15px Arial;padding:35px;color:#172033}section{border-bottom:1px solid #ccc;padding:12px 0}.note{color:#555}</style></head><body><h1>RescueIQ · Butterfly Effect Report</h1><h2>${escapeHTML(x.scenario)}</h2><p><b>Impact score:</b> ${x.score}/100</p><p class="note">Rule-based hypothetical simulation, not a real-world prediction.</p>${stages}<script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close();
 }
 document.addEventListener("DOMContentLoaded",()=>{const names=window.BUTTERFLY_SCENARIOS||["Flood","Fire","Earthquake","Cyclone","Building Collapse"];["compareA","compareB"].forEach(id=>{const s=document.getElementById(id);names.forEach(n=>{const o=document.createElement("option");o.value=n;o.textContent=n;s.appendChild(o);});});loadAnalytics();});
+
+
+// ── Butterfly Intelligence Engine ────────────────────────────────────────
+let butterflyIntelligenceData = null;
+
+async function runButterflyIntelligence() {
+    const scenario = document.getElementById("scenario")?.value;
+    const duration = Number(document.getElementById("butterflyDuration")?.value || 60);
+    const delay = Number(document.getElementById("butterflyDelay")?.value || 15);
+    const button = document.getElementById("runButterflyIntelligence");
+    const status = document.getElementById("intelligenceStatus");
+    const output = document.getElementById("intelligenceOutput");
+    if (!scenario) {
+        status.textContent = "Select a disaster scenario first.";
+        return;
+    }
+    if (button) { button.disabled = true; button.textContent = "Simulating cascade…"; }
+    status.textContent = "Calculating cascading impacts and response scenarios…";
+    try {
+        const response = await fetch("/api/butterfly/intelligence", {
+            method: "POST",
+            headers: {"Content-Type": "application/json", "X-CSRFToken": rescueIqCsrfToken},
+            body: JSON.stringify({scenario, duration_minutes: duration, response_delay_minutes: delay})
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.message || "Intelligence simulation failed.");
+        butterflyIntelligenceData = data;
+        renderButterflyIntelligence(data);
+        status.textContent = "Cascade simulation complete · " + data.chain.length + " linked stages · " + data.propagation.length + " impact zones";
+    } catch (error) {
+        status.textContent = error.message || "Unable to run the simulation.";
+        output.innerHTML = '<div class="intelligence-empty">The intelligence simulation could not be completed. Your original analysis remains available.</div>';
+    } finally {
+        if (button) { button.disabled = false; button.textContent = "Run cascade simulation"; }
+    }
+}
+
+function renderButterflyIntelligence(data) {
+    const output = document.getElementById("intelligenceOutput");
+    const riskClass = value => "intel-risk-" + String(value || "medium").toLowerCase();
+    const early = data.what_if.early_response;
+    const delayed = data.what_if.delayed_response;
+    const timeline = data.timeline || [];
+    const maxScore = Math.max(100, ...timeline.map(item => item.impact_score));
+    output.innerHTML = `
+        <div class="intel-section">
+            <div class="intel-section-title"><span>01</span><div><h3>Cascading chain reaction</h3><p>Each stage can trigger or amplify the next.</p></div></div>
+            <div class="intel-chain">${data.chain.map((item, index) => `
+                <article class="intel-chain-card ${riskClass(item.risk)}" style="--intel-index:${index}">
+                    <span class="intel-step">STAGE 0${item.step}</span><span class="intel-risk-pill">${escapeHTML(item.risk)} RISK</span>
+                    <h4>${escapeHTML(item.event)}</h4><p>${escapeHTML(item.impact)}</p>
+                    <small>Next consequence: ${escapeHTML(item.consequence)}</small>
+                    <div class="intel-chain-action">↳ ${escapeHTML(item.action)}</div>
+                </article>${index < data.chain.length - 1 ? '<div class="intel-chain-arrow" aria-hidden="true">↓</div>' : ''}
+            `).join("")}</div>
+        </div>
+        <div class="intel-section">
+            <div class="intel-section-title"><span>02</span><div><h3>Time progression</h3><p>How the simulated impact develops during the selected horizon.</p></div></div>
+            <div class="intel-timeline">${timeline.map(item => `
+                <button type="button" class="intel-timepoint" data-minute="${item.minute}" aria-label="View ${item.minute} minute projection">
+                    <span class="intel-time-dot"></span><strong>${item.minute}m</strong>
+                    <span class="intel-time-score">${item.impact_score}/100</span>
+                    <span class="intel-time-track"><i style="width:${Math.min(100,item.impact_score)}%"></i></span>
+                    <small>${escapeHTML(item.risk)} · ${item.active_stages} stages</small>
+                </button>
+            `).join("")}</div>
+            <div id="intelTimelineDetail" class="intel-timeline-detail" aria-live="polite"></div>
+        </div>
+        <div class="intel-section">
+            <div class="intel-section-title"><span>03</span><div><h3>What-if response comparison</h3><p>Illustrative impact score under different response timings.</p></div></div>
+            <div class="intel-whatif">
+                <article class="intel-outcome early"><span>EARLY RESPONSE</span><strong>${early.impact_score}<small>/100</small></strong><p>Response begins immediately.</p><div class="intel-meter"><i style="width:${early.impact_score}%"></i></div></article>
+                <article class="intel-outcome delayed"><span>DELAYED RESPONSE · ${delayed.delay_minutes} MIN</span><strong>${delayed.impact_score}<small>/100</small></strong><p>Response begins after the selected delay.</p><div class="intel-meter"><i style="width:${delayed.impact_score}%"></i></div></article>
+            </div>
+            <p class="intel-difference">Simulated difference: <strong>+${data.what_if.difference} impact points</strong></p>
+            <p class="intel-explanation">${escapeHTML(data.what_if.interpretation)}</p>
+        </div>
+        <div class="intel-section">
+            <div class="intel-section-title"><span>04</span><div><h3>Impact propagation zones</h3><p>Conceptual zones affected by the cascade, not live map coordinates.</p></div></div>
+            <div class="intel-zone-grid">${data.propagation.map(zone => `
+                <article class="intel-zone ${riskClass(zone.risk)}"><span class="intel-risk-pill">${escapeHTML(zone.risk)} RISK</span><h4>${escapeHTML(zone.zone)}</h4><p>${escapeHTML(zone.impact)}</p><small>Linked stage: ${escapeHTML(zone.stage)}</small></article>
+            `).join("")}</div>
+        </div>
+        <div class="intel-section">
+            <div class="intel-section-title"><span>05</span><div><h3>AI-style consequence insights</h3><p>Rule-based next-stage indicators and response priorities.</p></div></div>
+            <div class="intel-prediction-grid">${data.predictions.map((item,index) => `
+                <article class="intel-prediction"><span>OUTLOOK 0${index+1} · ${escapeHTML(item.likelihood)}</span><h4>${escapeHTML(item.title)}</h4><p>${escapeHTML(item.reason)}</p><small>Priority action: ${escapeHTML(item.recommended_action)}</small></article>
+            `).join("")}</div>
+        </div>
+        <p class="intel-disclaimer">ⓘ ${escapeHTML(data.notice)}</p>
+    `;
+    output.querySelectorAll(".intel-timepoint").forEach(button => {
+        button.addEventListener("click", () => selectButterflyTimeline(Number(button.dataset.minute)));
+    });
+    if (timeline.length) selectButterflyTimeline(timeline[0].minute);
+}
+
+function selectButterflyTimeline(minute) {
+    const data = butterflyIntelligenceData;
+    if (!data) return;
+    const item = data.timeline.find(point => point.minute === minute);
+    const detail = document.getElementById("intelTimelineDetail");
+    if (!item || !detail) return;
+    document.querySelectorAll(".intel-timepoint").forEach(button => {
+        const active = Number(button.dataset.minute) === minute;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", String(active));
+    });
+    detail.innerHTML = `<strong>At ${item.minute} minutes · ${escapeHTML(item.risk)} risk</strong><span> ${item.impact_score}/100 impact score · ${item.active_stages} of ${data.chain.length} stages active</span><p>Current cascade focus: ${escapeHTML(item.headline)}</p>`;
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    const scenario = document.getElementById("scenario");
+    const duration = document.getElementById("butterflyDuration");
+    const delay = document.getElementById("butterflyDelay");
+    [scenario, duration, delay].forEach(control => {
+        if (control) control.addEventListener("change", () => {
+            if (document.getElementById("results")?.style.display !== "none" && scenario?.value) {
+                runButterflyIntelligence();
+            }
+        });
+    });
+});

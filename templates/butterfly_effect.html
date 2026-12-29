@@ -41,6 +41,35 @@
             Simulation-based analysis — not a real-world prediction.
         </p>
 
+        <!-- Butterfly Intelligence Engine -->
+        <section class="butterfly-panel intelligence-panel" aria-labelledby="intelligenceHeading">
+            <div class="intelligence-heading">
+                <div><span class="history-label">CASCADE INTELLIGENCE</span><h2 id="intelligenceHeading">🦋 Butterfly Intelligence Engine</h2></div>
+                <span class="simulation-live-label"><span></span> SIMULATED</span>
+            </div>
+            <p>Explore how consequences may spread over time and compare early versus delayed response.</p>
+            <div class="intelligence-controls">
+                <label>Simulation horizon
+                    <select id="butterflyDuration">
+                        <option value="5">5 minutes</option><option value="15">15 minutes</option>
+                        <option value="30">30 minutes</option><option value="60" selected>60 minutes</option>
+                    </select>
+                </label>
+                <label>Response delay
+                    <select id="butterflyDelay">
+                        <option value="0">Immediate</option><option value="5">5 minutes</option>
+                        <option value="15" selected>15 minutes</option><option value="30">30 minutes</option>
+                        <option value="60">60 minutes</option>
+                    </select>
+                </label>
+                <button type="button" id="runButterflyIntelligence" onclick="runButterflyIntelligence()">Run cascade simulation</button>
+            </div>
+            <p id="intelligenceStatus" class="intelligence-status" role="status">Run the simulation to explore all five intelligence layers.</p>
+            <div id="intelligenceOutput" class="intelligence-output" aria-live="polite">
+                <div class="intelligence-empty">Select a disaster above, then run the cascade simulation.</div>
+            </div>
+        </section>
+
         <!-- Impact Chain -->
         <div id="eventChain" class="event-chain"></div>
 
