@@ -2,7 +2,19 @@
 {% block title %}Notifications | RescueIQ{% endblock %}
 {% block scripts %}
 <style>
-.notification-item{position:relative;overflow:hidden;touch-action:pan-y;padding:8px 10px!important;gap:3px!important}
+/* Desktop notification actions; retain swipe gestures on touch layouts. */
+@media(min-width:761px){
+ .notification-item{overflow:hidden}
+ .notification-main{align-items:center;gap:18px;min-height:94px}
+ .notification-open-link{flex:1;min-width:0}
+ .notification-actions{display:flex!important;align-items:center;gap:8px;flex:0 0 auto;position:relative;z-index:3}
+ .notification-actions form{margin:0}
+ .notification-actions .btn{min-height:38px;padding:8px 13px;font-size:12px;white-space:nowrap}
+ .notification-actions .btn-read{border:1px solid rgba(77,210,228,.35);background:rgba(77,210,228,.10);color:#8ce8f1}
+ .notification-actions .btn-delete{border:1px solid rgba(244,105,130,.32);background:rgba(217,54,79,.12);color:#ff9cad}
+ .notification-swipe-menu,.notification-swipe-hint{display:none!important}
+}
+@media(max-width:760px){.notification-actions{display:none!important}}
 .notification-swipe-menu{position:absolute;inset:0 auto 0 0;width:0;display:flex;align-items:center;padding:0;opacity:1;pointer-events:none;border-radius:10px;overflow:hidden;transition:none}
 .notification-swipe-menu.swipe-read-menu{inset:0 0 0 auto;justify-content:center;background:#168b58}
 .notification-swipe-menu.swipe-delete-menu{inset:0 auto 0 0;justify-content:center;background:#d9364f}
@@ -18,7 +30,6 @@
 .notification-open-link{display:block;min-width:0;flex:1;color:inherit;text-decoration:none}
 .notification-open-link:active{opacity:.82}
 .notification-open-link:focus-visible{outline:2px solid #54d9e8;outline-offset:3px;border-radius:7px}
-.notification-actions{display:none!important}
 .notification-swipe-hint{font-size:10px;opacity:.58;margin:0 0 6px 2px}
 @media(max-width:760px){.notification-main{display:block}}
 @media(prefers-reduced-motion:reduce){.notification-main{transition:none}}
@@ -161,6 +172,18 @@ document.addEventListener('DOMContentLoaded',()=>{
           <span class="notification-meta">{{ item.created_at }}</span>
         </div>
       {% if item.incident_id %}</a>{% else %}</div>{% endif %}
+      <div class="notification-actions" aria-label="Notification actions">
+        {% if not item.is_read %}
+        <form method="post" action="{{ url_for('mark_notification_read', notification_id=item.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-read" type="submit">✓ Mark as read</button>
+        </form>
+        {% endif %}
+        <form method="post" action="{{ url_for('delete_notification', notification_id=item.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-delete" type="submit">× Delete</button>
+        </form>
+      </div>
     </div>
   </article>
   {% endfor %}
