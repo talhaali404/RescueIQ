@@ -368,8 +368,8 @@ sendBtn.addEventListener('click',async()=>{
  try{
   const context='USER QUESTION:\\n'+question+'\\n\\nCURRENT PAGE DATA (reference only):\\n'+pageText()+'\\n\\nPAGE PURPOSE:\\n'+(labels[feature.value]||labels.command_center);
   const response=await fetch('{{ url_for("ai_assist") }}',{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':document.querySelector('meta[name="csrf-token"]').content},body:JSON.stringify({feature:feature.value,context})});
-  const data=await response.json();answer.textContent=data.success?data.answer:(data.message||'AI request failed.');
- }catch(e){answer.textContent='Could not reach RescueIQ AI. Please try again.';}
+  const data=await response.json();answer.textContent=data.success?data.answer:(data.message||'AI request failed.');requestAnimationFrame(()=>{if(!panel.hidden)placePanel();});
+ }catch(e){answer.textContent='Could not reach RescueIQ AI. Please try again.';requestAnimationFrame(()=>{if(!panel.hidden)placePanel();});}
  finally{btn.disabled=false;}
 });
 })();
