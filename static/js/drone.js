@@ -35,8 +35,10 @@
  }).addTo(map);
  const resizeDroneMap=()=>map.invalidateSize({pan:false});
  requestAnimationFrame(()=>requestAnimationFrame(resizeDroneMap));
- window.addEventListener('load',resizeDroneMap,{once:true});
- window.addEventListener('resize',resizeDroneMap,{passive:true});
+ if(typeof window.addEventListener==='function'){
+  window.addEventListener('load',resizeDroneMap,{once:true});
+  window.addEventListener('resize',resizeDroneMap,{passive:true});
+ }
  setTimeout(resizeDroneMap,500);
  setTimeout(resizeDroneMap,1500);
 
