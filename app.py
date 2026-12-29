@@ -138,6 +138,27 @@ except Exception:
 
 app = Flask(__name__)
 
+# Production traffic must arrive through the Cloudflare Worker gateway.
+# Configure the same high-entropy value as a Worker secret named
+# RESCUEIQ_GATEWAY_SECRET before deploying this enforcement.
+GATEWAY_ENFORCEMENT = os.environ.get("RESCUEIQ_ENV", "development").strip().lower() == "production"
+GATEWAY_SECRET = os.environ.get("RESCUEIQ_GATEWAY_SECRET", "").strip()
+if GATEWAY_ENFORCEMENT and len(GATEWAY_SECRET) < 32:
+    raise RuntimeError(
+        "RESCUEIQ_GATEWAY_SECRET must be configured (at least 32 characters) "
+        "before enabling production gateway enforcement."
+    )
+
+@app.before_request
+def require_cloudflare_gateway():
+    """Reject direct-origin requests that did not pass through our Worker."""
+    if not GATEWAY_ENFORCEMENT:
+        return None
+    supplied = request.headers.get("X-RescueIQ-Gateway-Secret", "")
+    if not supplied or not hmac.compare_digest(supplied, GATEWAY_SECRET):
+        return "Forbidden", 403
+    return None
+
 from alerts import install_alerts
 install_alerts(app)
 
