@@ -1229,7 +1229,12 @@
   map.on('error',event=>{
     if(event&&event.sourceId==='terrainDem')$('status-terrain').textContent='Elevation tile unavailable';
     if(event&&event.sourceId==='osm')$('status-map').textContent='Some street tiles unavailable';
-    if(event&&event.sourceId==='satellite'){\n      // Keep the reliable street layer visible when the optional imagery provider fails.\n      if(map.getLayer('satellite-raster'))map.setLayoutProperty('satellite-raster','visibility','none');\n      if($('layer-satellite'))$('layer-satellite').checked=false;\n      $('status-map').textContent='Street map active · satellite imagery unavailable';\n    }
+    if(event&&event.sourceId==='satellite'){
+      // Keep the reliable street layer visible when the optional imagery provider fails.
+      if(map.getLayer('satellite-raster'))map.setLayoutProperty('satellite-raster','visibility','none');
+      if($('layer-satellite'))$('layer-satellite').checked=false;
+      $('status-map').textContent='Street map active · satellite imagery unavailable';
+    }
     if(event&&event.error&&!event.sourceId){
       console.error('RescueIQ 3D map rendering error:',event.error);
       showMapError('3D map could not finish loading. Check WebGL support, browser graphics settings and internet access, then refresh this page.');
