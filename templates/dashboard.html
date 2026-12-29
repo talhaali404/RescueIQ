@@ -182,8 +182,8 @@
   mapTourTimer=window.setInterval(moveToNext,14000);
  }
  function showIncidentOnMap(incident){
-  const lat=Number(incident?.latitude),lng=Number(incident?.longitude);
-  if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)return false;
+  const lat=parseMapCoordinate(incident?.latitude,-90,90),lng=parseMapCoordinate(incident?.longitude,-180,180);
+  if(lat===null||lng===null)return false;
   stopMapTour();mapTourPaused=false;mapTourMoving=true;
   lastIncidentOnMap=incident;
   if(incidentReturnTimer){clearTimeout(incidentReturnTimer);incidentReturnTimer=null;}
@@ -289,8 +289,8 @@
    }
    const seen=new Set();
    admins.forEach(admin=>{
-    const id=Number(admin.id),lat=Number(admin.latitude),lng=Number(admin.longitude);
-    if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)return;
+    const id=parseMapCoordinate(admin.id,0,Number.MAX_SAFE_INTEGER),lat=parseMapCoordinate(admin.latitude,-90,90),lng=parseMapCoordinate(admin.longitude,-180,180);
+    if(id===null||lat===null||lng===null)return;
     seen.add(id);
     let marker=adminPresenceMarkers.get(id);
     if(!marker){
@@ -318,8 +318,8 @@
     if(data.own_admin_id!=null)ownAdminId=Number(data.own_admin_id);
     const own=(data.admins||[]).find(item=>Number(item.id)===Number(ownAdminId));
     if(data.sharing_enabled===true&&own){
-     const lat=Number(own.latitude),lng=Number(own.longitude);
-     if(Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180)ownPoint=[lat,lng];
+     const lat=parseMapCoordinate(own.latitude,-90,90),lng=parseMapCoordinate(own.longitude,-180,180);
+     if(lat!==null&&lng!==null)ownPoint=[lat,lng];
     }
    }
   }catch(error){console.warn("Could not refresh own admin location:",error);}
@@ -385,8 +385,8 @@
   const heatPoints = [];
   allItems.forEach(i => {
    if(String(i.status||'').trim().toLowerCase()==='resolved') return;
-   const lat = Number(i.latitude), lng = Number(i.longitude);
-   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat)>90 || Math.abs(lng)>180) return;
+   const lat=parseMapCoordinate(i.latitude,-90,90),lng=parseMapCoordinate(i.longitude,-180,180);
+   if(lat===null||lng===null)return;
    const severity = (i.severity || '').toLowerCase();
    const color = ['critical','high'].includes(severity) ? '#ff647c' : severity==='medium' ? '#f6b94b' : '#4ed6ad';
    const marker = L.circleMarker([lat,lng], {radius:9,color,fillColor:color,fillOpacity:.85,weight:2});
@@ -447,7 +447,10 @@
    if(!noGpsMsg)document.getElementById('incident-map').insertAdjacentHTML('beforeend','<div id="noGpsMsg" style="position:absolute;left:10px;top:10px;z-index:500;padding:7px 10px;border-radius:7px;background:rgba(10,16,28,.72);color:#d5deeb;font-size:11px;pointer-events:none">Exploring Pakistan · Hyderabad</div>');
   }else if(noGpsMsg)noGpsMsg.remove();
   syncMapTourWithIncidents();
-  if (fitMap && valid.length && knownIncidentIds.size===0) map.fitBounds(L.latLngBounds(valid.map(i=>[Number(i.latitude),Number(i.longitude)])),{padding:[25,25],maxZoom:14});
+  if(fitMap&&valid.length&&knownIncidentIds.size===0){
+   const boundsPoints=valid.map(i=>[parseMapCoordinate(i.latitude,-90,90),parseMapCoordinate(i.longitude,-180,180)]).filter(point=>point[0]!==null&&point[1]!==null);
+   if(boundsPoints.length)map.fitBounds(L.latLngBounds(boundsPoints),{padding:[25,25],maxZoom:14});
+  }
  }
 
  document.getElementById('heatmapToggle').addEventListener('click', function(){
@@ -570,7 +573,7 @@
      title:item.title,
      message:item.message,
      incidentId:item.incident_id,
-     locationAvailable:Number.isFinite(Number(item.latitude))&&Number.isFinite(Number(item.longitude))
+     locationAvailable:parseMapCoordinate(item.latitude,-90,90)!==null&&parseMapCoordinate(item.longitude,-180,180)!==null
     });
    });
    notificationCursor=Math.max(notificationCursor,Number(data.latest_id)||0);
