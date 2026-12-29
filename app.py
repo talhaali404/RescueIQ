@@ -2597,9 +2597,15 @@ def incident_detail(incident_id):
 def update_incident(incident_id):
     status = request.form.get("status")
     assigned = request.form.get("assigned_to", "").strip()
+    category = request.form.get("category")
 
     if status not in ["Pending", "Assigned", "In Progress", "Resolved"]:
         flash("Invalid status.", "error")
+        return redirect(url_for("incident_detail", incident_id=incident_id))
+    if category is not None and category not in {
+        "Fire", "Medical", "Road Accident", "Security", "Flood", "Other"
+    }:
+        flash("Invalid incident category.", "error")
         return redirect(url_for("incident_detail", incident_id=incident_id))
 
     with connect() as db:
@@ -2612,6 +2618,8 @@ def update_incident(incident_id):
         if not incident:
             flash("Incident not found.", "error")
             return redirect(url_for("dashboard"))
+
+        new_category = category if category is not None else incident["category"]
 
         if assigned:
             lock_clause = " FOR UPDATE" if USE_POSTGRES else ""
@@ -2640,9 +2648,9 @@ def update_incident(incident_id):
         old_assigned = incident["assigned_to"]
         db.execute("""
             UPDATE incidents
-            SET status=?, assigned_to=?
+            SET status=?, assigned_to=?, category=?
             WHERE id=?
-        """, (status, assigned or None, incident_id))
+        """, (status, assigned or None, new_category, incident_id))
 
         # Clear escalation timestamp when assigned or no longer Pending.
         if assigned or status != "Pending":
@@ -2674,7 +2682,8 @@ def update_incident(incident_id):
             """, (utc_text(), incident_id))
 
         refresh_team_availability(db)
-        if old_status != status or old_assigned != (assigned or None):
+        category_changed = incident["category"] != new_category
+        if old_status != status or old_assigned != (assigned or None) or category_changed:
             if incident["reporter_id"]:
                 changes = []
                 if old_status != status:
@@ -2682,6 +2691,10 @@ def update_incident(incident_id):
                 if old_assigned != (assigned or None):
                     changes.append(
                         f"Response team: {assigned or 'Not assigned'}"
+                    )
+                if category_changed:
+                    changes.append(
+                        f"Category: {incident['category']} -> {new_category}"
                     )
                 create_notification(
                     db, incident["reporter_id"], incident_id,
@@ -2694,10 +2707,12 @@ def update_incident(incident_id):
                     "before": {
                         "status": old_status,
                         "assigned_team": old_assigned,
+                        "category": incident["category"],
                     },
                     "after": {
                         "status": status,
                         "assigned_team": assigned or None,
+                        "category": new_category,
                     },
                 },
             )

@@ -42,6 +42,41 @@ def test_explicit_road_accident_keeps_road_accident_category_when_injuries_are_m
     assert reason
 
 
+def test_admin_can_correct_incident_dispatch_category(monkeypatch):
+    monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
+    client = rescueiq.app.test_client()
+    with client.session_transaction() as session:
+        session["user_id"] = 1
+        session["role"] = "admin"
+        session["name"] = "Test Admin"
+
+    with rescueiq.connect() as db:
+        incident_id = db.execute("""
+            INSERT INTO incidents(
+                title, description, category, severity, priority, location,
+                status, assigned_to, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            RETURNING id
+        """, (
+            "Multi-Vehicle Road Accident", "Several vehicles collided.",
+            "Medical", "High", 78, "Test location", "Resolved", None,
+            "2026-12-29 15:34:46"
+        )).fetchone()[0]
+
+    response = client.post(f"/incident/{incident_id}/update", data={
+        "category": "Road Accident",
+        "status": "Resolved",
+        "assigned_to": "",
+    })
+
+    assert response.status_code == 302
+    with rescueiq.connect() as db:
+        incident = db.execute(
+            "SELECT category FROM incidents WHERE id=?", (incident_id,)
+        ).fetchone()
+    assert incident["category"] == "Road Accident"
+
+
 def test_distance_calculation():
     distance = rescueiq.calculate_distance_km(
         25.3960, 68.3578,
