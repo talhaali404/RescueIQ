@@ -41,7 +41,7 @@
       },
       layers:[
         {id:'osm-raster',type:'raster',source:'osm'},
-        {id:'satellite-raster',type:'raster',source:'satellite',layout:{visibility:'visible'}},
+        {id:'satellite-raster',type:'raster',source:'satellite',layout:{visibility:'none'}},
         {id:'terrain-hillshade',type:'hillshade',source:'terrainDem',layout:{visibility:'none'},paint:{'hillshade-shadow-color':'#182b35','hillshade-highlight-color':'#d7dfd0','hillshade-exaggeration':0.2}}
       ],
       terrain:{source:'terrainDem',exaggeration:1.0}
@@ -1229,7 +1229,12 @@
   map.on('error',event=>{
     if(event&&event.sourceId==='terrainDem')$('status-terrain').textContent='Elevation tile unavailable';
     if(event&&event.sourceId==='osm')$('status-map').textContent='Some street tiles unavailable';
-    if(event&&event.sourceId==='satellite')$('status-map').textContent='Some imagery tiles unavailable';
+    if(event&&event.sourceId==='satellite'){
+      // Keep the reliable street layer visible when the optional imagery provider fails.
+      if(map.getLayer('satellite-raster'))map.setLayoutProperty('satellite-raster','visibility','none');
+      if($('layer-satellite'))$('layer-satellite').checked=false;
+      $('status-map').textContent='Street map active · satellite imagery unavailable';
+    }
     if(event&&event.error&&!event.sourceId){
       console.error('RescueIQ 3D map rendering error:',event.error);
       showMapError('3D map could not finish loading. Check WebGL support, browser graphics settings and internet access, then refresh this page.');

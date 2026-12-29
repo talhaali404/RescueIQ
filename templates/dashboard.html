@@ -100,6 +100,12 @@
   document.getElementById(id)?.addEventListener(id==='incidentSearch'?'input':'change',applyIncidentFilters);
  });
  applyIncidentFilters();
+ const parseMapCoordinate=(value,min,max)=>{
+  if(value===null||value===undefined||String(value).trim()==='')return null;
+  const number=Number(value);
+  return Number.isFinite(number)&&number>=min&&number<=max?number:null;
+ };
+ const hasValidMapCoordinates=item=>parseMapCoordinate(item?.latitude,-90,90)!==null&&parseMapCoordinate(item?.longitude,-180,180)!==null;
  const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
  }[ch]));
@@ -198,7 +204,7 @@
   if(active.length){
    stopMapTour();
    if(incidentReturnTimer){clearTimeout(incidentReturnTimer);incidentReturnTimer=null;}
-   const focus=active.find(i=>Number.isFinite(Number(i.latitude))&&Number.isFinite(Number(i.longitude))&&Math.abs(Number(i.latitude))<=90&&Math.abs(Number(i.longitude))<=180);
+   const focus=active.find(hasValidMapCoordinates);
    if(focus&&(!lastIncidentOnMap||Number(lastIncidentOnMap.id)!==Number(focus.id)||String(lastIncidentOnMap.status)!==String(focus.status))){
     showIncidentOnMap(focus);
    }
@@ -432,7 +438,7 @@
   if(dataSignature === lastIncidentMapDataSignature) return;
   lastIncidentMapDataSignature = dataSignature;
   allItems = incomingItems;
-  const valid = allItems.filter(i => Number.isFinite(Number(i.latitude)) && Number.isFinite(Number(i.longitude)) && Math.abs(Number(i.latitude))<=90 && Math.abs(Number(i.longitude))<=180);
+  const valid=allItems.filter(hasValidMapCoordinates);
   drawMap();
   const currentIds=new Set(allItems.map(i=>Number(i.id)));
   knownIncidentIds=currentIds;
@@ -492,10 +498,10 @@
  function focusIncident(incidentId) {
   const id=Number(incidentId);
   const incident=allItems.find(item=>Number(item.id)===id);
-  const lat=Number(incident?.latitude),lng=Number(incident?.longitude);
+  const lat=parseMapCoordinate(incident?.latitude,-90,90),lng=parseMapCoordinate(incident?.longitude,-180,180);
   const mapPanel=document.querySelector('.map-panel');
   if(mapPanel)mapPanel.scrollIntoView({behavior:'smooth',block:'center'});
-  if(!incident||!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){
+  if(!incident||lat===null||lng===null){
    showToast({title:'Location unavailable',message:'This report has no valid GPS coordinates. Open the incident to review its address.',incidentId:id,locationAvailable:false});
    return;
   }
