@@ -129,14 +129,30 @@ def test_browser_public_admin_citizen_and_simulation_workflows(running_app):
         assert page.get_by_text("Google Gemini", exact=False).count() > 0
 
         # 3D workspace controls and scenario selector are present.
+        page.set_viewport_size({"width": 1270, "height": 534})
         page.goto(base_url + "/simulation-3d", wait_until="domcontentloaded")
         assert page.locator("#rescueiq-terrain-map").is_visible()
         page.wait_for_selector("#rescueiq-terrain-map canvas.maplibregl-canvas", timeout=20000)
         assert page.locator("#sim-scenario option").count() >= 7
         assert page.locator("#sim-load-area").is_visible()
+        assert page.get_by_role("heading", name="Data limitations").is_visible()
+        assert page.get_by_role("heading", name="Next development").count() == 0
+        limitations = page.locator(".sim-rightbar .sim-panel").last
+        limitations.scroll_into_view_if_needed()
+        launcher_box = page.locator("#rescueiq-ai-launch").bounding_box()
+        limitations_box = limitations.bounding_box()
+        assert launcher_box is not None and limitations_box is not None
+        assert (
+            launcher_box["x"] + launcher_box["width"] <= limitations_box["x"]
+            or limitations_box["x"] + limitations_box["width"] <= launcher_box["x"]
+            or launcher_box["y"] + launcher_box["height"] <= limitations_box["y"]
+            or limitations_box["y"] + limitations_box["height"] <= launcher_box["y"]
+        ), "The floating assistant must not cover the 3D page's data limitations panel."
+        page.set_viewport_size({"width": 1280, "height": 720})
 
         # Butterfly scenario generation and comparison work through the real browser session.
         page.goto(base_url + "/butterfly-effect", wait_until="domcontentloaded")
+        assert page.title() == "Disaster Butterfly Effect | RescueIQ"
         analysis = _json_fetch(page, "/api/butterfly/analyze", {"scenario": "Flood"})
         assert analysis["status"] == 200
         assert analysis["body"]["success"] is True

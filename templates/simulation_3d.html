@@ -3,7 +3,7 @@
 {% block head %}
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/simulation_3d.css', v='dispatch-7-realism') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/simulation_3d.css', v='dispatch-8-desktop-gutter') }}">
 {% endblock %}
 {% block content %}
 <section class="sim-shell">
@@ -129,17 +129,8 @@
         <p class="sim-note">AI advice is not a dispatch order. Review the incident and approve assignment through the existing incident workflow.</p>
       </div>
       <div class="sim-panel">
-        <div class="sim-panel-title"><span>07</span><h2>Next development</h2></div>
-        <ul class="sim-roadmap">
-          <li class="done">Interactive geographic terrain</li>
-          <li class="done">Illustrative 3D bridges and mapped building extrusions</li>
-          <li class="done">Illustrative flood extent and water animation</li>
-          <li class="done">Illustrative landslide, earthquake, fire, collapse, accident and security overlays</li>
-          <li class="done">Illustrative impact zones, buildings and rescue units</li>
-          <li class="done">Live database incidents and registered response teams</li>
-          <li>Verified village, road and bridge impact data</li>
-          <li class="done">Gemini incident analysis and admin-approved dispatch workflow</li>
-        </ul>
+        <div class="sim-panel-title"><span>07</span><h2>Data limitations</h2></div>
+        <p class="sim-limitations">Training overlays and virtual response assets are illustrative. This workspace does not include verified village-level flood extent, road or bridge condition data, or official agency data feeds.</p>
       </div>
     </aside>
   </div>

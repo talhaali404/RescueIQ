@@ -41,6 +41,8 @@
 .sim-brief-tag{display:inline-block;margin-top:13px;padding:6px 8px;border:1px solid #715a2d;border-radius:5px;color:#f1ca7a;font-size:9px;font-weight:800;letter-spacing:.6px}
 .sim-roadmap{list-style:none;padding:0;margin:0}.sim-roadmap li{position:relative;padding:0 0 13px 20px;color:#91a4b8;font-size:11px;line-height:1.4}.sim-roadmap li:before{content:'';position:absolute;left:2px;top:3px;width:8px;height:8px;border-radius:50%;background:#53677b}.sim-roadmap li.done{color:#8fe0c2}.sim-roadmap li.done:before{background:#35c994;box-shadow:0 0 9px #35c99488}
 .maplibregl-ctrl-group{background:#0b1928!important;border:1px solid #3b5268!important}.maplibregl-ctrl button span{filter:invert(1)}
+/* Keep the fixed AI launcher in a clear gutter beside the 3D workspace. */
+@media(min-width:761px) and (max-width:1360px){.sim-shell{padding-right:84px}}
 @media(max-width:1250px){.sim-layout{grid-template-columns:220px minmax(360px,1fr)}.sim-rightbar{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}.sim-map-card{min-height:620px}}
 @media(max-width:760px){.sim-shell{padding:14px 0}.sim-heading{align-items:flex-start;flex-direction:column}.sim-layout{display:flex;flex-direction:column}.sim-sidebar,.sim-rightbar{display:grid;grid-template-columns:1fr}.sim-map-card{min-height:520px;order:-1}.sim-map-topline{align-items:flex-start}.sim-map-topline>div:first-child{max-width:58%}.sim-map-actions{flex-direction:column}.sim-map-legend{bottom:39px;flex-wrap:wrap}.sim-map-disclaimer{max-width:90%;font-size:8px}}
 
