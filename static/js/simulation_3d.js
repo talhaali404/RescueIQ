@@ -28,14 +28,15 @@
     center:locations.swat.center,
     zoom:locations.swat.zoom,
     maxZoom:18.5,
-    pitch:52,
-    bearing:-18,
+    pitch:0,
+    bearing:0,
     maxPitch:80,
     style:{
       version:8,
       glyphs:'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
       sources:{
-        osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:'© OpenStreetMap contributors'},
+        osm:{type:'raster',tiles:['https://a.tile.openstreetmap.org/{z}/{x}/{y}.png','https://b.tile.openstreetmap.org/{z}/{x}/{y}.png','https://c.tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:'© OpenStreetMap contributors'},
+        
         terrainDem:{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],tileSize:256,encoding:'terrarium',maxzoom:15},
         satellite:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}
       },
@@ -44,7 +45,6 @@
         {id:'satellite-raster',type:'raster',source:'satellite',layout:{visibility:'none'}},
         {id:'terrain-hillshade',type:'hillshade',source:'terrainDem',layout:{visibility:'none'},paint:{'hillshade-shadow-color':'#182b35','hillshade-highlight-color':'#d7dfd0','hillshade-exaggeration':0.2}}
       ],
-      terrain:{source:'terrainDem',exaggeration:1.0}
     }
   });
   map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'bottom-right');
@@ -1200,13 +1200,14 @@
 
 
 
-    $('status-map').textContent='Connected';
-    $('status-terrain').textContent='Terrain source ready';
+    $('status-map').textContent='Street map active';
+    $('status-terrain').textContent='Terrain available · off by default';
     terrainReady=true;
     createThreeDisasterEngine();
     refreshLiveOperations();
     window.setInterval(refreshLiveOperations,15000);
     map.resize();
+    window.requestAnimationFrame(()=>map.resize());
   });
   const mapErrorPanel=$('sim-map-error');
   const showMapError=message=>{
