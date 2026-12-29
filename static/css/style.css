@@ -1033,3 +1033,36 @@ footer nav[aria-label="Legal and info"] a{
  #recentIncidentsBody .delete-incident-form{margin:0 0 0 auto;flex:0 0 auto}
  #recentIncidentsBody .delete-incident-form .delete-incident-btn{min-height:39px;padding:8px 11px;border-radius:8px}
 }
+
+
+/* QA hardening: keep grouped navigation readable and dropdowns inside the viewport. */
+.main-nav .nav-menu>summary{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  min-height:42px;
+  padding:8px 10px;
+  line-height:1.25;
+  isolation:isolate;
+}
+.main-nav .nav-menu>summary::before,
+.main-nav .nav-menu>summary::after{pointer-events:none}
+.main-nav .nav-menu .nav-chevron{flex:0 0 auto;margin:0;line-height:1}
+.main-nav .nav-menu .nav-dropdown{
+  left:auto;
+  right:0;
+  width:min(260px,calc(100vw - 24px));
+  max-width:calc(100vw - 24px);
+  box-sizing:border-box;
+}
+.main-nav .nav-menu .nav-dropdown-sim{width:min(250px,calc(100vw - 24px))}
+@media(max-width:600px){
+  .main-nav .nav-menu .nav-dropdown,
+  .main-nav .nav-menu .nav-dropdown-sim{
+    left:12px;
+    right:12px;
+    width:auto;
+    max-width:none;
+  }
+}
