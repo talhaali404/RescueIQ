@@ -140,6 +140,7 @@
  }
  updateAutomaticMapTheme();
  window.setInterval(updateAutomaticMapTheme,60000);
+ const dashboardAutoMapEnabled={{ 'true' if dashboard_auto_map_enabled else 'false' }};
  let mapTourTimer=null,mapTourActive=false,mapTourMoving=false,mapTourPaused=false,lastTourTarget=null;
  let incidentReturnTimer=null,knownIncidentIds=null,lastIncidentOnMap=null;
  function stopMapTour(){
@@ -169,7 +170,7 @@
   return {center:[lat,lng],zoom:7.4};
  }
  function startMapTour(){
-  if(mapTourActive||mapTourPaused)return;
+  if(!dashboardAutoMapEnabled||mapTourActive||mapTourPaused)return;
   mapTourActive=true;
   const moveToNext=()=>{
    if(!mapTourActive)return;
@@ -307,6 +308,7 @@
 
  // After any manual map drag, return to this admin's live GPS blip, then resume automatic map behavior after 10 seconds.
  map.on('dragend',async()=>{
+  if(!dashboardAutoMapEnabled)return;
   stopMapTour();
   mapTourPaused=true;
   if(adminReturnTimer){clearTimeout(adminReturnTimer);adminReturnTimer=null;}
