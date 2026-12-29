@@ -138,21 +138,8 @@ except Exception:
 
 app = Flask(__name__)
 
-# Production traffic must arrive through the Cloudflare Worker gateway.
-# Configure the same high-entropy value as a Worker secret named
-# RESCUEIQ_GATEWAY_SECRET before deploying this enforcement.
-GATEWAY_ENFORCEMENT = os.environ.get("RESCUEIQ_ENV", "development").strip().lower() == "production"
-GATEWAY_SECRET = os.environ.get("RESCUEIQ_GATEWAY_SECRET", "").strip()
-
-@app.before_request
-def require_cloudflare_gateway():
-    """Reject direct-origin requests that did not pass through our Worker."""
-    if not GATEWAY_ENFORCEMENT:
-        return None
-    supplied = request.headers.get("X-RescueIQ-Gateway-Secret", "")
-    if not supplied or not hmac.compare_digest(supplied, GATEWAY_SECRET):
-        return "Forbidden", 403
-    return None
+# Vercel is the public production entry point. Cloudflare Worker gateway
+# enforcement has been removed so the Vercel domains can serve traffic directly.
 
 from alerts import install_alerts
 install_alerts(app)
@@ -3780,14 +3767,6 @@ if __name__ == "__main__" and IS_PRODUCTION:
 
 if IS_PRODUCTION and PUBLIC_BASE_URL and urlparse(PUBLIC_BASE_URL).scheme != "https":
     raise RuntimeError("RESCUEIQ_PUBLIC_BASE_URL must use HTTPS in production.")
-
-# Validate gateway configuration after the other production startup checks so
-# missing gateway configuration does not mask more actionable security errors.
-if GATEWAY_ENFORCEMENT and len(GATEWAY_SECRET) < 32:
-    raise RuntimeError(
-        "RESCUEIQ_GATEWAY_SECRET must be configured (at least 32 characters) "
-        "before enabling production gateway enforcement."
-    )
 
 if __name__ == "__main__":
     start_escalation_worker()
