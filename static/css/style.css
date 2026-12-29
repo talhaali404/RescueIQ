@@ -1072,7 +1072,7 @@ footer nav[aria-label="Legal and info"] a{
 @media (min-width:1051px){
  .topbar{
   display:grid;
-  grid-template-columns:max-content max-content minmax(0,1fr);
+  grid-template-columns:max-content minmax(0,1fr);
   align-items:center;
   column-gap:clamp(14px,1.8vw,30px);
   row-gap:0;
