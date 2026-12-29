@@ -29,8 +29,9 @@ for (const name of ['flood', 'earthquake', 'fire', 'landslide', 'collapse', 'acc
 }
 A.rotorStart(); A.rotorSet(0.5, 2); A.rotorSet(1, 4); A.rotorStop(); advance(2000);
 ['detect', 'warning', 'deploy', 'land'].forEach(b => A.beep(b));
-A.setVolume(0.3); A.setEnabled(false); assert.strictEqual(A.isEnabled(), false); A.setEnabled(true);
-assert.ok(JSON.parse(store['rescueiq-sound']).volume === 0.3, 'volume persisted');
+A.setVolume(0.3); A.setEnabled(false); assert.strictEqual(A.isEnabled(), true, 'sound remains always enabled');
+A.setEnabled(true); assert.strictEqual(A.isEnabled(), true, 'sound stays enabled');
+assert.strictEqual(store['rescueiq-sound'], undefined, 'no sound preference is persisted');
 A.play('fire'); A.play('fire'); A.stopAll(); advance(2000);
 assert.strictEqual(timers.size, 0, 'no timers left running after stopAll: ' + timers.size);
 A.play('nonexistent');
