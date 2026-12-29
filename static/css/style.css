@@ -1092,3 +1092,6 @@ footer nav[aria-label="Legal and info"] a{
  .topbar>.main-nav .nav-role{font-size:clamp(10px,.72vw,12px);white-space:nowrap}
  .topbar>.main-nav .nav-logout{padding:9px 12px;font-size:11px}
 }
+
+/* Hide the signed-in welcome badge on desktop; keep it on compact/mobile navigation. */
+@media(min-width:901px){.topbar>.nav-welcome{display:none!important}}
