@@ -189,6 +189,15 @@
   #rescueiq-ai-panel{left:9px!important;right:9px!important;bottom:calc(80px + env(safe-area-inset-bottom))!important}
 }
 
+/* Keep the floating assistant clear of map attribution on compact screens. */
+@media(max-width:760px){
+  body:has(#incident-map) #rescueiq-ai-launch:not(.is-positioned),
+  body:has(#rescueiq-terrain-map) #rescueiq-ai-launch:not(.is-positioned),
+  body:has(#droneMap) #rescueiq-ai-launch:not(.is-positioned){
+    bottom:calc(132px + env(safe-area-inset-bottom))!important;
+  }
+}
+
 
 /* Mobile-first navigation: all former top-menu destinations live under Ops. */
 @media(max-width:760px){
