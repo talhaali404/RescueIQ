@@ -1528,8 +1528,19 @@ def analyze_incident(description, use_cloud=False):
          if any(phrase in text for phrase in phrases)),
         None
     )
+    road_accident_signals = (
+        "road accident", "road crash", "traffic accident", "vehicle accident",
+        "car accident", "motorcycle accident", "bike accident", "multi-vehicle",
+        "multi vehicle", "car crash", "vehicle crash", "motorcycle crash",
+        "car collision", "vehicle collision", "motorcycle collision",
+    )
+    explicit_road_accident = any(signal in text for signal in road_accident_signals)
     if roman_category:
         category = roman_category
+    elif explicit_road_accident:
+        # Preserve the incident type when descriptions also mention injuries;
+        # injury severity is assessed separately below.
+        category = "Road Accident"
     elif classifier:
         category = classifier.predict([description])[0]
     else:

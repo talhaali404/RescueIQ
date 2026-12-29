@@ -588,7 +588,13 @@ function renderButterflyIntelligence(data) {
     output.querySelectorAll(".intel-timepoint").forEach(button => {
         button.addEventListener("click", () => selectButterflyTimeline(Number(button.dataset.minute)));
     });
-    if (timeline.length) selectButterflyTimeline(timeline[0].minute);
+    if (timeline.length) {
+        const requestedMinute = Number(
+            data.duration_minutes || document.getElementById("butterflyDuration")?.value || timeline[0].minute
+        );
+        const selected = timeline.find(item => item.minute === requestedMinute) || timeline[timeline.length - 1];
+        selectButterflyTimeline(selected.minute);
+    }
 }
 
 function selectButterflyTimeline(minute) {

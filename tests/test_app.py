@@ -31,6 +31,17 @@ def test_ai_classifies_incident():
     assert reason
 
 
+def test_explicit_road_accident_keeps_road_accident_category_when_injuries_are_mentioned():
+    category, severity, score, reason = rescueiq.analyze_incident(
+        "Multi-vehicle road accident with injured people"
+    )
+
+    assert category == "Road Accident"
+    assert severity == "High"
+    assert score == 78
+    assert reason
+
+
 def test_distance_calculation():
     distance = rescueiq.calculate_distance_km(
         25.3960, 68.3578,
