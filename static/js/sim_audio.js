@@ -6,20 +6,12 @@
 (function (root) {
   'use strict';
 
-  const STORE = 'rescueiq-sound';
+  // Sound is intentionally always enabled; the user-facing toggle/slider is removed.
   let ctx = null, master = null, enabled = true, volume = 0.6;
   const active = new Map();          // name -> { stop() }
   const noiseCache = {};
 
-  try {
-    const saved = JSON.parse(root.localStorage.getItem(STORE) || '{}');
-    if (typeof saved.enabled === 'boolean') enabled = saved.enabled;
-    if (typeof saved.volume === 'number') volume = Math.min(1, Math.max(0, saved.volume));
-  } catch (e) { /* storage unavailable: use defaults */ }
-
-  function persist() {
-    try { root.localStorage.setItem(STORE, JSON.stringify({ enabled, volume })); } catch (e) { /* ignore */ }
-  }
+  function persist() { /* fixed sound preference; no user-facing controls */ }
 
   function ensure() {
     if (!ctx) {
@@ -307,44 +299,21 @@
     stopAll(fade) { Array.from(active.keys()).forEach(n => api.stop(n, fade)); },
     beep(kind) { if (ensure() && beeps[kind]) beeps[kind](master); },
     rotorStart, rotorSet, rotorStop,
-    setEnabled(on) {
-      enabled = !!on; persist();
-      if (master) master.gain.setTargetAtTime(enabled ? volume : 0, ctx.currentTime, 0.05);
-      sync();
+    setEnabled() {
+      enabled = true;
+      if (master && ctx) master.gain.setTargetAtTime(volume, ctx.currentTime, 0.05);
     },
-    setVolume(v) { volume = Math.min(1, Math.max(0, +v || 0)); persist(); if (master && enabled) master.gain.setTargetAtTime(volume, ctx.currentTime, 0.05); },
+    setVolume() { /* fixed default level; no volume UI */ },
     isEnabled() { return enabled; },
     unlock() { ensure(); }
   };
 
-  let btn = null, slider = null;
-  function sync() { if (btn) { btn.textContent = enabled ? '🔊 Sound on' : '🔇 Sound off'; btn.setAttribute('aria-pressed', String(enabled)); } }
-  function buildControl() {
-    if (!root.document || btn) return;
-    const css = root.document.createElement('style');
-    css.textContent = '.riq-sound{position:fixed;right:14px;left:auto;bottom:14px;z-index:90;display:flex;gap:8px;align-items:center;' +
-      'background:rgba(11,20,30,.88);color:#e8f1f8;border:1px solid rgba(120,190,230,.35);border-radius:999px;padding:6px 12px;font:600 13px system-ui,sans-serif}' +
-      '.riq-sound button{background:none;border:0;color:inherit;font:inherit;cursor:pointer}' +
-      '.riq-sound input{width:84px;accent-color:#4dbed0}' +
-      '@media(max-width:700px){.riq-sound{right:12px;left:auto;bottom:calc(84px + env(safe-area-inset-bottom));z-index:104;max-width:calc(100vw - 24px);padding:7px 10px;gap:6px}.riq-sound button{font-size:12px}.riq-sound input{width:clamp(52px,18vw,76px)}}';
-    root.document.head.appendChild(css);
-    const box = root.document.createElement('div');
-    box.className = 'riq-sound';
-    btn = root.document.createElement('button');
-    btn.type = 'button';
-    btn.addEventListener('click', () => { ensure(); api.setEnabled(!enabled); });
-    slider = root.document.createElement('input');
-    slider.type = 'range'; slider.min = 0; slider.max = 1; slider.step = 0.05; slider.value = volume;
-    slider.setAttribute('aria-label', 'Simulation volume');
-    slider.addEventListener('input', () => { ensure(); api.setVolume(slider.value); });
-    box.appendChild(btn); box.appendChild(slider);
-    root.document.body.appendChild(box);
-    sync();
-    root.document.addEventListener('click', ensure, { once: true });
-  }
+  // No floating sound widget: keep the lower-right AI assistant unobstructed.
   if (root.document) {
-    if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', buildControl);
-    else buildControl();
+    const unlock = () => { try { api.unlock(); } catch (e) { /* browser audio may be unavailable */ } };
+    root.document.addEventListener('pointerdown', unlock, { passive: true });
+    root.document.addEventListener('keydown', unlock);
+    root.document.addEventListener('touchstart', unlock, { passive: true });
   }
 
   root.RescueAudio = api;
