@@ -350,3 +350,120 @@ def butterfly_analytics():
 
 
 init_butterfly_db()
+
+
+# Butterfly Intelligence Engine: deterministic, explicitly hypothetical cascade model.
+# This supplements the original scenario library without changing its saved history format.
+_BUTTERFLY_ZONE_PROFILES = {
+    "Flood": [
+        ("Low-lying residential blocks", "High", "Water accumulation and household isolation"),
+        ("Primary road corridors", "High", "Road access may become restricted"),
+        ("Medical access network", "Critical", "Ambulance travel may take longer"),
+        ("Hospitals and shelters", "High", "Patient and shelter demand may rise"),
+    ],
+    "Fire": [
+        ("Incident perimeter", "High", "Fire may extend to nearby structures"),
+        ("Downwind neighbourhoods", "High", "Smoke exposure may increase"),
+        ("Nearby road corridors", "Medium", "Traffic control may slow access"),
+        ("Emergency medical facilities", "Critical", "Smoke and burn injuries may increase demand"),
+    ],
+    "Earthquake": [
+        ("Older building clusters", "Critical", "Structural damage may require inspection"),
+        ("Roads and bridges", "High", "Debris or structural damage may restrict routes"),
+        ("Search and rescue sectors", "Critical", "Trapped-person reports may increase"),
+        ("Hospitals and trauma units", "Critical", "Injury demand may exceed normal capacity"),
+    ],
+    "Cyclone": [
+        ("Coastal and exposed settlements", "Critical", "Wind and rainfall exposure may intensify"),
+        ("Low-lying access roads", "High", "Flooding may isolate some routes"),
+        ("Power and communication corridors", "High", "Service interruption may affect coordination"),
+        ("Shelters and relief points", "High", "Evacuation and supply demand may rise"),
+    ],
+    "Building Collapse": [
+        ("Collapse perimeter", "Critical", "Secondary structural hazards may remain"),
+        ("Adjacent buildings", "High", "Nearby structures may need safety assessment"),
+        ("Emergency access roads", "High", "Debris may restrict vehicle access"),
+        ("Hospitals and triage points", "Critical", "Casualty care demand may increase"),
+    ],
+}
+
+def _butterfly_intelligence_payload(scenario, duration_minutes, response_delay_minutes):
+    events = SCENARIOS[scenario]
+    zones = _BUTTERFLY_ZONE_PROFILES[scenario]
+    base = _impact_score(events)
+    duration_factor = min(1.0, max(0.15, duration_minutes / 60.0))
+    delay_factor = min(1.0, max(0.0, response_delay_minutes / 60.0))
+    early_score = max(10, min(100, round(base * (0.72 + duration_factor * 0.18))))
+    delayed_score = max(early_score, min(100, round(base * (0.92 + delay_factor * 0.38))))
+    timeline = []
+    for minute in (5, 15, 30, 60):
+        if minute > duration_minutes:
+            continue
+        progress = minute / 60.0
+        active = max(1, min(len(events), int(round(len(events) * progress)) + 1))
+        score = min(100, round(base * (0.55 + progress * 0.45) + response_delay_minutes * 0.18))
+        timeline.append({
+            "minute": minute,
+            "active_stages": active,
+            "impact_score": score,
+            "risk": "Critical" if score >= 80 else "High" if score >= 60 else "Moderate" if score >= 35 else "Low",
+            "headline": events[min(active - 1, len(events) - 1)]["event"],
+        })
+    propagation = []
+    for index, (zone, risk, impact) in enumerate(zones):
+        adjusted = risk
+        if response_delay_minutes >= 15 and risk == "High":
+            adjusted = "Critical"
+        elif response_delay_minutes >= 30 and risk == "Medium":
+            adjusted = "High"
+        propagation.append({
+            "id": index + 1, "zone": zone, "risk": adjusted,
+            "impact": impact, "stage": events[min(index, len(events)-1)]["event"],
+        })
+    predictions = [
+        {
+            "title": events[min(i, len(events)-1)]["event"],
+            "likelihood": "Elevated" if p["risk"] in ("High", "Critical") else "Moderate",
+            "reason": p["impact"],
+            "recommended_action": events[min(i, len(events)-1)]["action"],
+        }
+        for i, p in enumerate(propagation)
+    ]
+    return {
+        "success": True, "simulation_only": True,
+        "notice": "Rule-based hypothetical scenario. Not a live forecast or verified geographic risk assessment.",
+        "scenario": scenario, "duration_minutes": duration_minutes,
+        "response_delay_minutes": response_delay_minutes,
+        "chain": [
+            {"step": i + 1, "event": e["event"], "risk": e["risk"],
+             "impact": e["impact"], "consequence": e["consequence"],
+             "action": e["action"], "depends_on": i if i else None}
+            for i, e in enumerate(events)
+        ],
+        "timeline": timeline,
+        "propagation": propagation,
+        "what_if": {
+            "early_response": {"label": "Early response", "delay_minutes": 0, "impact_score": early_score},
+            "delayed_response": {"label": "Delayed response", "delay_minutes": response_delay_minutes, "impact_score": delayed_score},
+            "difference": max(0, delayed_score - early_score),
+            "interpretation": "Earlier coordination can reduce simulated cascading impact; values are illustrative, not measured outcomes."
+        },
+        "predictions": predictions,
+    }
+
+
+@butterfly_bp.route("/api/butterfly/intelligence", methods=["POST"])
+def butterfly_intelligence():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"success": False, "message": "Invalid simulation request."}), 400
+    scenario = data.get("scenario")
+    duration = data.get("duration_minutes", 60)
+    delay = data.get("response_delay_minutes", 15)
+    if not isinstance(scenario, str) or scenario not in SCENARIOS:
+        return jsonify({"success": False, "message": "Select a valid disaster scenario."}), 400
+    if (isinstance(duration, bool) or not isinstance(duration, int) or duration not in (5, 15, 30, 60)):
+        return jsonify({"success": False, "message": "Duration must be 5, 15, 30 or 60 minutes."}), 400
+    if (isinstance(delay, bool) or not isinstance(delay, int) or delay not in (0, 5, 15, 30, 60)):
+        return jsonify({"success": False, "message": "Response delay must be 0, 5, 15, 30 or 60 minutes."}), 400
+    return jsonify(_butterfly_intelligence_payload(scenario, duration, delay))
