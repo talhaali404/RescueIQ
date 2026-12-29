@@ -45,12 +45,12 @@
     <div class="intake-grid">
       <div class="intake-field"><label for="title">INCIDENT TITLE *</label><input id="title" name="title" required maxlength="100" placeholder="e.g. Road accident near university"></div>
       <div class="intake-field"><label for="category">YOUR CATEGORY (OPTIONAL)</label><select id="category" name="category"><option value="">Let RescueIQ suggest a category</option><option>Fire</option><option>Medical</option><option>Road Accident</option><option>Security</option><option>Flood</option><option>Other</option></select><small>If you are unsure, leave this blank. RescueIQ will suggest a category from the description; an administrator must review it.</small></div>
-      <div class="intake-field wide"><label for="description">WHAT HAPPENED? *</label><textarea id="description" name="description" required minlength="10" maxlength="5000" placeholder="Describe what happened, immediate danger, injuries and other important details..." aria-describedby="descriptionCount"></textarea><small id="descriptionCount">0 / 5000 characters · At least 10 required</small><label class="cloud-ai-consent" style="display:flex;gap:9px;align-items:flex-start;margin-top:10px;font-size:11px;line-height:1.5;color:#b8cadb;font-weight:500;letter-spacing:0"><input type="checkbox" name="cloud_ai_consent" style="width:auto;margin-top:2px" {% if saved_cloud_consent %}checked{% endif %}> I agree to send this incident description to Google Gemini for multilingual AI analysis. If Gemini is not configured, the legacy OpenAI provider may be used when configured; otherwise RescueIQ uses its local assessment. Avoid including unnecessary personal details.</label>
+      <div class="intake-field wide"><label for="description">WHAT HAPPENED? *</label><textarea id="description" name="description" required minlength="10" maxlength="5000" placeholder="Describe what happened, immediate danger, injuries and other important details..." aria-describedby="descriptionCount"></textarea><small id="descriptionCount">0 / 5000 characters · At least 10 required</small><label class="cloud-ai-consent" style="display:flex;gap:9px;align-items:flex-start;margin-top:10px;font-size:11px;line-height:1.5;color:#b8cadb;font-weight:500;letter-spacing:0"><input type="checkbox" name="cloud_ai_consent" style="width:auto;margin-top:2px" {% if saved_cloud_consent %}checked{% endif %}> I agree to send this incident title and description for cloud AI analysis. RescueIQ uses Google Gemini when configured, or the legacy OpenAI provider if Gemini is not configured and OpenAI is available; otherwise it uses a local assessment. Avoid sensitive or unnecessary personal information.</label><small>Provider data handling varies by service tier. Read the <a href="{{ url_for('legal.privacy') }}">Privacy Notice</a> before enabling cloud AI.</small>
       {% if not saved_cloud_consent %}<label class="cloud-ai-consent" style="display:flex;gap:9px;align-items:flex-start;margin-top:4px;font-size:11px;line-height:1.5;color:#b8cadb;font-weight:500;letter-spacing:0"><input type="checkbox" name="remember_cloud_ai_consent" style="width:auto;margin-top:2px"> Remember my consent for future reports (change anytime in Profile settings).</label>{% else %}<small style="margin-top:4px">Your saved consent is active. You can turn it off for this report or revoke it in Profile settings.</small>{% endif %}</div>
-      <div class="intake-field wide"><label for="location">LOCATION / AREA *</label><input id="location" name="location" required maxlength="250" placeholder="Detecting your address..." autocomplete="street-address"><small id="address-status">If you grant GPS permission, coordinates may be sent to OpenStreetMap Nominatim for address lookup. You can deny permission and enter a street, area or landmark manually.</small></div>
+      <div class="intake-field wide"><label for="location">LOCATION / AREA *</label><input id="location" name="location" required maxlength="250" placeholder="Enter a street, area or landmark" autocomplete="street-address"><small id="address-status">Enter the location manually. If you choose Detect location, GPS coordinates are read by your browser and sent to RescueIQ only when you submit this report. They are not sent to a third-party geocoder.</small></div>
       <div class="intake-field"><label for="latitude">LATITUDE</label><input id="latitude" name="latitude" type="number" step="any" placeholder="e.g. 25.3960"></div>
       <div class="intake-field"><label for="longitude">LONGITUDE</label><input id="longitude" name="longitude" type="number" step="any" placeholder="e.g. 68.3578"><small>GPS coordinates are optional. Without them, the report is saved for administrator review and is not auto-dispatched.</small></div>
-      <div class="intake-field wide"><div class="intake-location"><button type="button" class="btn secondary" id="detect-location-btn" onclick="getLocation()">◎ Detect location</button><small id="location-status" aria-live="polite">Waiting for location permission...</small></div></div>
+      <div class="intake-field wide"><div class="intake-location"><button type="button" class="btn secondary" id="detect-location-btn" onclick="getLocation()">◎ Detect location</button><small id="location-status" aria-live="polite">Location has not been requested. Click Detect location if you want to fill the GPS fields.</small></div></div>
     </div>
     <section class="report-review" aria-live="polite"><div class="panel-kicker">REPORT REVIEW</div><strong id="reviewTitle">Incident title will appear here</strong><p id="reviewMeta">Category and location will appear as you complete the form.</p></section>
     <div class="intake-note"><b>Important:</b> AI provides an initial assessment only. A human administrator must verify emergency details and response decisions. In a real emergency, contact local emergency services directly.</div>
@@ -59,29 +59,6 @@
 </div>
 <script>
 let locationRequestInProgress = false;
-
-async function reverseGeocode(latitude, longitude) {
-  const addressStatus = document.getElementById('address-status');
-  const locationInput = document.getElementById('location');
-  addressStatus.textContent = 'Finding your street / area...';
-  try {
-    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(latitude)}&lon=${encodeURIComponent(longitude)}&zoom=18&addressdetails=1`;
-    const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
-    if (!response.ok) throw new Error('Address lookup unavailable');
-    const data = await response.json();
-    const a = data.address || {};
-    const parts = [a.road || a.pedestrian || a.footway, a.neighbourhood || a.suburb || a.quarter, a.city || a.town || a.village || a.county, a.state].filter(Boolean);
-    const address = parts.length ? [...new Set(parts)].join(', ') : (data.display_name || '');
-    if (address) {
-      locationInput.value = address;
-      addressStatus.textContent = 'Address detected automatically. You can edit it if it is not exact.';
-    } else {
-      addressStatus.textContent = 'Coordinates detected. Please enter a nearby street or landmark.';
-    }
-  } catch (error) {
-    addressStatus.textContent = 'Coordinates detected, but address lookup failed. Please enter a nearby street or landmark.';
-  }
-}
 
 function getLocation() {
   const status = document.getElementById('location-status');
@@ -94,13 +71,13 @@ function getLocation() {
   locationRequestInProgress = true;
   button.disabled = true;
   status.textContent = 'Requesting GPS permission...';
-  navigator.geolocation.getCurrentPosition(async (pos) => {
+  navigator.geolocation.getCurrentPosition((pos) => {
     const latitude = pos.coords.latitude;
     const longitude = pos.coords.longitude;
     document.getElementById('latitude').value = latitude.toFixed(6);
     document.getElementById('longitude').value = longitude.toFixed(6);
     status.textContent = `GPS detected: ${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
-    await reverseGeocode(latitude, longitude);
+    document.getElementById('address-status').textContent = 'Coordinates are filled in. Enter a street, area or landmark manually; GPS is sent to RescueIQ only when you submit the report.';
     locationRequestInProgress = false;
     button.disabled = false;
   }, (error) => {
@@ -110,14 +87,11 @@ function getLocation() {
       3: 'Location request timed out. Please try again.'
     };
     status.textContent = messages[error.code] || 'Could not detect location. Enter details manually.';
-    document.getElementById('address-status').textContent = 'Enter your street, area or nearby landmark manually if automatic lookup is unavailable.';
+    document.getElementById('address-status').textContent = 'Enter your street, area or nearby landmark manually. No third-party address lookup is used.';
     locationRequestInProgress = false;
     button.disabled = false;
   }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
 }
-
-// Automatically request GPS when the New Incident page opens.
-document.addEventListener('DOMContentLoaded', getLocation);
 
 // Live form progress, character guidance and pre-submit summary.
 (function(){

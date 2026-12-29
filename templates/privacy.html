@@ -1,22 +1,33 @@
 {% extends "base.html" %}
-{% block title %}Privacy Policy | RescueIQ{% endblock %}
+{% block title %}Privacy Notice | RescueIQ{% endblock %}
 {% block content %}
-<main style="max-width:860px;margin:2rem auto;padding:1.5rem;">
-  <h1>Privacy Policy (Draft)</h1>
-  <p><strong>Last updated:</strong> {{ last_updated }}</p>
-  <p><em>Informational draft for development and review — not legal advice and not a claim of compliance with any specific privacy law.</em></p>
-  <h2>Information Processed</h2>
+<main style="max-width:860px;margin:2rem auto;padding:1.5rem;line-height:1.7;">
+  <h1>Privacy Notice</h1>
+  <p><strong>RescueIQ prototype · Last updated:</strong> {{ last_updated }}</p>
+  <p>This notice describes information handled by the RescueIQ website as currently built. It does not identify a legal entity or set a jurisdiction-specific policy, and the project has not published a private privacy contact or retention schedule.</p>
+
+  <h2>Information the site handles</h2>
   <ul>
-    <li>Account details submitted during registration/login (with hashed passwords).</li>
-    <li>Incident descriptions, categories, severities, and optional location fields or coordinates.</li>
-    <li>Essential session cookies and basic application logs needed to operate authentication.</li>
+    <li>Account details: display name, email address, password hash, account role, profile picture, security settings, and cloud AI consent preference.</li>
+    <li>Incident details: title, description, selected or suggested category, severity and assessment, location text, optional GPS coordinates, status, assignment, and related notifications.</li>
+    <li>Security and administration records: sign-in/session state, multi-factor authentication data when enabled, and administrator audit events.</li>
+    <li>Technical request data handled by the hosting platform and external services, such as IP address, browser request metadata, and the resources requested.</li>
   </ul>
-  <h2>AI Processing</h2>
-  <p>When cloud AI consent is enabled, incident descriptions are processed by Google Gemini when the server operator configures GEMINI_API_KEY. If Gemini is not configured, the legacy OpenAI incident-analysis fallback may be used only when OPENAI_API_KEY is configured. If neither provider is configured, RescueIQ uses its local assessment. The in-app AI assistant uses Google Gemini. Avoid entering unnecessary personal IDs, medical records, or sensitive secrets inside reports.</p>
-  <h2>Location &amp; Third-Party Map Services</h2>
-  <p>If you grant browser location permission on the incident form, RescueIQ reads your device coordinates and may send them to OpenStreetMap Nominatim to convert them into a readable street or area name. You can deny location permission and enter an address manually. Submitted coordinates are stored with the incident when provided.</p>
-  <p>The Drone Rescue and 3D Simulation pages load map tiles, satellite imagery, elevation tiles and building-footprint data from third-party services including OpenStreetMap, Esri, AWS elevation tile hosting and Overpass API providers. The pages also load frontend libraries and fonts from external CDNs/providers. These services may receive your IP address, browser request metadata and the map area or coordinates needed to return the requested data. Their own privacy notices and terms apply.</p>
-  <h2>Storage &amp; Contact</h2>
-  <p>Application records are stored in the database configured by the operator. Retention, backups and deletion are managed by that operator. Use the <a href="{{ url_for('legal.contact') }}">Contact page</a> for repository inquiries.</p>
+  <p>The site uses a signed session cookie to keep you signed in and security tokens to protect form submissions. It does not use the incident form to ask a third-party geocoder to resolve GPS coordinates.</p>
+
+  <h2>Why information is used</h2>
+  <p>RescueIQ uses account data to authenticate users and provide account settings; incident and team data to show reports and support administrator review and coordination; and technical records to protect and operate the site. The project database is selected by the operator. The application does not publish a fixed deletion or retention period. The operator controls database deletion and backups, while hosting and service providers may keep technical records under their own terms.</p>
+
+  <h2>Optional cloud AI</h2>
+  <p>Cloud AI is used only when a user enables consent. For an incident report, the incident title and description may be sent to Google Gemini for emergency validation and analysis. If <code>GEMINI_API_KEY</code> is not configured, incident analysis may use the legacy OpenAI provider when <code>OPENAI_API_KEY</code> is configured. If neither is available, the site uses its local assessment. The in-app assistant uses Google Gemini and can receive the context submitted to that feature.</p>
+  <p>Provider data handling depends on the operator's provider account, settings, and service tier. Google's unpaid Gemini API services may use submitted content and responses to improve Google services, and human reviewers may process them; Google says not to submit sensitive, confidential, or personal information to unpaid services. OpenAI says API data is not used for model training by default, while abuse monitoring logs may contain prompts and responses and are generally retained for up to 30 days, subject to exceptions. Read the current <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer">Gemini API terms</a> and <a href="https://developers.openai.com/api/docs/guides/your-data" target="_blank" rel="noopener noreferrer">OpenAI API data controls</a>. Do not include unnecessary personal details, medical records, passwords, or confidential information in reports or AI prompts.</p>
+  <p>You can leave cloud AI consent off, uncheck it for an individual report, or revoke saved consent in Profile settings. Local incident assessment remains available when consent is off.</p>
+
+  <h2>Location and maps</h2>
+  <p>The incident form reads GPS only after you choose <strong>Detect location</strong> and grant browser permission. It fills the latitude and longitude fields; the coordinates are sent to RescueIQ when you submit the report. RescueIQ does not send those incident coordinates to public OpenStreetMap Nominatim for address lookup. Enter a street, area, or landmark yourself. You can deny location permission or clear the coordinates before submitting.</p>
+  <p>Map and simulation pages request tiles, imagery, elevation, building footprints, libraries, or fonts from external providers, including OpenStreetMap, Esri, AWS-hosted elevation data, Overpass services, and content delivery networks. Those providers can receive your IP address, browser request metadata, and the map region or coordinates needed to return the requested resource. Their own privacy notices and terms apply. The public Nominatim service's <a href="https://operations.osmfoundation.org/policies/nominatim/" target="_blank" rel="noopener noreferrer">usage policy</a> asks users not to submit personal or confidential data; the incident form no longer calls that service.</p>
+
+  <h2>Access, requests, and contact</h2>
+  <p>Incident and account records are available to authorized users according to their account role. For repository questions, use the <a href="{{ url_for('legal.contact') }}">Contact page</a>. GitHub issues are public, so do not post passwords, account details, incident descriptions, precise locations, or other private information there. No private support or data-request channel has been published by the project.</p>
 </main>
 {% endblock %}

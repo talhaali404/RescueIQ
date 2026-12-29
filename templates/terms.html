@@ -1,17 +1,31 @@
 {% extends "base.html" %}
-{% block title %}Terms &amp; Conditions | RescueIQ{% endblock %}
+{% block title %}Terms of Use | RescueIQ{% endblock %}
 {% block content %}
-<main style="max-width:860px;margin:2rem auto;padding:1.5rem;">
-  <h1>Terms &amp; Conditions (Draft)</h1>
-  <p><strong>Last updated:</strong> {{ last_updated }}</p>
-  <p><em>Informational draft only — review with qualified counsel before any public deployment.</em></p>
-  <h2>Scope</h2>
-  <p>RescueIQ is an academic prototype for incident reporting, AI-assisted coordination, and simulation. It is not an official government emergency dispatch service.</p>
-  <h2>No Emergency Dispatch Guarantee</h2>
-  <p>Submitting an incident does not contact police, fire brigades, ambulances, or any official hotline. See the <a href="{{ url_for('legal.disclaimer') }}">Emergency Disclaimer</a>.</p>
-  <h2>Acceptable Use &amp; AI Outputs</h2>
-  <p>Do not submit false reports, malicious inputs, or attempt unauthorized access. Automated classifications, severities, and simulated outputs may be inaccurate or unavailable; human verification is always required.</p>
-  <h2>Copyright</h2>
-  <p>&copy; {{ last_updated[:4] }} RescueIQ Project Maintainers. All rights reserved unless otherwise specified by a repository license.</p>
+<main style="max-width:860px;margin:2rem auto;padding:1.5rem;line-height:1.7;">
+  <h1>Terms of Use</h1>
+  <p><strong>RescueIQ prototype · Last updated:</strong> {{ last_updated }}</p>
+  <p>These use conditions describe the current RescueIQ academic prototype, which provides incident reporting, administrator coordination tools, and software simulations.</p>
+
+  <h2>Not an emergency service</h2>
+  <p>RescueIQ is not a government service and is not affiliated with an emergency department, police unit, fire brigade, hospital, or ambulance network. Submitting a report does not contact an official hotline or guarantee that anyone will review or respond to it. For a real emergency, contact local official emergency services directly. Read the <a href="{{ url_for('legal.disclaimer') }}">Emergency Disclaimer</a>.</p>
+
+  <h2>Use responsibly</h2>
+  <ul>
+    <li>Submit only information you are authorized to share. Keep reports relevant and avoid unnecessary personal, medical, or confidential details.</li>
+    <li>Do not knowingly submit false or misleading emergency reports, interfere with the service, attempt unauthorized access, or misuse another person's account.</li>
+    <li>Keep your sign-in details private. The Contact page links to public GitHub issues; do not place account credentials, personal information, or incident details there.</li>
+  </ul>
+
+  <h2>AI and simulation limitations</h2>
+  <p>Cloud AI is optional and requires user consent. Automated validation, categories, severity, priority, and assistant responses can be wrong, incomplete, unavailable, or delayed. A human must verify incident information and make any operational decision. AI output is not medical advice, and the site must not be used to make clinical decisions. Maps, estimated distances, drone views, and simulations are illustrative software features; they are not verified live telemetry or a promise of response time.</p>
+
+  <h2>Availability and external services</h2>
+  <p>The prototype may change or be unavailable. It does not promise continuous operation, a response time, or a particular outcome. Parts of the site depend on external AI, map, imagery, data, and hosting providers; their own terms and privacy notices apply. Use of cloud AI is also subject to the provider terms linked in the <a href="{{ url_for('legal.privacy') }}">Privacy Notice</a>.</p>
+
+  <h2>Project materials</h2>
+  <p>These terms do not grant ownership of RescueIQ code, names, or other project materials. Any permissions to use or redistribute project materials are governed by the applicable notices in the <a href="https://github.com/talhaali404/RescueIQ" target="_blank" rel="noopener noreferrer">project repository</a>.</p>
+
+  <h2>Questions</h2>
+  <p>For technical or repository questions, see the <a href="{{ url_for('legal.contact') }}">Contact page</a>. It is not an emergency support channel.</p>
 </main>
 {% endblock %}
