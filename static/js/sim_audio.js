@@ -322,11 +322,11 @@
   function buildControl() {
     if (!root.document || btn) return;
     const css = root.document.createElement('style');
-    css.textContent = '.riq-sound{position:fixed;left:14px;bottom:14px;z-index:9999;display:flex;gap:8px;align-items:center;' +
+    css.textContent = '.riq-sound{position:fixed;right:14px;left:auto;bottom:14px;z-index:90;display:flex;gap:8px;align-items:center;' +
       'background:rgba(11,20,30,.88);color:#e8f1f8;border:1px solid rgba(120,190,230,.35);border-radius:999px;padding:6px 12px;font:600 13px system-ui,sans-serif}' +
       '.riq-sound button{background:none;border:0;color:inherit;font:inherit;cursor:pointer}' +
       '.riq-sound input{width:84px;accent-color:#4dbed0}' +
-      '@media(max-width:700px){.riq-sound{left:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:90;max-width:calc(100vw - 24px);padding:7px 10px;gap:6px}.riq-sound button{font-size:12px}.riq-sound input{width:clamp(52px,18vw,76px)}}';
+      '@media(max-width:700px){.riq-sound{right:12px;left:auto;bottom:calc(84px + env(safe-area-inset-bottom));z-index:104;max-width:calc(100vw - 24px);padding:7px 10px;gap:6px}.riq-sound button{font-size:12px}.riq-sound input{width:clamp(52px,18vw,76px)}}';
     root.document.head.appendChild(css);
     const box = root.document.createElement('div');
     box.className = 'riq-sound';
