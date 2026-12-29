@@ -1066,3 +1066,29 @@ footer nav[aria-label="Legal and info"] a{
     max-width:none;
   }
 }
+
+
+/* Desktop header: keep the account controls on the same navigation row. */
+@media (min-width:1051px){
+ .topbar{
+  display:grid;
+  grid-template-columns:max-content max-content minmax(0,1fr);
+  align-items:center;
+  column-gap:clamp(14px,1.8vw,30px);
+  row-gap:0;
+ }
+ .topbar>.brand,.topbar>.public-header-signin{min-width:0;white-space:nowrap}
+ .topbar>.public-header-signin{font-size:clamp(11px,.82vw,13px);padding:10px 14px}
+ .topbar>.main-nav{
+  width:100%;
+  min-width:0;
+  flex-wrap:nowrap;
+  justify-content:flex-end;
+  gap:clamp(9px,.9vw,17px);
+ }
+ .topbar>.main-nav>a,.topbar>.main-nav .nav-menu>summary{font-size:clamp(11px,.78vw,13px)}
+ .topbar>.main-nav .nav-account{gap:clamp(7px,.65vw,12px);padding-left:clamp(9px,.8vw,15px);margin-left:0}
+ .topbar>.main-nav .nav-user{font-size:clamp(10px,.72vw,12px)}
+ .topbar>.main-nav .nav-role{font-size:clamp(10px,.72vw,12px);white-space:nowrap}
+ .topbar>.main-nav .nav-logout{padding:9px 12px;font-size:11px}
+}

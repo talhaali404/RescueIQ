@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Command Center | RescueIQ{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <style>
 .map-data-credit{margin:7px 2px 0;color:var(--muted,#98a2b3);font-size:10px;line-height:1.4;text-align:right}
 .dashboard-map-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
@@ -74,7 +74,7 @@
 </section>
 {% endblock %}
 {% block scripts %}
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
@@ -475,7 +475,13 @@
   mapError.textContent=(error&&error.message?error.message:'Incident map data could not be loaded.')+' Reload the page after checking your connection.';
   document.getElementById('incident-map').appendChild(mapError);
  }
- setTimeout(()=>map.invalidateSize(),150);
+ // Recalculate Leaflet's viewport after responsive panels and fonts settle.
+ const resizeIncidentMap=()=>map.invalidateSize({pan:false});
+ requestAnimationFrame(()=>requestAnimationFrame(resizeIncidentMap));
+ window.addEventListener('load',resizeIncidentMap,{once:true});
+ window.addEventListener('resize',resizeIncidentMap,{passive:true});
+ setTimeout(resizeIncidentMap,500);
+ setTimeout(resizeIncidentMap,1500);
 
  const chartCanvas=document.getElementById('statusChart');
  const chartEmpty=document.getElementById('statusChartEmpty');

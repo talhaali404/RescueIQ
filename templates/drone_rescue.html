@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Drone Rescue Simulation | RescueIQ{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/drone.css', v='flight-1') }}">
 {% endblock %}
 {% block content %}
@@ -30,4 +30,4 @@
 <section class="drone-panel"><div class="panel-title"><div><h2>Victim Detection Register</h2><small>Simulated test victims only — not real people or sensor readings</small></div></div><div class="table-scroll"><table class="drone-table"><thead><tr><th>ID</th><th>SIMULATED CONDITION</th><th>CONFIDENCE</th><th>LOCATION STATUS</th><th>DETECTED BY</th></tr></thead><tbody id="victimRows"><tr><td colspan="5">No mission data yet.</td></tr></tbody></table></div></section>
 <section class="drone-panel"><div class="panel-title"><div><h2>Mission History</h2><small>Last 10 saved missions</small></div><button class="drone-btn small" id="refreshHistory">Refresh</button></div><div class="table-scroll"><table class="drone-table"><thead><tr><th>MISSION</th><th>DISASTER</th><th>VICTIMS LOCATED</th><th>STATUS</th><th>CREATED</th></tr></thead><tbody id="historyRows"><tr><td colspan="5">Loading...</td></tr></tbody></table></div></section>
 {% endblock %}
-{% block scripts %}<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="{{ url_for('static', filename='js/sim_audio.js', v='sound-1') }}"></script><script src="{{ url_for('static', filename='js/drone_flight.js', v='flight-1') }}"></script><script src="{{ url_for('static', filename='js/drone.js', v='flight-1') }}"></script>{% endblock %}
+{% block scripts %}<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script><script src="{{ url_for('static', filename='js/sim_audio.js', v='sound-1') }}"></script><script src="{{ url_for('static', filename='js/drone_flight.js', v='flight-1') }}"></script><script src="{{ url_for('static', filename='js/drone.js', v='flight-1') }}"></script>{% endblock %}

@@ -33,6 +33,14 @@
   maxZoom: 19,
   attribution: ''
  }).addTo(map);
+ const resizeDroneMap=()=>{if(typeof map.invalidateSize==='function')map.invalidateSize({pan:false});};
+ requestAnimationFrame(()=>requestAnimationFrame(resizeDroneMap));
+ if(typeof window.addEventListener==='function'){
+  window.addEventListener('load',resizeDroneMap,{once:true});
+  window.addEventListener('resize',resizeDroneMap,{passive:true});
+ }
+ setTimeout(resizeDroneMap,500);
+ setTimeout(resizeDroneMap,1500);
 
  let mission = null;
  let victimMarkers = {};
