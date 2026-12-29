@@ -1095,3 +1095,6 @@ footer nav[aria-label="Legal and info"] a{
 
 /* Hide the signed-in welcome badge on desktop; keep it on compact/mobile navigation. */
 @media(min-width:901px){.topbar>.nav-welcome{display:none!important}}
+
+/* Desktop nav: keep a single divider before the account group. */
+@media(min-width:901px){.main-nav .nav-account{border-left:1px solid #294057;padding-left:16px}.main-nav .nav-account .nav-user{border-left:0;padding-left:0;margin-left:0}}
