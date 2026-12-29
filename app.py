@@ -1232,18 +1232,30 @@ def _gemini_cloud_text(system_guidance, user_context):
     payload = {
         "systemInstruction": {"parts": [{"text": system_guidance}]},
         "contents": [{"parts": [{"text": user_context[:12000]}]}],
-        "generationConfig": {"temperature": 0.3, "maxOutputTokens": 1200}
+        "generationConfig": {"temperature": 0.3, "maxOutputTokens": 2048}
     }
     try:
         response = requests.post(
             endpoint,
             headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
             json=payload,
-            timeout=20
+            timeout=30
         )
         response.raise_for_status()
         body = response.json()
-        return body["candidates"][0]["content"]["parts"][0]["text"].strip()[:12000]
+        candidates = body.get("candidates") or []
+        if not candidates:
+            app.logger.warning("Shared Gemini assistant returned no candidates.")
+            return None
+        candidate = candidates[0]
+        parts = candidate.get("content", {}).get("parts", [])
+        output = "\\n".join(
+            str(part.get("text", "")) for part in parts
+            if isinstance(part, dict) and part.get("text")
+        ).strip()
+        if candidate.get("finishReason") == "MAX_TOKENS":
+            app.logger.warning("Shared Gemini assistant response reached the output token limit.")
+        return output[:12000] or None
     except Exception:
         app.logger.exception("Shared Gemini assistant request failed")
         return None
@@ -2769,6 +2781,11 @@ def ai_assist():
         "briefly rather than forcing a generic report. Use clear plain text with short "
         "headings and simple bullets; avoid markdown bold markers, tables, excessive "
         "sections and technical field names. Keep the answer readable on a phone. "
+        "When an incident is being analyzed, provide a complete response rather than "
+        "only a title and location: include a concise summary, severity with reasons, "
+        "safe immediate response priorities, coordination/resource considerations, "
+        "missing information, and a human-verification checklist. Do not stop after "
+        "the first two lines; cover each relevant section using the available facts. "
         "Clearly label simulated information. Recommend human verification where useful. "
         "Never claim emergency services, teams or drones were contacted or controlled. "
         "Do not provide medical treatment instructions."
