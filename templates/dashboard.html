@@ -100,7 +100,12 @@
   document.getElementById(id)?.addEventListener(id==='incidentSearch'?'input':'change',applyIncidentFilters);
  });
  applyIncidentFilters();
- const parseMapCoordinate=(value,min,max)=>{\n  if(value===null||value===undefined||String(value).trim()==='')return null;\n  const number=Number(value);\n  return Number.isFinite(number)&&number>=min&&number<=max?number:null;\n };\n const hasValidMapCoordinates=item=>parseMapCoordinate(item?.latitude,-90,90)!==null&&parseMapCoordinate(item?.longitude,-180,180)!==null;\n const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
+ const parseMapCoordinate=(value,min,max)=>{
+  if(value===null||value===undefined||String(value).trim()==='')return null;
+  const number=Number(value);
+  return Number.isFinite(number)&&number>=min&&number<=max?number:null;
+ };
+ const hasValidMapCoordinates=item=>parseMapCoordinate(item?.latitude,-90,90)!==null&&parseMapCoordinate(item?.longitude,-180,180)!==null;\n const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
  }[ch]));
  const map = L.map('incident-map', { attributionControl:false, zoomControl:!L.Browser.mobile, fadeAnimation:false }).setView([25.396, 68.358], 13);
@@ -492,7 +497,7 @@
  function focusIncident(incidentId) {
   const id=Number(incidentId);
   const incident=allItems.find(item=>Number(item.id)===id);
-  const lat=Number(incident?.latitude),lng=Number(incident?.longitude);
+  const lat=parseMapCoordinate(incident?.latitude,-90,90),lng=parseMapCoordinate(incident?.longitude,-180,180);
   const mapPanel=document.querySelector('.map-panel');
   if(mapPanel)mapPanel.scrollIntoView({behavior:'smooth',block:'center'});
   if(!incident||lat===null||lng===null){
