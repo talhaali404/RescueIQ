@@ -181,9 +181,9 @@
 @media(max-width:760px){
  #rescueiq-ai-launch{right:16px;bottom:calc(112px + env(safe-area-inset-bottom));z-index:1200}
  #rescueiq-ai-launch.is-positioned{right:auto!important;bottom:auto!important}
- #rescueiq-ai-panel{right:12px;bottom:calc(100px + env(safe-area-inset-bottom));left:12px;width:auto;max-height:calc(100dvh - 128px);overflow-y:auto;overflow-x:hidden;border-radius:23px;padding:15px}
+ #rescueiq-ai-panel{right:12px;bottom:calc(100px + env(safe-area-inset-bottom));left:12px;width:auto;max-height:calc(100dvh - 112px);display:flex;flex-direction:column;min-height:0;overflow-y:auto;overflow-x:hidden;border-radius:23px;padding:15px}
  #rescueiq-ai-panel textarea{min-height:100px;max-height:26vh;font-size:13px}
- #rescueiq-ai-answer{max-height:25vh}
+ #rescueiq-ai-answer{max-height:38vh;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:10px 5px 8px;flex:0 1 auto}
 }
 </style>
 <style>
@@ -309,7 +309,7 @@ const placePanel=()=>{
  panel.style.setProperty('bottom','auto','important');
  panel.style.setProperty('overflow-y','auto','important');
  panel.style.setProperty('overflow-x','hidden','important');
- const cap=mobile?Math.max(120,Math.min(innerHeight*.62,innerHeight-margin*2)):Math.max(160,Math.min(innerHeight*.84,innerHeight-margin*2));
+ const cap=mobile?Math.max(140,Math.min(innerHeight*.72,innerHeight-margin*2)):Math.max(160,Math.min(innerHeight*.84,innerHeight-margin*2));
  const above=Math.max(0,r.top-gap-margin);
  const below=Math.max(0,innerHeight-r.bottom-gap-margin);
  const placeAbove=above>=below;
