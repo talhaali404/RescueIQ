@@ -398,9 +398,36 @@
  window.addEventListener('resize',()=>{ if (allItems.length) drawMap(); });
 
  async function loadIncidents(fitMap=true) {
-  const response = await fetch("{{ url_for('api_incidents') }}", {headers:{'Accept':'application/json'}});
-  if (!response.ok) throw new Error('Incident API returned '+response.status);
+  let response=null,lastError=null;
+  for(let attempt=0;attempt<2;attempt++){
+   try{
+    response=await fetch("{{ url_for('api_incidents') }}",{
+     credentials:'same-origin',cache:'no-store',
+     headers:{'Accept':'application/json'}
+    });
+    if(response.ok)break;
+    const status=response.status;
+    if(attempt===0&&(status===502||status===503||status===504)){
+     await new Promise(resolve=>window.setTimeout(resolve,650));
+     continue;
+    }
+    throw new Error(status===401?'Your session expired. Sign in again to load incident locations.':
+     status===403?'Your account does not have permission to view incident map data.':
+     'Incident API returned HTTP '+status);
+   }catch(error){
+    lastError=error;
+    if(attempt===0&&(!response||response.status>=500)){
+     await new Promise(resolve=>window.setTimeout(resolve,650));
+     continue;
+    }
+    throw error;
+   }
+  }
+  if(!response||!response.ok)throw lastError||new Error('Incident API is unavailable. Please retry.');
+  const contentType=(response.headers.get('content-type')||'').toLowerCase();
+  if(!contentType.includes('application/json'))throw new Error('Incident API did not return JSON. Your session may have expired.');
   const incomingItems = await response.json();
+  if(!Array.isArray(incomingItems))throw new Error('Incident API returned an unexpected data format.');
   const dataSignature = JSON.stringify(incomingItems);
   if(dataSignature === lastIncidentMapDataSignature) return;
   lastIncidentMapDataSignature = dataSignature;
@@ -432,7 +459,12 @@
   }
  } catch(error) {
   console.error('Incident map error:',error);
-  document.getElementById('incident-map').insertAdjacentHTML('beforeend','<div style="padding:8px;color:#ff9ba9">Map data unavailable. Check the incident API and GPS coordinates.</div>');
+  const mapError=document.createElement('div');
+  mapError.id='incidentMapError';
+  mapError.setAttribute('role','status');
+  mapError.style.cssText='position:absolute;left:10px;right:10px;top:10px;z-index:500;padding:10px 12px;border:1px solid rgba(255,120,140,.35);border-radius:9px;background:rgba(10,16,28,.92);color:#ffb8c4;font-size:12px;line-height:1.5';
+  mapError.textContent=(error&&error.message?error.message:'Incident map data could not be loaded.')+' Reload the page after checking your connection.';
+  document.getElementById('incident-map').appendChild(mapError);
  }
  setTimeout(()=>map.invalidateSize(),150);
 
