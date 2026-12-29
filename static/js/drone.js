@@ -33,7 +33,7 @@
   maxZoom: 19,
   attribution: ''
  }).addTo(map);
- const resizeDroneMap=()=>map.invalidateSize({pan:false});
+ const resizeDroneMap=()=>{if(typeof map.invalidateSize==='function')map.invalidateSize({pan:false});};
  requestAnimationFrame(()=>requestAnimationFrame(resizeDroneMap));
  if(typeof window.addEventListener==='function'){
   window.addEventListener('load',resizeDroneMap,{once:true});
