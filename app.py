@@ -143,11 +143,6 @@ app = Flask(__name__)
 # RESCUEIQ_GATEWAY_SECRET before deploying this enforcement.
 GATEWAY_ENFORCEMENT = os.environ.get("RESCUEIQ_ENV", "development").strip().lower() == "production"
 GATEWAY_SECRET = os.environ.get("RESCUEIQ_GATEWAY_SECRET", "").strip()
-if GATEWAY_ENFORCEMENT and len(GATEWAY_SECRET) < 32:
-    raise RuntimeError(
-        "RESCUEIQ_GATEWAY_SECRET must be configured (at least 32 characters) "
-        "before enabling production gateway enforcement."
-    )
 
 @app.before_request
 def require_cloudflare_gateway():
@@ -3785,6 +3780,14 @@ if __name__ == "__main__" and IS_PRODUCTION:
 
 if IS_PRODUCTION and PUBLIC_BASE_URL and urlparse(PUBLIC_BASE_URL).scheme != "https":
     raise RuntimeError("RESCUEIQ_PUBLIC_BASE_URL must use HTTPS in production.")
+
+# Validate gateway configuration after the other production startup checks so
+# missing gateway configuration does not mask more actionable security errors.
+if GATEWAY_ENFORCEMENT and len(GATEWAY_SECRET) < 32:
+    raise RuntimeError(
+        "RESCUEIQ_GATEWAY_SECRET must be configured (at least 32 characters) "
+        "before enabling production gateway enforcement."
+    )
 
 if __name__ == "__main__":
     start_escalation_worker()
