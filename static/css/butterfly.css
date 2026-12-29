@@ -619,3 +619,62 @@
  #impactScore{padding:18px}
  #scoreValue,.analytics-number{font-size:36px}
 }
+
+
+/* ── Butterfly Intelligence Engine: interactive cascade visual system ── */
+.intelligence-panel{position:relative;overflow:hidden;background:radial-gradient(ellipse at 90% 0%,rgba(39,190,220,.12),transparent 42%),linear-gradient(145deg,#132b43,#0a1a2b);border-color:#2e6074}
+.intelligence-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.intelligence-heading h2{margin:7px 0 8px!important;font-size:clamp(19px,2.2vw,24px)!important}
+.simulation-live-label{display:inline-flex;align-items:center;gap:8px;border:1px solid #286176;background:#0b2938;color:#8be8ec;padding:7px 11px;border-radius:30px;font-size:10px;font-weight:800;letter-spacing:1px}
+.simulation-live-label span{width:7px;height:7px;border-radius:50%;background:#4ee2c0;box-shadow:0 0 12px #4ee2c0;animation:intelPulse 1.8s infinite}
+.intelligence-controls{display:grid;grid-template-columns:1fr 1fr auto;align-items:end;gap:12px;margin:20px 0 10px}
+.intelligence-controls label{display:grid;gap:8px;color:#b6cce0;font-size:12px;font-weight:700}
+.intelligence-controls select{width:100%;min-width:0}
+.intelligence-controls button{white-space:nowrap}
+.intelligence-status{min-height:22px;color:#75dce7!important;font-size:12px!important}
+.intelligence-empty{padding:22px;border:1px dashed #36536b;border-radius:12px;color:#91a9bf;text-align:center}
+.intel-section{margin-top:22px;padding-top:20px;border-top:1px solid rgba(130,173,214,.14);animation:intelReveal .45s ease both}
+.intel-section-title{display:flex;align-items:center;gap:12px;margin-bottom:15px}
+.intel-section-title>span{display:grid;place-items:center;flex:0 0 34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#14566a,#1d4670);color:#9cf5f2;font-size:11px;font-weight:900}
+.intel-section-title h3{margin:0;color:#edf8ff;font:600 16px 'Space Grotesk',sans-serif}
+.intel-section-title p{margin:4px 0 0;font-size:11px;color:#8da8c0}
+.intel-chain{display:flex;flex-direction:column;align-items:stretch;gap:9px}
+.intel-chain-card,.intel-zone,.intel-prediction{position:relative;padding:16px;border-radius:12px;background:linear-gradient(135deg,#10263b,#0b1b2c);border:1px solid #2b465f;transition:transform .2s,border-color .2s,box-shadow .2s;animation:intelCardIn .42s ease both;animation-delay:calc(var(--intel-index,0)*55ms)}
+.intel-chain-card:hover,.intel-zone:hover,.intel-prediction:hover{transform:translateY(-2px);border-color:#4bb9ca;box-shadow:0 10px 25px #0002}
+.intel-step,.intel-prediction>span{font-size:9px;letter-spacing:1.4px;color:#75cbd8;font-weight:900}
+.intel-risk-pill{float:right;padding:4px 8px;border-radius:20px;font-size:9px;font-weight:900;letter-spacing:.5px;background:#20384a;color:#c5e9f1}
+.intel-chain-card h4,.intel-zone h4,.intel-prediction h4{margin:9px 0 6px;color:#eff8ff;font:600 15px 'Space Grotesk',sans-serif}
+.intel-chain-card p,.intel-zone p,.intel-prediction p{margin:5px 0;color:#afc2d5;font-size:12px;line-height:1.6}
+.intel-chain-card small,.intel-zone small,.intel-prediction small{display:block;margin-top:9px;color:#8ca9c0;font-size:11px;line-height:1.55}
+.intel-chain-action{margin-top:12px;padding:9px 11px;border-radius:8px;background:#0c2b38;color:#8de3e9;font-size:11px}
+.intel-chain-arrow{text-align:center;color:#4bcbd8;font-size:20px;line-height:1}
+.intel-risk-critical{border-left:3px solid #ef626e}.intel-risk-high{border-left:3px solid #fb984d}.intel-risk-medium{border-left:3px solid #e9c45b}.intel-risk-low{border-left:3px solid #48c99a}
+.intel-timeline{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.intel-timepoint{display:flex;flex-direction:column;align-items:flex-start;gap:7px;text-align:left!important;min-width:0;padding:13px!important;background:#0b1c2e!important;border:1px solid #2b465f!important;color:#dcecf8!important}
+.intel-timepoint.active{border-color:#53d9e8!important;background:linear-gradient(145deg,#123c4a,#10283b)!important;box-shadow:0 0 0 2px #53d9e81c}
+.intel-time-dot{width:7px;height:7px;border-radius:50%;background:#4ed5df;box-shadow:0 0 9px #4ed5df}
+.intel-timepoint strong{font-size:15px}.intel-time-score{font-size:12px;color:#8ce3e9;font-weight:800}
+.intel-time-track,.intel-meter{display:block;width:100%;height:5px;border-radius:10px;background:#20394d;overflow:hidden}
+.intel-time-track i,.intel-meter i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#38cbd3,#6b9dff);transition:width .5s ease}
+.intel-timepoint small{font-size:9px;color:#91a9bd;line-height:1.4}
+.intel-timeline-detail{margin-top:12px;padding:13px 15px;background:#0d2637;border:1px solid #24556a;border-radius:10px;color:#a9c6d8;font-size:12px}
+.intel-timeline-detail strong{color:#83e5e9}.intel-timeline-detail p{margin:5px 0 0;font-size:11px}
+.intel-whatif,.intel-zone-grid,.intel-prediction-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.intel-outcome{padding:16px;border:1px solid #2c465e;border-radius:12px;background:#0b1b2b}
+.intel-outcome>span{display:block;font-size:9px;letter-spacing:1px;font-weight:900;color:#9ab4c9}
+.intel-outcome>strong{display:block;margin:9px 0;font:700 34px 'Space Grotesk';color:#7fe0e7}
+.intel-outcome>strong small{font-size:12px;color:#8aa5bb}
+.intel-outcome p{font-size:11px;margin:0 0 12px}
+.intel-outcome.early{border-top:3px solid #42c99b}.intel-outcome.delayed{border-top:3px solid #f39b58}
+.intel-outcome.delayed>strong{color:#ffae75}
+.intel-difference{margin:13px 0 4px!important;color:#d8eff7!important;font-size:13px!important}.intel-difference strong{color:#8de5e9}
+.intel-explanation{font-size:11px!important}
+.intel-zone-grid,.intel-prediction-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.intel-disclaimer{margin:20px 0 0!important;padding:12px 14px;border-radius:9px;background:#0b2231;border:1px solid #244b60;color:#8eb9ca!important;font-size:10px!important;line-height:1.6!important}
+.intelligence-controls button:disabled{opacity:.6;cursor:wait;transform:none}
+@keyframes intelPulse{50%{opacity:.45;box-shadow:0 0 3px #4ee2c0}}
+@keyframes intelReveal{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes intelCardIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:760px){.intelligence-controls{grid-template-columns:1fr 1fr}.intelligence-controls button{grid-column:1/-1;width:100%}.intel-timeline{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.intelligence-controls,.intel-whatif,.intel-zone-grid,.intel-prediction-grid{grid-template-columns:minmax(0,1fr)}.intel-timepoint{padding:11px!important}.intel-chain-card,.intel-zone,.intel-prediction{padding:13px}.intelligence-heading{align-items:flex-start}.intel-risk-pill{font-size:8px}}
+@media(prefers-reduced-motion:reduce){.intelligence-panel *, .intelligence-panel *::before,.intelligence-panel *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
