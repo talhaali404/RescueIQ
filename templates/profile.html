@@ -29,6 +29,14 @@
    <label style="display:flex;gap:10px;align-items:flex-start;color:#dce9f7;font-size:13px;line-height:1.6"><input type="checkbox" name="cloud_ai_consent" style="margin-top:3px;width:auto" {% if user.cloud_ai_consent %}checked{% endif %}> Remember my consent for Google Gemini incident analysis and the Gemini-powered in-app assistant. The legacy OpenAI provider may be used for incident analysis only when Gemini is not configured and an OpenAI API key is supplied.</label>
    <div class="profile-account-note"><span class="note-icon">i</span><span><strong>Privacy control</strong><small>When enabled, incident descriptions may be sent to Google Gemini. If Gemini is not configured, the legacy OpenAI provider may be used only when its API key is configured. The in-app assistant uses Gemini. Uncheck and save to revoke cloud AI consent; local incident assessment remains available.</small></span></div>
   </section>
+  <section class="panel profile-panel">
+   <div class="profile-panel-head"><div class="profile-avatar">⌖</div><div><div class="panel-kicker">DASHBOARD MAP</div><h2>Automatic map movement</h2><p>Control the dashboard map's automatic Pakistan exploration and the automatic return to your shared admin GPS location after you drag the map.</p></div></div>
+   <label style="display:flex;gap:12px;align-items:flex-start;color:#dce9f7;font-size:13px;line-height:1.6">
+    <input type="checkbox" name="dashboard_auto_map_enabled" style="margin-top:3px;width:auto" {% if dashboard_auto_map_enabled %}checked{% endif %}>
+    <span><strong>Enable automatic map movement</strong><br><small>When enabled, the map explores Pakistan when there are no active incidents and returns to your shared admin location after manual dragging. When disabled, the map stays where you leave it.</small></span>
+   </label>
+   <div class="profile-account-note"><span class="note-icon">i</span><span><strong>Your map, your control</strong><small>This setting applies to your account and does not change other administrators' map preferences. Incident markers and manual incident navigation continue to work.</small></span></div>
+  </section>
   <section class="panel profile-panel security-panel">
    <div class="profile-panel-head"><div class="profile-avatar security-avatar">⌑</div><div><div class="panel-kicker">ACCOUNT SECURITY</div><h2>Change password</h2><p>Use a strong password you don't use elsewhere.</p></div></div>
    <div class="security-fields">
