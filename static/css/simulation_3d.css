@@ -69,3 +69,6 @@
 .sim-review-dispatch{margin-top:2px}
 /* Hide 3D map zoom buttons on phones only; retain desktop map controls. */
 @media(max-width:760px){#rescueiq-terrain-map .maplibregl-ctrl-zoom-in,#rescueiq-terrain-map .maplibregl-ctrl-zoom-out{display:none!important}}
+
+/* Keep the 3D failure overlay hidden until an actual renderer error is detected. */
+.sim-map-error[hidden]{display:none!important}

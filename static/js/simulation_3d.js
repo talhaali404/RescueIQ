@@ -33,6 +33,7 @@
     maxPitch:80,
     style:{
       version:8,
+      glyphs:'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
       sources:{
         osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:'© OpenStreetMap contributors'},
         terrainDem:{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],tileSize:256,encoding:'terrarium',maxzoom:15},
@@ -1207,10 +1208,32 @@
     window.setInterval(refreshLiveOperations,15000);
     map.resize();
   });
+  const mapErrorPanel=$('sim-map-error');
+  const showMapError=message=>{
+    if(!mapErrorPanel)return;
+    mapErrorPanel.textContent=message;
+    mapErrorPanel.hidden=false;
+    $('status-map').textContent='Map rendering issue';
+  };
+  const mapCanvas=map.getCanvas();
+  mapCanvas.addEventListener('webglcontextlost',event=>{
+    event.preventDefault();
+    showMapError('The device graphics context was interrupted. Keep this page open while the browser attempts to restore the 3D map.');
+  });
+  mapCanvas.addEventListener('webglcontextrestored',()=>{
+    if(mapErrorPanel)mapErrorPanel.hidden=true;
+    $('status-map').textContent='Graphics restored · reloading map';
+    map.resize();
+    map.triggerRepaint();
+  });
   map.on('error',event=>{
-    if(event&&event.sourceId==='terrainDem')$('status-terrain').textContent='Tile unavailable';
+    if(event&&event.sourceId==='terrainDem')$('status-terrain').textContent='Elevation tile unavailable';
     if(event&&event.sourceId==='osm')$('status-map').textContent='Some street tiles unavailable';
     if(event&&event.sourceId==='satellite')$('status-map').textContent='Some imagery tiles unavailable';
+    if(event&&event.error&&!event.sourceId){
+      console.error('RescueIQ 3D map rendering error:',event.error);
+      showMapError('3D map could not finish loading. Check WebGL support, browser graphics settings and internet access, then refresh this page.');
+    }
   });
   let terrainAligned=false;
   map.on('idle',()=>{
