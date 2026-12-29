@@ -2209,6 +2209,14 @@ def dashboard():
         return render_template("citizen_home.html", reports=reports, counts=counts)
 
     with connect() as db:
+        map_preference = db.execute(
+            "SELECT setting_value FROM app_settings WHERE setting_key=?",
+            (f"dashboard_auto_map_enabled:{session['user_id']}",)
+        ).fetchone()
+        dashboard_auto_map_enabled = (
+            str(map_preference["setting_value"]).strip().lower() not in ("0", "false", "off", "no")
+            if map_preference else True
+        )
         incidents = db.execute("""
             SELECT * FROM incidents ORDER BY priority DESC, id DESC
         """).fetchall()
@@ -2230,7 +2238,8 @@ def dashboard():
 
     return render_template(
         "dashboard.html", incidents=incidents, stats=stats,
-        ml_available=ML_AVAILABLE, teams=teams
+        ml_available=ML_AVAILABLE, teams=teams,
+        dashboard_auto_map_enabled=dashboard_auto_map_enabled
     )
 
 
@@ -3490,6 +3499,14 @@ def profile():
                FROM users WHERE id=?""",
             (session["user_id"],)
         ).fetchone()
+        map_preference = db.execute(
+            "SELECT setting_value FROM app_settings WHERE setting_key=?",
+            (f"dashboard_auto_map_enabled:{session['user_id']}",)
+        ).fetchone()
+        dashboard_auto_map_enabled = (
+            str(map_preference["setting_value"]).strip().lower() not in ("0", "false", "off", "no")
+            if map_preference else True
+        )
 
     if not user:
         session.clear()
@@ -3518,6 +3535,7 @@ def profile():
                 return redirect(url_for("profile"))
 
         cloud_ai_consent = request.form.get("cloud_ai_consent") == "on"
+        dashboard_auto_map_enabled = request.form.get("dashboard_auto_map_enabled") == "on"
 
         image_file = request.files.get("profile_picture")
         profile_image_data = user["profile_image_data"]
@@ -3563,12 +3581,19 @@ def profile():
                     (name, int(cloud_ai_consent), profile_image_data, session["user_id"])
                 )
 
+            db.execute(
+                """INSERT INTO app_settings(setting_key, setting_value) VALUES(?, ?)
+                   ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value""",
+                (f"dashboard_auto_map_enabled:{session['user_id']}",
+                 "1" if dashboard_auto_map_enabled else "0")
+            )
             record_audit_event(
                 db, "profile.updated", "user", session["user_id"],
                 {
                     "name_changed": name != user["name"],
                     "password_changed": bool(new_password),
                     "cloud_ai_consent": cloud_ai_consent,
+                    "dashboard_auto_map_enabled": dashboard_auto_map_enabled,
                     "profile_picture_updated": bool(image_file and image_file.filename)
                 }
             )
@@ -3582,7 +3607,10 @@ def profile():
         flash("Account settings updated.", "success")
         return redirect(url_for("profile"))
 
-    return render_template("profile.html", user=user)
+    return render_template(
+        "profile.html", user=user,
+        dashboard_auto_map_enabled=dashboard_auto_map_enabled
+    )
 
 
 @app.route("/admin/audit")
