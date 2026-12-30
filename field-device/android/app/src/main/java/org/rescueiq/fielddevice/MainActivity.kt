@@ -74,10 +74,11 @@ class MainActivity : AppCompatActivity() {
         val base = api.text.toString().trim().trimEnd('/')
         val id = device.text.toString().trim()
         val bearer = token.text.toString().trim()
+        val parsedDeviceId = id.toLongOrNull()
         val parsedBase = runCatching { URI(base) }.getOrNull()
         if (parsedBase?.scheme != "https" || parsedBase.host.isNullOrBlank() ||
             parsedBase.userInfo != null || parsedBase.query != null || parsedBase.fragment != null ||
-            id.toLongOrNull() == null || bearer.isBlank()) {
+            parsedDeviceId == null || parsedDeviceId <= 0 || bearer.isBlank()) {
             status.text = "Enter a valid HTTPS API origin/path without embedded credentials, query or fragment, a numeric device ID and one-time token."; return
         }
         try {
