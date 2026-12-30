@@ -702,7 +702,7 @@ def install_organization_network(
     def rescan_organization_evidence(evidence_id):
         with connect() as db:
             evidence = db.execute("""
-                SELECT id, organization_id, object_key, size_bytes, sha256
+                SELECT id, organization_id, object_key, size_bytes, sha256, status
                 FROM organization_evidence WHERE id=?
             """, (evidence_id,)).fetchone()
             if not evidence:
@@ -752,6 +752,27 @@ def install_organization_network(
             """, (scan_status, utc_text(), evidence_id, scan_token))
             if updated.rowcount != 1:
                 return json_error("Evidence status changed during rescan. Refresh and retry.", 409)
+            if scan_status == "QUARANTINED" and evidence["status"] == "APPROVED":
+                # An approved organization's only trust document may have become
+                # unsafe or failed integrity verification. Suspend access immediately.
+                suspended = db.execute("""
+                    UPDATE organizations SET status='SUSPENDED', reviewed_by=?,
+                        reviewed_at=?, review_note=?
+                    WHERE id=? AND status='ACTIVE'
+                """, (session["user_id"], utc_text(),
+                      "An approved verification document failed malware or integrity rescan.",
+                      evidence["organization_id"]))
+                if suspended.rowcount == 1:
+                    db.execute("""
+                        UPDATE organization_members SET status='PENDING'
+                        WHERE organization_id=?
+                    """, (evidence["organization_id"],))
+                    if record_audit_event:
+                        record_audit_event(
+                            db, "organization.suspended_evidence_quarantine",
+                            "organization", evidence["organization_id"],
+                            {"evidence_id": evidence_id, "scan_status": scan_status}
+                        )
             if record_audit_event:
                 record_audit_event(db, "organization.evidence_rescanned", "organization_evidence", evidence_id,
                                    {"organization_id": evidence["organization_id"],
