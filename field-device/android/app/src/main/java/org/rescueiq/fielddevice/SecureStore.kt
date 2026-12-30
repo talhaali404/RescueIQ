@@ -7,6 +7,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.net.URI
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.KeyStore
@@ -62,6 +63,19 @@ class SecureStore(private val file: File) {
         require((token.isBlank() && deviceId.isBlank()) ||
             (token.isNotBlank() && token.length <= 200 && deviceId.toLongOrNull()?.let { it > 0 } == true)) {
             "Encrypted device enrollment is inconsistent; operator recovery is required."
+        }
+        val apiBase = state.getString("api_base")
+        if (token.isBlank()) {
+            require((state.optJSONArray("queue")?.length() ?: 0) == 0) {
+                "Signed-out device state cannot retain queued telemetry."
+            }
+        } else {
+            val parsedBase = runCatching { URI(apiBase) }.getOrNull()
+            require(parsedBase?.scheme == "https" && !parsedBase.host.isNullOrBlank() &&
+                parsedBase.userInfo == null && parsedBase.query == null && parsedBase.fragment == null &&
+                apiBase == apiBase.trim().trimEnd('/')) {
+                "Encrypted device API address is invalid or unsafe; operator recovery is required."
+            }
         }
         require(state.opt("sequence") is Number) { "Encrypted telemetry sequence is invalid." }
         val sequence = state.getLong("sequence")
