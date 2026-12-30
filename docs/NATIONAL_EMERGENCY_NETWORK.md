@@ -142,3 +142,8 @@ Operator setup:
 
 The Compose stack is an operational deployment template, not proof that ClamAV or S3 works in the live project. Provider-backed upload/download, scanner reachability, scheduled execution, and deletion/retention behavior must be exercised in the final end-to-end acceptance test.
 
+
+
+## Organization membership recovery
+
+Organization owners and authorized administrators can reinstate a membership previously marked `REVOKED` by adding the account again. Reinstatement updates the existing membership row rather than creating a duplicate, records a distinct audit event, and applies the requested role under the same organization-first lock. An administrator cannot reinstate an administrator membership; that remains an owner-only action. Memberships in `SUSPENDED` or other non-revoked states are not silently reactivated by this path, preserving organization-level and independent suspension decisions.
