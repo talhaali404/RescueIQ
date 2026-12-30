@@ -1118,9 +1118,10 @@ def install_organization_network(
             actor = lock_organization_member(db, organization_id, {"OWNER", "ADMIN"})
             if not actor:
                 return json_error("Active organization membership is required.", 403)
-            target = db.execute("""
+            target_lock = " FOR UPDATE" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
+            target = db.execute(f"""
                 SELECT member_role, status FROM organization_members
-                WHERE organization_id=? AND user_id=?{" FOR UPDATE" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""}
+                WHERE organization_id=? AND user_id=?{target_lock}
             """, (organization_id, user_id)).fetchone()
             if not target or target["status"] != "ACTIVE":
                 return json_error("Active organization member not found.", 404)
