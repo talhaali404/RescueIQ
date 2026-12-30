@@ -383,15 +383,25 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
 
     class _GraphHopperResponse:
         ok = True
+        headers = {"Content-Type": "application/json; charset=utf-8"}
 
-        @staticmethod
-        def json():
-            return {"paths": [{"distance": 4100.5, "time": 360000}]}
+        def __init__(self):
+            self.raw = io.BytesIO(b'{"paths":[{"distance":4100.5,"time":360000}]}')
 
-    def graphhopper_get(url, params, timeout):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            self.raw.close()
+
+    def graphhopper_get(url, params, headers, timeout, allow_redirects, stream):
         assert url == "https://graphhopper.com/api/1/route"
         assert dict(params)["profile"] == "car"
+        assert headers["Accept"] == "application/json"
+        assert headers["Accept-Encoding"] == "identity"
         assert timeout == (3, 8)
+        assert allow_redirects is False
+        assert stream is True
         return _GraphHopperResponse()
 
     monkeypatch.setenv("RESCUEIQ_GRAPHHOPPER_API_KEY", "test-only-key")
