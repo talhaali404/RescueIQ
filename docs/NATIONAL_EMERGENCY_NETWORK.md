@@ -58,7 +58,7 @@ Tables are created additively during the existing application initialization. Ex
 - `GET /api/network/organizations/<id>/units` — list the organization's units.
 - `POST /api/network/units/<id>/location` — submit a validated location update using an authenticated organization member session.
 - `GET /api/network/units/<id>/devices` — list device names, status, enrollment/last-seen timestamps and the last accepted telemetry sequence for authorized organization operators; credential hashes and raw tokens are never returned.
-- `POST /api/network/units/<id>/devices` — enroll a named field device (OWNER/ADMIN/DISPATCHER); the random bearer token is returned once and only its SHA-256 hash is stored.
+- `POST /api/network/units/<id>/devices` — enroll a named field device (OWNER/ADMIN/DISPATCHER); the random bearer token is returned once in a `no-store` response and only its SHA-256 hash is stored.
 - `DELETE /api/network/devices/<id>` — revoke a field-device credential immediately.
 - `GET /api/network/devices/<id>/status` — authenticate with an active device bearer token and read the server's sequence watermark, device/unit freshness timestamps and unit availability for offline-queue reconciliation. Revoked or invalid credentials receive `401`.
 - `POST /api/network/devices/<id>/location` — submit device-authenticated telemetry with a monotonically increasing sequence and optional ISO-8601 capture time.
