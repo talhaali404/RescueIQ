@@ -26,7 +26,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - [x] Private evidence upload, metadata, review, download authorization, malware scan and quarantine lifecycle.
 - [x] Organization suspension/reactivation and membership suspension restoration safeguards.
 - [x] Owner/admin role enforcement and membership recovery/revocation.
-- [ ] Review all organization lifecycle race/failure paths for any remaining source-level gaps.
+- [x] Review organization evidence-quarantine lifecycle; quarantine now marks only previously active memberships for restoration, and clean reactivation restores those memberships without reviving independently suspended accounts.
 
 ### C. Field units and device telemetry
 - [x] Unit registration, member management, availability controls, and fresh-location rules.
@@ -86,7 +86,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Regression coverage was added for the above cases; tests have not been executed under the current instruction.
 
 ## Current active task
-Review deployment configuration and operational documentation consistency. Do not run checks.
+Continue source-level review of organization lifecycle, dispatch and telemetry concurrency boundaries. Do not run checks.
 
 ## Remaining implementation tasks
 1. Finish source-level worker lifecycle review and implement any justified narrow fixes.
@@ -104,7 +104,7 @@ Review deployment configuration and operational documentation consistency. Do no
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed commit
-`d9eadc11c6728a2ff6dd018609fdc43e60bc0823`
+`9cf6c246a21032b4ead30ef9fbb10c0152201eda`
 
 ## Current session notes
 Worker configuration now matches the documented CLI behavior: zero disables stale CLEAN rescans, and an invalid log-level environment value falls back to INFO. Regression coverage was added but not executed.
@@ -114,6 +114,8 @@ Realtime lease refresh now requires the existing lease score to remain strictly 
 Organization/dispatch/conversation review identified malformed SSE framing caused by double-escaped line delimiters; a shared frame serializer now emits proper SSE frames, with regression coverage added but not executed. Redis Pub/Sub publisher cleanup is now guaranteed with a finally block after publish attempts.
 
 The `.env.example` now documents the evidence worker's interval, batch limit, stale-scan age (including the zero-day disable option), and log-level settings. The Network portal was reviewed without changing Jinja templates.
+
+Evidence quarantine now sets the membership restoration marker in both manual-rescan and scheduled-worker paths. Regression coverage now checks that clean reactivation restores those previously active members while preserving the marker reset; tests were added but not executed.
 
 No tests, builds, lint, QA, security scans, or manual checks have been run.
 No merge or deployment has been performed.
