@@ -1043,7 +1043,7 @@ def install_organization_network(
             return json_error("Select a valid organization member role.")
         try:
             with connect() as db:
-                actor = organization_member(organization_id, db=db)
+                actor = lock_organization_member(db, organization_id, {"OWNER", "ADMIN"})
                 if not actor:
                     return json_error("Active organization membership is required.", 403)
                 organization = db.execute(
@@ -1081,12 +1081,12 @@ def install_organization_network(
         if role not in {"ADMIN", "DISPATCHER", "DRIVER", "VIEWER"}:
             return json_error("Select a valid organization member role.")
         with connect() as db:
-            actor = organization_member(organization_id, db=db)
+            actor = lock_organization_member(db, organization_id, {"OWNER", "ADMIN"})
             if not actor:
                 return json_error("Active organization membership is required.", 403)
             target = db.execute("""
                 SELECT member_role, status FROM organization_members
-                WHERE organization_id=? AND user_id=?
+                WHERE organization_id=? AND user_id=?{" FOR UPDATE" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""}
             """, (organization_id, user_id)).fetchone()
             if not target or target["status"] != "ACTIVE":
                 return json_error("Active organization member not found.", 404)
@@ -1114,12 +1114,12 @@ def install_organization_network(
     @network_limit("60 per hour")
     def revoke_organization_member(organization_id, user_id):
         with connect() as db:
-            actor = organization_member(organization_id, db=db)
+            actor = lock_organization_member(db, organization_id, {"OWNER", "ADMIN"})
             if not actor:
                 return json_error("Active organization membership is required.", 403)
             target = db.execute("""
                 SELECT member_role, status FROM organization_members
-                WHERE organization_id=? AND user_id=?
+                WHERE organization_id=? AND user_id=?{" FOR UPDATE" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""}
             """, (organization_id, user_id)).fetchone()
             if not target or target["status"] != "ACTIVE":
                 return json_error("Active organization member not found.", 404)
