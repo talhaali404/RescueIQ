@@ -136,10 +136,12 @@ def _refresh_connection(client, user_id: int, connection_id: str) -> bool:
     now_ms = int(time.time() * 1000)
     expiry_ms = now_ms + CONNECTION_LEASE_SECONDS * 1000
     return bool(client.eval(
-        "if redis.call('ZSCORE', KEYS[1], ARGV[1]) then "
-        "redis.call('ZADD', KEYS[1], ARGV[2], ARGV[1]); "
-        "redis.call('PEXPIRE', KEYS[1], ARGV[3]); return 1 end; return 0",
-        1, key, connection_id, expiry_ms, CONNECTION_LEASE_SECONDS * 2000
+        "local score = redis.call('ZSCORE', KEYS[1], ARGV[1]); "
+        "if score and tonumber(score) > tonumber(ARGV[2]) then "
+        "redis.call('ZADD', KEYS[1], ARGV[3], ARGV[1]); "
+        "redis.call('PEXPIRE', KEYS[1], ARGV[4]); return 1 end; "
+        "redis.call('ZREM', KEYS[1], ARGV[1]); return 0",
+        1, key, connection_id, now_ms, expiry_ms, CONNECTION_LEASE_SECONDS * 2000
     ))
 
 
