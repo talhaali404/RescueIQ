@@ -101,7 +101,8 @@ class LocationTrackingService : Service() {
                         // Do not recreate encrypted state or write a stale error after logout.
                         runCatching {
                             store.updateIf(
-                                { state -> state.optString("token").isNotBlank() && state.optString("device_id").isNotBlank() },
+                                { state -> state.optString("token") == enrollment.first &&
+                                    state.optString("device_id") == enrollment.second },
                                 { state ->
                                     state.put("sync_error", "GPS tracking stopped because encrypted local storage failed: " +
                                         (error.message ?: "storage error"))
