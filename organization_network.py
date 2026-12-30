@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 import logging
 import hashlib
+import secrets
 import os
 import socket
 import struct
@@ -227,6 +228,20 @@ def init_organization_schema(connect, use_postgres=False):
             )
         """)
         db.execute(f"""
+            CREATE TABLE IF NOT EXISTS organization_unit_devices (
+                id {pk},
+                unit_id {fk} NOT NULL REFERENCES organization_units(id) ON DELETE CASCADE,
+                device_name TEXT NOT NULL,
+                token_hash TEXT NOT NULL UNIQUE,
+                status TEXT NOT NULL DEFAULT 'ACTIVE',
+                created_by {fk} NOT NULL REFERENCES users(id),
+                created_at TEXT NOT NULL,
+                last_seen_at TEXT,
+                last_sequence BIGINT NOT NULL DEFAULT 0,
+                revoked_at TEXT
+            )
+        """)
+        db.execute(f"""
             CREATE TABLE IF NOT EXISTS network_conversations (
                 id {pk},
                 incident_id {fk} NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
@@ -291,6 +306,7 @@ def init_organization_schema(connect, use_postgres=False):
             ON dispatch_requests(unit_id)
             WHERE unit_id IS NOT NULL AND status='CONFIRMED'
         """)
+        db.execute("CREATE INDEX IF NOT EXISTS idx_network_device_unit_status ON organization_unit_devices(unit_id, status)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_vehicle_location_unit_time ON vehicle_location_history(unit_id, recorded_at DESC)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_network_messages_conversation ON network_messages(conversation_id, id DESC)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_org_evidence_org_status ON organization_evidence(organization_id, status, id DESC)")
@@ -298,7 +314,7 @@ def init_organization_schema(connect, use_postgres=False):
 
 def install_organization_network(
     app, connect, login_required, admin_required, utc_text,
-    record_audit_event=None, limiter=None, rate_limit_key=None,
+    record_audit_event=None, limiter=None, rate_limit_key=None, csrf=None,
 ):
     """Register organization, dispatch, tracking and incident-chat endpoints."""
     bp = Blueprint("network", __name__)
@@ -861,6 +877,143 @@ def install_organization_network(
                 )
             """, (unit_id, unit_id, MAX_LOCATION_HISTORY_PER_UNIT))
         return jsonify({"unit_id": unit_id, "availability": unit["availability"], "recorded_at": stamp})
+
+    @bp.post("/api/network/units/<int:unit_id>/devices")
+    @login_required
+    @network_limit("10 per hour")
+    def enroll_unit_device(unit_id):
+        data = payload()
+        device_name = str(data.get("device_name", "")).strip()
+        if not device_name or len(device_name) > 100:
+            return json_error("A device name between 1 and 100 characters is required.")
+        token = secrets.token_urlsafe(32)
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        stamp = utc_text()
+        with connect() as db:
+            unit = db.execute(
+                "SELECT id, organization_id FROM organization_units WHERE id=?", (unit_id,)
+            ).fetchone()
+            if not unit:
+                return json_error("Response unit not found.", 404)
+            if not organization_member(
+                unit["organization_id"], {"OWNER", "ADMIN", "DISPATCHER"}, db=db
+            ):
+                return json_error("You cannot enroll a device for this response unit.", 403)
+            created = db.execute("""
+                INSERT INTO organization_unit_devices(
+                    unit_id, device_name, token_hash, status, created_by, created_at
+                ) VALUES (?, ?, ?, 'ACTIVE', ?, ?) RETURNING id
+            """, (unit_id, device_name, token_hash, session["user_id"], stamp)).fetchone()
+            device_id = created[0]
+            if record_audit_event:
+                record_audit_event(db, "organization.unit_device_enrolled", "organization_unit_device",
+                                   device_id, {"unit_id": unit_id, "device_name": device_name})
+        return jsonify({"device_id": device_id, "device_name": device_name,
+                        "status": "ACTIVE", "device_token": token,
+                        "warning": "Copy this token now. It cannot be retrieved again."}), 201
+
+    @bp.delete("/api/network/devices/<int:device_id>")
+    @login_required
+    @network_limit("30 per minute")
+    def revoke_unit_device(device_id):
+        stamp = utc_text()
+        with connect() as db:
+            device = db.execute("""
+                SELECT d.id, d.unit_id, u.organization_id, d.status
+                FROM organization_unit_devices d
+                JOIN organization_units u ON u.id=d.unit_id
+                WHERE d.id=?
+            """, (device_id,)).fetchone()
+            if not device:
+                return json_error("Device not found.", 404)
+            if not organization_member(
+                device["organization_id"], {"OWNER", "ADMIN", "DISPATCHER"}, db=db
+            ):
+                return json_error("You cannot revoke this device.", 403)
+            if device["status"] == "REVOKED":
+                return jsonify({"device_id": device_id, "status": "REVOKED"})
+            db.execute("""
+                UPDATE organization_unit_devices
+                SET status='REVOKED', revoked_at=? WHERE id=? AND status='ACTIVE'
+            """, (stamp, device_id))
+            if record_audit_event:
+                record_audit_event(db, "organization.unit_device_revoked", "organization_unit_device",
+                                   device_id, {"unit_id": device["unit_id"]})
+        return jsonify({"device_id": device_id, "status": "REVOKED"})
+
+    def device_location_update(device_id):
+        authorization = request.headers.get("Authorization", "")
+        scheme, _, supplied_token = authorization.partition(" ")
+        if scheme.lower() != "bearer" or not supplied_token or len(supplied_token) > 200:
+            return json_error("A valid device bearer token is required.", 401)
+        token_hash = hashlib.sha256(supplied_token.encode("utf-8")).hexdigest()
+        data = payload()
+        try:
+            latitude = float(data.get("latitude"))
+            longitude = float(data.get("longitude"))
+            accuracy = float(data.get("accuracy", 0))
+            sequence = int(data.get("sequence"))
+        except (TypeError, ValueError):
+            return json_error("Valid coordinates, accuracy and integer sequence are required.")
+        if not (math.isfinite(latitude) and math.isfinite(longitude)
+                and -90 <= latitude <= 90 and -180 <= longitude <= 180
+                and math.isfinite(accuracy) and 0 <= accuracy <= 100000 and sequence > 0):
+            return json_error("GPS values or sequence are outside valid bounds.")
+        recorded_at = utc_text()
+        raw_recorded_at = data.get("recorded_at")
+        if raw_recorded_at:
+            try:
+                parsed = datetime.fromisoformat(str(raw_recorded_at).replace("Z", "+00:00"))
+                if parsed.tzinfo is None:
+                    parsed = parsed.replace(tzinfo=timezone.utc)
+                parsed = parsed.astimezone(timezone.utc)
+                now = datetime.now(timezone.utc)
+                if parsed > now + timedelta(minutes=5) or parsed < now - timedelta(days=7):
+                    return json_error("Queued telemetry must be no more than seven days old or five minutes in the future.")
+                recorded_at = utc_text(parsed)
+            except (TypeError, ValueError):
+                return json_error("recorded_at must be a valid ISO-8601 timestamp.")
+        with connect() as db:
+            device = db.execute("""
+                SELECT d.id, d.unit_id, d.status, d.last_sequence,
+                       u.availability, u.last_seen_at
+                FROM organization_unit_devices d
+                JOIN organization_units u ON u.id=d.unit_id
+                WHERE d.id=? AND d.token_hash=?
+            """, (device_id, token_hash)).fetchone()
+            if not device or device["status"] != "ACTIVE":
+                return json_error("Device credential is invalid or revoked.", 401)
+            if sequence <= device["last_sequence"]:
+                return json_error("Telemetry sequence was already received or is out of order.", 409)
+            db.execute("""
+                INSERT INTO vehicle_location_history(unit_id, latitude, longitude, accuracy, recorded_at)
+                VALUES (?, ?, ?, ?, ?)
+            """, (device["unit_id"], latitude, longitude, accuracy, recorded_at))
+            is_current = not device["last_seen_at"] or recorded_at >= device["last_seen_at"]
+            if is_current:
+                db.execute("""
+                    UPDATE organization_units SET latitude=?, longitude=?, last_seen_at=? WHERE id=?
+                """, (latitude, longitude, recorded_at, device["unit_id"]))
+            db.execute("""
+                UPDATE organization_unit_devices
+                SET last_sequence=?, last_seen_at=? WHERE id=? AND status='ACTIVE'
+            """, (sequence, utc_text(), device_id))
+            db.execute("""
+                DELETE FROM vehicle_location_history
+                WHERE unit_id=? AND id NOT IN (
+                    SELECT id FROM vehicle_location_history
+                    WHERE unit_id=? ORDER BY id DESC LIMIT ?
+                )
+            """, (device["unit_id"], device["unit_id"], MAX_LOCATION_HISTORY_PER_UNIT))
+        return jsonify({"device_id": device_id, "unit_id": device["unit_id"],
+                        "sequence": sequence, "stored": True,
+                        "updated_current_location": is_current, "recorded_at": recorded_at})
+
+    device_location_view = bp.post(
+        "/api/network/devices/<int:device_id>/location"
+    )(network_limit("180 per minute")(device_location_update))
+    if csrf is not None:
+        csrf.exempt(device_location_view)
 
     @bp.post("/api/network/units/<int:unit_id>/availability")
     @login_required
