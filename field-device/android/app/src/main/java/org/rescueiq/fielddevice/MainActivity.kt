@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.OneTimeWorkRequestBuilder
@@ -142,7 +143,9 @@ class MainActivity : AppCompatActivity() {
         val work = OneTimeWorkRequestBuilder<TelemetryWorker>()
             .setInputData(workDataOf("api_base" to state.optString("api_base"))).setConstraints(constraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS).build()
-        WorkManager.getInstance(this).enqueue(work)
+        WorkManager.getInstance(this).enqueueUniqueWork(
+            "rescueiq-field-telemetry-sync-once", ExistingWorkPolicy.KEEP, work
+        )
         status.text = "Sync scheduled. " + (state.optJSONArray("queue")?.length() ?: 0) + " queued point(s) remain encrypted until acknowledged." + if (state.optString("sync_error").isNotBlank()) " Previous sync issue: " + state.optString("sync_error") else ""
     }
 }
