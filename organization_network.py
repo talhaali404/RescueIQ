@@ -532,15 +532,11 @@ def install_organization_network(
         return row
 
     def lock_organization_member(db, organization_id, allowed_roles=None):
-        """Recheck a write actor while serializing org/member status changes."""
+        """Lock the organization before rechecking an actor's membership."""
         if app.config.get("RESCUEIQ_USE_POSTGRES"):
             db.execute(
                 "SELECT id FROM organizations WHERE id=? FOR UPDATE",
                 (organization_id,),
-            ).fetchone()
-            db.execute(
-                "SELECT id FROM organization_members WHERE organization_id=? AND user_id=? FOR UPDATE",
-                (organization_id, session.get("user_id")),
             ).fetchone()
         return organization_member(organization_id, allowed_roles, db=db)
 
