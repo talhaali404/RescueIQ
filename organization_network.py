@@ -1925,8 +1925,6 @@ def install_organization_network(
         with connect() as db:
             if not conversation_access(db, conversation_id):
                 return json_error("You do not have access to this incident conversation.", 403)
-        user_id = session["user_id"]
-
         @stream_with_context
         def event_stream():
             try:
