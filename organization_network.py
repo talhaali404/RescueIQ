@@ -2146,7 +2146,11 @@ def install_organization_network(
             return json_error("Decision must be ACCEPT or REJECT.")
         with connect() as db:
             offer = db.execute("""
-            SELECT id, organization_id, status, requested_by FROM dispatch_requests WHERE id=?
+                SELECT d.id, d.organization_id, d.status, d.requested_by,
+                       i.status AS incident_status
+                FROM dispatch_requests d
+                JOIN incidents i ON i.id=d.incident_id
+                WHERE d.id=?
             """, (request_id,)).fetchone()
             if not offer:
                 return json_error("Dispatch offer not found.", 404)
@@ -2154,12 +2158,19 @@ def install_organization_network(
                 offer["organization_id"], {"OWNER", "ADMIN", "DISPATCHER"}, db=db
             ):
                 return json_error("You cannot respond to this organization's offer.", 403)
+            if str(offer["incident_status"]).casefold() in {"resolved", "closed", "cancelled"}:
+                return json_error("The incident is no longer active; this offer cannot be answered.", 409)
             if offer["status"] != "PENDING":
                 return json_error("This dispatch offer has already been answered.", 409)
             status = "ACCEPTED" if decision == "ACCEPT" else "REJECTED"
             updated = db.execute("""
                 UPDATE dispatch_requests SET status=?, response_note=?, responded_at=?
                 WHERE id=? AND status='PENDING'
+                  AND EXISTS (
+                      SELECT 1 FROM incidents i
+                      WHERE i.id=dispatch_requests.incident_id
+                        AND LOWER(i.status) NOT IN ('resolved', 'closed', 'cancelled')
+                  )
             """, (status, note or None, utc_text(), request_id))
             if updated.rowcount != 1:
                 return json_error("Dispatch offer changed while you were responding. Refresh and try again.", 409)
