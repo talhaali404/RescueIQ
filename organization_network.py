@@ -718,22 +718,40 @@ def install_organization_network(
                 SET scan_status='UNKNOWN', scanned_at=NULL, scan_token=?
                 WHERE id=?
             """, (scan_token, evidence_id))
+        def release_scan_claim():
+            with connect() as db:
+                db.execute("""
+                    UPDATE organization_evidence
+                    SET scan_status='UNKNOWN', scanned_at=NULL, scan_token=NULL
+                    WHERE id=? AND scan_token=?
+                """, (evidence_id, scan_token))
+
         try:
             _, bucket, client = _evidence_store()
             response = client.get_object(Bucket=bucket, Key=evidence["object_key"])
             body = response["Body"]
+            metadata = response.get("Metadata") or {}
             try:
                 raw = body.read(MAX_EVIDENCE_BYTES + 1)
             finally:
                 body.close()
+            if (response.get("ContentLength") != evidence["size_bytes"]
+                    or metadata.get("sha256") != evidence["sha256"]):
+                raw = b""
+                storage_metadata_mismatch = True
+            else:
+                storage_metadata_mismatch = False
         except EvidenceStorageUnavailable:
+            release_scan_claim()
             return json_error("Private evidence storage is not configured or unavailable.", 503)
         except Exception:
+            release_scan_claim()
             app.logger.exception("Organization evidence rescan retrieval failed")
             return json_error("Evidence could not be retrieved for rescanning.", 503)
 
         digest = hashlib.sha256(raw).hexdigest()
-        if len(raw) != evidence["size_bytes"] or len(raw) > MAX_EVIDENCE_BYTES or digest != evidence["sha256"]:
+        if (storage_metadata_mismatch or len(raw) != evidence["size_bytes"]
+                or len(raw) > MAX_EVIDENCE_BYTES or digest != evidence["sha256"]):
             scan_status = "QUARANTINED"
             result = "Stored evidence integrity check failed."
         else:
@@ -743,6 +761,10 @@ def install_organization_network(
             except EvidenceMalwareScanUnavailable:
                 scan_status = "UNKNOWN"
                 result = "Malware scanner unavailable; evidence remains blocked."
+            except Exception:
+                app.logger.exception("Organization evidence malware rescan failed")
+                scan_status = "UNKNOWN"
+                result = "Evidence scan could not be completed; evidence remains blocked."
 
         with connect() as db:
             updated = db.execute("""
