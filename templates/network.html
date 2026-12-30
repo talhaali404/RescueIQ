@@ -342,7 +342,13 @@
     item.innerHTML='<small>'+esc(message.sender_name)+' · '+esc(message.created_at)+'</small><p>'+esc(message.message_text)+'</p>';
     $('networkMessageList').appendChild(item);
    });
-   if(data.messages.length)$('networkMessageList').scrollTop=$('networkMessageList').scrollHeight;
+   if(data.messages.length){
+    $('networkMessageList').scrollTop=$('networkMessageList').scrollHeight;
+    if(!document.hidden){
+     try{await api('/api/network/conversations/'+selectedConversationId+'/read',{method:'POST',body:JSON.stringify({message_id:lastMessageId})});}
+     catch(readError){$('conversationFeedback').textContent='Messages loaded, but read status could not be saved: '+readError.message;}
+    }
+   }
   }catch(error){$('conversationFeedback').textContent=error.message;}
  }
  $('closeEvidencePanel').addEventListener('click',()=>$('evidencePanel').hidden=true);
