@@ -127,6 +127,11 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     assert rescanned.status_code == 200
     assert rescanned.get_json()["scan_status"] == "CLEAN"
     assert observed_rescan_state == [("UNKNOWN", None)]
+    with rescueiq.connect() as db:
+        scan_claim = db.execute(
+            "SELECT scan_token FROM organization_evidence WHERE id=?", (evidence_id,)
+        ).fetchone()
+    assert scan_claim["scan_token"] is None
     monkeypatch.setattr(network, "_scan_evidence", lambda stream: "CLEAN")
 
     pending = client.get("/api/network/organizations")
