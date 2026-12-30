@@ -1,0 +1,18 @@
+# RescueIQ persistent realtime gateway
+
+Build from the repository root:
+
+```sh
+docker build -f deploy/realtime-gateway/Dockerfile -t rescueiq-realtime-gateway .
+docker run --rm -p 8080:8080 \
+  -e RESCUEIQ_REALTIME_TICKET_SECRET="$RESCUEIQ_REALTIME_TICKET_SECRET" \
+  -e RESCUEIQ_REALTIME_REDIS_URL="$RESCUEIQ_REALTIME_REDIS_URL" \
+  -e RESCUEIQ_REALTIME_ALLOWED_ORIGINS="https://your-rescueiq-origin.example" \
+  rescueiq-realtime-gateway
+```
+
+Configure the same ticket secret and Redis URL in the Flask web service. Set `RESCUEIQ_REALTIME_WS_URL=wss://your-gateway-host/ws` in the Flask service. The allowed origins list must contain exact HTTPS origins only. Do not expose Redis or the ticket secret to browsers.
+
+The gateway consumes each 60-second ticket once through Redis, subscribes only to the ticket's conversation channels, and sends message IDs only. The Network portal then fetches message bodies from the existing access-controlled REST API. On ticket expiry or gateway disconnect, the portal falls back to the existing SSE endpoint and periodic REST refresh.
+
+This is a deployable code foundation; it is not deployed by this change. Configure a persistent WebSocket-capable host, TLS, private Redis connectivity, secrets and origin allowlist before enabling it.
