@@ -80,10 +80,10 @@ class LocationTrackingService : Service() {
                         if (queueFull) stopTracking()
                     }.onFailure { error ->
                         runCatching {
-                            val state = store.read()
-                            state.put("sync_error", "GPS tracking stopped because encrypted local storage failed: " +
-                                (error.message ?: "storage error"))
-                            store.write(state)
+                            store.update { state ->
+                                state.put("sync_error", "GPS tracking stopped because encrypted local storage failed: " +
+                                    (error.message ?: "storage error"))
+                            }
                         }
                         stopTracking()
                     }
