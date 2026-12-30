@@ -1,0 +1,59 @@
+# Dedicated malware scanner and evidence-rescan worker
+#
+# Run this stack on a private VM/container host. Do not publish port 3310 to
+# the public internet. The web application must reach clamd over a private
+# network or an authenticated private tunnel; a Vercel function cannot resolve
+# the Compose-only service name "clamav".
+#
+# Required variables are loaded from the operator-managed .env file:
+# DATABASE_URL (or the app's supported PostgreSQL settings),
+# RESCUEIQ_EVIDENCE_STORAGE_PROVIDER, RESCUEIQ_EVIDENCE_S3_BUCKET,
+# RESCUEIQ_EVIDENCE_S3_REGION, RESCUEIQ_EVIDENCE_S3_ENDPOINT_URL,
+# RESCUEIQ_EVIDENCE_S3_ACCESS_KEY_ID, RESCUEIQ_EVIDENCE_S3_SECRET_ACCESS_KEY.
+# Never commit that .env file.
+
+services:
+  clamav:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    expose:
+      - "3310"
+    volumes:
+      - clamav-signatures:/var/lib/clamav
+    healthcheck:
+      test: ["CMD-SHELL", "clamdscan --ping 5 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 180s
+    networks:
+      - rescueiq-private
+
+  evidence-worker:
+    build:
+      context: ../..
+      dockerfile: deploy/evidence-worker/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ../../.env
+    environment:
+      RESCUEIQ_CLAMAV_HOST: clamav
+      RESCUEIQ_CLAMAV_PORT: "3310"
+      RESCUEIQ_CLAMAV_TIMEOUT: "30"
+      RESCUEIQ_EVIDENCE_WORKER_INTERVAL_SECONDS: "86400"
+      RESCUEIQ_EVIDENCE_WORKER_BATCH_LIMIT: "50"
+      RESCUEIQ_EVIDENCE_WORKER_STALE_DAYS: "30"
+    depends_on:
+      clamav:
+        condition: service_healthy
+    command: ["python", "scripts/evidence_worker_loop.py"]
+    networks:
+      - rescueiq-private
+
+volumes:
+  clamav-signatures:
+
+networks:
+  rescueiq-private:
+    driver: bridge
+    internal: true
