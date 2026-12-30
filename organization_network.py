@@ -1099,13 +1099,33 @@ def install_organization_network(
                 user = db.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
                 if not user:
                     return json_error("No RescueIQ account exists for that email. The person must register first.", 404)
-                db.execute("""
-                    INSERT INTO organization_members(
-                        organization_id, user_id, member_role, status, created_at
-                    ) VALUES (?, ?, ?, 'ACTIVE', ?)
-                """, (organization_id, user["id"], role, utc_text()))
+                target_lock = " FOR UPDATE" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
+                existing = db.execute(f"""
+                    SELECT member_role, status FROM organization_members
+                    WHERE organization_id=? AND user_id=?{target_lock}
+                """, (organization_id, user["id"])).fetchone()
+                if existing:
+                    if existing["status"] != "REVOKED":
+                        return json_error("This account already has an active or suspended membership.", 409)
+                    if actor["member_role"] == "ADMIN" and existing["member_role"] == "ADMIN":
+                        return json_error("Only the organization owner can reinstate an administrator.", 403)
+                    restored = db.execute("""
+                        UPDATE organization_members
+                        SET member_role=?, status='ACTIVE', organization_suspension_restore=0
+                        WHERE organization_id=? AND user_id=? AND status='REVOKED'
+                    """, (role, organization_id, user["id"]))
+                    if restored.rowcount != 1:
+                        return json_error("Membership changed concurrently. Refresh and try again.", 409)
+                    event_name = "organization.member_reinstated"
+                else:
+                    db.execute("""
+                        INSERT INTO organization_members(
+                            organization_id, user_id, member_role, status, created_at
+                        ) VALUES (?, ?, ?, 'ACTIVE', ?)
+                    """, (organization_id, user["id"], role, utc_text()))
+                    event_name = "organization.member_added"
                 if record_audit_event:
-                    record_audit_event(db, "organization.member_added", "organization", organization_id,
+                    record_audit_event(db, event_name, "organization", organization_id,
                                        {"user_id": user["id"], "member_role": role})
         except Exception:
             return json_error("This account is already a member or could not be added.", 409)
