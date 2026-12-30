@@ -194,6 +194,7 @@
  let messagePollTimer = null;
  let messageEventStream = null;
  let latestEnrolledDeviceToken = '';
+ let unitDeviceCredentialRequestPending = false;
  const $ = id => document.getElementById(id);
  const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
  async function api(url, options={}){
@@ -256,6 +257,7 @@
   }catch(error){if(loadVersion===unitLoadVersion&&organizationId===selectedOrganizationId&&!$('unitPanel').hidden)$('unitList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
  }
  async function openUnitDevices(unitId,unitName){
+  if(unitDeviceCredentialRequestPending){$('unitDeviceFeedback').textContent='Please wait for the credential operation to finish before switching devices.';return;}
   $('unitDevicePanel').hidden=false;
   $('unitDeviceTitle').textContent=unitName+' · enrolled devices';
   $('unitDevicePanel').dataset.unitId=String(unitId);
@@ -284,7 +286,9 @@
     catch(error){if(Number($('unitDevicePanel').dataset.unitId)===unitId)$('unitDeviceFeedback').textContent=error.message;}
    }));
    $('unitDeviceList').querySelectorAll('[data-rotate-device]').forEach(button=>button.addEventListener('click',async()=>{
+    if(unitDeviceCredentialRequestPending)return;
     if(!window.confirm('Rotate this device token? The old token will stop working immediately.'))return;
+    unitDeviceCredentialRequestPending=true;
     try{
      const result=await api('/api/network/devices/'+button.dataset.rotateDevice+'/rotate-token',{method:'POST',body:JSON.stringify({})});
      if(Number($('unitDevicePanel').dataset.unitId)!==unitId)return;
@@ -294,6 +298,7 @@
      $('unitDeviceFeedback').textContent='Credential rotated. The previous token is invalid; the telemetry sequence was preserved.';
      await loadUnitDevices(unitId);
     }catch(error){if(Number($('unitDevicePanel').dataset.unitId)===unitId)$('unitDeviceFeedback').textContent=error.message;}
+    finally{unitDeviceCredentialRequestPending=false;}
    }));
    $('unitDeviceList').querySelectorAll('[data-revoke-device]').forEach(button=>button.addEventListener('click',async()=>{
     if(!window.confirm('Revoke this device credential? The device will immediately lose telemetry access.'))return;
@@ -511,9 +516,11 @@
  });
  $('unitDeviceForm').addEventListener('submit',async event=>{
   event.preventDefault();
+  if(unitDeviceCredentialRequestPending)return;
   const unitId=Number($('unitDevicePanel').dataset.unitId);
   const deviceName=$('unitDeviceName').value.trim();
   if(!unitId||!deviceName)return;
+  unitDeviceCredentialRequestPending=true;
   try{
    const data=await api('/api/network/units/'+unitId+'/devices',{method:'POST',body:JSON.stringify({device_name:deviceName})});
    // The enrollment request may finish after the operator has opened another
@@ -527,14 +534,14 @@
    await loadUnitDevices(unitId);
   }catch(error){
    if(Number($('unitDevicePanel').dataset.unitId)===unitId&&!$('unitDevicePanel').hidden)$('unitDeviceFeedback').textContent=error.message;
-  }
+  }finally{unitDeviceCredentialRequestPending=false;}
  });
  $('copyUnitDeviceToken').addEventListener('click',async()=>{
   if(!latestEnrolledDeviceToken)return;
   try{await navigator.clipboard.writeText(latestEnrolledDeviceToken);$('unitDeviceFeedback').textContent='Device token copied. Store it securely; it cannot be viewed again.';}
   catch(error){$('unitDeviceFeedback').textContent='Clipboard access was blocked. Copy the token from the one-time display above.';}
  });
- $('closeUnitDevices').addEventListener('click',()=>{$('unitDevicePanel').hidden=true;$('unitDeviceToken').textContent='';$('copyUnitDeviceToken').hidden=true;latestEnrolledDeviceToken='';});
+ $('closeUnitDevices').addEventListener('click',()=>{if(unitDeviceCredentialRequestPending){$('unitDeviceFeedback').textContent='Please wait for the credential operation to finish before closing this panel.';return;}$('unitDevicePanel').hidden=true;$('unitDeviceToken').textContent='';$('copyUnitDeviceToken').hidden=true;latestEnrolledDeviceToken='';});
  $('unitForm').addEventListener('submit',async event=>{
   event.preventDefault();const unitOrganizationId=selectedOrganizationId;if(!unitOrganizationId)return;
   const form=new FormData(event.currentTarget);const data=Object.fromEntries(form.entries());
