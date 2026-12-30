@@ -1336,7 +1336,7 @@ def install_organization_network(
             """, (device_id, token_hash)).fetchone()
             if not device or device["status"] != "ACTIVE":
                 return json_error("Device credential is invalid or revoked.", 401)
-        return jsonify({
+        response = jsonify({
             "device_id": device["id"],
             "unit_id": device["unit_id"],
             "status": device["status"],
@@ -1346,6 +1346,11 @@ def install_organization_network(
             "unit_availability": device["availability"],
             "unit_last_seen_at": device["unit_last_seen_at"],
         })
+        # Reconciliation clients must read the current server watermark rather
+        # than a cached response from an earlier sync.
+        response.headers["Cache-Control"] = "no-store, private"
+        response.headers["Pragma"] = "no-cache"
+        return response
 
     device_location_view = bp.post(
         "/api/network/devices/<int:device_id>/location"
