@@ -101,7 +101,7 @@ The proposed event-gateway topology, authorization contract, voice-provider deci
 
 Provider-backed features are unavailable until the operator configures credentials. No demo or fallback data is returned when a provider is missing.
 
-- `RESCUEIQ_EVIDENCE_STORAGE_PROVIDER=s3|r2`, `RESCUEIQ_EVIDENCE_S3_BUCKET`, `RESCUEIQ_EVIDENCE_S3_REGION`; R2 also requires `RESCUEIQ_EVIDENCE_S3_ENDPOINT_URL`. Supply access keys through the deployment secret manager, or use the AWS role credential chain for S3.
+- `RESCUEIQ_EVIDENCE_STORAGE_PROVIDER=s3|r2|supabase` and `RESCUEIQ_EVIDENCE_S3_BUCKET` configure private evidence storage. R2 and Supabase require `RESCUEIQ_EVIDENCE_S3_ENDPOINT_URL`. Supabase also requires the exact project region in `RESCUEIQ_EVIDENCE_S3_REGION` and its S3-compatible endpoint (`https://PROJECT_REF.storage.supabase.co/storage/v1/s3`). Generate a server-side S3 access-key pair under Supabase Storage > S3 Configuration and supply it only through the deployment secret manager. Supabase S3 access keys bypass Storage RLS and grant broad Storage access; do not use them in browser code or expose them to clients. Create the evidence bucket as private before enabling uploads. The application uses path-style S3 addressing for Supabase Storage.
 - `RESCUEIQ_CLAMAV_HOST`, `RESCUEIQ_CLAMAV_PORT` (default `3310`) and `RESCUEIQ_CLAMAV_TIMEOUT` (default `10`) are required for evidence uploads. ClamAV must be reachable only over a trusted private network; uploads fail closed if scanning cannot complete.
 - `RESCUEIQ_GRAPHHOPPER_API_KEY` and `RESCUEIQ_GRAPHHOPPER_PROFILE` are required for route estimates. GraphHopper time is a road-network estimate; traffic, closures and emergency access are not verified.
 
