@@ -43,10 +43,12 @@ def check_storage() -> tuple[bool, str]:
     region = os.environ.get("RESCUEIQ_EVIDENCE_S3_REGION", "").strip()
     access = os.environ.get("RESCUEIQ_EVIDENCE_S3_ACCESS_KEY_ID", "").strip() or None
     secret = os.environ.get("RESCUEIQ_EVIDENCE_S3_SECRET_ACCESS_KEY", "") or None
-    if provider not in {"s3", "r2"} or not bucket:
-        return False, "S3/R2 provider and bucket must be configured"
-    if provider == "r2" and not endpoint:
-        return False, "R2 endpoint is missing"
+    if provider not in {"s3", "r2", "supabase"} or not bucket:
+        return False, "S3, R2 or Supabase Storage provider and bucket must be configured"
+    if provider in {"r2", "supabase"} and not endpoint:
+        return False, "S3-compatible storage endpoint is missing"
+    if provider == "supabase" and not region:
+        return False, "Supabase Storage project region is missing"
     if endpoint and not endpoint.lower().startswith("https://"):
         return False, "S3-compatible endpoint must use HTTPS"
     if bool(access) != bool(secret):
@@ -55,8 +57,12 @@ def check_storage() -> tuple[bool, str]:
         options = {
             "service_name": "s3",
             "region_name": "auto" if provider == "r2" else (region or "us-east-1"),
-            "config": Config(connect_timeout=3, read_timeout=8,
-                             retries={"max_attempts": 1, "mode": "standard"}),
+            "config": Config(
+                connect_timeout=3,
+                read_timeout=8,
+                retries={"max_attempts": 1, "mode": "standard"},
+                s3={"addressing_style": "path"} if provider == "supabase" else {},
+            ),
         }
         if endpoint:
             options["endpoint_url"] = endpoint
