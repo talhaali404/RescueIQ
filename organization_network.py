@@ -1340,6 +1340,7 @@ def install_organization_network(
     )(network_limit("180 per minute")(device_location_update))
     if csrf is not None:
         csrf.exempt(device_location_view)
+        csrf.exempt(device_location_batch)
 
     @bp.post("/api/network/units/<int:unit_id>/availability")
     @login_required
