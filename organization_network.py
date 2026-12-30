@@ -2138,7 +2138,7 @@ def install_organization_network(
             if not all(conversation_access(db, conversation_id) for conversation_id in normalized):
                 return json_error("One or more conversations are not accessible.", 403)
         expires_at = int(datetime.now(timezone.utc).timestamp()) + 60
-        claims = {"sub": int(session["user_id"]), "conversations": normalized, "exp": expires_at}
+        claims = {"sub": int(session["user_id"]), "conversations": normalized, "exp": expires_at, "jti": secrets.token_urlsafe(24)}
         payload_bytes = json.dumps(claims, separators=(",", ":"), sort_keys=True).encode("utf-8")
         encoded = base64.urlsafe_b64encode(payload_bytes).rstrip(b"=").decode("ascii")
         signature = hmac.new(secret.encode("utf-8"), encoded.encode("ascii"), hashlib.sha256).digest()
