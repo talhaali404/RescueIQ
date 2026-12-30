@@ -767,7 +767,7 @@ def install_organization_network(
             status = transitions.get(current["status"], {}).get(decision)
             if status is None:
                 return json_error("That review decision is not allowed from the current organization status.", 409)
-            if decision == "APPROVE":
+            if status == "ACTIVE":
                 approved_evidence = db.execute("""
                     SELECT COUNT(*) FROM organization_evidence
                     WHERE organization_id=? AND status='APPROVED' AND scan_status='CLEAN'
