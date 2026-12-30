@@ -9,3 +9,6 @@ pyotp==2.9.0
 cryptography>=50,<51
 psycopg[binary]>=3.2,<4
 qrcode[pil]==8.2
+redis>=5,<7
+flask-sock>=0.7,<1
+gunicorn>=23,<24
