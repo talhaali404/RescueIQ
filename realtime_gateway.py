@@ -87,8 +87,10 @@ def _parse_notification(raw_event: str, allowed_conversations: list[int]) -> dic
     conversation_id = payload.get("conversation_id")
     message_id = payload.get("message_id")
     if (not isinstance(conversation_id, int) or isinstance(conversation_id, bool)
+            or not 0 < conversation_id <= 9223372036854775807
             or not isinstance(message_id, int) or isinstance(message_id, bool)
-            or conversation_id not in allowed_conversations or message_id <= 0):
+            or not 0 < message_id <= 9223372036854775807
+            or conversation_id not in allowed_conversations):
         return None
     return {"conversation_id": conversation_id, "message_id": message_id}
 
