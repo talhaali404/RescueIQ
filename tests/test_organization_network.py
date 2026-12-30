@@ -1893,7 +1893,7 @@ def test_conversation_event_stream_fails_closed_without_redis_or_membership(monk
 def test_sse_event_frame_uses_real_protocol_delimiters():
     frame = network._sse_event_frame("message", {"conversation_id": 12, "message_id": 88})
     assert frame == (
-        'event: message\\n'
-        'data: {"conversation_id":12,"message_id":88}\\n\\n'
+        'event: message\n'
+        'data: {"conversation_id":12,"message_id":88}\n\n'
     )
-    assert "\\\\n" not in frame
+    assert r"\n" not in frame
