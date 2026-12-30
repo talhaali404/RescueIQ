@@ -69,6 +69,11 @@ class MainActivity : AppCompatActivity() {
         }
         try {
             store.update { current ->
+                val existingDevice = current.optString("device_id")
+                val queued = current.optJSONArray("queue")?.length() ?: 0
+                require(existingDevice.isBlank() || existingDevice == id || queued == 0) {
+                    "Sync or securely export the pending queue before changing the enrolled device."
+                }
                 current.put("api_base", base).put("device_id", id).put("token", bearer)
                 if (!current.has("sequence")) current.put("sequence", 0)
                 if (!current.has("queue")) current.put("queue", JSONArray())
