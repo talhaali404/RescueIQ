@@ -633,6 +633,13 @@ def install_organization_network(
             """, (evidence_id,)).fetchone()
             if not evidence:
                 return json_error("Evidence document not found.", 404)
+            # Close the approval window before contacting object storage or
+            # the malware scanner. A concurrent reviewer must not approve an
+            # old CLEAN result while a rescan is in progress.
+            db.execute("""
+                UPDATE organization_evidence SET scan_status='UNKNOWN', scanned_at=NULL
+                WHERE id=?
+            """, (evidence_id,))
         try:
             _, bucket, client = _evidence_store()
             response = client.get_object(Bucket=bucket, Key=evidence["object_key"])
