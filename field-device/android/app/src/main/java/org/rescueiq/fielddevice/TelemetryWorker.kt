@@ -22,7 +22,8 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
         val token = state.optString("token")
         val deviceId = state.optString("device_id")
         val base = inputData.getString("api_base")?.trimEnd('/')
-        if (token.isBlank() || deviceId.toLongOrNull() == null || base.isNullOrBlank()) return Result.failure()
+        val parsedDeviceId = deviceId.toLongOrNull()
+        if (token.isBlank() || parsedDeviceId == null || parsedDeviceId <= 0 || base.isNullOrBlank()) return Result.failure()
         val parsedBase = runCatching { URI(base) }.getOrNull()
         if (parsedBase?.scheme != "https" || parsedBase.host.isNullOrBlank() ||
             parsedBase.userInfo != null || parsedBase.query != null || parsedBase.fragment != null) {
