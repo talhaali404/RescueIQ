@@ -161,12 +161,13 @@ def notifications(ws):
     if not redis_url.startswith(("redis://", "rediss://")):
         ws.close(reason="gateway unavailable")
         return
-    client = redis.Redis.from_url(redis_url, socket_connect_timeout=3, socket_timeout=3, decode_responses=True)
+    client = None
     connection_id = uuid.uuid4().hex
     connection_key = f"rescueiq:realtime:connections:{claims['sub']}"
     claimed = False
     pubsub = None
     try:
+        client = redis.Redis.from_url(redis_url, socket_connect_timeout=3, socket_timeout=3, decode_responses=True)
         consumed = client.set(
             f"rescueiq:realtime:ticket:{claims['jti']}", "used",
             nx=True, ex=max(1, claims["exp"] - int(time.time()))
@@ -231,7 +232,8 @@ def notifications(ws):
         except Exception:
             app.logger.warning("Realtime connection lease cleanup failed")
         finally:
-            client.close()
+            if client is not None:
+                client.close()
 
 
 @app.get("/health/live")
