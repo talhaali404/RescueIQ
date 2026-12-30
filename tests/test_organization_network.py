@@ -314,6 +314,21 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     assert accepted.status_code == 200
     assert accepted.get_json()["status"] == "ACCEPTED"
 
+    suspended_before_confirmation = admin.post(
+        f"/api/network/admin/organizations/{organization_id}/review",
+        json={"decision": "SUSPEND", "note": "Pause agency before assignment."},
+    )
+    assert suspended_before_confirmation.status_code == 200
+    blocked_suspended_assignment = admin.post(
+        f"/api/network/dispatch-requests/{request_id}/confirm", json={"unit_id": unit_id}
+    )
+    assert blocked_suspended_assignment.status_code == 409
+    reactivated_before_confirmation = admin.post(
+        f"/api/network/admin/organizations/{organization_id}/review",
+        json={"decision": "REACTIVATE", "note": "Agency verification remains current."},
+    )
+    assert reactivated_before_confirmation.status_code == 200
+
     fractional_unit_id = admin.post(
         f"/api/network/dispatch-requests/{request_id}/confirm", json={"unit_id": unit_id + 0.5}
     )
