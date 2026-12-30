@@ -531,6 +531,19 @@ def install_organization_network(
             return None
         return row
 
+    def lock_organization_member(db, organization_id, allowed_roles=None):
+        """Recheck a write actor while serializing org/member status changes."""
+        if app.config.get("RESCUEIQ_USE_POSTGRES"):
+            db.execute(
+                "SELECT id FROM organizations WHERE id=? FOR UPDATE",
+                (organization_id,),
+            ).fetchone()
+            db.execute(
+                "SELECT id FROM organization_members WHERE organization_id=? AND user_id=? FOR UPDATE",
+                (organization_id, session.get("user_id")),
+            ).fetchone()
+        return organization_member(organization_id, allowed_roles, db=db)
+
     def evidence_organization(db, organization_id):
         organization = db.execute("""
             SELECT id, status, created_by FROM organizations WHERE id=?
@@ -1138,15 +1151,11 @@ def install_organization_network(
             return json_error("Provide a valid unit name and unit type.")
         try:
             with connect() as db:
-                if app.config.get("RESCUEIQ_USE_POSTGRES"):
-                    db.execute(
-                        "SELECT id FROM organizations WHERE id=? FOR UPDATE",
-                        (organization_id,),
-                    ).fetchone()
-                organization = db.execute("SELECT status FROM organizations WHERE id=?",
-                                          (organization_id,)).fetchone()
-                if not organization or organization["status"] != "ACTIVE":
-                    return json_error("Only verified organizations can register response units.", 403)
+                actor = lock_organization_member(
+                    db, organization_id, {"OWNER", "ADMIN", "DISPATCHER"}
+                )
+                if not actor:
+                    return json_error("Active organization membership is required to register response units.", 403)
                 row = db.execute("""
                     INSERT INTO organization_units(
                         organization_id, unit_name, unit_type, registration_code,
@@ -1196,8 +1205,8 @@ def install_organization_network(
         stamp = utc_text()
         with connect() as db:
             unit = lock_organization_unit(db, unit_id)
-            if not unit or not organization_member(
-                unit["organization_id"], {"OWNER", "ADMIN", "DISPATCHER", "DRIVER"}, db=db
+            if not unit or not lock_organization_member(
+                db, unit["organization_id"], {"OWNER", "ADMIN", "DISPATCHER", "DRIVER"}
             ):
                 return json_error("You cannot update this response unit.", 403)
             updated = db.execute("""
@@ -1238,8 +1247,8 @@ def install_organization_network(
             unit = lock_organization_unit(db, unit_id)
             if not unit:
                 return json_error("Response unit not found.", 404)
-            if not organization_member(
-                unit["organization_id"], {"OWNER", "ADMIN", "DISPATCHER"}, db=db
+            if not lock_organization_member(
+                db, unit["organization_id"], {"OWNER", "ADMIN", "DISPATCHER"}
             ):
                 return json_error("You cannot enroll a device for this response unit.", 403)
             created = db.execute("""
@@ -1830,8 +1839,8 @@ def install_organization_network(
             """, (unit_id,)).fetchone()
             if not unit:
                 return json_error("Response unit not found.", 404)
-            member = organization_member(
-                unit["organization_id"], {"OWNER", "ADMIN", "DISPATCHER", "DRIVER"}, db=db
+            member = lock_organization_member(
+                db, unit["organization_id"], {"OWNER", "ADMIN", "DISPATCHER", "DRIVER"}
             )
             if not member:
                 return json_error("You cannot update this response unit.", 403)
