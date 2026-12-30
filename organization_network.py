@@ -1738,8 +1738,13 @@ def install_organization_network(
         data = payload()
         note = str(data.get("note", "")).strip()[:1000]
         with connect() as db:
-            offer = db.execute("""
-                SELECT id, organization_id, status, unit_id FROM dispatch_requests WHERE id=?
+            # Serialize cancellation with confirmation by locking the same
+            # dispatch row first. Otherwise cancellation could race after a
+            # confirmation has claimed a unit but before its offer is saved.
+            lock_clause = " FOR UPDATE OF d" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
+            offer = db.execute(f"""
+                SELECT d.id, d.organization_id, d.status, d.unit_id
+                FROM dispatch_requests d WHERE d.id=?{lock_clause}
             """, (request_id,)).fetchone()
             if not offer:
                 return json_error("Dispatch offer not found.", 404)
