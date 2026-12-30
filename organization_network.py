@@ -842,6 +842,8 @@ def install_organization_network(
         try:
             with connect() as db:
                 actor = organization_member(organization_id, db=db)
+                if not actor:
+                    return json_error("Active organization membership is required.", 403)
                 organization = db.execute(
                     "SELECT status FROM organizations WHERE id=?", (organization_id,)
                 ).fetchone()
@@ -878,6 +880,8 @@ def install_organization_network(
             return json_error("Select a valid organization member role.")
         with connect() as db:
             actor = organization_member(organization_id, db=db)
+            if not actor:
+                return json_error("Active organization membership is required.", 403)
             target = db.execute("""
                 SELECT member_role, status FROM organization_members
                 WHERE organization_id=? AND user_id=?
