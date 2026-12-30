@@ -126,7 +126,7 @@ Do not represent a registered organization or unit as a real emergency-service p
 A starter container stack is provided at `deploy/evidence-worker/`:
 
 - `Dockerfile` builds a Python 3.12 worker image and runs it as a non-root user.
-- `docker-compose.yml` runs ClamAV with a persistent signature database and the scheduled evidence-rescan worker. ClamAV has no published host port; only containers on the Compose network can reach it. Both services have bounded resources and rotated logs; the worker is read-only, non-root, drops capabilities and disables privilege escalation.
+- `docker-compose.yml` runs ClamAV with a persistent signature database and the scheduled evidence-rescan worker. ClamAV has no published host port; only containers on the Compose network can reach it. Both services use a minimal init process, bounded resources and rotated logs; the worker is read-only, non-root, drops capabilities and disables privilege escalation.
 - `scripts/evidence_worker_loop.py` runs the bounded rescan command on a configurable interval. A failed batch is logged and retried on the next cycle; the worker does not change UNKNOWN evidence to CLEAN when scanning fails. SIGTERM/SIGINT stop future batches and interrupt the idle wait, while an active batch is allowed to finish and release its scan claims. Compose allows up to 30 minutes for graceful worker shutdown.
 - `tests/test_evidence_worker_loop.py` covers worker configuration validation.
 
