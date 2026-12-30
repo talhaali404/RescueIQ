@@ -803,6 +803,25 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
         },
     )
     assert invalid_batch.status_code == 400
+    assert owner.post(batch_endpoint, json={"locations": []}).status_code == 401
+    unordered_batch = owner.post(
+        batch_endpoint, headers={"Authorization": f"Bearer {token}"}, json={
+            "locations": [
+                {"latitude": 25.405, "longitude": 68.365, "sequence": 8},
+                {"latitude": 25.406, "longitude": 68.366, "sequence": 7},
+            ],
+        },
+    )
+    assert unordered_batch.status_code == 400
+    oversized_batch = owner.post(
+        batch_endpoint, headers={"Authorization": f"Bearer {token}"}, json={
+            "locations": [
+                {"latitude": 25.4, "longitude": 68.3, "sequence": seq}
+                for seq in range(7, 108)
+            ],
+        },
+    )
+    assert oversized_batch.status_code == 400
     with rescueiq.connect() as db:
         assert db.execute(
             "SELECT last_sequence FROM organization_unit_devices WHERE id=?", (device_id,)
