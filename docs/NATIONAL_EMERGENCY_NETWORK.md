@@ -35,6 +35,8 @@ Tables are created additively during the existing application initialization. Ex
 
 ## API surface
 
+Authenticated network read endpoints are rate limited as well as mutation endpoints; limits are tuned per endpoint to reduce accidental polling overload and enumeration pressure.
+
 ### Organization onboarding and review
 
 - `POST /api/network/organizations` — submit an organization for verification.
