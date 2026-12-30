@@ -295,16 +295,26 @@
    if(organizationId!==selectedOrganizationId||$('evidencePanel').hidden)return;
    $('evidenceList').innerHTML=data.evidence.length?data.evidence.map(doc=>'<article class="network-item"><div class="network-item-main"><strong>'+esc(doc.original_filename)+'</strong><small>'+esc(doc.content_type)+' · '+Math.ceil(Number(doc.size_bytes)/1024)+' KiB · '+esc(doc.created_at)+'</small>'+(doc.review_note?'<small>'+esc(doc.review_note)+'</small>':'')+'<small>Malware scan: '+esc(doc.scan_status||'UNKNOWN')+(doc.scanned_at?' · '+esc(doc.scanned_at):' · scan required')+'</small></div>'+statusPill(doc.status)+'<div class="network-actions"><a class="btn secondary" href="/api/network/evidence/'+doc.id+'/download">Download</a>'+(IS_ADMIN&&doc.scan_status!=='CLEAN'?'<button class="btn secondary" type="button" data-rescan-evidence="'+doc.id+'">Rescan</button>':'')+(IS_ADMIN&&doc.status==='PENDING'?'<button class="btn primary" type="button" data-review-evidence="'+doc.id+'" data-decision="APPROVE">Approve</button><button class="btn secondary" type="button" data-review-evidence="'+doc.id+'" data-decision="REJECT">Reject</button>':'')+'</div></article>').join(''):'<div class="network-empty">No verification documents uploaded.</div>';
    $('evidenceList').querySelectorAll('[data-rescan-evidence]').forEach(button=>button.addEventListener('click',async()=>{
+    const evidenceOrganizationId=organizationId;
     button.disabled=true;button.textContent='Scanning…';
-    try{const result=await api('/api/network/admin/evidence/'+button.dataset.rescanEvidence+'/rescan',{method:'POST',body:JSON.stringify({})});$('evidenceFeedback').textContent='Malware rescan result: '+result.scan_status+'. '+result.message;await loadEvidence();}
-    catch(error){$('evidenceFeedback').textContent=error.message;button.disabled=false;button.textContent='Rescan';}
+    try{
+     const result=await api('/api/network/admin/evidence/'+button.dataset.rescanEvidence+'/rescan',{method:'POST',body:JSON.stringify({})});
+     if(evidenceOrganizationId!==selectedOrganizationId||$('evidencePanel').hidden)return;
+     $('evidenceFeedback').textContent='Malware rescan result: '+result.scan_status+'. '+result.message;await loadEvidence();
+    }catch(error){
+     if(evidenceOrganizationId===selectedOrganizationId&&!$('evidencePanel').hidden){$('evidenceFeedback').textContent=error.message;button.disabled=false;button.textContent='Rescan';}
+    }
    }));
    $('evidenceList').querySelectorAll('[data-review-evidence]').forEach(button=>button.addEventListener('click',async()=>{
     const note=window.prompt('Review note (optional):')||'';
-    try{await api('/api/network/admin/evidence/'+button.dataset.reviewEvidence+'/review',{method:'POST',body:JSON.stringify({decision:button.dataset.decision,note})});$('evidenceFeedback').textContent='Document '+button.dataset.decision.toLowerCase()+'d.';await loadEvidence();if(IS_ADMIN)$('refreshReviews').click();}
-    catch(error){$('evidenceFeedback').textContent=error.message;}
+    const evidenceOrganizationId=organizationId;
+    try{
+     await api('/api/network/admin/evidence/'+button.dataset.reviewEvidence+'/review',{method:'POST',body:JSON.stringify({decision:button.dataset.decision,note})});
+     if(evidenceOrganizationId!==selectedOrganizationId||$('evidencePanel').hidden)return;
+     $('evidenceFeedback').textContent='Document '+button.dataset.decision.toLowerCase()+'d.';await loadEvidence();if(IS_ADMIN)$('refreshReviews').click();
+    }catch(error){if(evidenceOrganizationId===selectedOrganizationId&&!$('evidencePanel').hidden)$('evidenceFeedback').textContent=error.message;}
    }));
-  }catch(error){$('evidenceList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
+  }catch(error){if(organizationId===selectedOrganizationId&&!$('evidencePanel').hidden)$('evidenceList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
  }
  async function openMembers(id,name,role){
   selectedOrganizationId=id;selectedOrganizationRole=role;$('memberOrganizationTitle').textContent=name+' · members';
