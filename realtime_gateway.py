@@ -114,7 +114,9 @@ def notifications(ws):
     # Authenticate in the first frame so bearer tickets never enter proxy URLs or access logs.
     try:
         auth_frame = ws.receive(timeout=AUTH_TIMEOUT_SECONDS)
-        auth = json.loads(auth_frame) if isinstance(auth_frame, str) else None
+        if not isinstance(auth_frame, str) or len(auth_frame.encode("utf-8")) > 8192:
+            raise ValueError("invalid authentication frame")
+        auth = json.loads(auth_frame)
         if not isinstance(auth, dict) or set(auth) != {"type", "ticket"} or auth.get("type") != "auth":
             raise ValueError("missing authentication frame")
         claims = _verify_ticket(auth["ticket"])
