@@ -78,7 +78,7 @@ Authenticated network read endpoints are rate limited as well as mutation endpoi
 - `POST /api/network/dispatch-requests/<id>/confirm` - administrator confirms an accepted offer against a fresh available unit.
 - `POST /api/network/dispatch-requests/<id>/cancel` - administrator cancels an offer/assignment; assigned units return to `OFFLINE` for explicit operator review.
 - `POST /api/network/incidents/<id>/conversations` — administrator opens an incident conversation with an approved organization.
-- `GET|POST /api/network/conversations/<id>/messages` - read or send incident-scoped messages; `GET` accepts `after_id` and returns at most 100 messages.
+- `GET|POST /api/network/conversations/<id>/messages` - read or send incident-scoped messages; `GET` accepts `after_id` and returns at most 100 messages. Message polling is rate limited to 120 requests per minute per configured limiter key; sending is limited to 60 per minute.
 - `GET|POST /api/network/conversations/<id>/read` - read the signed-in member's last-read message cursor or advance it monotonically; receipts are scoped to the conversation and user.
 - `GET /api/network/routes/estimate?incident_id=<id>&unit_id=<id>` - request a GraphHopper road-network distance/duration estimate for a fresh available unit.
 
