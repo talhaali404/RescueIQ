@@ -51,6 +51,12 @@ class LocationTrackingService : Service() {
         callback = object : LocationCallback() {
             override fun onLocationResult(result: LocationResult) {
                 result.locations.forEach { location ->
+                    if (!location.latitude.isFinite() || !location.longitude.isFinite() ||
+                        location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0 ||
+                        !location.hasAccuracy() || !location.accuracy.isFinite() || location.accuracy !in 0f..500f ||
+                        location.time <= 0L || System.currentTimeMillis() - location.time > 120_000L) {
+                        return@forEach
+                    }
                     runCatching {
                         val state = store.read()
                         if (state.optString("token").isBlank() || state.optString("device_id").isBlank()) {
@@ -71,6 +77,14 @@ class LocationTrackingService : Service() {
                             .put("recorded_at", java.time.Instant.ofEpochMilli(location.time).toString()))
                         state.put("sequence", sequence).put("queue", queue)
                         store.write(state)
+                    }.onFailure { error ->
+                        runCatching {
+                            val state = store.read()
+                            state.put("sync_error", "GPS tracking stopped because encrypted local storage failed: " +
+                                (error.message ?: "storage error"))
+                            store.write(state)
+                        }
+                        stopTracking()
                     }
                 }
             }
