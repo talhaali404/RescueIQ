@@ -142,8 +142,12 @@ class MainActivity : AppCompatActivity() {
             status.text = "Secure device state unavailable."
             return
         }
-        if (currentState.optString("token").isBlank() || currentState.optString("device_id").isBlank()) {
-            status.text = "Save active device credentials before capturing a location."
+        val captureToken = currentState.optString("token")
+        val captureDeviceId = currentState.optString("device_id")
+        val captureApiBase = currentState.optString("api_base").trimEnd('/')
+        if (captureToken.isBlank() || captureDeviceId.toLongOrNull()?.let { it > 0 } != true ||
+            captureApiBase.isBlank()) {
+            status.text = "Save active device credentials and a trusted API address before capturing a location."
             return
         }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
@@ -162,8 +166,10 @@ class MainActivity : AppCompatActivity() {
             runCatching {
                 var capturedSequence = 0L
                 store.update { state ->
-                    require(state.optString("token").isNotBlank() && state.optString("device_id").isNotBlank()) {
-                        "Device credentials are unavailable. Re-enrol before capturing locations."
+                    require(state.optString("token") == captureToken &&
+                        state.optString("device_id") == captureDeviceId &&
+                        state.optString("api_base").trimEnd('/') == captureApiBase) {
+                        "Device enrollment changed while GPS was being read. Retry the capture for the current device."
                     }
                     val queue = state.optJSONArray("queue") ?: JSONArray()
                     require(queue.length() < 500) { "Offline queue is full. Sync before capturing more locations." }
