@@ -1824,6 +1824,7 @@ def install_organization_network(
 
     @bp.route("/api/network/conversations/<int:conversation_id>/messages", methods=["GET", "POST"])
     @login_required
+    @network_limit("120 per minute", methods=("GET",))
     @network_limit("60 per minute", methods=("POST",))
     def conversation_messages(conversation_id):
         with connect() as db:
