@@ -201,10 +201,13 @@ def ready():
     redis_url = os.environ.get("RESCUEIQ_REALTIME_REDIS_URL", "").strip()
     if not redis_url.startswith(("redis://", "rediss://")):
         return {"status": "not_ready", "reason": "redis_not_configured"}, 503
+    client = redis.Redis.from_url(redis_url, socket_connect_timeout=2, socket_timeout=2)
     try:
-        redis.Redis.from_url(redis_url, socket_connect_timeout=2, socket_timeout=2).ping()
+        client.ping()
     except Exception:
         return {"status": "not_ready", "reason": "redis_unavailable"}, 503
+    finally:
+        client.close()
     if len(os.environ.get("RESCUEIQ_REALTIME_TICKET_SECRET", "")) < 32:
         return {"status": "not_ready", "reason": "ticket_secret_missing"}, 503
     if not os.environ.get("RESCUEIQ_REALTIME_ALLOWED_ORIGINS", "").strip():
