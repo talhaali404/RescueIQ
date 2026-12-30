@@ -758,6 +758,44 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
     assert tuple(after) == tuple(before)
     assert history_count >= 3
 
+    batch_endpoint = f"/api/network/devices/{device_id}/locations/batch"
+    batch = owner.post(
+        batch_endpoint, headers={"Authorization": f"Bearer {token}"}, json={
+            "locations": [
+                {"latitude": 25.401, "longitude": 68.361, "accuracy": 12, "sequence": 4},
+                {"latitude": 25.402, "longitude": 68.362, "accuracy": 10, "sequence": 5},
+            ],
+        },
+    )
+    assert batch.status_code == 200
+    assert batch.get_json()["stored_count"] == 2
+    assert batch.get_json()["last_sequence"] == 5
+
+    # Replaying the exact retained batch is acknowledged without duplicate writes.
+    replay = owner.post(
+        batch_endpoint, headers={"Authorization": f"Bearer {token}"}, json={
+            "locations": [
+                {"latitude": 25.401, "longitude": 68.361, "accuracy": 12, "sequence": 4},
+                {"latitude": 25.402, "longitude": 68.362, "accuracy": 10, "sequence": 5},
+            ],
+        },
+    )
+    assert replay.status_code == 200
+    assert replay.get_json()["duplicate_count"] == 2
+    invalid_batch = owner.post(
+        batch_endpoint, headers={"Authorization": f"Bearer {token}"}, json={
+            "locations": [
+                {"latitude": 25.403, "longitude": 68.363, "sequence": 6},
+                {"latitude": 999, "longitude": 68.364, "sequence": 7},
+            ],
+        },
+    )
+    assert invalid_batch.status_code == 400
+    with rescueiq.connect() as db:
+        assert db.execute(
+            "SELECT last_sequence FROM organization_unit_devices WHERE id=?", (device_id,)
+        ).fetchone()[0] == 5
+
     # Simulate a long-running device and verify old idempotency receipts are
     # pruned while the monotonic sequence watermark still rejects old points.
     with rescueiq.connect() as db:
