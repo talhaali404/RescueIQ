@@ -39,6 +39,13 @@ class LocationTrackingService : Service() {
             stopTracking()
             return START_NOT_STICKY
         }
+        // Android may recreate a START_STICKY service with a null intent after
+        // process death. GPS sharing is privacy-sensitive and must be explicitly
+        // started again by an operator rather than silently resumed.
+        if (intent?.action != ACTION_START) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             stopSelf()
