@@ -302,7 +302,7 @@ def init_organization_schema(connect, use_postgres=False):
             )
         """)
         evidence_columns = {
-            "scan_status": "TEXT NOT NULL DEFAULT 'CLEAN'",
+            "scan_status": "TEXT NOT NULL DEFAULT 'UNKNOWN',"
             "scanned_at": "TEXT",
         }
         if use_postgres:
@@ -317,6 +317,13 @@ def init_organization_schema(connect, use_postgres=False):
             for column, definition in evidence_columns.items():
                 if column not in existing_evidence_columns:
                     db.execute(f"ALTER TABLE organization_evidence ADD COLUMN {column} {definition}")
+        # Legacy evidence predates malware-scan metadata. Never treat it as clean.
+        # Newly uploaded and successfully scanned evidence always has scanned_at set.
+        db.execute("""
+            UPDATE organization_evidence
+            SET scan_status='UNKNOWN'
+            WHERE scanned_at IS NULL
+        """)
         db.execute("CREATE INDEX IF NOT EXISTS idx_org_status_created ON organizations(status, created_at DESC)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_org_members_user ON organization_members(user_id, status)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_org_units_status ON organization_units(organization_id, availability)")
