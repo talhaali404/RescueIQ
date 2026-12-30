@@ -97,8 +97,8 @@ def rescan_one(evidence_id: int) -> str:
                   evidence["organization_id"]))
             if suspended.rowcount == 1:
                 db.execute("""
-                    UPDATE organization_members SET status='PENDING'
-                    WHERE organization_id=?
+                    UPDATE organization_members SET status='SUSPENDED'
+                    WHERE organization_id=? AND status='ACTIVE'
                 """, (evidence["organization_id"],))
                 with rescueiq.app.test_request_context():
                     rescueiq.record_audit_event(
