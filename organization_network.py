@@ -913,6 +913,8 @@ def install_organization_network(
     def revoke_organization_member(organization_id, user_id):
         with connect() as db:
             actor = organization_member(organization_id, db=db)
+            if not actor:
+                return json_error("Active organization membership is required.", 403)
             target = db.execute("""
                 SELECT member_role, status FROM organization_members
                 WHERE organization_id=? AND user_id=?
