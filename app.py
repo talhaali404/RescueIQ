@@ -259,7 +259,9 @@ limiter = Limiter(
     client_key,
     app=app,
     application_limits=[os.environ.get("RESCUEIQ_GLOBAL_RATE_LIMIT", "600 per minute")],
-    in_memory_fallback_enabled=True,
+    # Never silently downgrade shared production limits to per-process memory.
+    # The only production exception is the explicitly approved exhibition mode.
+    in_memory_fallback_enabled=(not IS_PRODUCTION or ALLOW_EPHEMERAL_RATE_LIMIT),
     storage_uri=RATE_LIMIT_STORAGE_URI,
     strategy="fixed-window",
     headers_enabled=True,
