@@ -27,8 +27,8 @@ def check_clamav() -> tuple[bool, str]:
             raise ValueError
         with socket.create_connection((host, port), timeout=timeout) as conn:
             conn.settimeout(timeout)
-            conn.sendall(b"zPING\\0")
-            response = conn.recv(64).split(b"\\0", 1)[0]
+            conn.sendall(b"zPING\0")
+            response = conn.recv(64).split(b"\0", 1)[0]
         if response != b"PONG":
             return False, "ClamAV did not return PONG"
         return True, "reachable; PING/PONG passed"
