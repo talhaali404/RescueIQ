@@ -1067,3 +1067,83 @@ def test_admin_evidence_rescan_quarantines_infected_objects_and_blocks_download(
     assert clean.get_json()["scan_status"] == "CLEAN"
     restored = admin.get(f"/api/network/evidence/{evidence_id}/download")
     assert restored.status_code == 200
+
+
+
+def test_legacy_evidence_without_scan_metadata_is_marked_unknown(tmp_path):
+    database_path = tmp_path / "legacy-network.sqlite3"
+
+    @contextmanager
+    def legacy_connect():
+        db = sqlite3.connect(database_path)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys=ON")
+        try:
+            yield db
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
+
+    with legacy_connect() as db:
+        db.execute("CREATE TABLE users (id INTEGER PRIMARY KEY)")
+        db.execute("CREATE TABLE incidents (id INTEGER PRIMARY KEY)")
+        db.execute("""
+            CREATE TABLE organizations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                organization_type TEXT NOT NULL,
+                registration_number TEXT,
+                province TEXT NOT NULL,
+                district TEXT NOT NULL,
+                service_area TEXT,
+                contact_email TEXT NOT NULL,
+                contact_phone TEXT,
+                status TEXT NOT NULL DEFAULT 'PENDING',
+                created_by INTEGER NOT NULL,
+                created_at TEXT NOT NULL,
+                reviewed_by INTEGER,
+                reviewed_at TEXT,
+                review_note TEXT
+            )
+        """)
+        db.execute("""
+            CREATE TABLE organization_evidence (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                organization_id INTEGER NOT NULL REFERENCES organizations(id),
+                uploaded_by INTEGER NOT NULL REFERENCES users(id),
+                object_key TEXT NOT NULL UNIQUE,
+                original_filename TEXT NOT NULL,
+                content_type TEXT NOT NULL,
+                size_bytes INTEGER NOT NULL,
+                sha256 TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'PENDING',
+                created_at TEXT NOT NULL,
+                reviewed_by INTEGER,
+                reviewed_at TEXT,
+                review_note TEXT
+            )
+        """)
+        db.execute("INSERT INTO users(id) VALUES (7)")
+        db.execute("""
+            INSERT INTO organizations(name, organization_type, province, district,
+                contact_email, created_by, created_at)
+            VALUES ('Legacy agency', 'NGO', 'Sindh', 'Hyderabad',
+                'legacy@example.test', 7, '2026-01-01T00:00:00Z')
+        """)
+        db.execute("""
+            INSERT INTO organization_evidence(organization_id, uploaded_by, object_key,
+                original_filename, content_type, size_bytes, sha256, created_at)
+            VALUES (1, 7, 'legacy/evidence.pdf', 'evidence.pdf', 'application/pdf',
+                100, 'abc123', '2026-01-01T00:00:00Z')
+        """)
+
+    network.init_organization_schema(legacy_connect)
+    with legacy_connect() as db:
+        legacy = db.execute(
+            "SELECT scan_status, scanned_at FROM organization_evidence WHERE id=1"
+        ).fetchone()
+    assert legacy["scan_status"] == "UNKNOWN"
+    assert legacy["scanned_at"] is None
