@@ -923,10 +923,16 @@ def install_organization_network(
             stored = client.get_object(Bucket=bucket, Key=evidence["object_key"])
             body = stored["Body"]
             metadata = stored.get("Metadata") or {}
-            if (stored.get("ContentLength") != evidence["size_bytes"]
-                    or metadata.get("sha256") != evidence["sha256"]):
+            try:
+                raw = body.read(MAX_EVIDENCE_BYTES + 1)
+            finally:
                 body.close()
-                app.logger.error("Organization evidence metadata integrity check failed for evidence %s", evidence_id)
+            if (stored.get("ContentLength") != evidence["size_bytes"]
+                    or metadata.get("sha256") != evidence["sha256"]
+                    or len(raw) != evidence["size_bytes"]
+                    or len(raw) > MAX_EVIDENCE_BYTES
+                    or hashlib.sha256(raw).hexdigest() != evidence["sha256"]):
+                app.logger.error("Organization evidence content integrity check failed for evidence %s", evidence_id)
                 return json_error("Evidence integrity verification failed; download is blocked pending administrator review.", 423)
         except EvidenceStorageUnavailable:
             return json_error("Private evidence storage is not configured or unavailable.", 503)
@@ -934,14 +940,8 @@ def install_organization_network(
             app.logger.exception("Organization evidence download failed")
             return json_error("Evidence document could not be retrieved.", 503)
 
-        def stream_object():
-            try:
-                yield from body.iter_chunks(chunk_size=64 * 1024)
-            finally:
-                body.close()
-
         filename = secure_filename(evidence["original_filename"]) or "organization-evidence"
-        response = Response(stream_object(), content_type=evidence["content_type"], direct_passthrough=True)
+        response = Response(raw, content_type=evidence["content_type"])
         response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
         response.headers["Content-Length"] = str(evidence["size_bytes"])
         response.headers["Cache-Control"] = "private, no-store"
