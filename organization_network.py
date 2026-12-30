@@ -174,6 +174,10 @@ def init_organization_schema(connect, use_postgres=False):
                 service_area TEXT,
                 contact_email TEXT NOT NULL,
                 contact_phone TEXT,
+                authorized_representative TEXT NOT NULL DEFAULT '',
+                representative_designation TEXT NOT NULL DEFAULT '',
+                authorization_basis TEXT NOT NULL DEFAULT '',
+                authorization_confirmed INTEGER NOT NULL DEFAULT 0,
                 status TEXT NOT NULL DEFAULT 'PENDING',
                 created_by {fk} NOT NULL,
                 created_at TEXT NOT NULL,
@@ -182,6 +186,26 @@ def init_organization_schema(connect, use_postgres=False):
                 review_note TEXT
             )
         """)
+        # Add universal authorization-form fields to existing installations.
+        authorization_columns = {
+            "authorized_representative": "TEXT NOT NULL DEFAULT ''",
+            "representative_designation": "TEXT NOT NULL DEFAULT ''",
+            "authorization_basis": "TEXT NOT NULL DEFAULT ''",
+            "authorization_confirmed": "INTEGER NOT NULL DEFAULT 0",
+        }
+        if use_postgres:
+            for column, definition in authorization_columns.items():
+                db.execute(
+                    f"ALTER TABLE organizations ADD COLUMN IF NOT EXISTS {column} {definition}"
+                )
+        else:
+            existing_organization_columns = {
+                row["name"] for row in db.execute("PRAGMA table_info(organizations)").fetchall()
+            }
+            for column, definition in authorization_columns.items():
+                if column not in existing_organization_columns:
+                    db.execute(f"ALTER TABLE organizations ADD COLUMN {column} {definition}")
+
         db.execute(f"""
             CREATE TABLE IF NOT EXISTS organization_members (
                 id {pk},
@@ -470,6 +494,10 @@ def install_organization_network(
         province = str(data.get("province", "")).strip()
         district = str(data.get("district", "")).strip()
         email = str(data.get("contact_email", "")).strip().lower()
+        representative = str(data.get("authorized_representative", "")).strip()
+        designation = str(data.get("representative_designation", "")).strip()
+        authorization_basis = str(data.get("authorization_basis", "")).strip().upper()
+        authorization_confirmed = data.get("authorization_confirmed") is True
         registration = str(data.get("registration_number", "")).strip()[:100]
         service_area = str(data.get("service_area", "")).strip()[:500]
         phone = str(data.get("contact_phone", "")).strip()[:40]
@@ -479,6 +507,14 @@ def install_organization_network(
             return json_error("Province and district are required.")
         if not email or len(email) > 254 or "@" not in email:
             return json_error("A valid organization contact email is required.")
+        if not representative or len(representative) > 160:
+            return json_error("The authorized representative's full name is required.")
+        if not designation or len(designation) > 120:
+            return json_error("The representative's designation is required.")
+        if authorization_basis not in {"OWNER", "BOARD_RESOLUTION", "GOVERNMENT_APPOINTMENT", "POWER_OF_ATTORNEY", "OTHER"}:
+            return json_error("Select a valid authorization basis.")
+        if not authorization_confirmed:
+            return json_error("The authorization declaration must be confirmed before submission.")
         stamp = utc_text()
         try:
             with connect() as db:
@@ -486,11 +522,14 @@ def install_organization_network(
                     INSERT INTO organizations(
                         name, organization_type, registration_number, province,
                         district, service_area, contact_email, contact_phone,
+                        authorized_representative, representative_designation,
+                        authorization_basis, authorization_confirmed,
                         status, created_by, created_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'PENDING', ?, ?)
                     RETURNING id
                 """, (name, kind, registration or None, province, district,
                       service_area or None, email, phone or None,
+                      representative, designation, authorization_basis,
                       session["user_id"], stamp)).fetchone()
                 organization_id = created[0]
                 db.execute("""
