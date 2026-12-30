@@ -119,6 +119,18 @@
   </div>
  </section>
 
+  <section class="network-desktop-only" id="unitDevicePanel" hidden style="margin-top:18px">
+   <div class="network-section-head"><div><div class="panel-kicker">FIELD DEVICE SECURITY</div><h2 id="unitDeviceTitle">Enrolled devices</h2></div><button class="btn secondary" type="button" id="closeUnitDevices">Close</button></div>
+   <form id="unitDeviceForm" class="network-inline-form">
+    <div class="network-field"><label for="unitDeviceName">DEVICE NAME</label><input id="unitDeviceName" maxlength="100" required placeholder="Ambulance tablet 01"></div>
+    <button class="btn primary" type="submit">Enroll device</button>
+   </form>
+   <p class="network-feedback" id="unitDeviceToken" role="status"></p>
+   <div class="network-list" id="unitDeviceList"><div class="network-empty">Select a response unit to manage devices.</div></div>
+   <p class="network-feedback" id="unitDeviceFeedback" role="status"></p>
+  </section>
+ </section>
+
  <section class="panel network-panel" id="dispatchPanel" hidden>
   <div class="network-section-head"><div><div class="panel-kicker">COORDINATION INBOX</div><h2>Dispatch offers</h2></div><button class="btn secondary" type="button" id="refreshDispatch">Refresh</button></div>
   <div class="network-list" id="dispatchList"><div class="network-empty">No dispatch offers loaded.</div></div>
@@ -218,14 +230,38 @@
     const canUpdate=['OWNER','ADMIN','DISPATCHER','DRIVER'].includes(selectedOrganizationRole)&&unit.availability!=='BUSY';
     const maintenanceOption=selectedOrganizationRole==='DRIVER'?'':'<option value="MAINTENANCE">Set maintenance</option>';
     const controls=canUpdate?'<div class="network-actions network-desktop-only"><select aria-label="Availability for '+esc(unit.unit_name)+'" data-unit-availability="'+unit.id+'"><option value="">Change availability</option><option value="AVAILABLE">Mark available</option><option value="OFFLINE">Mark offline</option>'+maintenanceOption+'</select></div>':'';
-    return '<article class="network-item"><div class="network-item-main"><strong>'+esc(unit.unit_name)+'</strong><small>'+esc(unit.unit_type.replaceAll('_',' '))+' · '+esc(unit.registration_code||'No fleet code')+'</small></div>'+statusPill(unit.availability)+controls+'</article>';
+    const deviceControl=['OWNER','ADMIN','DISPATCHER'].includes(selectedOrganizationRole)?'<button class="btn secondary network-desktop-only" type="button" data-unit-devices="'+unit.id+'">Manage devices</button>':'';
+    return '<article class="network-item"><div class="network-item-main"><strong>'+esc(unit.unit_name)+'</strong><small>'+esc(unit.unit_type.replaceAll('_',' '))+' · '+esc(unit.registration_code||'No fleet code')+'</small></div>'+statusPill(unit.availability)+controls+deviceControl+'</article>';
    }).join(''):'<div class="network-empty">No response units registered.</div>';
+   $('unitList').querySelectorAll('[data-unit-devices]').forEach(button=>button.addEventListener('click',()=>openUnitDevices(Number(button.dataset.unitDevices),button.closest('.network-item').querySelector('strong').textContent)));
    $('unitList').querySelectorAll('[data-unit-availability]').forEach(select=>select.addEventListener('change',async()=>{
     if(!select.value)return;
     try{await api('/api/network/units/'+select.dataset.unitAvailability+'/availability',{method:'POST',body:JSON.stringify({availability:select.value})});$('unitFeedback').textContent='Unit availability updated.';await loadUnits();}
     catch(error){$('unitFeedback').textContent=error.message;await loadUnits();}
    }));
   }catch(error){$('unitList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
+ }
+ async function openUnitDevices(unitId,unitName){
+  $('unitDevicePanel').hidden=false;
+  $('unitDeviceTitle').textContent=unitName+' · enrolled devices';
+  $('unitDevicePanel').dataset.unitId=String(unitId);
+  $('unitDeviceToken').textContent='';
+  $('unitDeviceFeedback').textContent='';
+  await loadUnitDevices(unitId);
+ }
+ async function loadUnitDevices(unitId){
+  try{
+   const data=await api('/api/network/units/'+unitId+'/devices');
+   $('unitDeviceList').innerHTML=data.devices.length?data.devices.map(device=>
+    '<article class="network-item"><div class="network-item-main"><strong>'+esc(device.device_name)+'</strong><small>'+esc(device.status)+' · Enrolled '+esc(device.created_at)+' · Last seen '+esc(device.last_seen_at||'Never')+'</small></div>'+
+    (device.status==='ACTIVE'?'<button class="btn secondary" type="button" data-revoke-device="'+device.id+'">Revoke access</button>':'')+'</article>'
+   ).join(''):'<div class="network-empty">No devices enrolled for this unit.</div>';
+   $('unitDeviceList').querySelectorAll('[data-revoke-device]').forEach(button=>button.addEventListener('click',async()=>{
+    if(!window.confirm('Revoke this device credential? The device will immediately lose telemetry access.'))return;
+    try{await api('/api/network/devices/'+button.dataset.revokeDevice,{method:'DELETE'});$('unitDeviceFeedback').textContent='Device access revoked.';await loadUnitDevices(unitId);}
+    catch(error){$('unitDeviceFeedback').textContent=error.message;}
+   }));
+  }catch(error){$('unitDeviceList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
  }
  async function loadDispatch(){
   if(!selectedOrganizationId)return;
@@ -337,6 +373,20 @@
   try{const result=await api('/api/network/organizations',{method:'POST',body:JSON.stringify(data)});$('organizationFeedback').textContent=result.message;event.currentTarget.reset();await loadOrganizations();}
   catch(error){$('organizationFeedback').textContent=error.message;}
  });
+ $('unitDeviceForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const unitId=Number($('unitDevicePanel').dataset.unitId);
+  const deviceName=$('unitDeviceName').value.trim();
+  if(!unitId||!deviceName)return;
+  try{
+   const data=await api('/api/network/units/'+unitId+'/devices',{method:'POST',body:JSON.stringify({device_name:deviceName})});
+   $('unitDeviceToken').textContent='Copy this token now. It will not be shown again: '+data.device_token;
+   $('unitDeviceName').value='';
+   $('unitDeviceFeedback').textContent='Device enrolled. Store the token securely on the field device.';
+   await loadUnitDevices(unitId);
+  }catch(error){$('unitDeviceFeedback').textContent=error.message;}
+ });
+ $('closeUnitDevices').addEventListener('click',()=>{$('unitDevicePanel').hidden=true;$('unitDeviceToken').textContent='';});
  $('unitForm').addEventListener('submit',async event=>{
   event.preventDefault();if(!selectedOrganizationId)return;
   const form=new FormData(event.currentTarget);const data=Object.fromEntries(form.entries());
