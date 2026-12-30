@@ -966,7 +966,7 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
     assert initial_status.get_json()["last_sequence"] == 0
     assert initial_status.headers.get("Cache-Control") == "no-store, private"
     assert initial_status.headers.get("Pragma") == "no-cache"
-    for invalid_sequence in (1.5, True, "1.5", 0, -1, 2**63):
+    for invalid_sequence in (1.5, True, "1.5", "9" * 5000, 0, -1, 2**63):
         invalid = owner.post(
             endpoint, headers={"Authorization": f"Bearer {token}"},
             json={"latitude": 25.396, "longitude": 68.357, "sequence": invalid_sequence},
@@ -1059,6 +1059,7 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
 
     batch_endpoint = f"/api/network/devices/{device_id}/locations/batch"
     for invalid_batch_point in (
+        {"latitude": 25.401, "longitude": 68.361, "sequence": "9" * 5000},
         {"latitude": True, "longitude": 68.361, "sequence": 4},
         {"latitude": 25.401, "longitude": False, "sequence": 4},
         {"latitude": 25.401, "longitude": 68.361, "accuracy": True, "sequence": 4},
