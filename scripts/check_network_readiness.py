@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Preflight external dependencies for the RescueIQ National Emergency Network.
+
+This command is read-only: it checks configuration and service reachability but
+never uploads evidence, changes organization data, or sends dispatch requests.
+It intentionally never prints credentials or provider URLs containing secrets.
+"""
+from __future__ import annotations
+
+import os
+import socket
+import sys
+
+import boto3
+from botocore.config import Config
+from botocore.exceptions import BotoCoreError, ClientError
+
+
+def check_clamav() -> tuple[bool, str]:
+    host = os.environ.get("RESCUEIQ_CLAMAV_HOST", "").strip()
+    if not host:
+        return False, "RESCUEIQ_CLAMAV_HOST is missing"
+    try:
+        port = int(os.environ.get("RESCUEIQ_CLAMAV_PORT", "3310"))
+        timeout = float(os.environ.get("RESCUEIQ_CLAMAV_TIMEOUT", "10"))
+        if not 1 <= port <= 65535 or not 1 <= timeout <= 60:
+            raise ValueError
+        with socket.create_connection((host, port), timeout=timeout) as conn:
+            conn.settimeout(timeout)
+            conn.sendall(b"zPING\\0")
+            response = conn.recv(64).split(b"\\0", 1)[0]
+        if response != b"PONG":
+            return False, "ClamAV did not return PONG"
+        return True, "reachable; PING/PONG passed"
+    except (OSError, ValueError, socket.timeout):
+        return False, "unreachable or invalid host/port/timeout"
+
+
+def check_storage() -> tuple[bool, str]:
+    provider = os.environ.get("RESCUEIQ_EVIDENCE_STORAGE_PROVIDER", "").strip().lower()
+    bucket = os.environ.get("RESCUEIQ_EVIDENCE_S3_BUCKET", "").strip()
+    endpoint = os.environ.get("RESCUEIQ_EVIDENCE_S3_ENDPOINT_URL", "").strip() or None
+    region = os.environ.get("RESCUEIQ_EVIDENCE_S3_REGION", "").strip()
+    access = os.environ.get("RESCUEIQ_EVIDENCE_S3_ACCESS_KEY_ID", "").strip() or None
+    secret = os.environ.get("RESCUEIQ_EVIDENCE_S3_SECRET_ACCESS_KEY", "") or None
+    if provider not in {"s3", "r2"} or not bucket:
+        return False, "S3/R2 provider and bucket must be configured"
+    if provider == "r2" and not endpoint:
+        return False, "R2 endpoint is missing"
+    if endpoint and not endpoint.lower().startswith("https://"):
+        return False, "S3-compatible endpoint must use HTTPS"
+    if bool(access) != bool(secret):
+        return False, "both S3 credentials must be set together"
+    try:
+        options = {
+            "service_name": "s3",
+            "region_name": "auto" if provider == "r2" else (region or "us-east-1"),
+            "config": Config(connect_timeout=3, read_timeout=8,
+                             retries={"max_attempts": 1, "mode": "standard"}),
+        }
+        if endpoint:
+            options["endpoint_url"] = endpoint
+        if access and secret:
+            options["aws_access_key_id"] = access
+            options["aws_secret_access_key"] = secret
+        boto3.client(**options).head_bucket(Bucket=bucket)
+        return True, "private bucket reachable; HeadBucket passed"
+    except (BotoCoreError, ClientError, ValueError):
+        return False, "bucket check failed; verify endpoint, IAM and bucket permissions"
+
+
+def main() -> int:
+    checks = {
+        "Evidence storage": check_storage(),
+        "ClamAV malware scanner": check_clamav(),
+        "GraphHopper routing": (
+            bool(os.environ.get("RESCUEIQ_GRAPHHOPPER_API_KEY", "").strip()),
+            "API key configured" if os.environ.get("RESCUEIQ_GRAPHHOPPER_API_KEY", "").strip()
+            else "RESCUEIQ_GRAPHHOPPER_API_KEY is missing",
+        ),
+    }
+    failed = False
+    print("RescueIQ National Emergency Network dependency preflight")
+    for name, (ok, detail) in checks.items():
+        print(f"[{'PASS' if ok else 'FAIL'}] {name}: {detail}")
+        failed = failed or not ok
+    print("Preflight checks configuration and reachability only; it is not an operational acceptance test.")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
