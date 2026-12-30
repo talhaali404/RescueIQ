@@ -117,3 +117,25 @@ This branch still does not provide:
 - Provider-backed upload, download and routing integration smoke tests; they require an approved private bucket and GraphHopper account key and are not run against production in this change.
 
 Do not represent a registered organization or unit as a real emergency-service partner until independently verified. Do not use this development branch for real emergency dispatch. Production requires agency authorization, security review, data governance, monitoring, resilience and operational acceptance testing.
+
+## Private evidence-scanner and scheduled-worker deployment
+
+A starter container stack is provided at `deploy/evidence-worker/`:
+
+- `Dockerfile` builds a Python 3.12 worker image and runs it as a non-root user.
+- `docker-compose.yml` runs ClamAV with a persistent signature database and the scheduled evidence-rescan worker. ClamAV has no published host port; only containers on the Compose network can reach it.
+- `scripts/evidence_worker_loop.py` runs the bounded rescan command on a configurable interval. A failed batch is logged and retried on the next cycle; the worker does not change UNKNOWN evidence to CLEAN when scanning fails.
+- `tests/test_evidence_worker_loop.py` covers worker configuration validation.
+
+Operator setup:
+
+1. Provision a maintained Linux host with Docker Engine and the Compose plugin.
+2. Place an operator-managed `.env` file at the repository root. Configure the PostgreSQL connection using the application's supported database variables and the private S3/R2/Supabase storage settings. Do not commit the file.
+3. Start the stack from `deploy/evidence-worker/` with `docker compose up -d --build`.
+4. Check `docker compose ps` and `docker compose logs -f clamav evidence-worker`. Initial ClamAV signature download can take several minutes.
+5. Run `python scripts/check_network_readiness.py` in the application's runtime to check scanner and storage reachability.
+
+**Important network boundary:** the Compose-only hostname `clamav` is reachable by the worker container, not by Vercel serverless functions. The live web application also performs an upload-time scan, so setting `RESCUEIQ_CLAMAV_HOST=clamav` in Vercel will not work. Before enabling evidence uploads in Vercel, operators must provide a private, authenticated network path from the Vercel runtime to the scanner (for example, a properly secured private connectivity/tunnel design) and set the Vercel scanner host to that reachable private endpoint. Do not publish raw ClamAV port 3310 to the public internet. Until that network path is configured and verified, evidence upload intentionally fails closed.
+
+The Compose stack is an operational deployment template, not proof that ClamAV or S3 works in the live project. Provider-backed upload/download, scanner reachability, scheduled execution, and deletion/retention behavior must be exercised in the final end-to-end acceptance test.
+
