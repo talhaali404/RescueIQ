@@ -1000,9 +1000,14 @@ def install_organization_network(
             if record_audit_event:
                 record_audit_event(db, "organization.unit_device_enrolled", "organization_unit_device",
                                    device_id, {"unit_id": unit_id, "device_name": device_name})
-        return jsonify({"device_id": device_id, "device_name": device_name,
-                        "status": "ACTIVE", "device_token": token,
-                        "warning": "Copy this token now. It cannot be retrieved again."}), 201
+        response = jsonify({"device_id": device_id, "device_name": device_name,
+                            "status": "ACTIVE", "device_token": token,
+                            "warning": "Copy this token now. It cannot be retrieved again."})
+        # Device credentials are disclosed exactly once; prevent browser or
+        # intermediary caches from retaining the enrollment response.
+        response.headers["Cache-Control"] = "no-store, private"
+        response.headers["Pragma"] = "no-cache"
+        return response, 201
 
     @bp.get("/api/network/units/<int:unit_id>/devices")
     @login_required
