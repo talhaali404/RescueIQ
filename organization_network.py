@@ -15,6 +15,7 @@ import os
 import socket
 import struct
 import uuid
+import io
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache, wraps
 
@@ -300,6 +301,22 @@ def init_organization_schema(connect, use_postgres=False):
                 review_note TEXT
             )
         """)
+        evidence_columns = {
+            "scan_status": "TEXT NOT NULL DEFAULT 'CLEAN'",
+            "scanned_at": "TEXT",
+        }
+        if use_postgres:
+            for column, definition in evidence_columns.items():
+                db.execute(
+                    f"ALTER TABLE organization_evidence ADD COLUMN IF NOT EXISTS {column} {definition}"
+                )
+        else:
+            existing_evidence_columns = {
+                row["name"] for row in db.execute("PRAGMA table_info(organization_evidence)").fetchall()
+            }
+            for column, definition in evidence_columns.items():
+                if column not in existing_evidence_columns:
+                    db.execute(f"ALTER TABLE organization_evidence ADD COLUMN {column} {definition}")
         db.execute("CREATE INDEX IF NOT EXISTS idx_org_status_created ON organizations(status, created_at DESC)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_org_members_user ON organization_members(user_id, status)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_org_units_status ON organization_units(organization_id, availability)")
@@ -525,10 +542,10 @@ def install_organization_network(
                 row = db.execute("""
                     INSERT INTO organization_evidence(
                         organization_id, uploaded_by, object_key, original_filename,
-                        content_type, size_bytes, sha256, status, created_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?) RETURNING id
+                        content_type, size_bytes, sha256, status, created_at, scan_status, scanned_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, 'CLEAN', ?) RETURNING id
                 """, (organization_id, session["user_id"], object_key, original,
-                      content_type, size, digest, utc_text())).fetchone()
+                      content_type, size, digest, utc_text(), utc_text())).fetchone()
                 if record_audit_event:
                     record_audit_event(db, "organization.evidence_uploaded", "organization_evidence", row[0],
                                        {"organization_id": organization_id, "size_bytes": size,
@@ -594,16 +611,70 @@ def install_organization_network(
                                     "status": status, "note": note})
         return jsonify({"evidence_id": evidence_id, "status": status})
 
+    @bp.post("/api/network/admin/evidence/<int:evidence_id>/rescan")
+    @login_required
+    @admin_required
+    @network_limit("30 per minute")
+    def rescan_organization_evidence(evidence_id):
+        with connect() as db:
+            evidence = db.execute("""
+                SELECT id, organization_id, object_key, size_bytes, sha256
+                FROM organization_evidence WHERE id=?
+            """, (evidence_id,)).fetchone()
+            if not evidence:
+                return json_error("Evidence document not found.", 404)
+        try:
+            _, bucket, client = _evidence_store()
+            response = client.get_object(Bucket=bucket, Key=evidence["object_key"])
+            body = response["Body"]
+            try:
+                raw = body.read(MAX_EVIDENCE_BYTES + 1)
+            finally:
+                body.close()
+        except EvidenceStorageUnavailable:
+            return json_error("Private evidence storage is not configured or unavailable.", 503)
+        except Exception:
+            app.logger.exception("Organization evidence rescan retrieval failed")
+            return json_error("Evidence could not be retrieved for rescanning.", 503)
+
+        digest = hashlib.sha256(raw).hexdigest()
+        if len(raw) != evidence["size_bytes"] or len(raw) > MAX_EVIDENCE_BYTES or digest != evidence["sha256"]:
+            scan_status = "QUARANTINED"
+            result = "Stored evidence integrity check failed."
+        else:
+            try:
+                result = _scan_evidence(io.BytesIO(raw))
+                scan_status = "CLEAN" if result == "CLEAN" else "QUARANTINED"
+            except EvidenceMalwareScanUnavailable:
+                scan_status = "UNKNOWN"
+                result = "Malware scanner unavailable; evidence remains blocked."
+
+        with connect() as db:
+            updated = db.execute("""
+                UPDATE organization_evidence SET scan_status=?, scanned_at=?
+                WHERE id=?
+            """, (scan_status, utc_text(), evidence_id))
+            if updated.rowcount != 1:
+                return json_error("Evidence status changed during rescan. Refresh and retry.", 409)
+            if record_audit_event:
+                record_audit_event(db, "organization.evidence_rescanned", "organization_evidence", evidence_id,
+                                   {"organization_id": evidence["organization_id"],
+                                    "scan_status": scan_status})
+        return jsonify({"evidence_id": evidence_id, "scan_status": scan_status,
+                        "message": result if scan_status != "CLEAN" else "Evidence passed malware rescan."})
+
     @bp.get("/api/network/evidence/<int:evidence_id>/download")
     @login_required
     def download_organization_evidence(evidence_id):
         with connect() as db:
             evidence = db.execute("""
-                SELECT id, organization_id, object_key, original_filename, content_type, size_bytes
+                SELECT id, organization_id, object_key, original_filename, content_type, size_bytes, scan_status
                 FROM organization_evidence WHERE id=?
             """, (evidence_id,)).fetchone()
             if not evidence or not evidence_organization(db, evidence["organization_id"]):
                 return json_error("Evidence document not found.", 404)
+            if evidence["scan_status"] != "CLEAN":
+                return json_error("Evidence is quarantined pending a successful malware rescan.", 423)
         try:
             _, bucket, client = _evidence_store()
             body = client.get_object(Bucket=bucket, Key=evidence["object_key"])["Body"]
