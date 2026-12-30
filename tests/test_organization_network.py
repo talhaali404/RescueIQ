@@ -103,6 +103,13 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     assert evidence_store.last_put["ServerSideEncryption"] == "AES256"
     assert "ACL" not in evidence_store.last_put
     evidence_id = upload.get_json()["evidence_id"]
+    evidence_metadata = client.get(
+        f"/api/network/organizations/{organization_id}/evidence"
+    )
+    assert evidence_metadata.status_code == 200
+    listed_evidence = evidence_metadata.get_json()["evidence"][0]
+    assert listed_evidence["scan_status"] == "CLEAN"
+    assert listed_evidence["scanned_at"]
 
     pending = client.get("/api/network/organizations")
     assert pending.status_code == 200
