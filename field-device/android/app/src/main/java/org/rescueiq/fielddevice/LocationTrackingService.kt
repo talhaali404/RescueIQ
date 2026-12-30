@@ -42,6 +42,16 @@ class LocationTrackingService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        // START_STICKY may restart a service after Android reclaims its process.
+        // Never resume location sharing unless the encrypted enrollment is still active.
+        val enrolled = runCatching {
+            val state = store.read()
+            state.optString("token").isNotBlank() && state.optString("device_id").toLongOrNull()?.let { it > 0 } == true
+        }.getOrDefault(false)
+        if (!enrolled) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         startForeground(NOTIFICATION_ID, notification("Sharing GPS with your authorized RescueIQ organization"))
         if (callback != null) return START_STICKY
         val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 30_000L)
