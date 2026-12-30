@@ -22,7 +22,7 @@ from functools import lru_cache, wraps
 import boto3
 import requests
 from botocore.config import Config
-from flask import Blueprint, Response, jsonify, render_template, request, session
+from flask import Blueprint, Response, jsonify, render_template, request, session, stream_with_context
 from werkzeug.utils import secure_filename
 
 
@@ -1908,15 +1908,70 @@ def install_organization_network(
         return jsonify({"conversation_id": conversation_id, "incident_id": incident_id,
                         "organization_id": organization_id}), 201
 
+    @bp.get("/api/network/conversations/<int:conversation_id>/events")
+    @login_required
+    @network_limit("30 per minute", methods=("GET",))
+    def conversation_events(conversation_id):
+        # Redis Pub/Sub carries notifications only; REST remains authoritative.
+        # A missing shared Redis URL disables SSE rather than silently falling
+        # back to process-local delivery that would fail across workers.
+        redis_url = (
+            os.environ.get("RESCUEIQ_REALTIME_REDIS_URL", "").strip()
+            or os.environ.get("RESCUEIQ_RATE_LIMIT_STORAGE_URI", "").strip()
+        )
+        if not redis_url.startswith(("redis://", "rediss://")):
+            return json_error("Real-time message delivery is not configured; use message refresh.", 503)
+        with connect() as db:
+            if not conversation_access(db, conversation_id):
+                return json_error("You do not have access to this incident conversation.", 403)
+        user_id = session["user_id"]
+
+        @stream_with_context
+        def event_stream():
+            try:
+                import redis
+                client = redis.Redis.from_url(
+                    redis_url, socket_connect_timeout=3, socket_timeout=20,
+                    decode_responses=True,
+                )
+                pubsub = client.pubsub(ignore_subscribe_messages=True)
+                pubsub.subscribe(f"rescueiq:network:conversation:{conversation_id}")
+                try:
+                    yield "event: ready\\ndata: {}\\n\\n"
+                    while True:
+                        message = pubsub.get_message(timeout=15)
+                        if message and message.get("type") == "message":
+                            yield f"event: message\\ndata: {message['data']}\\n\\n"
+                        else:
+                            # Re-check authorization periodically so a removed or
+                            # suspended member does not retain a long-lived stream.
+                            with connect() as db:
+                                if not conversation_access(db, conversation_id):
+                                    yield "event: access_revoked\\ndata: {}\\n\\n"
+                                    break
+                            yield ": keep-alive\\n\\n"
+                finally:
+                    pubsub.close()
+                    client.close()
+            except Exception:
+                app.logger.exception("Network conversation event stream stopped")
+                yield "event: unavailable\\ndata: {}\\n\\n"
+
+        response = Response(event_stream(), mimetype="text/event-stream")
+        response.headers["Cache-Control"] = "no-cache, no-store, private"
+        response.headers["X-Accel-Buffering"] = "no"
+        response.headers["Connection"] = "keep-alive"
+        return response
+
     @bp.route("/api/network/conversations/<int:conversation_id>/messages", methods=["GET", "POST"])
     @login_required
     @network_limit("120 per minute", methods=("GET",))
     @network_limit("60 per minute", methods=("POST",))
     def conversation_messages(conversation_id):
-        with connect() as db:
-            if not conversation_access(db, conversation_id):
-                return json_error("You do not have access to this incident conversation.", 403)
-            if request.method == "POST":
+        if request.method == "POST":
+            with connect() as db:
+                if not conversation_access(db, conversation_id):
+                    return json_error("You do not have access to this incident conversation.", 403)
                 data = payload()
                 message = str(data.get("message", "")).strip()
                 if not message or len(message) > 4000:
@@ -1925,10 +1980,30 @@ def install_organization_network(
                     INSERT INTO network_messages(conversation_id, sender_user_id, message_text, created_at)
                     VALUES (?, ?, ?, ?) RETURNING id
                 """, (conversation_id, session["user_id"], message, utc_text())).fetchone()
+                message_id = row[0]
                 if record_audit_event:
                     record_audit_event(db, "network.message_sent", "network_conversation", conversation_id,
-                                       {"message_id": row[0], "sender_user_id": session["user_id"]})
-                return jsonify({"message_id": row[0], "conversation_id": conversation_id}), 201
+                                       {"message_id": message_id, "sender_user_id": session["user_id"]})
+            redis_url = (
+                os.environ.get("RESCUEIQ_REALTIME_REDIS_URL", "").strip()
+                or os.environ.get("RESCUEIQ_RATE_LIMIT_STORAGE_URI", "").strip()
+            )
+            if redis_url.startswith(("redis://", "rediss://")):
+                try:
+                    import redis
+                    publisher = redis.Redis.from_url(redis_url, socket_connect_timeout=2, socket_timeout=2)
+                    publisher.publish(
+                        f"rescueiq:network:conversation:{conversation_id}",
+                        json.dumps({"conversation_id": conversation_id, "message_id": message_id}),
+                    )
+                    publisher.close()
+                except Exception:
+                    app.logger.exception("Network message saved but live notification publish failed")
+            return jsonify({"message_id": message_id, "conversation_id": conversation_id}), 201
+
+        with connect() as db:
+            if not conversation_access(db, conversation_id):
+                return json_error("You do not have access to this incident conversation.", 403)
             raw_after_id = request.args.get("after_id")
             after_id = request.args.get("after_id", default=0, type=int)
             if after_id < 0 or (raw_after_id is not None and str(after_id) != raw_after_id):
