@@ -2885,8 +2885,16 @@ def health_ready():
                 "users", "incidents", "response_teams",
                 "audit_events", "password_reset_tokens",
             }
+            network_required_tables = {
+                "organizations", "organization_members", "organization_units",
+                "dispatch_requests", "vehicle_location_history",
+                "organization_unit_devices",
+                "organization_device_telemetry_receipts",
+                "network_conversations", "network_messages",
+                "organization_conversation_reads", "organization_evidence",
+            }
             if USE_POSTGRES:
-                required_tables = primary_required_tables | {
+                required_tables = primary_required_tables | network_required_tables | {
                     "butterfly_runs", "drone_missions",
                     "rescue_drones", "simulated_victims",
                 }
@@ -2909,7 +2917,7 @@ def health_ready():
                         "SELECT name FROM sqlite_master WHERE type='table'"
                     ).fetchall()
                 }
-                missing = primary_required_tables - existing_tables
+                missing = (primary_required_tables | network_required_tables) - existing_tables
                 if missing:
                     raise RuntimeError(
                         "Required database tables are missing: " + ", ".join(sorted(missing))
