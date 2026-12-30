@@ -2409,7 +2409,8 @@ def install_organization_network(
         for raw_id in conversation_ids:
             if isinstance(raw_id, bool) or not (
                     isinstance(raw_id, int)
-                    or (isinstance(raw_id, str) and raw_id.isascii() and raw_id.isdecimal())):
+                    or (isinstance(raw_id, str) and raw_id.isascii()
+                        and raw_id.isdecimal() and len(raw_id) <= 19)):
                 return json_error("Conversation IDs must be positive integers.")
             conversation_id = int(raw_id)
             if conversation_id <= 0 or conversation_id > 9223372036854775807 or conversation_id in normalized:
