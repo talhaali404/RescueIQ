@@ -85,7 +85,9 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                         ackWatermark < expectedLastSequence ||
                         ackWatermark > state.optLong("sequence", 0) ||
                         storedCount < 0 || duplicateCount < 0 ||
-                        storedCount + duplicateCount != acknowledged.toLong()) return Result.failure()
+                        storedCount > acknowledged.toLong() ||
+                        duplicateCount > acknowledged.toLong() ||
+                        storedCount != acknowledged.toLong() - duplicateCount) return Result.failure()
                     // Never discard local points unless the server echoes each exact sequence in order.
                     var verifiedStoredCount = 0
                     var verifiedDuplicateCount = 0
