@@ -1885,11 +1885,11 @@ def install_organization_network(
         for value in raw_ids:
             if isinstance(value, bool) or not isinstance(value, (int, str)):
                 return json_error("Organization IDs must be positive integers.")
-            if isinstance(value, str) and not value.isdecimal():
-                return json_error("Organization IDs must be positive integers.")
+            if isinstance(value, str) and (not value.isascii() or not value.isdecimal() or len(value) > 19):
+                return json_error("Organization IDs must be positive 64-bit integers.")
             parsed = int(value)
-            if parsed <= 0:
-                return json_error("Organization IDs must be positive integers.")
+            if parsed <= 0 or parsed > 9223372036854775807:
+                return json_error("Organization IDs must be positive 64-bit integers.")
             if parsed not in organization_ids:
                 organization_ids.append(parsed)
         stamp = utc_text()
@@ -1962,11 +1962,11 @@ def install_organization_network(
         raw_unit_id = data.get("unit_id")
         if isinstance(raw_unit_id, bool) or not (
                 isinstance(raw_unit_id, int)
-                or (isinstance(raw_unit_id, str) and raw_unit_id.isdecimal())):
-            return json_error("A valid integer response unit ID is required.")
+                or (isinstance(raw_unit_id, str) and raw_unit_id.isascii() and raw_unit_id.isdecimal() and len(raw_unit_id) <= 19)):
+            return json_error("A valid positive 64-bit response unit ID is required.")
         unit_id = int(raw_unit_id)
-        if unit_id <= 0:
-            return json_error("A valid integer response unit ID is required.")
+        if unit_id <= 0 or unit_id > 9223372036854775807:
+            return json_error("A valid positive 64-bit response unit ID is required.")
         note = str(data.get("note", "")).strip()[:1000]
         cutoff = utc_text(datetime.now(timezone.utc) - timedelta(minutes=2))
         try:
@@ -2151,11 +2151,12 @@ def install_organization_network(
         raw_organization_id = data.get("organization_id")
         if isinstance(raw_organization_id, bool) or not (
                 isinstance(raw_organization_id, int)
-                or (isinstance(raw_organization_id, str) and raw_organization_id.isdecimal())):
-            return json_error("A valid integer organization ID is required.")
+                or (isinstance(raw_organization_id, str) and raw_organization_id.isascii()
+                    and raw_organization_id.isdecimal() and len(raw_organization_id) <= 19)):
+            return json_error("A valid positive 64-bit organization ID is required.")
         organization_id = int(raw_organization_id)
-        if organization_id <= 0:
-            return json_error("A valid integer organization ID is required.")
+        if organization_id <= 0 or organization_id > 9223372036854775807:
+            return json_error("A valid positive 64-bit organization ID is required.")
         with connect() as db:
             incident = db.execute("SELECT id, status FROM incidents WHERE id=?", (incident_id,)).fetchone()
             organization = db.execute("SELECT id FROM organizations WHERE id=? AND status='ACTIVE'",
