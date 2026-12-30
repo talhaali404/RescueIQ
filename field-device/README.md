@@ -5,7 +5,8 @@ Initial native Android client for enrolled response-unit devices.
 ## Current implementation
 - Android Keystore-backed AES-GCM encryption for the bearer token, sequence watermark and queued GPS points.
 - Encrypted local queue with bounded capacity of 500 points.
-- Operator-triggered GPS capture and explicit sync; no background location collection.
+- Operator-triggered one-shot GPS capture and an explicit, visible foreground-service mode for continuous GPS sharing. Continuous sharing displays an ongoing Android notification and can be stopped from the app; it is never started silently.
+- GPS capture and sync workers share a process-wide serialized encrypted-state store to avoid concurrent file overwrites.
 - WorkManager sync with exponential retry, heartbeat reconciliation and batches capped at 100.
 - HTTPS-only API base URL; Android cloud backup disabled.
 
