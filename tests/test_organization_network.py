@@ -182,6 +182,15 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     )
     assert units.status_code == 201
     unit_id = units.get_json()["unit_id"]
+    for invalid_gps in (
+        {"latitude": True, "longitude": 68.3578},
+        {"latitude": 25.3960, "longitude": False},
+        {"latitude": 25.3960, "longitude": 68.3578, "accuracy": True},
+    ):
+        invalid_location = client.post(
+            f"/api/network/units/{unit_id}/location", json=invalid_gps,
+        )
+        assert invalid_location.status_code == 400
     unavailable_without_location = client.post(
         f"/api/network/units/{unit_id}/availability", json={"availability": "AVAILABLE"}
     )
