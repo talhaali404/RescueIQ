@@ -161,6 +161,14 @@ def _scan_evidence(stream):
     raise EvidenceMalwareScanUnavailable("Evidence malware scanner returned an invalid response.")
 
 
+def _sse_event_frame(event_name, payload):
+    """Serialize one server-sent event with real protocol line delimiters."""
+    return (
+        f"event: {event_name}\\n"
+        f"data: {json.dumps(payload, separators=(',', ':'))}\\n\\n"
+    )
+
+
 def _parse_conversation_notification(raw_event, conversation_id):
     """Return a bounded, conversation-scoped notification or None."""
     if not isinstance(raw_event, str) or len(raw_event.encode("utf-8")) > 4096:
