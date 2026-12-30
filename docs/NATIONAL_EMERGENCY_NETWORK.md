@@ -83,7 +83,7 @@ Authenticated network read endpoints are rate limited as well as mutation endpoi
 - `POST /api/network/incidents/<id>/conversations` — administrator opens an incident conversation with an approved organization.
 - `GET|POST /api/network/conversations/<id>/messages` - read or send incident-scoped messages; `GET` accepts `after_id` and returns at most 100 messages. Message polling is rate limited to 120 requests per minute per configured limiter key; sending is limited to 60 per minute.
 - `GET|POST /api/network/conversations/<id>/read` - read the signed-in member's last-read message cursor or advance it monotonically; receipts are scoped to the conversation and user. GET polling is limited to 120 requests per minute and POST updates to 60 per minute per configured limiter key.
-- `GET /api/network/routes/estimate?incident_id=<id>&unit_id=<id>` - request a GraphHopper road-network distance/duration estimate for a fresh available unit.
+- `GET /api/network/routes/estimate?incident_id=<id>&unit_id=<id>` - request a GraphHopper road-network distance/duration estimate for a fresh available unit. Provider redirects are disabled so the API key in the query string is not forwarded to another host, and the JSON response is capped at 1 MiB before parsing.
 
 ## Live conversation notifications
 
