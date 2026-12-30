@@ -1,0 +1,151 @@
+"""Scheduled malware rescan worker for organization evidence.
+
+Run as a dedicated cron/worker process, never inside a web request:
+    python scripts/rescan_organization_evidence.py --limit 50 --stale-days 30
+
+The worker only rechecks UNKNOWN evidence and CLEAN evidence whose scan is old.
+QUARANTINED files remain blocked and require an explicit administrator rescan.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import io
+import logging
+import uuid
+
+import app as rescueiq
+import organization_network as network
+
+
+logger = logging.getLogger("rescueiq.evidence_rescan")
+
+
+def rescan_one(evidence_id: int) -> str:
+    """Claim, verify, scan, and persist one evidence record safely."""
+    scan_token = uuid.uuid4().hex
+    with rescueiq.connect() as db:
+        evidence = db.execute(
+            """
+            SELECT id, organization_id, object_key, size_bytes, sha256
+            FROM organization_evidence
+            WHERE id=? AND scan_status IN ('UNKNOWN', 'CLEAN')
+            """,
+            (evidence_id,),
+        ).fetchone()
+        if not evidence:
+            return "SKIPPED"
+        claimed = db.execute(
+            """
+            UPDATE organization_evidence
+            SET scan_status='UNKNOWN', scanned_at=NULL, scan_token=?
+            WHERE id=? AND scan_status IN ('UNKNOWN', 'CLEAN')
+            """,
+            (scan_token, evidence_id),
+        )
+        if claimed.rowcount != 1:
+            return "SKIPPED"
+
+    status = "UNKNOWN"
+    detail = "Malware scanner unavailable; evidence remains blocked."
+    try:
+        _, bucket, client = network._evidence_store()
+        stored = client.get_object(Bucket=bucket, Key=evidence["object_key"])
+        body = stored["Body"]
+        try:
+            raw = body.read(network.MAX_EVIDENCE_BYTES + 1)
+        finally:
+            body.close()
+
+        digest = hashlib.sha256(raw).hexdigest()
+        if (len(raw) != evidence["size_bytes"]
+                or len(raw) > network.MAX_EVIDENCE_BYTES
+                or digest != evidence["sha256"]):
+            status = "QUARANTINED"
+            detail = "Stored evidence integrity check failed."
+        else:
+            result = network._scan_evidence(io.BytesIO(raw))
+            status = "CLEAN" if result == "CLEAN" else "QUARANTINED"
+            detail = "Evidence passed malware rescan." if status == "CLEAN" else "Malware detected."
+    except network.EvidenceMalwareScanUnavailable as exc:
+        detail = str(exc)
+    except network.EvidenceStorageUnavailable as exc:
+        detail = str(exc)
+    except Exception:
+        logger.exception("Evidence rescan failed for evidence_id=%s", evidence_id)
+        detail = "Evidence retrieval or scanning failed; evidence remains blocked."
+
+    with rescueiq.connect() as db:
+        updated = db.execute(
+            """
+            UPDATE organization_evidence
+            SET scan_status=?, scanned_at=?, scan_token=NULL
+            WHERE id=? AND scan_token=?
+            """,
+            (status, rescueiq.utc_text(), evidence_id, scan_token),
+        )
+        if updated.rowcount != 1:
+            logger.warning("Evidence rescan claim changed before completion: id=%s", evidence_id)
+            return "CONFLICT"
+        rescueiq.record_audit_event(
+            db,
+            "organization.evidence_rescanned",
+            "organization_evidence",
+            evidence_id,
+            {"organization_id": evidence["organization_id"],
+             "scan_status": status, "source": "scheduled_worker"},
+        )
+    logger.info("Evidence rescan id=%s status=%s detail=%s", evidence_id, status, detail)
+    return status
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--limit", type=int, default=50, help="Maximum records per run (1–500).")
+    parser.add_argument("--stale-days", type=int, default=30,
+                        help="Recheck CLEAN records older than this many days; 0 disables stale scans.")
+    args = parser.parse_args()
+    if not 1 <= args.limit <= 500 or not 0 <= args.stale_days <= 3650:
+        parser.error("--limit must be 1–500 and --stale-days must be 0–3650")
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    cutoff = None
+    if args.stale_days:
+        from datetime import datetime, timedelta, timezone
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=args.stale_days)).replace(
+            tzinfo=None
+        ).isoformat(timespec="seconds")
+
+    with rescueiq.connect() as db:
+        if cutoff:
+            rows = db.execute(
+                """
+                SELECT id FROM organization_evidence
+                WHERE scan_token IS NULL
+                  AND (scan_status='UNKNOWN' OR
+                       (scan_status='CLEAN' AND (scanned_at IS NULL OR scanned_at<?)))
+                ORDER BY created_at ASC, id ASC LIMIT ?
+                """,
+                (cutoff, args.limit),
+            ).fetchall()
+        else:
+            rows = db.execute(
+                """
+                SELECT id FROM organization_evidence
+                WHERE scan_token IS NULL AND scan_status='UNKNOWN'
+                ORDER BY created_at ASC, id ASC LIMIT ?
+                """,
+                (args.limit,),
+            ).fetchall()
+
+    totals = {"CLEAN": 0, "QUARANTINED": 0, "UNKNOWN": 0, "SKIPPED": 0, "CONFLICT": 0}
+    for row in rows:
+        result = rescan_one(int(row["id"]))
+        totals[result] = totals.get(result, 0) + 1
+    logger.info("Evidence rescan batch complete: selected=%s totals=%s", len(rows), totals)
+    # A scanner/storage outage is visible to the scheduler as a failed run.
+    return 1 if totals["UNKNOWN"] or totals["CONFLICT"] else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
