@@ -729,6 +729,15 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
             json={"latitude": 25.396, "longitude": 68.357, "sequence": invalid_sequence},
         )
         assert invalid.status_code == 400
+    for invalid_gps in (
+        {"latitude": True, "longitude": 68.357, "sequence": 1},
+        {"latitude": 25.396, "longitude": False, "sequence": 1},
+        {"latitude": 25.396, "longitude": 68.357, "accuracy": True, "sequence": 1},
+    ):
+        invalid = owner.post(
+            endpoint, headers={"Authorization": f"Bearer {token}"}, json=invalid_gps,
+        )
+        assert invalid.status_code == 400
     missing = owner.post(endpoint, json={
         "latitude": 25.396, "longitude": 68.357, "sequence": 1,
     })
