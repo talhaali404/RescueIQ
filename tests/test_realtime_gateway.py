@@ -30,6 +30,8 @@ def test_ticket_accepts_scoped_unexpired_claims(monkeypatch):
     {"sub": 7, "conversations": [], "exp": 1050},
     {"sub": 7, "conversations": [12, 12], "exp": 1050},
     {"sub": True, "conversations": [12], "exp": 1050},
+    {"sub": -1, "conversations": [12], "exp": 1050},
+    {"sub": 7, "conversations": [12], "exp": 1050, "unexpected": "claim"},
     {"sub": 7, "conversations": ["12"], "exp": 1050},
 ])
 def test_ticket_rejects_expired_or_invalid_claims(monkeypatch, claims):
