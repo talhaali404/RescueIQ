@@ -764,8 +764,8 @@ def install_organization_network(
                       evidence["organization_id"]))
                 if suspended.rowcount == 1:
                     db.execute("""
-                        UPDATE organization_members SET status='PENDING'
-                        WHERE organization_id=?
+                        UPDATE organization_members SET status='SUSPENDED'
+                        WHERE organization_id=? AND status='ACTIVE'
                     """, (evidence["organization_id"],))
                     if record_audit_event:
                         record_audit_event(
@@ -904,10 +904,16 @@ def install_organization_network(
                   organization_id, current["status"]))
             if updated.rowcount != 1:
                 return json_error("Organization status changed during review. Refresh and try again.", 409)
-            db.execute("""
-                UPDATE organization_members SET status=?
-                WHERE organization_id=? AND member_role='OWNER'
-            """, ("ACTIVE" if status == "ACTIVE" else "PENDING", organization_id))
+            if status == "SUSPENDED":
+                db.execute("""
+                    UPDATE organization_members SET status='SUSPENDED'
+                    WHERE organization_id=? AND status='ACTIVE'
+                """, (organization_id,))
+            elif status == "ACTIVE":
+                db.execute("""
+                    UPDATE organization_members SET status='ACTIVE'
+                    WHERE organization_id=? AND status IN ('PENDING', 'SUSPENDED')
+                """, (organization_id,))
             if record_audit_event:
                 record_audit_event(db, "organization.reviewed", "organization", organization_id,
                                    {"before": current["status"], "after": status, "note": note})
