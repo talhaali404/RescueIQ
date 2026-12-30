@@ -311,23 +311,27 @@
   const adminOption=$('memberRole').querySelector('[data-owner-only]');if(adminOption)adminOption.hidden=role!=='OWNER';
   $('memberPanel').hidden=false;$('memberFeedback').textContent='';await loadMembers();
  }
+ let memberLoadVersion=0;
  async function loadMembers(){
   const organizationId=selectedOrganizationId;
   if(!organizationId)return;
+  const loadVersion=++memberLoadVersion;
   try{
    const data=await api('/api/network/organizations/'+organizationId+'/members');
-   if(organizationId!==selectedOrganizationId||$('memberPanel').hidden)return;
+   if(loadVersion!==memberLoadVersion||organizationId!==selectedOrganizationId||$('memberPanel').hidden)return;
    $('memberList').innerHTML=data.members.length?data.members.map(member=>'<article class="network-item"><div class="network-item-main"><strong>'+esc(member.name)+'</strong><small>'+esc(member.email)+' · '+esc(member.status)+'</small></div>'+statusPill(member.member_role)+(member.status==='ACTIVE'&&member.member_role!=='OWNER'?'<div class="network-actions"><select aria-label="Role for '+esc(member.name)+'" data-member-role="'+member.user_id+'">'+['VIEWER','DRIVER','DISPATCHER','ADMIN'].filter(role=>selectedOrganizationRole==='OWNER'||role!=='ADMIN'||role===member.member_role).map(role=>'<option value="'+role+'"'+(role===member.member_role?' selected':'')+'>'+role+'</option>').join('')+'</select><button class="btn secondary" type="button" data-revoke-member="'+member.user_id+'">Remove</button></div>':'')+'</article>').join(''):'<div class="network-empty">No organization members found.</div>';
    $('memberList').querySelectorAll('[data-member-role]').forEach(select=>select.addEventListener('change',async()=>{
-    try{await api('/api/network/organizations/'+selectedOrganizationId+'/members/'+select.dataset.memberRole,{method:'PATCH',body:JSON.stringify({member_role:select.value})});$('memberFeedback').textContent='Member role updated.';await loadMembers();}
-    catch(error){$('memberFeedback').textContent=error.message;await loadMembers();}
+    const memberOrganizationId=organizationId;
+    try{await api('/api/network/organizations/'+memberOrganizationId+'/members/'+select.dataset.memberRole,{method:'PATCH',body:JSON.stringify({member_role:select.value})});if(memberOrganizationId!==selectedOrganizationId||$('memberPanel').hidden)return;$('memberFeedback').textContent='Member role updated.';await loadMembers();}
+    catch(error){if(memberOrganizationId===selectedOrganizationId&&!$('memberPanel').hidden){$('memberFeedback').textContent=error.message;await loadMembers();}}
    }));
    $('memberList').querySelectorAll('[data-revoke-member]').forEach(button=>button.addEventListener('click',async()=>{
     if(!window.confirm('Remove this person from the organization?'))return;
-    try{await api('/api/network/organizations/'+selectedOrganizationId+'/members/'+button.dataset.revokeMember,{method:'DELETE'});$('memberFeedback').textContent='Organization access removed.';await loadMembers();}
-    catch(error){$('memberFeedback').textContent=error.message;}
+    const memberOrganizationId=organizationId;
+    try{await api('/api/network/organizations/'+memberOrganizationId+'/members/'+button.dataset.revokeMember,{method:'DELETE'});if(memberOrganizationId!==selectedOrganizationId||$('memberPanel').hidden)return;$('memberFeedback').textContent='Organization access removed.';await loadMembers();}
+    catch(error){if(memberOrganizationId===selectedOrganizationId&&!$('memberPanel').hidden)$('memberFeedback').textContent=error.message;}
    }));
-  }catch(error){$('memberList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
+  }catch(error){if(loadVersion===memberLoadVersion&&organizationId===selectedOrganizationId&&!$('memberPanel').hidden)$('memberList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
  }
  async function openConversations(organizationId,name){
   selectedOrganizationId=organizationId;selectedOrganizationName=name;$('conversationPanel').hidden=false;
