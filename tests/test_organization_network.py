@@ -1848,11 +1848,31 @@ def test_scheduled_evidence_worker_keeps_scanner_failures_blocked_and_recovers(m
             "SELECT status FROM organizations WHERE id=?", (organization_id,)
         ).fetchone()
         suspended_member = db.execute("""
-            SELECT status FROM organization_members
+            SELECT status, organization_suspension_restore FROM organization_members
             WHERE organization_id=? AND user_id=?
         """, (organization_id, user_id)).fetchone()
     assert suspended_org["status"] == "SUSPENDED"
     assert suspended_member["status"] == "SUSPENDED"
+    assert suspended_member["organization_suspension_restore"] == 1
+
+    # A clean follow-up rescan permits reactivation and restores only members
+    # that were active when the organization was suspended.
+    monkeypatch.setattr(network, "_scan_evidence", lambda stream: "CLEAN")
+    assert evidence_worker.rescan_one(evidence_id) == "CLEAN"
+    admin = rescueiq.app.test_client()
+    _session(admin, 1, "admin", "Test Admin")
+    reactivated = admin.post(
+        f"/api/network/admin/organizations/{organization_id}/review",
+        json={"decision": "REACTIVATE", "note": "Clean verification rescan"},
+    )
+    assert reactivated.status_code == 200
+    with rescueiq.connect() as db:
+        restored_member = db.execute("""
+            SELECT status, organization_suspension_restore FROM organization_members
+            WHERE organization_id=? AND user_id=?
+        """, (organization_id, user_id)).fetchone()
+    assert restored_member["status"] == "ACTIVE"
+    assert restored_member["organization_suspension_restore"] == 0
 
 
 def test_sse_notification_parser_rejects_unscoped_or_oversized_payloads():
