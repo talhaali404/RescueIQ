@@ -1774,12 +1774,22 @@ def install_organization_network(
             ("key", api_key),
         ]
         try:
-            response = requests.get(
-                "https://graphhopper.com/api/1/route", params=params, timeout=(3, 8)
-            )
-            if not response.ok:
-                return json_error("GraphHopper could not calculate this route.", 502)
-            paths = response.json().get("paths")
+            # The provider key is carried in the query string. Never follow a
+            # provider redirect, and bound the response before JSON parsing.
+            with requests.get(
+                "https://graphhopper.com/api/1/route",
+                params=params,
+                timeout=(3, 8),
+                allow_redirects=False,
+                stream=True,
+            ) as response:
+                if not response.ok:
+                    return json_error("GraphHopper could not calculate this route.", 502)
+                raw = response.raw.read(1024 * 1024 + 1)
+                if len(raw) > 1024 * 1024:
+                    raise ValueError("GraphHopper response exceeded the size limit")
+            provider_data = json.loads(raw)
+            paths = provider_data.get("paths")
             if not isinstance(paths, list) or not paths:
                 return json_error("GraphHopper returned no route for these coordinates.", 404)
             distance_meters = float(paths[0]["distance"])
