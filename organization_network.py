@@ -668,6 +668,7 @@ def install_organization_network(
 
     @bp.get("/api/network/evidence/<int:evidence_id>/download")
     @login_required
+    @network_limit("30 per minute", methods=("GET",))
     def download_organization_evidence(evidence_id):
         with connect() as db:
             evidence = db.execute("""
@@ -1018,6 +1019,7 @@ def install_organization_network(
 
     @bp.get("/api/network/units/<int:unit_id>/devices")
     @login_required
+    @network_limit("60 per minute", methods=("GET",))
     def list_unit_devices(unit_id):
         with connect() as db:
             unit = db.execute(
