@@ -208,10 +208,17 @@ def notifications(ws):
             pass
     finally:
         if pubsub is not None:
-            pubsub.close()
-        if claimed:
-            client.zrem(connection_key, connection_id)
-        client.close()
+            try:
+                pubsub.close()
+            except Exception:
+                app.logger.warning("Realtime Pub/Sub cleanup failed")
+        try:
+            if claimed:
+                client.zrem(connection_key, connection_id)
+        except Exception:
+            app.logger.warning("Realtime connection lease cleanup failed")
+        finally:
+            client.close()
 
 
 @app.get("/health/live")
