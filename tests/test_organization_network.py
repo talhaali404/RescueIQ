@@ -277,6 +277,15 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     assert accepted.status_code == 200
     assert accepted.get_json()["status"] == "ACCEPTED"
 
+    fractional_unit_id = admin.post(
+        f"/api/network/dispatch-requests/{request_id}/confirm", json={"unit_id": unit_id + 0.5}
+    )
+    assert fractional_unit_id.status_code == 400
+    boolean_unit_id = admin.post(
+        f"/api/network/dispatch-requests/{request_id}/confirm", json={"unit_id": True}
+    )
+    assert boolean_unit_id.status_code == 400
+
     confirmed = admin.post(
         f"/api/network/dispatch-requests/{request_id}/confirm",
         json={"unit_id": unit_id, "note": "Dispatcher confirmed response unit."},
