@@ -155,6 +155,8 @@ def test_notification_parser_accepts_only_scoped_positive_integer_ids():
         {"conversation_id": 12, "message_id": 0},
         {"conversation_id": True, "message_id": 88},
         {"conversation_id": 12, "message_id": "88"},
+        {"conversation_id": 12, "message_id": 9223372036854775808},
+        {"conversation_id": 9223372036854775808, "message_id": 88},
         [],
     ):
         assert gateway._parse_notification(json.dumps(payload), allowed) is None
