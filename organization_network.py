@@ -11,6 +11,8 @@ import math
 import logging
 import hashlib
 import os
+import socket
+import struct
 import uuid
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache, wraps
@@ -33,6 +35,10 @@ EVIDENCE_CONTENT_TYPES = {
 
 class EvidenceStorageUnavailable(RuntimeError):
     """Raised when private object storage is not configured or reachable."""
+
+
+class EvidenceMalwareScanUnavailable(RuntimeError):
+    """Raised when the configured malware scanner cannot verify an upload."""
 
 
 class DispatchConfirmationConflict(RuntimeError):
@@ -99,6 +105,47 @@ def _detected_document(stream):
         digest.update(chunk)
     stream.seek(0)
     return content_type, extension, size, digest.hexdigest()
+
+
+def _scan_evidence(stream):
+    """Scan an evidence stream through a private ClamAV daemon (INSTREAM)."""
+    host = os.environ.get("RESCUEIQ_CLAMAV_HOST", "").strip()
+    if not host:
+        raise EvidenceMalwareScanUnavailable("Evidence malware scanning is not configured.")
+    try:
+        port = int(os.environ.get("RESCUEIQ_CLAMAV_PORT", "3310"))
+        timeout = float(os.environ.get("RESCUEIQ_CLAMAV_TIMEOUT", "10"))
+    except (TypeError, ValueError) as exc:
+        raise EvidenceMalwareScanUnavailable("Evidence malware scanner settings are invalid.") from exc
+    if not 1 <= port <= 65535 or not 1 <= timeout <= 60:
+        raise EvidenceMalwareScanUnavailable("Evidence malware scanner settings are invalid.")
+
+    stream.seek(0)
+    try:
+        with socket.create_connection((host, port), timeout=timeout) as connection:
+            connection.settimeout(timeout)
+            connection.sendall(b"zINSTREAM\\0")
+            while chunk := stream.read(64 * 1024):
+                connection.sendall(struct.pack("!I", len(chunk)))
+                connection.sendall(chunk)
+            connection.sendall(struct.pack("!I", 0))
+            response = bytearray()
+            while len(response) < 4096 and b"\\0" not in response:
+                part = connection.recv(1024)
+                if not part:
+                    break
+                response.extend(part)
+    except (OSError, socket.timeout) as exc:
+        raise EvidenceMalwareScanUnavailable("Evidence malware scanner is unreachable.") from exc
+    finally:
+        stream.seek(0)
+
+    result = bytes(response).split(b"\\0", 1)[0].decode("utf-8", "replace")
+    if result.endswith(": OK"):
+        return "CLEAN"
+    if result.endswith(" FOUND"):
+        return "INFECTED"
+    raise EvidenceMalwareScanUnavailable("Evidence malware scanner returned an invalid response.")
 
 
 def init_organization_schema(connect, use_postgres=False):
@@ -404,6 +451,12 @@ def install_organization_network(
         if not detected:
             return json_error("Document must be a valid PDF, JPEG or PNG no larger than 10 MiB.")
         content_type, extension, size, digest = detected
+        try:
+            scan_result = _scan_evidence(uploaded.stream)
+        except EvidenceMalwareScanUnavailable:
+            return json_error("Evidence malware scanning is unavailable; upload was not stored.", 503)
+        if scan_result != "CLEAN":
+            return json_error("The uploaded document was flagged by malware scanning and was not stored.", 400)
         original = secure_filename(uploaded.filename) or "organization-evidence"
         stem = os.path.splitext(original)[0][:120] or "organization-evidence"
         original = f"{stem}.{extension}"
