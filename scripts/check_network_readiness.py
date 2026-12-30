@@ -93,7 +93,7 @@ def check_realtime() -> tuple[bool, str]:
         try:
             parsed = urlparse(origin)
             _ = parsed.port
-            if (parsed.scheme != "https" or not parsed.hostname or parsed.path not in ("", "/")
+            if (parsed.scheme != "https" or not parsed.hostname or parsed.path
                     or parsed.query or parsed.fragment or parsed.username or parsed.password
                     or f"{parsed.scheme}://{parsed.netloc}" != origin):
                 return False, "Allowed origins must be exact HTTPS origins without paths or credentials"
