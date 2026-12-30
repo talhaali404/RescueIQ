@@ -42,7 +42,7 @@ Authenticated network read endpoints are rate limited as well as mutation endpoi
 - `POST /api/network/organizations` — submit an organization for verification.
 - `GET /api/network/organizations` — list the signed-in user's memberships.
 - `GET /api/network/admin/organizations?status=PENDING` — administrator review queue.
-- `POST /api/network/admin/organizations/<id>/review` — approve, reject, suspend or reactivate.
+- `POST /api/network/admin/organizations/<id>/review` — approve, reject, suspend or reactivate. Suspension moves active organization memberships to `SUSPENDED`; reactivation restores those memberships to `ACTIVE` after a fresh approved CLEAN verification document is confirmed.
 - `POST /api/network/organizations/<id>/evidence` - upload a bounded PDF, JPEG or PNG to configured private S3/R2 storage.
 - `GET /api/network/organizations/<id>/evidence` - list authorized evidence metadata, including current malware-scan status and scan timestamp (rate limited).
 - `GET /api/network/evidence/<id>/download` - stream a private document after access checks (rate limited to 30 requests per minute).
