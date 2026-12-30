@@ -69,7 +69,9 @@ class LocationTrackingService : Service() {
                                 state.put("sync_error", "Offline location queue is full. Connect to the internet and sync before tracking resumes.")
                                 state
                             } else {
-                                val sequence = state.optLong("sequence", 0) + 1
+                                val previousSequence = state.optLong("sequence", 0)
+                                require(previousSequence in 0 until Long.MAX_VALUE) { "Telemetry sequence is exhausted or invalid." }
+                                val sequence = previousSequence + 1
                                 queue.put(JSONObject().put("sequence", sequence)
                                     .put("latitude", location.latitude).put("longitude", location.longitude)
                                     .put("accuracy", location.accuracy.toDouble())
