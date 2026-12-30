@@ -44,7 +44,45 @@ class SecureStore(private val file: File) {
         }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, iv))
-        return JSONObject(String(cipher.doFinal(ciphertext), Charsets.UTF_8))
+        val state = JSONObject(String(cipher.doFinal(ciphertext), Charsets.UTF_8))
+        validateState(state)
+        return state
+    }
+    /** Validate decoded state before credentials or queued telemetry drive operations. */
+    private fun validateState(state: JSONObject) {
+        require(state.opt("token") is String && state.opt("device_id") is String && state.opt("api_base") is String) {
+            "Encrypted device state has invalid enrollment fields; operator recovery is required."
+        }
+        val token = state.getString("token")
+        val deviceId = state.getString("device_id")
+        require((token.isBlank() && deviceId.isBlank()) ||
+            (token.isNotBlank() && token.length <= 200 && deviceId.toLongOrNull()?.let { it > 0 } == true)) {
+            "Encrypted device enrollment is inconsistent; operator recovery is required."
+        }
+        require(state.opt("sequence") is Number) { "Encrypted telemetry sequence is invalid." }
+        val sequence = state.getLong("sequence")
+        require(sequence >= 0) { "Encrypted telemetry sequence is invalid." }
+        val queue = state.opt("queue")
+        require(queue is JSONArray && queue.length() <= MAX_QUEUED_POINTS) {
+            "Encrypted telemetry queue is invalid or exceeds its safe limit."
+        }
+        var previousSequence = 0L
+        for (index in 0 until queue.length()) {
+            val point = queue.optJSONObject(index) ?: throw IllegalArgumentException("Encrypted telemetry queue contains an invalid point.")
+            require(point.opt("sequence") is Number) { "Encrypted telemetry point has an invalid sequence." }
+            val pointSequence = point.getLong("sequence")
+            val latitude = point.optDouble("latitude", Double.NaN)
+            val longitude = point.optDouble("longitude", Double.NaN)
+            val accuracy = point.optDouble("accuracy", Double.NaN)
+            val recordedAt = point.optString("recorded_at")
+            require(pointSequence > previousSequence && pointSequence <= sequence &&
+                latitude.isFinite() && latitude in -90.0..90.0 &&
+                longitude.isFinite() && longitude in -180.0..180.0 &&
+                accuracy.isFinite() && accuracy in 0.0..500.0 && recordedAt.isNotBlank()) {
+                "Encrypted telemetry queue contains invalid or out-of-order location data."
+            }
+            previousSequence = pointSequence
+        }
     }
     fun write(state: JSONObject) = synchronized(PROCESS_LOCK) {
         val plaintext = state.toString().toByteArray(Charsets.UTF_8)
@@ -98,6 +136,7 @@ class SecureStore(private val file: File) {
         private const val MAX_ENCRYPTED_STATE_BYTES = 4L * 1024L * 1024L
         private const val GCM_IV_BYTES = 12
         private const val GCM_TAG_BYTES = 16
+        private const val MAX_QUEUED_POINTS = 500
         private val PROCESS_LOCK = Any()
     }
 }
