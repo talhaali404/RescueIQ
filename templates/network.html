@@ -379,11 +379,38 @@
    $('conversationList').querySelectorAll('[data-conversation]').forEach(button=>button.addEventListener('click',()=>openConversation(Number(button.dataset.conversation))));
   }catch(error){if(loadVersion===conversationListLoadVersion&&!$('conversationPanel').hidden&& (IS_ADMIN||organizationId===selectedOrganizationId))$('conversationList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
  }
+ function closeMessageEventStream(){
+  if(messageEventStream){messageEventStream.close();messageEventStream=null;}
+ }
+ function connectMessageEventStream(conversationId){
+  closeMessageEventStream();
+  const stream=new EventSource('/api/network/conversations/'+conversationId+'/events');
+  messageEventStream=stream;
+  stream.addEventListener('message',event=>{
+   if(conversationId!==selectedConversationId)return;
+   try{const notice=JSON.parse(event.data);if(Number(notice.conversation_id)===conversationId)void pollMessages(false);}catch(_){}
+  });
+  stream.addEventListener('access_revoked',()=>{
+   if(conversationId!==selectedConversationId)return;
+   closeMessageEventStream();
+   $('conversationFeedback').textContent='Live access ended. Refresh the conversation to verify access.';
+  });
+  stream.addEventListener('unavailable',()=>{
+   if(conversationId===selectedConversationId)$('conversationFeedback').textContent='Live updates unavailable; periodic refresh remains active.';
+   closeMessageEventStream();
+  });
+  stream.onerror=()=>{
+   if(conversationId===selectedConversationId)$('conversationFeedback').textContent='Reconnecting to live updates…';
+  };
+ }
  async function openConversation(id){
   selectedConversationId=id;lastMessageId=0;$('networkMessageList').innerHTML='';$('networkMessageForm').hidden=false;
+  closeMessageEventStream();
   if(messagePollTimer)clearInterval(messagePollTimer);
   if(messagePollInFlight)messagePollQueuedInitial=true;
   else await pollMessages(true);
+  if(selectedConversationId!==id)return;
+  connectMessageEventStream(id);
   messagePollTimer=setInterval(()=>pollMessages(false),5000);
  }
  let messagePollInFlight=false;
@@ -423,7 +450,7 @@
  }
  $('closeEvidencePanel').addEventListener('click',()=>{$('evidencePanel').hidden=true;evidenceLoadVersion++;});
  $('closeMemberPanel').addEventListener('click',()=>{$('memberPanel').hidden=true;memberLoadVersion++;});
- $('closeConversationPanel').addEventListener('click',()=>{ $('conversationPanel').hidden=true;conversationListLoadVersion++;selectedConversationId=null;messagePollQueuedInitial=false;if(messagePollTimer)clearInterval(messagePollTimer);messagePollTimer=null; });
+ $('closeConversationPanel').addEventListener('click',()=>{ $('conversationPanel').hidden=true;conversationListLoadVersion++;selectedConversationId=null;messagePollQueuedInitial=false;closeMessageEventStream();if(messagePollTimer)clearInterval(messagePollTimer);messagePollTimer=null; });
  $('refreshConversations').addEventListener('click',loadConversations);
  if($('evidenceUploadForm'))$('evidenceUploadForm').addEventListener('submit',async event=>{
   event.preventDefault();const file=$('evidenceDocument').files[0];const evidenceOrganizationId=selectedOrganizationId;if(!file||!evidenceOrganizationId)return;
