@@ -1738,16 +1738,25 @@ def install_organization_network(
         if availability not in {"AVAILABLE", "OFFLINE", "MAINTENANCE"}:
             return json_error("Availability must be AVAILABLE, OFFLINE or MAINTENANCE.")
         with connect() as db:
-            # Serialize availability changes with organization suspension and
-            # other PostgreSQL unit mutations. SQLite's write transaction
-            # provides the corresponding database-level serialization.
-            lock_clause = " FOR UPDATE OF u, o" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
+            # Match dispatch confirmation's organization-before-unit lock order.
+            # Taking both joined locks in one query can deadlock against a
+            # confirmation transaction that already holds the organization row.
+            postgres = app.config.get("RESCUEIQ_USE_POSTGRES")
+            owner = db.execute(
+                "SELECT organization_id FROM organization_units WHERE id=?",
+                (unit_id,),
+            ).fetchone()
+            if not owner:
+                return json_error("Response unit not found.", 404)
+            if postgres:
+                db.execute(
+                    "SELECT id FROM organizations WHERE id=? FOR UPDATE",
+                    (owner["organization_id"],),
+                ).fetchone()
+            unit_lock = " FOR UPDATE" if postgres else ""
             unit = db.execute(f"""
-                SELECT u.id, u.organization_id, u.availability, u.latitude,
-                       u.longitude, u.last_seen_at, o.status AS organization_status
-                FROM organization_units u
-                JOIN organizations o ON o.id=u.organization_id
-                WHERE u.id=?{lock_clause}
+                SELECT id, organization_id, availability, latitude, longitude, last_seen_at
+                FROM organization_units WHERE id=?{unit_lock}
             """, (unit_id,)).fetchone()
             if not unit:
                 return json_error("Response unit not found.", 404)
