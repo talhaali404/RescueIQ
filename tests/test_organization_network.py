@@ -431,12 +431,24 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     assert released_unit["availability"] == "OFFLINE"
     assert cancelled_request["status"] == "CANCELLED"
 
-    for malformed_organization_id in (12.5, True, "12.5", 0, -1):
+    for malformed_organization_id in (
+        12.5, True, "12.5", 0, -1, "١٢", "9223372036854775808",
+        9223372036854775808,
+    ):
         malformed_conversation = admin.post(
             f"/api/network/incidents/{incident_id}/conversations",
             json={"organization_id": malformed_organization_id},
         )
         assert malformed_conversation.status_code == 400
+
+    for malformed_organization_ids in (
+        ["١٢"], ["9223372036854775808"], [9223372036854775808]
+    ):
+        malformed_offer = admin.post(
+            f"/api/network/incidents/{incident_id}/dispatch-offers",
+            json={"organization_ids": malformed_organization_ids},
+        )
+        assert malformed_offer.status_code == 400
 
     conversation = admin.post(
         f"/api/network/incidents/{incident_id}/conversations",
