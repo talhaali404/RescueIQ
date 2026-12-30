@@ -841,11 +841,16 @@ def install_organization_network(
             return json_error("Select a valid organization member role.")
         try:
             with connect() as db:
+                actor = organization_member(organization_id, db=db)
                 organization = db.execute(
                     "SELECT status FROM organizations WHERE id=?", (organization_id,)
                 ).fetchone()
                 if not organization or organization["status"] != "ACTIVE":
                     return json_error("Only verified organizations can add members.", 403)
+                # The UI hides administrator assignment from ADMIN members,
+                # but enforce that privilege boundary on the API as well.
+                if actor["member_role"] == "ADMIN" and role == "ADMIN":
+                    return json_error("Only the organization owner can add administrators.", 403)
                 user = db.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
                 if not user:
                     return json_error("No RescueIQ account exists for that email. The person must register first.", 404)
