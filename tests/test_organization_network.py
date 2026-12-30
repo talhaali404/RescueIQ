@@ -370,6 +370,30 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
               "Medical", "Low", 10, "Hyderabad", 25.40, 68.36,
               rescueiq.utc_text())).fetchone()
     closed_incident_id = closed_incident[0]
+
+    stale_incident = db.execute("""
+        INSERT INTO incidents(
+            title, description, category, severity, priority, location,
+            latitude, longitude, status, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Pending', ?) RETURNING id
+    """, ("Stale dispatch test", "Offer must not be accepted after closure.",
+          "Medical", "High", 70, "Hyderabad", 25.40, 68.36,
+          rescueiq.utc_text())).fetchone()
+    stale_incident_id = stale_incident[0]
+    stale_offer = admin.post(
+        f"/api/network/incidents/{stale_incident_id}/dispatch-offers",
+        json={"organization_ids": [organization_id]},
+    )
+    assert stale_offer.status_code == 201
+    stale_request_id = stale_offer.get_json()["created_request_ids"][0]
+    with rescueiq.connect() as db:
+        db.execute("UPDATE incidents SET status='Resolved' WHERE id=?", (stale_incident_id,))
+    stale_decision = client.post(
+        f"/api/network/dispatch-requests/{stale_request_id}/decision",
+        json={"decision": "ACCEPT"},
+    )
+    assert stale_decision.status_code == 409
+
     closed_offer = admin.post(
         f"/api/network/incidents/{closed_incident_id}/dispatch-offers",
         json={"organization_ids": [organization_id]},
