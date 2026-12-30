@@ -73,12 +73,13 @@ Tables are created additively during the existing application initialization. Ex
 Provider-backed features are unavailable until the operator configures credentials. No demo or fallback data is returned when a provider is missing.
 
 - `RESCUEIQ_EVIDENCE_STORAGE_PROVIDER=s3|r2`, `RESCUEIQ_EVIDENCE_S3_BUCKET`, `RESCUEIQ_EVIDENCE_S3_REGION`; R2 also requires `RESCUEIQ_EVIDENCE_S3_ENDPOINT_URL`. Supply access keys through the deployment secret manager, or use the AWS role credential chain for S3.
+- `RESCUEIQ_CLAMAV_HOST`, `RESCUEIQ_CLAMAV_PORT` (default `3310`) and `RESCUEIQ_CLAMAV_TIMEOUT` (default `10`) are required for evidence uploads. ClamAV must be reachable only over a trusted private network; uploads fail closed if scanning cannot complete.
 - `RESCUEIQ_GRAPHHOPPER_API_KEY` and `RESCUEIQ_GRAPHHOPPER_PROFILE` are required for route estimates. GraphHopper time is a road-network estimate; traffic, closures and emergency access are not verified.
 
 This branch still does not provide:
 
 - Response-unit device enrollment, device-scoped credentials or offline telemetry buffering. GPS updates use authenticated organization-member sessions, so an approved field-device integration is still required before operational tracking.
-- Malware scanning or quarantine for uploaded evidence. File signatures, sizes, private storage and attachment-only downloads are enforced, but document scanning must be added before operational use.
+- Malware quarantine and post-upload rescanning. Uploads are scanned through a private ClamAV daemon before storage; a missing or unreachable scanner fails closed. Operators must keep ClamAV signatures updated and isolate its TCP port on a private network.
 - Real-time WebSocket delivery, push notifications or voice calling. Message reads can be polled incrementally, but polling is not described as push/realtime delivery.
 - Automatic agency-system dispatch, traffic-aware validated ETA, road closures or emergency-vehicle routing profiles.
 - Agency identity verification, legal onboarding or operational agreements.
