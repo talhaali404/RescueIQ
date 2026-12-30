@@ -13,7 +13,7 @@ Status: Active development on `feature/national-emergency-network`. This is an a
 - Vehicle GPS updates are accepted only from active organization members with an authorized operational role. Coordinates and accuracy are validated.
 - Live vehicle locations are treated as fresh for two minutes; stale telemetry is not returned as live.
 - Incident conversations are scoped to the incident and participating organization. Messages are limited to 4,000 characters and support incremental `after_id` reads for polling clients.
-- Browser mutations remain behind the application's existing login and CSRF protection. Device telemetry uses a narrowly scoped bearer credential, rate limits, sequence checks and token revocation; it does not accept browser-session cookies as device identity.
+- Browser mutations remain behind the application's existing login and CSRF protection. Device telemetry uses a narrowly scoped bearer credential, rate limits, sequence checks and token revocation; it does not accept browser-session cookies as device identity. PostgreSQL telemetry writes lock the device, unit and organization rows so credential revocation and organization suspension serialize against in-flight single/batch updates.
 
 ## New database tables
 
