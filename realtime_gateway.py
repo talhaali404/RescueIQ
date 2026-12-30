@@ -42,6 +42,7 @@ def _verify_ticket(ticket: str) -> dict:
     conversations = claims.get("conversations")
     if (not isinstance(claims.get("sub"), int) or isinstance(claims.get("sub"), bool)
             or not isinstance(expiry, int) or isinstance(expiry, bool) or expiry <= now
+            or not isinstance(claims.get("jti"), str) or not 20 <= len(claims["jti"]) <= 128
             or expiry > now + MAX_TICKET_LIFETIME_SECONDS + 5
             or not isinstance(conversations, list) or not 1 <= len(conversations) <= MAX_CONVERSATIONS
             or any(not isinstance(item, int) or isinstance(item, bool) or item <= 0 for item in conversations)
@@ -74,6 +75,19 @@ def notifications(ws):
         ws.close(reason="gateway unavailable")
         return
     client = redis.Redis.from_url(redis_url, socket_connect_timeout=3, socket_timeout=3, decode_responses=True)
+    try:
+        consumed = client.set(
+            f"rescueiq:realtime:ticket:{claims['jti']}", "used",
+            nx=True, ex=max(1, claims["exp"] - int(time.time()))
+        )
+    except Exception:
+        client.close()
+        ws.close(reason="gateway unavailable")
+        return
+    if not consumed:
+        client.close()
+        ws.close(reason="ticket already used")
+        return
     pubsub = client.pubsub(ignore_subscribe_messages=True)
     channels = [f"rescueiq:network:conversation:{item}" for item in claims["conversations"]]
     try:
