@@ -1480,3 +1480,80 @@ def test_field_device_token_rotation_invalidates_old_token_and_preserves_waterma
     assert listed_device["status"] == "ACTIVE"
     assert "token_hash" not in listed_device
     assert "device_token" not in listed_device
+
+
+def test_device_management_rejects_suspended_organizations_and_revoked_devices(monkeypatch):
+    monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
+    owner_id = _create_user()
+    token = "device-management-state-guard-token"
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    with rescueiq.connect() as db:
+        organization = db.execute("""
+            INSERT INTO organizations(name, organization_type, province, district,
+                contact_email, status, created_by, created_at)
+            VALUES ('Device guard agency', 'RESCUE_SERVICE', 'Sindh', 'Hyderabad',
+                'device-guard@example.test', 'ACTIVE', ?, ?) RETURNING id
+        """, (owner_id, rescueiq.utc_text())).fetchone()
+        organization_id = organization[0]
+        db.execute("""
+            INSERT INTO organization_members(
+                organization_id, user_id, member_role, status, created_at
+            ) VALUES (?, ?, 'OWNER', 'ACTIVE', ?)
+        """, (organization_id, owner_id, rescueiq.utc_text()))
+        unit = db.execute("""
+            INSERT INTO organization_units(organization_id, unit_name, unit_type, created_at)
+            VALUES (?, 'Guard ambulance', 'AMBULANCE', ?) RETURNING id
+        """, (organization_id, rescueiq.utc_text())).fetchone()
+        device = db.execute("""
+            INSERT INTO organization_unit_devices(
+                unit_id, device_name, token_hash, status, created_by, created_at
+            ) VALUES (?, 'Guard tablet', ?, 'ACTIVE', ?, ?) RETURNING id
+        """, (unit[0], token_hash, owner_id, rescueiq.utc_text())).fetchone()
+
+    device_id = device[0]
+    operator = rescueiq.app.test_client()
+    _session(operator, owner_id, "user", "Device Owner")
+
+    with rescueiq.connect() as db:
+        db.execute(
+            "UPDATE organizations SET status='SUSPENDED' WHERE id=?",
+            (organization_id,),
+        )
+
+    suspended_rotation = operator.post(
+        f"/api/network/devices/{device_id}/rotate-token", json={},
+    )
+    suspended_rename = operator.patch(
+        f"/api/network/devices/{device_id}", json={"device_name": "Should Not Apply"},
+    )
+    assert suspended_rotation.status_code == 409
+    assert suspended_rename.status_code == 409
+
+    with rescueiq.connect() as db:
+        db.execute(
+            "UPDATE organizations SET status='ACTIVE' WHERE id=?",
+            (organization_id,),
+        )
+        db.execute("""
+            UPDATE organization_unit_devices
+            SET status='REVOKED', revoked_at=?
+            WHERE id=?
+        """, (rescueiq.utc_text(), device_id))
+
+    revoked_rotation = operator.post(
+        f"/api/network/devices/{device_id}/rotate-token", json={},
+    )
+    revoked_rename = operator.patch(
+        f"/api/network/devices/{device_id}", json={"device_name": "Should Not Apply"},
+    )
+    assert revoked_rotation.status_code == 409
+    assert revoked_rename.status_code == 409
+
+    with rescueiq.connect() as db:
+        stored = db.execute("""
+            SELECT device_name, token_hash, status
+            FROM organization_unit_devices WHERE id=?
+        """, (device_id,)).fetchone()
+    assert stored["device_name"] == "Guard tablet"
+    assert stored["token_hash"] == token_hash
+    assert stored["status"] == "REVOKED"
