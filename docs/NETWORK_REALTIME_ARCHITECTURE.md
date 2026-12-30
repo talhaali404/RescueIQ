@@ -72,7 +72,7 @@ A green application test suite alone does not satisfy these gates. Do not use th
 The branch now includes an initial persistent WebSocket gateway in `realtime_gateway.py`, with a non-root container definition under `deploy/realtime-gateway/`.
 
 - Flask mints a 60-second HMAC-SHA256 connection ticket at `POST /api/network/realtime-ticket`. The request must contain 1–10 unique conversation IDs and the signed-in user must have access to every requested conversation.
-- The gateway verifies the signature, expiry, user claim and conversation scope before subscribing to Redis channels. Browser-supplied room names are never accepted as authorization.
+- The gateway verifies the signature, expiry, exact claim schema, positive user ID and conversation scope before subscribing to Redis channels. Browser-supplied room names are never accepted as authorization.
 - The browser sends the short-lived ticket in the first WebSocket authentication frame, not in the URL, so reverse-proxy access logs do not capture the bearer ticket. The gateway enforces a strict HTTPS origin allowlist, consumes each ticket once through Redis, and limits each user to five concurrent sockets using unique expiring Redis sorted-set leases. Rejected quota claims are removed atomically. It sends notification IDs only, rejects client command frames, and closes the socket when the short-lived ticket expires. Clients must obtain a fresh ticket to reconnect and re-check access.
 - `GET /health/live` and `GET /health/ready` provide process and dependency readiness checks.
 
