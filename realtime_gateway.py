@@ -106,7 +106,9 @@ def _origin_allowed(origin: str | None) -> bool:
         normalized = f"{parsed.scheme}://{parsed.netloc}"
         # Origin headers are scheme/host/port only; reject malformed values rather than
         # silently normalizing paths, credentials, queries or fragments.
-        if parsed.scheme != "https" or not parsed.hostname or parsed.path not in ("", "/") or parsed.query or parsed.fragment or parsed.username or parsed.password:
+        if (parsed.scheme != "https" or not parsed.hostname or parsed.path
+                or parsed.query or parsed.fragment or parsed.username or parsed.password
+                or origin != normalized):
             return False
         return normalized in allowed
     except ValueError:
