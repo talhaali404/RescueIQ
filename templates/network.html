@@ -418,13 +418,18 @@
   if(!unitId||!deviceName)return;
   try{
    const data=await api('/api/network/units/'+unitId+'/devices',{method:'POST',body:JSON.stringify({device_name:deviceName})});
+   // The enrollment request may finish after the operator has opened another
+   // unit. Never reveal a one-time credential in the wrong unit's panel.
+   if(Number($('unitDevicePanel').dataset.unitId)!==unitId||$('unitDevicePanel').hidden)return;
    latestEnrolledDeviceToken=data.device_token;
    $('unitDeviceToken').textContent='Copy this token now. It will not be shown again: '+data.device_token;
    $('copyUnitDeviceToken').hidden=false;
    $('unitDeviceName').value='';
    $('unitDeviceFeedback').textContent='Device enrolled. Store the token securely on the field device.';
    await loadUnitDevices(unitId);
-  }catch(error){$('unitDeviceFeedback').textContent=error.message;}
+  }catch(error){
+   if(Number($('unitDevicePanel').dataset.unitId)===unitId&&!$('unitDevicePanel').hidden)$('unitDeviceFeedback').textContent=error.message;
+  }
  });
  $('copyUnitDeviceToken').addEventListener('click',async()=>{
   if(!latestEnrolledDeviceToken)return;
