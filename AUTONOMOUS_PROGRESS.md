@@ -43,7 +43,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - [x] Incident-scoped conversations, bounded message reads, and monotonic read receipts.
 - [x] GraphHopper road-distance/duration estimate integration with bounded provider responses.
 - [x] Redis-backed SSE and optional short-lived-ticket WebSocket gateway with authorization checks and fallback.
-- [ ] Review remaining dispatch, messaging, and realtime lifecycle failure paths.
+- [x] Review messaging/realtime failure paths: SSE frames now use real protocol delimiters, and Redis publisher clients close even when publish raises.
 - [blocked] Automatic agency-system dispatch, validated traffic-aware emergency ETAs, road closures, and emergency-vehicle routing require external provider/agency integrations and validation.
 - [blocked] Voice calling and mobile push are not implemented; no provider or product requirements have been approved.
 
@@ -86,7 +86,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Regression coverage was added for the above cases; tests have not been executed under the current instruction.
 
 ## Current active task
-Review organization, dispatch, conversation edge cases and API response bounds. Do not run checks.
+Review Network portal desktop workflows and API integration for incomplete states without changing templates unless essential. Do not run checks.
 
 ## Remaining implementation tasks
 1. Finish source-level worker lifecycle review and implement any justified narrow fixes.
@@ -104,12 +104,14 @@ Review organization, dispatch, conversation edge cases and API response bounds. 
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed commit
-`039c303e4d82a22619d1d9a622e8cebf1aa86df1`
+`d240d2655fa04468943098e8bac94fe74e493866`
 
 ## Current session notes
 Worker configuration now matches the documented CLI behavior: zero disables stale CLEAN rescans, and an invalid log-level environment value falls back to INFO. Regression coverage was added but not executed.
 
 Realtime lease refresh now requires the existing lease score to remain strictly in the future; expired leases are removed and the connection must close instead of reviving an expired slot. Regression coverage was added but not executed.
+
+Organization/dispatch/conversation review identified malformed SSE framing caused by double-escaped line delimiters; a shared frame serializer now emits proper SSE frames, with regression coverage added but not executed. Redis Pub/Sub publisher cleanup is now guaranteed with a finally block after publish attempts.
 
 No tests, builds, lint, QA, security scans, or manual checks have been run.
 No merge or deployment has been performed.
