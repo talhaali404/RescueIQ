@@ -568,6 +568,25 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     )
     assert no_longer_member.status_code == 403
 
+    with rescueiq.connect() as db:
+        revoked_email = db.execute(
+            "SELECT email FROM users WHERE id=?", (staff_id,)
+        ).fetchone()["email"]
+    reinstated = client.post(
+        f"/api/network/organizations/{organization_id}/members",
+        json={"email": revoked_email, "member_role": "VIEWER"},
+    )
+    assert reinstated.status_code == 201
+    assert reinstated.get_json()["member_role"] == "VIEWER"
+    with rescueiq.connect() as db:
+        membership_rows = db.execute("""
+            SELECT member_role, status FROM organization_members
+            WHERE organization_id=? AND user_id=?
+        """, (organization_id, staff_id)).fetchall()
+    assert len(membership_rows) == 1
+    assert membership_rows[0]["member_role"] == "VIEWER"
+    assert membership_rows[0]["status"] == "ACTIVE"
+
 
 def test_organization_registration_requires_universal_authorization(monkeypatch):
     monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
