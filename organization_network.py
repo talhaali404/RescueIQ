@@ -1085,7 +1085,7 @@ def install_organization_network(
             return json_error("GPS values or sequence are outside valid bounds.")
         recorded_at = utc_text()
         raw_recorded_at = data.get("recorded_at")
-        if raw_recorded_at:
+        if raw_recorded_at is not None:
             try:
                 parsed = datetime.fromisoformat(str(raw_recorded_at).replace("Z", "+00:00"))
                 if parsed.tzinfo is None:
@@ -1099,7 +1099,7 @@ def install_organization_network(
                 return json_error("recorded_at must be a valid ISO-8601 timestamp.")
         # Hash the client-supplied capture time, not the server receive time.
         # This keeps retries idempotent when recorded_at is omitted.
-        hash_recorded_at = recorded_at if raw_recorded_at else ""
+        hash_recorded_at = recorded_at if raw_recorded_at is not None else ""
         payload_hash = hashlib.sha256(
             f"{latitude:.8f}|{longitude:.8f}|{accuracy:.3f}|{hash_recorded_at}".encode("utf-8")
         ).hexdigest()
@@ -1214,7 +1214,7 @@ def install_organization_network(
             previous_sequence = sequence
             recorded_at = utc_text()
             raw_recorded_at = point.get("recorded_at")
-            if raw_recorded_at:
+            if raw_recorded_at is not None:
                 try:
                     parsed = datetime.fromisoformat(str(raw_recorded_at).replace("Z", "+00:00"))
                     if parsed.tzinfo is None:
@@ -1227,7 +1227,7 @@ def install_organization_network(
                     return json_error("recorded_at must be a valid ISO-8601 timestamp.")
             # Omitted capture times use a stable hash marker so a lost-response
             # retry remains idempotent despite a different server receive time.
-            hash_recorded_at = recorded_at if raw_recorded_at else ""
+            hash_recorded_at = recorded_at if raw_recorded_at is not None else ""
             payload_hash = hashlib.sha256(
                 f"{latitude:.8f}|{longitude:.8f}|{accuracy:.3f}|{hash_recorded_at}".encode("utf-8")
             ).hexdigest()
