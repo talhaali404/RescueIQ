@@ -822,6 +822,14 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
         },
     )
     assert oversized_batch.status_code == 400
+    conflicting_retry = owner.post(
+        batch_endpoint, headers={"Authorization": f"Bearer {token}"}, json={
+            "locations": [
+                {"latitude": 25.499, "longitude": 68.499, "accuracy": 10, "sequence": 5},
+            ],
+        },
+    )
+    assert conflicting_retry.status_code == 409
     with rescueiq.connect() as db:
         assert db.execute(
             "SELECT last_sequence FROM organization_unit_devices WHERE id=?", (device_id,)
