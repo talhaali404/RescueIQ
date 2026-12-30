@@ -1888,3 +1888,12 @@ def test_conversation_event_stream_fails_closed_without_redis_or_membership(monk
     monkeypatch.setenv("RESCUEIQ_REALTIME_REDIS_URL", "redis://127.0.0.1:6379/0")
     denied = client.get("/api/network/conversations/999999/events")
     assert denied.status_code == 403
+
+
+def test_sse_event_frame_uses_real_protocol_delimiters():
+    frame = network._sse_event_frame("message", {"conversation_id": 12, "message_id": 88})
+    assert frame == (
+        'event: message\\n'
+        'data: {"conversation_id":12,"message_id":88}\\n\\n'
+    )
+    assert "\\\\n" not in frame
