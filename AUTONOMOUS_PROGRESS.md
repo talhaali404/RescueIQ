@@ -65,7 +65,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 ### G. Frontend and user workflows
 - [x] Existing network portal and organization/unit/dispatch/evidence/conversation workflows are included in the branch.
 - [x] Browser authorization and CSRF-protected mutations use existing application protections.
-- [ ] Review the network portal's desktop workflows and API integration for incomplete or inconsistent states without changing templates unless essential.
+- [x] Review the Network portal's desktop workflows and API integration; existing workflows cover onboarding, evidence, membership, units, device credentials, dispatch and conversations. No template edits were needed.
 - [blocked] Browser UI execution, screenshot QA, and end-to-end checks are prohibited by the current no-check instruction.
 
 ### H. Documentation and delivery
@@ -86,7 +86,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Regression coverage was added for the above cases; tests have not been executed under the current instruction.
 
 ## Current active task
-Review Network portal desktop workflows and API integration for incomplete states without changing templates unless essential. Do not run checks.
+Review deployment configuration and operational documentation consistency. Do not run checks.
 
 ## Remaining implementation tasks
 1. Finish source-level worker lifecycle review and implement any justified narrow fixes.
@@ -104,7 +104,7 @@ Review Network portal desktop workflows and API integration for incomplete state
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed commit
-`d240d2655fa04468943098e8bac94fe74e493866`
+`d9eadc11c6728a2ff6dd018609fdc43e60bc0823`
 
 ## Current session notes
 Worker configuration now matches the documented CLI behavior: zero disables stale CLEAN rescans, and an invalid log-level environment value falls back to INFO. Regression coverage was added but not executed.
@@ -112,6 +112,8 @@ Worker configuration now matches the documented CLI behavior: zero disables stal
 Realtime lease refresh now requires the existing lease score to remain strictly in the future; expired leases are removed and the connection must close instead of reviving an expired slot. Regression coverage was added but not executed.
 
 Organization/dispatch/conversation review identified malformed SSE framing caused by double-escaped line delimiters; a shared frame serializer now emits proper SSE frames, with regression coverage added but not executed. Redis Pub/Sub publisher cleanup is now guaranteed with a finally block after publish attempts.
+
+The `.env.example` now documents the evidence worker's interval, batch limit, stale-scan age (including the zero-day disable option), and log-level settings. The Network portal was reviewed without changing Jinja templates.
 
 No tests, builds, lint, QA, security scans, or manual checks have been run.
 No merge or deployment has been performed.
