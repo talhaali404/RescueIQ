@@ -356,6 +356,7 @@ def test_evidence_upload_fails_closed_without_storage_and_rejects_unknown_file_t
         "RESCUEIQ_EVIDENCE_S3_ACCESS_KEY_ID", "RESCUEIQ_EVIDENCE_S3_SECRET_ACCESS_KEY",
     ):
         monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(network, "_scan_evidence", lambda stream: "CLEAN")
     user_id = _create_user()
     client = rescueiq.app.test_client()
     _session(client, user_id, "user", "Network Test User")
