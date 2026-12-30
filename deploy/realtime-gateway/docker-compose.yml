@@ -4,6 +4,7 @@ services:
       context: ../..
       dockerfile: deploy/realtime-gateway/Dockerfile
     restart: unless-stopped
+    init: true
     environment:
       PORT: "8080"
       RESCUEIQ_REALTIME_TICKET_SECRET: ${RESCUEIQ_REALTIME_TICKET_SECRET:?set the shared server-only ticket secret}
