@@ -2181,38 +2181,58 @@ def install_organization_network(
                 return json_error("You do not have access to this incident conversation.", 403)
         @stream_with_context
         def event_stream():
+            client = None
+            pubsub = None
             try:
                 import redis
                 client = redis.Redis.from_url(
                     redis_url, socket_connect_timeout=3, socket_timeout=20,
                     decode_responses=True,
                 )
-                pubsub = None
-                try:
-                    pubsub = client.pubsub(ignore_subscribe_messages=True)
-                    pubsub.subscribe(f"rescueiq:network:conversation:{conversation_id}")
-                    yield "event: ready\ndata: {}\n\n"
-                    while True:
-                        message = pubsub.get_message(timeout=15)
-                        if message and message.get("type") == "message":
-                            yield f"event: message\ndata: {message['data']}\n\n"
-                        else:
-                            # Re-check authorization periodically so a removed or
-                            # suspended member does not retain a long-lived stream.
-                            with connect() as db:
-                                if not conversation_access(db, conversation_id):
-                                    yield "event: access_revoked\ndata: {}\n\n"
-                                    break
-                            yield ": keep-alive\n\n"
-                finally:
-                    try:
-                        if pubsub is not None:
-                            pubsub.close()
-                    finally:
-                        client.close()
+                pubsub = client.pubsub(ignore_subscribe_messages=True)
+                pubsub.subscribe(f"rescueiq:network:conversation:{conversation_id}")
+                yield "event: ready\ndata: {}\n\n"
+                while True:
+                    message = pubsub.get_message(timeout=15)
+                    if message and message.get("type") == "message":
+                        # Publish only bounded, validated identifiers. Never relay
+                        # untrusted Redis payloads or message bodies to browsers.
+                        try:
+                            event_data = json.loads(message.get("data", ""))
+                        except (TypeError, json.JSONDecodeError):
+                            continue
+                        if (not isinstance(event_data, dict)
+                                or set(event_data) != {"conversation_id", "message_id"}
+                                or isinstance(event_data.get("conversation_id"), bool)
+                                or not isinstance(event_data.get("conversation_id"), int)
+                                or event_data["conversation_id"] != conversation_id
+                                or isinstance(event_data.get("message_id"), bool)
+                                or not isinstance(event_data.get("message_id"), int)
+                                or event_data["message_id"] <= 0):
+                            continue
+                        yield "event: message\\ndata: " + json.dumps(event_data, separators=(",", ":")) + "\\n\\n"
+                    else:
+                        # Re-check authorization periodically so a removed or
+                        # suspended member does not retain a long-lived stream.
+                        with connect() as db:
+                            if not conversation_access(db, conversation_id):
+                                yield "event: access_revoked\\ndata: {}\\n\\n"
+                                break
+                        yield ": keep-alive\\n\\n"
+            except GeneratorExit:
+                raise
             except Exception:
                 app.logger.exception("Network conversation event stream stopped")
-                yield "event: unavailable\ndata: {}\n\n"
+                yield "event: unavailable\\ndata: {}\\n\\n"
+            finally:
+                try:
+                    if pubsub is not None:
+                        pubsub.close()
+                except Exception:
+                    app.logger.warning("Network conversation Pub/Sub cleanup failed")
+                finally:
+                    if client is not None:
+                        client.close()
 
         response = Response(event_stream(), mimetype="text/event-stream")
         response.headers["Cache-Control"] = "no-cache, no-store, private"
