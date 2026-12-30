@@ -1187,11 +1187,14 @@ def install_organization_network(
     def revoke_unit_device(device_id):
         stamp = utc_text()
         with connect() as db:
-            device = db.execute("""
-                SELECT d.id, d.unit_id, u.organization_id, d.status
+            lock_clause = " FOR UPDATE OF d, u, o" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
+            device = db.execute(f"""
+                SELECT d.id, d.unit_id, u.organization_id, d.status,
+                       o.status AS organization_status
                 FROM organization_unit_devices d
                 JOIN organization_units u ON u.id=d.unit_id
-                WHERE d.id=?
+                JOIN organizations o ON o.id=u.organization_id
+                WHERE d.id=?{lock_clause}
             """, (device_id,)).fetchone()
             if not device:
                 return json_error("Device not found.", 404)
@@ -1201,10 +1204,13 @@ def install_organization_network(
                 return json_error("You cannot revoke this device.", 403)
             if device["status"] == "REVOKED":
                 return jsonify({"device_id": device_id, "status": "REVOKED"})
-            db.execute("""
+            updated = db.execute("""
                 UPDATE organization_unit_devices
-                SET status='REVOKED', revoked_at=? WHERE id=? AND status='ACTIVE'
+                SET status='REVOKED', revoked_at=?
+                WHERE id=? AND status='ACTIVE'
             """, (stamp, device_id))
+            if updated.rowcount != 1:
+                return json_error("Device credential changed during revocation; retry.", 409)
             if record_audit_event:
                 record_audit_event(db, "organization.unit_device_revoked", "organization_unit_device",
                                    device_id, {"unit_id": device["unit_id"]})
