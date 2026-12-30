@@ -9,7 +9,7 @@ SPEC.loader.exec_module(readiness)
 
 
 class _FakeClamAV:
-    def __init__(self, response=b"PONG\\0"):
+    def __init__(self, response=b"PONG\0"):
         self.response = response
         self.sent = b""
 
@@ -37,7 +37,7 @@ def test_clamav_preflight_uses_ping_and_requires_pong(monkeypatch):
     ok, detail = readiness.check_clamav()
     assert ok
     assert "PING/PONG" in detail
-    assert fake.sent == b"zPING\\0"
+    assert fake.sent == b"zPING\0"
 
 
 def test_clamav_preflight_fails_closed_when_unconfigured(monkeypatch):
