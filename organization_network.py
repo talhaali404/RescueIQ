@@ -2126,12 +2126,11 @@ def install_organization_network(
             return json_error("conversation_ids must contain between 1 and 10 conversation IDs.")
         normalized = []
         for raw_id in conversation_ids:
-            if isinstance(raw_id, bool):
+            if isinstance(raw_id, bool) or not (
+                    isinstance(raw_id, int)
+                    or (isinstance(raw_id, str) and raw_id.isdigit())):
                 return json_error("Conversation IDs must be positive integers.")
-            try:
-                conversation_id = int(raw_id)
-            except (TypeError, ValueError):
-                return json_error("Conversation IDs must be positive integers.")
+            conversation_id = int(raw_id)
             if conversation_id <= 0 or conversation_id in normalized:
                 return json_error("Conversation IDs must be unique positive integers.")
             normalized.append(conversation_id)
