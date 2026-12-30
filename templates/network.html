@@ -457,7 +457,7 @@
      if(conversationId!==selectedConversationId)return;
      try{const notice=JSON.parse(event.data);if(notice.type==='network.message.created'&&Number(notice.conversation_id)===conversationId)void pollMessages(false);}catch(_){}
     });
-    socket.addEventListener('open',()=>{if(conversationId===selectedConversationId)$('conversationFeedback').textContent='Secure live connection active.';});
+    socket.addEventListener('message',event=>{try{const state=JSON.parse(event.data);if(state.type==='ready'&&conversationId===selectedConversationId)$('conversationFeedback').textContent='Secure live connection active.';}catch(_){}});
     socket.addEventListener('close',()=>{
      if(conversationId!==selectedConversationId)return;
      $('conversationFeedback').textContent='Live connection ended; switching to secure event fallback.';
