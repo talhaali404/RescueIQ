@@ -42,7 +42,7 @@ Tables are created additively during the existing application initialization. Ex
 - `GET /api/network/admin/organizations?status=PENDING` — administrator review queue.
 - `POST /api/network/admin/organizations/<id>/review` — approve, reject, suspend or reactivate.
 - `POST /api/network/organizations/<id>/evidence` - upload a bounded PDF, JPEG or PNG to configured private S3/R2 storage.
-- `GET /api/network/organizations/<id>/evidence` - list authorized evidence metadata.
+- `GET /api/network/organizations/<id>/evidence` - list authorized evidence metadata, including current malware-scan status and scan timestamp (rate limited).
 - `GET /api/network/evidence/<id>/download` - stream a private document after access checks.
 - `POST /api/network/admin/evidence/<id>/review` - approve or reject a submitted document; approval is permitted only after a clean malware scan, while administrators may reject pending evidence regardless of scan status.
 - `POST /api/network/admin/evidence/<id>/rescan` - re-fetch a stored object, verify its size and SHA-256 digest, then rescan it through ClamAV; infected or unverifiable objects are quarantined from downloads.
