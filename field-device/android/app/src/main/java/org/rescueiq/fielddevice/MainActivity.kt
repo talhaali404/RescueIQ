@@ -80,7 +80,7 @@ class MainActivity : AppCompatActivity() {
             }
         } })
         setContentView(root)
-        schedulePeriodicSync(state.optString("api_base"))
+        schedulePeriodicSync(state.optString("api_base"), state.optString("token").isNotBlank())
     }
     private fun saveCredentials() {
         val base = api.text.toString().trim().trimEnd('/')
@@ -115,7 +115,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         token.text.clear()
-        schedulePeriodicSync(base)
+        schedulePeriodicSync(base, true)
         status.text = "Credentials saved encrypted. Token input cleared from the screen."
     }
     private fun startTracking() {
@@ -185,13 +185,17 @@ class MainActivity : AppCompatActivity() {
             }.onFailure { status.text = it.message ?: "Could not queue location." }
         }.addOnFailureListener { status.text = "GPS unavailable: ${it.message}" }
     }
-    private fun schedulePeriodicSync(base: String) {
-        if (base.isBlank()) return
+    private fun schedulePeriodicSync(base: String, enrolled: Boolean) {
+        val workManager = WorkManager.getInstance(this)
+        if (!enrolled || base.isBlank()) {
+            workManager.cancelUniqueWork("rescueiq-field-telemetry-sync")
+            return
+        }
         val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
         val work = PeriodicWorkRequestBuilder<TelemetryWorker>(15, TimeUnit.MINUTES)
             .setInputData(workDataOf("api_base" to base)).setConstraints(constraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS).build()
-        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+        workManager.enqueueUniquePeriodicWork(
             "rescueiq-field-telemetry-sync", ExistingPeriodicWorkPolicy.UPDATE, work
         )
     }
