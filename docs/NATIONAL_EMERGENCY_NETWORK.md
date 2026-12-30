@@ -12,7 +12,7 @@ Status: Active development on `feature/national-emergency-network`. This is an a
 - Unit availability is changed through an authorized status action. A fresh GPS update is required before marking a unit available; a confirmed busy unit can only be released through dispatch cancellation and returns offline for operator review.
 - Vehicle GPS updates are accepted only from active organization members with an authorized operational role. Coordinates and accuracy are validated.
 - Live vehicle locations are treated as fresh for two minutes; stale telemetry is not returned as live.
-- Incident conversations are scoped to the incident and participating organization. Messages are limited to 4,000 characters and support incremental `after_id` reads for polling clients.
+- Incident conversations are scoped to the incident and participating organization. Messages are limited to 4,000 characters and support incremental `after_id` reads; an optional Redis-backed server-sent event stream notifies connected clients of new messages.
 - Browser mutations remain behind the application's existing login and CSRF protection. Device telemetry uses a narrowly scoped bearer credential, rate limits, sequence checks and token revocation; it does not accept browser-session cookies as device identity. PostgreSQL telemetry writes lock the device, unit and organization rows so credential revocation and organization suspension serialize against in-flight single/batch updates.
 
 ## New database tables
@@ -83,6 +83,10 @@ Authenticated network read endpoints are rate limited as well as mutation endpoi
 - `GET|POST /api/network/conversations/<id>/read` - read the signed-in member's last-read message cursor or advance it monotonically; receipts are scoped to the conversation and user. GET polling is limited to 120 requests per minute and POST updates to 60 per minute per configured limiter key.
 - `GET /api/network/routes/estimate?incident_id=<id>&unit_id=<id>` - request a GraphHopper road-network distance/duration estimate for a fresh available unit.
 
+## Live conversation notifications
+
+The browser Network portal subscribes to `GET /api/network/conversations/<id>/events` using the authenticated session. The stream is authorized against current conversation membership and periodically re-checks access. Redis Pub/Sub sends only conversation and message IDs; message content is fetched through the existing REST endpoint. Configure `RESCUEIQ_REALTIME_REDIS_URL` to a shared `redis://` or `rediss://` service, or reuse `RESCUEIQ_RATE_LIMIT_STORAGE_URI` when it already points to Redis. Without shared Redis, the stream returns a configuration error and the portal continues using its REST polling fallback. This is server-sent events, not WebSockets or mobile push.
+
 ## Field-device client contract
 
 The secure offline queue, platform credential storage, replay, conflict and acceptance-test requirements for a future field-device app are documented in [NETWORK_FIELD_DEVICE_CLIENT.md](NETWORK_FIELD_DEVICE_CLIENT.md). The server API supports queued telemetry replay, but no mobile client is included yet.
@@ -105,7 +109,7 @@ This branch still does not provide:
 
 - A production field-device application still needs to implement encrypted local offline queues, secure token storage, retry/backoff, sequence persistence and delivery status. The API accepts replayed queued points with sequence protection; it does not itself provide a mobile app or durable client-side queue.
 - Automated scheduled malware rescanning and signature-update orchestration. Administrators can manually rescan stored evidence; infected or integrity-mismatched objects are quarantined, and downloads remain blocked until a clean rescan. Uploads are scanned before storage and fail closed if scanning is unavailable. Operators must keep ClamAV signatures updated and isolate its TCP port on a private network.
-- Real-time WebSocket delivery, push notifications or voice calling. Message reads can be polled incrementally, but polling is not described as push/realtime delivery.
+- WebSocket delivery, mobile push notifications and voice calling are not implemented. Browser conversation updates now support Redis-backed server-sent events (SSE) when shared Redis is configured, with REST polling retained as fallback. SSE carries message-created notifications only; clients re-fetch message content through the authorized REST endpoint.
 - Automatic agency-system dispatch, traffic-aware validated ETA, road closures or emergency-vehicle routing profiles.
 - Agency identity verification, legal onboarding or operational agreements.
 - Provider-backed upload, download and routing integration smoke tests; they require an approved private bucket and GraphHopper account key and are not run against production in this change.
