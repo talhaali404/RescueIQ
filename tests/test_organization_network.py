@@ -797,8 +797,8 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
     invalid_batch = owner.post(
         batch_endpoint, headers={"Authorization": f"Bearer {token}"}, json={
             "locations": [
-                {"latitude": 25.403, "longitude": 68.363, "sequence": 6},
-                {"latitude": 999, "longitude": 68.364, "sequence": 7},
+                {"latitude": 25.403, "longitude": 68.363, "sequence": 7},
+                {"latitude": 999, "longitude": 68.364, "sequence": 8},
             ],
         },
     )
@@ -806,7 +806,7 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
     with rescueiq.connect() as db:
         assert db.execute(
             "SELECT last_sequence FROM organization_unit_devices WHERE id=?", (device_id,)
-        ).fetchone()[0] == 5
+         ).fetchone()[0] == 6
 
     # Simulate a long-running device and verify old idempotency receipts are
     # pruned while the monotonic sequence watermark still rejects old points.
