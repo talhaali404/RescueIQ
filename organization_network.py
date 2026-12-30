@@ -1478,7 +1478,7 @@ def install_organization_network(
     device_location_view = bp.post(
         "/api/network/devices/<int:device_id>/location"
     )(network_limit("180 per minute")(device_location_update))
-    device_heartbeat_view = bp.view_functions.get("device_heartbeat")
+    device_heartbeat_view = device_heartbeat
     if csrf is not None:
         csrf.exempt(device_location_view)
         csrf.exempt(device_location_batch)
