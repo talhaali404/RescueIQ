@@ -51,7 +51,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - [x] Bounded scheduled evidence rescan worker and scan-claim lease recovery.
 - [x] ClamAV worker container and private-network deployment template.
 - [x] Worker retry behavior, graceful shutdown, and failed-scan fail-closed behavior.
-- [ ] Review worker crash/retry and stale-claim handling for source-level gaps.
+- [x] Review worker configuration and stale-claim handling; allow the documented zero-day stale-scan disable setting and fall back safely for invalid log-level configuration.
 - [blocked] Scheduler provisioning, ClamAV signature operations, private scanner connectivity, and provider-backed end-to-end acceptance require operator infrastructure and credentials.
 
 ### F. Realtime gateway and deployment configuration
@@ -86,7 +86,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Regression coverage was added for the above cases; tests have not been executed under the current instruction.
 
 ## Current active task
-Review evidence worker lifecycle and scan-claim recovery paths for source-level failure gaps. Do not run checks.
+Review realtime gateway lease cleanup and authorization lifecycle. Do not run checks.
 
 ## Remaining implementation tasks
 1. Finish source-level worker lifecycle review and implement any justified narrow fixes.
@@ -104,8 +104,10 @@ Review evidence worker lifecycle and scan-claim recovery paths for source-level 
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed commit
-`9ea28874ee6c93cc782f41c019647e1662eef18a`
+`53a4b906694325bd2ac25382faf970a3535bcdd8`
 
 ## Current session notes
+Worker configuration now matches the documented CLI behavior: zero disables stale CLEAN rescans, and an invalid log-level environment value falls back to INFO. Regression coverage was added but not executed.
+
 No tests, builds, lint, QA, security scans, or manual checks have been run.
 No merge or deployment has been performed.
