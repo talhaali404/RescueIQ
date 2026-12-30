@@ -736,6 +736,10 @@ def test_organization_review_rejects_invalid_state_transition(monkeypatch):
         "province": "Sindh",
         "district": "Hyderabad",
         "contact_email": "ngo@example.test",
+        "authorized_representative": "Test Authorized Representative",
+        "representative_designation": "Director",
+        "authorization_basis": "OWNER",
+        "authorization_confirmed": True,
     })
     organization_id = created.get_json()["organization_id"]
     rejected = admin.post(
