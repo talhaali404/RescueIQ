@@ -2210,20 +2210,20 @@ def install_organization_network(
                                 or not isinstance(event_data.get("message_id"), int)
                                 or event_data["message_id"] <= 0):
                             continue
-                        yield "event: message\\ndata: " + json.dumps(event_data, separators=(",", ":")) + "\\n\\n"
+                        yield "event: message\ndata: " + json.dumps(event_data, separators=(",", ":")) + "\n\n"
                     else:
                         # Re-check authorization periodically so a removed or
                         # suspended member does not retain a long-lived stream.
                         with connect() as db:
                             if not conversation_access(db, conversation_id):
-                                yield "event: access_revoked\\ndata: {}\\n\\n"
+                                yield "event: access_revoked\ndata: {}\n\n"
                                 break
-                        yield ": keep-alive\\n\\n"
+                        yield ": keep-alive\n\n"
             except GeneratorExit:
                 raise
             except Exception:
                 app.logger.exception("Network conversation event stream stopped")
-                yield "event: unavailable\\ndata: {}\\n\\n"
+                yield "event: unavailable\ndata: {}\n\n"
             finally:
                 try:
                     if pubsub is not None:
