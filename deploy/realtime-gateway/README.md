@@ -20,3 +20,6 @@ The browser opens the WebSocket without credentials in its URL, then sends the s
 The Compose service runs read-only, drops Linux capabilities, disables privilege escalation, bounds process/memory/CPU use and rotates container logs. Keep the gateway behind a TLS-terminating reverse proxy or managed ingress that supports WebSocket upgrades; do not publish Redis. The root `.dockerignore` excludes environment files, local databases, developer state and tests from Docker build contexts.
 
 This is a deployable code foundation; it is not deployed by this change. Configure a persistent WebSocket-capable host, TLS, private Redis connectivity, secrets and origin allowlist before enabling it.
+
+
+The container currently starts one Gunicorn gthread worker with 64 threads, so each instance has a bounded initial ceiling for concurrent long-lived sockets. This is a starting resource profile, not a national-scale capacity claim. Set ingress connection limits and scale horizontally after load testing; each replica must use the same private Redis and ticket-signing secret. Keep the per-user five-connection limit enforced by the shared Redis lease set across all replicas.
