@@ -15,7 +15,12 @@ import java.io.ByteArrayOutputStream
 import kotlin.math.min
 
 class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    private val client = OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build()
+    private val client = OkHttpClient.Builder()
+        .callTimeout(20, TimeUnit.SECONDS)
+        // Device bearer credentials must never follow an API redirect to another origin.
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .build()
     override suspend fun doWork(): Result {
         val store = SecureStore(applicationContext.filesDir.resolve("device-state.enc"))
         val state = try { store.read() } catch (_: Exception) { return Result.failure() }
