@@ -73,3 +73,28 @@ def test_storage_preflight_rejects_insecure_endpoint(monkeypatch):
     ok, detail = readiness.check_storage()
     assert not ok
     assert "HTTPS" in detail
+
+def test_clamav_preflight_rejects_invalid_port_and_timeout(monkeypatch):
+    monkeypatch.setenv("RESCUEIQ_CLAMAV_HOST", "clamav.internal")
+    monkeypatch.setenv("RESCUEIQ_CLAMAV_PORT", "70000")
+    monkeypatch.setenv("RESCUEIQ_CLAMAV_TIMEOUT", "10")
+    ok, detail = readiness.check_clamav()
+    assert not ok
+    assert "invalid" in detail
+
+    monkeypatch.setenv("RESCUEIQ_CLAMAV_PORT", "3310")
+    monkeypatch.setenv("RESCUEIQ_CLAMAV_TIMEOUT", "0")
+    ok, detail = readiness.check_clamav()
+    assert not ok
+    assert "invalid" in detail
+
+
+def test_storage_preflight_rejects_partial_credentials(monkeypatch):
+    monkeypatch.setenv("RESCUEIQ_EVIDENCE_STORAGE_PROVIDER", "s3")
+    monkeypatch.setenv("RESCUEIQ_EVIDENCE_S3_BUCKET", "private-evidence")
+    monkeypatch.setenv("RESCUEIQ_EVIDENCE_S3_REGION", "us-east-1")
+    monkeypatch.setenv("RESCUEIQ_EVIDENCE_S3_ACCESS_KEY_ID", "test-access")
+    monkeypatch.delenv("RESCUEIQ_EVIDENCE_S3_SECRET_ACCESS_KEY", raising=False)
+    ok, detail = readiness.check_storage()
+    assert not ok
+    assert "both S3 credentials" in detail
