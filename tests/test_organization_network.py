@@ -653,3 +653,51 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
     assert stored["status"] == "REVOKED"
     assert stored["revoked_at"] is not None
 
+
+
+def test_unit_device_list_is_role_scoped_and_never_returns_token_hash(monkeypatch):
+    monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
+    owner_id = _create_user()
+    driver_id = _create_user()
+    outsider_id = _create_user()
+    with rescueiq.connect() as db:
+        organization = db.execute("""
+            INSERT INTO organizations(name, organization_type, province, district,
+                contact_email, status, created_by, created_at)
+            VALUES ('Device list agency', 'RESCUE_SERVICE', 'Sindh', 'Hyderabad',
+                'devices@example.test', 'ACTIVE', ?, ?) RETURNING id
+        """, (owner_id, rescueiq.utc_text())).fetchone()
+        organization_id = organization[0]
+        db.execute("""
+            INSERT INTO organization_members(organization_id, user_id, member_role, status, created_at)
+            VALUES (?, ?, 'OWNER', 'ACTIVE', ?), (?, ?, 'DRIVER', 'ACTIVE', ?)
+        """, (organization_id, owner_id, rescueiq.utc_text(),
+              organization_id, driver_id, rescueiq.utc_text()))
+        unit = db.execute("""
+            INSERT INTO organization_units(organization_id, unit_name, unit_type, availability, created_at)
+            VALUES (?, 'Device list unit', 'AMBULANCE', 'OFFLINE', ?) RETURNING id
+        """, (organization_id, rescueiq.utc_text())).fetchone()
+        unit_id = unit[0]
+        db.execute("""
+            INSERT INTO organization_unit_devices(
+                unit_id, device_name, token_hash, status, created_by, created_at
+            ) VALUES (?, 'Tablet', ?, 'ACTIVE', ?, ?)
+        """, (unit_id, "a" * 64, owner_id, rescueiq.utc_text()))
+    endpoint = f"/api/network/units/{unit_id}/devices"
+    owner = rescueiq.app.test_client()
+    _session(owner, owner_id, "user", "Owner")
+    response = owner.get(endpoint)
+    assert response.status_code == 200
+    device = response.get_json()["devices"][0]
+    assert device["device_name"] == "Tablet"
+    assert device["status"] == "ACTIVE"
+    assert "token_hash" not in device
+    assert "device_token" not in device
+
+    driver = rescueiq.app.test_client()
+    _session(driver, driver_id, "user", "Driver")
+    assert driver.get(endpoint).status_code == 403
+    outsider = rescueiq.app.test_client()
+    _session(outsider, outsider_id, "user", "Outsider")
+    assert outsider.get(endpoint).status_code == 403
+
