@@ -161,6 +161,25 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     assert downloaded.data.startswith(b"%PDF-1.7")
     assert downloaded.headers["X-Content-Type-Options"] == "nosniff"
 
+    def unavailable_storage():
+        raise network.EvidenceStorageUnavailable("test storage unavailable")
+
+    monkeypatch.setattr(network, "_evidence_store", unavailable_storage)
+    failed_rescan = admin.post(
+        f"/api/network/admin/evidence/{evidence_id}/rescan", json={}
+    )
+    assert failed_rescan.status_code == 503
+    with rescueiq.connect() as db:
+        released_claim = db.execute("""
+            SELECT scan_status, scan_token FROM organization_evidence WHERE id=?
+        """, (evidence_id,)).fetchone()
+    assert released_claim["scan_status"] == "UNKNOWN"
+    assert released_claim["scan_token"] is None
+    monkeypatch.setattr(
+        network, "_evidence_store",
+        lambda: ("s3", "private-test-bucket", evidence_store),
+    )
+
     with rescueiq.connect() as db:
         db.execute(
             "UPDATE organization_evidence SET scan_status='QUARANTINED' WHERE id=?",
