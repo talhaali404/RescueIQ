@@ -11,6 +11,10 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
@@ -45,6 +49,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(Button(this).apply { text = "Sync queued locations"; setOnClickListener { scheduleSync() } })
         root.addView(Button(this).apply { text = "Sign out & erase credentials"; setOnClickListener { store.clear(); token.text.clear(); device.text.clear(); status.text = "Local credentials erased. Re-enrol with an authorized operator." } })
         setContentView(root)
+        schedulePeriodicSync(state.optString("api_base"))
     }
     private fun saveCredentials() {
         val base = api.text.toString().trim().trimEnd('/')
@@ -59,6 +64,7 @@ class MainActivity : AppCompatActivity() {
         if (!current.has("queue")) current.put("queue", JSONArray())
         store.write(current)
         token.text.clear()
+        schedulePeriodicSync(base)
         status.text = "Credentials saved encrypted. Token input cleared from the screen."
     }
     private fun capture() {
@@ -82,11 +88,22 @@ class MainActivity : AppCompatActivity() {
             }.onFailure { status.text = it.message ?: "Could not queue location." }
         }.addOnFailureListener { status.text = "GPS unavailable: ${it.message}" }
     }
+    private fun schedulePeriodicSync(base: String) {
+        if (base.isBlank()) return
+        val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+        val work = PeriodicWorkRequestBuilder<TelemetryWorker>(15, TimeUnit.MINUTES)
+            .setInputData(workDataOf("api_base" to base)).setConstraints(constraints)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS).build()
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+            "rescueiq-field-telemetry-sync", ExistingPeriodicWorkPolicy.UPDATE, work
+        )
+    }
     private fun scheduleSync() {
         val state = runCatching { store.read() }.getOrElse { status.text = "Secure state unavailable."; return }
         if (state.optString("token").isBlank()) { status.text = "Save device credentials first."; return }
+        val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
         val work = OneTimeWorkRequestBuilder<TelemetryWorker>()
-            .setInputData(workDataOf("api_base" to state.optString("api_base")))
+            .setInputData(workDataOf("api_base" to state.optString("api_base"))).setConstraints(constraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS).build()
         WorkManager.getInstance(this).enqueue(work)
         status.text = "Sync scheduled. " + (state.optJSONArray("queue")?.length() ?: 0) + " queued point(s) remain encrypted until acknowledged."
