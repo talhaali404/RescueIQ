@@ -307,6 +307,21 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     assert messages.get_json()["next_after_id"] == sent.get_json()["message_id"]
     assert messages.get_json()["has_more"] is False
 
+    read_endpoint = f"/api/network/conversations/{conversation_id}/read"
+    marked_read = client.post(read_endpoint, json={
+        "message_id": sent.get_json()["message_id"],
+    })
+    assert marked_read.status_code == 200
+    assert marked_read.get_json()["last_read_message_id"] == sent.get_json()["message_id"]
+    # A delayed/stale client must not move its read cursor backwards.
+    stale_read = client.post(read_endpoint, json={"message_id": 0})
+    assert stale_read.status_code == 200
+    read_state = client.get(read_endpoint)
+    assert read_state.status_code == 200
+    assert read_state.get_json()["last_read_message_id"] == sent.get_json()["message_id"]
+    invalid_read = client.post(read_endpoint, json={"message_id": 999999999})
+    assert invalid_read.status_code == 400
+
     revoked = client.delete(
         f"/api/network/organizations/{organization_id}/members/{staff_id}"
     )
