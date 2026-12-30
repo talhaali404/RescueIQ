@@ -20,7 +20,7 @@ Status: Active development on `feature/national-emergency-network`. This is an a
 | Table | Purpose |
 |---|---|
 | `organizations` | Organization identity, service area, verification and review state |
-| `organization_members` | User membership and organization-level role |
+| `organization_members` | User membership, organization-level role and a suspension-restore marker that preserves independently suspended memberships |
 | `organization_units` | Agency-owned ambulance, fire, police and rescue units |
 | `dispatch_requests` | Human-issued response offers and organization decisions |
 | `vehicle_location_history` | Timestamped GPS telemetry |
