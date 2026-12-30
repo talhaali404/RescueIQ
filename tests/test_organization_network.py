@@ -322,6 +322,28 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     invalid_read = client.post(read_endpoint, json={"message_id": 999999999})
     assert invalid_read.status_code == 400
 
+    # A message ID from another conversation must never advance this cursor.
+    second_conversation = admin.post(
+        f"/api/network/incidents/{incident_id}/conversations",
+        json={"organization_id": organization_id},
+    )
+    assert second_conversation.status_code == 201
+    outsider_message = admin.post(
+        f"/api/network/conversations/{second_conversation.get_json()['conversation_id']}/messages",
+        json={"message": "Separate incident thread"},
+    )
+    assert outsider_message.status_code == 201
+    cross_conversation = client.post(read_endpoint, json={
+        "message_id": outsider_message.get_json()["message_id"],
+    })
+    assert cross_conversation.status_code == 400
+
+    outsider_id = _create_user()
+    outsider = rescueiq.app.test_client()
+    _session(outsider, outsider_id, "user", "Unrelated User")
+    assert outsider.get(read_endpoint).status_code == 403
+    assert outsider.post(read_endpoint, json={"message_id": 0}).status_code == 403
+
     revoked = client.delete(
         f"/api/network/organizations/{organization_id}/members/{staff_id}"
     )
