@@ -50,7 +50,7 @@ Authenticated network read endpoints are rate limited as well as mutation endpoi
 - `POST /api/network/admin/evidence/<id>/rescan` - re-fetch a stored object, verify its size and SHA-256 digest, then rescan it through ClamAV; infected or unverifiable objects are quarantined from downloads.
 - Approval is allowed only from `PENDING`; rejection is terminal, and reactivation is allowed only from `SUSPENDED`.
 - Evidence records created before malware-scan metadata was introduced are migrated to `UNKNOWN` when no scan timestamp exists; they must be rescanned before approval or organization activation.
-- Organization activation additionally requires at least one `APPROVED` verification document whose current malware-scan status is `CLEAN`; a later quarantine or unknown scan state prevents activation.
+- Organization activation and reactivation additionally require at least one `APPROVED` verification document whose current malware-scan status is `CLEAN`; a later quarantine or unknown scan state prevents either transition.
 
 ### Units and tracking
 
