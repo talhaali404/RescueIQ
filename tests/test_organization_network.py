@@ -112,6 +112,23 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     assert listed_evidence["scan_status"] == "CLEAN"
     assert listed_evidence["scanned_at"]
 
+    observed_rescan_state = []
+    def inspect_rescan_state(stream):
+        with rescueiq.connect() as db:
+            current_scan = db.execute(
+                "SELECT scan_status, scanned_at FROM organization_evidence WHERE id=?",
+                (evidence_id,),
+            ).fetchone()
+        observed_rescan_state.append((current_scan["scan_status"], current_scan["scanned_at"]))
+        return "CLEAN"
+
+    monkeypatch.setattr(network, "_scan_evidence", inspect_rescan_state)
+    rescanned = admin.post(f"/api/network/admin/evidence/{evidence_id}/rescan", json={})
+    assert rescanned.status_code == 200
+    assert rescanned.get_json()["scan_status"] == "CLEAN"
+    assert observed_rescan_state == [("UNKNOWN", None)]
+    monkeypatch.setattr(network, "_scan_evidence", lambda stream: "CLEAN")
+
     pending = client.get("/api/network/organizations")
     assert pending.status_code == 200
     assert pending.get_json()["organizations"][0]["status"] == "PENDING"
