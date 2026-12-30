@@ -180,3 +180,34 @@ def test_readiness_reports_malformed_redis_url_as_unavailable(monkeypatch):
     response = gateway.app.test_client().get("/health/ready")
     assert response.status_code == 503
     assert response.get_json() == {"status": "not_ready", "reason": "redis_unavailable"}
+
+
+
+def test_websocket_closes_cleanly_when_redis_url_cannot_be_parsed(monkeypatch):
+    secret = "x" * 48
+    monkeypatch.setenv("RESCUEIQ_REALTIME_TICKET_SECRET", secret)
+    monkeypatch.setenv("RESCUEIQ_REALTIME_REDIS_URL", "redis://malformed")
+    monkeypatch.setenv("RESCUEIQ_REALTIME_ALLOWED_ORIGINS", "https://rescueiq.vercel.app")
+    claims = {
+        "sub": 7,
+        "conversations": [12],
+        "exp": int(gateway.time.time()) + 30,
+    }
+    ticket = make_ticket(secret, claims)
+
+    class FakeWebSocket:
+        def __init__(self):
+            self.closed = []
+        def receive(self, timeout=None):
+            return json.dumps({"type": "auth", "ticket": ticket})
+        def close(self, reason=None):
+            self.closed.append(reason)
+
+    def reject_url(*args, **kwargs):
+        raise ValueError("malformed Redis URL")
+
+    monkeypatch.setattr(gateway.redis.Redis, "from_url", reject_url)
+    ws = FakeWebSocket()
+    with gateway.app.test_request_context("/ws", headers={"Origin": "https://rescueiq.vercel.app"}):
+        gateway.notifications(ws)
+    assert ws.closed == ["gateway connection ended"]
