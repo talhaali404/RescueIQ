@@ -43,7 +43,7 @@ class MainActivity : AppCompatActivity() {
         api = field("HTTPS API base URL", state.optString("api_base"))
         device = field("Enrolled device ID", state.optString("device_id"))
         token = field("One-time device token (shown only during entry)", "", true)
-        status = TextView(this).apply { text = "Credentials are encrypted on this device."; root.addView(this) }
+        status = TextView(this).apply { text = state.optString("sync_error").ifBlank { "Credentials are encrypted on this device." }; root.addView(this) }
         root.addView(Button(this).apply { text = "Save secure device credentials"; setOnClickListener { saveCredentials() } })
         root.addView(Button(this).apply { text = "Capture location & queue"; setOnClickListener { capture() } })
         root.addView(Button(this).apply { text = "Sync queued locations"; setOnClickListener { scheduleSync() } })
@@ -106,6 +106,6 @@ class MainActivity : AppCompatActivity() {
             .setInputData(workDataOf("api_base" to state.optString("api_base"))).setConstraints(constraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS).build()
         WorkManager.getInstance(this).enqueue(work)
-        status.text = "Sync scheduled. " + (state.optJSONArray("queue")?.length() ?: 0) + " queued point(s) remain encrypted until acknowledged."
+        status.text = "Sync scheduled. " + (state.optJSONArray("queue")?.length() ?: 0) + " queued point(s) remain encrypted until acknowledged." + if (state.optString("sync_error").isNotBlank()) " Previous sync issue: " + state.optString("sync_error") else ""
     }
 }
