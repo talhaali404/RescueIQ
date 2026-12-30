@@ -910,10 +910,15 @@ def install_organization_network(
                     WHERE organization_id=? AND status='ACTIVE'
                 """, (organization_id,))
             elif status == "ACTIVE":
-                db.execute("""
+                # Initial approval activates the pending owner. Reactivation
+                # restores only memberships suspended with the organization;
+                # pending invitations must never be promoted implicitly.
+                member_statuses = ("PENDING", "SUSPENDED") if current["status"] == "PENDING" else ("SUSPENDED",)
+                placeholders = ", ".join("?" for _ in member_statuses)
+                db.execute(f"""
                     UPDATE organization_members SET status='ACTIVE'
-                    WHERE organization_id=? AND status IN ('PENDING', 'SUSPENDED')
-                """, (organization_id,))
+                    WHERE organization_id=? AND status IN ({placeholders})
+                """, (organization_id, *member_statuses))
             if record_audit_event:
                 record_audit_event(db, "organization.reviewed", "organization", organization_id,
                                    {"before": current["status"], "after": status, "note": note})
