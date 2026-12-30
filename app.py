@@ -338,7 +338,10 @@ def add_security_headers(response):
     # scoped records. Prevent browsers and shared intermediaries from caching
     # those responses, even when a route forgets to set the header explicitly.
     if request.path.startswith("/api/"):
-        response.headers["Cache-Control"] = "no-store, max-age=0"
+        # Preserve stricter route-specific cache directives (for example,
+        # device reconciliation responses use "no-store, private"). Apply
+        # the baseline only when a route has not already set its own policy.
+        response.headers.setdefault("Cache-Control", "no-store, max-age=0")
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
