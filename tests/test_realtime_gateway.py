@@ -67,3 +67,30 @@ def test_ticket_requires_nonce_identifier(monkeypatch):
     ticket = make_ticket(secret, {"sub": 7, "conversations": [12], "exp": 1050, "jti": "short"})
     with pytest.raises(ValueError):
         gateway._verify_ticket(ticket)
+
+
+
+def test_connection_claim_uses_expiring_unique_leases(monkeypatch):
+    class FakeRedis:
+        def __init__(self):
+            self.members = {}
+            self.expiry = {}
+        def eval(self, script, key_count, key, *args):
+            now_ms, expiry_ms, connection_id, ttl_ms = args
+            self.members.setdefault(key, {})
+            self.members[key] = {member: score for member, score in self.members[key].items() if score > int(now_ms)}
+            self.members[key][connection_id] = int(expiry_ms)
+            self.expiry[key] = int(ttl_ms)
+            return len(self.members[key])
+    client = FakeRedis()
+    monkeypatch.setattr(gateway.time, "time", lambda: 1000)
+    assert gateway._claim_connection(client, 9, "a" * 32)
+    assert gateway._claim_connection(client, 9, "b" * 32)
+    assert len(client.members["rescueiq:realtime:connections:9"]) == 2
+
+
+def test_connection_refresh_fails_if_lease_was_removed(monkeypatch):
+    class FakeRedis:
+        def eval(self, script, key_count, key, connection_id, expiry_ms, ttl_ms):
+            return 0
+    assert not gateway._refresh_connection(FakeRedis(), 9, "a" * 32)
