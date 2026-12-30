@@ -2,6 +2,8 @@ package org.rescueiq.fielddevice
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.widget.Button
 import android.widget.EditText
@@ -45,9 +47,11 @@ class MainActivity : AppCompatActivity() {
         token = field("One-time device token (shown only during entry)", "", true)
         status = TextView(this).apply { text = state.optString("sync_error").ifBlank { "Credentials are encrypted on this device." }; root.addView(this) }
         root.addView(Button(this).apply { text = "Save secure device credentials"; setOnClickListener { saveCredentials() } })
-        root.addView(Button(this).apply { text = "Capture location & queue"; setOnClickListener { capture() } })
+        root.addView(Button(this).apply { text = "Start continuous GPS sharing"; setOnClickListener { startTracking() } })
+        root.addView(Button(this).apply { text = "Stop GPS sharing"; setOnClickListener { stopTracking() } })
+        root.addView(Button(this).apply { text = "Capture one location & queue"; setOnClickListener { capture() } })
         root.addView(Button(this).apply { text = "Sync queued locations"; setOnClickListener { scheduleSync() } })
-        root.addView(Button(this).apply { text = "Sign out & erase credentials"; setOnClickListener { store.clear(); WorkManager.getInstance(this).cancelUniqueWork("rescueiq-field-telemetry-sync"); token.text.clear(); device.text.clear(); status.text = "Local credentials erased and periodic sync cancelled. Re-enrol with an authorized operator." } })
+        root.addView(Button(this).apply { text = "Sign out & erase credentials"; setOnClickListener { store.clear(); stopService(Intent(this, LocationTrackingService::class.java)); WorkManager.getInstance(this).cancelUniqueWork("rescueiq-field-telemetry-sync"); token.text.clear(); device.text.clear(); status.text = "Local credentials erased and periodic sync cancelled. Re-enrol with an authorized operator." } })
         setContentView(root)
         schedulePeriodicSync(state.optString("api_base"))
     }
@@ -66,6 +70,25 @@ class MainActivity : AppCompatActivity() {
         token.text.clear()
         schedulePeriodicSync(base)
         status.text = "Credentials saved encrypted. Token input cleared from the screen."
+    }
+    private fun startTracking() {
+        val permissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (Build.VERSION.SDK_INT >= 33) permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+        val missing = permissions.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, missing.toTypedArray(), 42)
+            status.text = "Grant location and notification permissions, then tap Start GPS sharing again."
+            return
+        }
+        val state = runCatching { store.read() }.getOrElse { status.text = "Secure device state unavailable."; return }
+        if (state.optString("token").isBlank()) { status.text = "Save device credentials before sharing GPS."; return }
+        val intent = Intent(this, LocationTrackingService::class.java).setAction(LocationTrackingService.ACTION_START)
+        ContextCompat.startForegroundService(this, intent)
+        status.text = "Continuous GPS sharing started. Use Stop GPS sharing to end it."
+    }
+    private fun stopTracking() {
+        stopService(Intent(this, LocationTrackingService::class.java))
+        status.text = "GPS sharing stopped."
     }
     private fun capture() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
