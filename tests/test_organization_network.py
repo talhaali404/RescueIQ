@@ -559,6 +559,10 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
         f"/api/network/conversations/{conversation_id}/messages?after_id=9223372036854775808"
     )
     assert oversized_cursor.status_code == 400
+    oversized_path_id = admin.get(
+        "/api/network/conversations/9223372036854775808/messages"
+    )
+    assert oversized_path_id.status_code == 404
 
     read_endpoint = f"/api/network/conversations/{conversation_id}/read"
     marked_read = client.post(read_endpoint, json={
