@@ -125,7 +125,9 @@ class MainActivity : AppCompatActivity() {
                 store.update { state ->
                     val queue = state.optJSONArray("queue") ?: JSONArray()
                     require(queue.length() < 500) { "Offline queue is full. Sync before capturing more locations." }
-                    capturedSequence = state.optLong("sequence", 0) + 1
+                    val previousSequence = state.optLong("sequence", 0)
+                    require(previousSequence in 0 until Long.MAX_VALUE) { "Telemetry sequence is exhausted or invalid." }
+                    capturedSequence = previousSequence + 1
                     queue.put(JSONObject().put("sequence", capturedSequence).put("latitude", location.latitude)
                         .put("longitude", location.longitude).put("accuracy", location.accuracy.toDouble())
                         .put("recorded_at", java.time.Instant.ofEpochMilli(location.time).toString()))
