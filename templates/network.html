@@ -259,7 +259,11 @@
   $('unitDevicePanel').hidden=false;
   $('unitDeviceTitle').textContent=unitName+' · enrolled devices';
   $('unitDevicePanel').dataset.unitId=String(unitId);
+  // A one-time credential belongs only to the unit where it was issued.
+  // Clear the previous unit's token and copy action before switching context.
+  latestEnrolledDeviceToken='';
   $('unitDeviceToken').textContent='';
+  $('copyUnitDeviceToken').hidden=true;
   $('unitDeviceFeedback').textContent='';
   await loadUnitDevices(unitId);
  }
