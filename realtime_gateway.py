@@ -44,7 +44,8 @@ def _verify_ticket(ticket: str) -> dict:
     now = int(time.time())
     expiry = claims.get("exp")
     conversations = claims.get("conversations")
-    if (not isinstance(claims.get("sub"), int) or isinstance(claims.get("sub"), bool)
+    if (set(claims) != {"sub", "conversations", "exp", "jti"}
+            or not isinstance(claims.get("sub"), int) or isinstance(claims.get("sub"), bool) or claims["sub"] <= 0
             or not isinstance(expiry, int) or isinstance(expiry, bool) or expiry <= now
             or not isinstance(claims.get("jti"), str) or not 20 <= len(claims["jti"]) <= 128
             or expiry > now + MAX_TICKET_LIFETIME_SECONDS + 5
