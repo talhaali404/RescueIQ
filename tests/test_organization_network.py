@@ -453,6 +453,10 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     received = client.get(f"/api/network/dispatch-requests?organization_id={organization_id}")
     assert received.status_code == 200
     assert received.get_json()["dispatch_requests"][0]["status"] == "PENDING"
+    oversized_organization_filter = client.get(
+        "/api/network/dispatch-requests?organization_id=9223372036854775808"
+    )
+    assert oversized_organization_filter.status_code == 403
 
     accepted = client.post(
         f"/api/network/dispatch-requests/{request_id}/decision",
