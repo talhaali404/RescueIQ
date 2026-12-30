@@ -322,9 +322,19 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     invalid_read = client.post(read_endpoint, json={"message_id": 999999999})
     assert invalid_read.status_code == 400
 
-    # A message ID from another conversation must never advance this cursor.
+    # Create a genuinely separate incident conversation. The database
+    # intentionally enforces one conversation per incident/organization pair.
+    with rescueiq.connect() as db:
+        other_incident = db.execute("""
+            INSERT INTO incidents(
+                title, description, category, severity, priority, location,
+                latitude, longitude, status, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Pending', ?) RETURNING id
+        """, ("Second network test incident", "Separate thread for read-cursor isolation.",
+              "Medical", "Medium", 40, "Hyderabad", 25.41, 68.37,
+              rescueiq.utc_text())).fetchone()
     second_conversation = admin.post(
-        f"/api/network/incidents/{incident_id}/conversations",
+        f"/api/network/incidents/{other_incident[0]}/conversations",
         json={"organization_id": organization_id},
     )
     assert second_conversation.status_code == 201
