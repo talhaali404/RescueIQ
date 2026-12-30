@@ -13,6 +13,7 @@ import sys
 from urllib.parse import urlparse
 
 import boto3
+import redis
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
@@ -98,7 +99,32 @@ def check_realtime() -> tuple[bool, str]:
                 return False, "Allowed origins must be exact HTTPS origins without paths or credentials"
         except ValueError:
             return False, "Allowed origins contain an invalid port or URL"
-    return True, "Redis URL, ticket-secret length and exact HTTPS origins configured"
+
+    gateway_url = os.environ.get("RESCUEIQ_REALTIME_WS_URL", "").strip()
+    if gateway_url:
+        try:
+            parsed_gateway = urlparse(gateway_url)
+            _ = parsed_gateway.port
+            if (parsed_gateway.scheme != "wss" or not parsed_gateway.hostname
+                    or parsed_gateway.path != "/ws" or parsed_gateway.query
+                    or parsed_gateway.fragment or parsed_gateway.username
+                    or parsed_gateway.password):
+                return False, "WebSocket gateway URL must be a wss:// origin ending in /ws without credentials or query parameters"
+        except ValueError:
+            return False, "WebSocket gateway URL contains an invalid port or URL"
+
+    client = None
+    try:
+        client = redis.Redis.from_url(
+            redis_url, socket_connect_timeout=3, socket_timeout=3
+        )
+        client.ping()
+    except Exception:
+        return False, "Configured realtime Redis service is unreachable"
+    finally:
+        if client is not None:
+            client.close()
+    return True, "Shared Redis reachable; ticket secret, HTTPS origins and optional WebSocket URL configured"
 
 
 def main() -> int:
