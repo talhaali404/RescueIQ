@@ -59,6 +59,21 @@ def _verify_ticket(ticket: str) -> dict:
     return claims
 
 
+def _parse_auth_frame(frame: str) -> str:
+    if not isinstance(frame, str) or len(frame.encode("utf-8")) > 8192:
+        raise ValueError("invalid authentication frame")
+    try:
+        auth = json.loads(frame)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise ValueError("invalid authentication frame") from exc
+    if not isinstance(auth, dict) or set(auth) != {"type", "ticket"} or auth.get("type") != "auth":
+        raise ValueError("invalid authentication frame")
+    ticket = auth.get("ticket")
+    if not isinstance(ticket, str) or not ticket or len(ticket) > 4096:
+        raise ValueError("invalid authentication ticket")
+    return ticket
+
+
 def _origin_allowed(origin: str | None) -> bool:
     allowed = {item.strip() for item in os.environ.get("RESCUEIQ_REALTIME_ALLOWED_ORIGINS", "").split(",") if item.strip()}
     if not origin or not allowed:
@@ -114,12 +129,7 @@ def notifications(ws):
     # Authenticate in the first frame so bearer tickets never enter proxy URLs or access logs.
     try:
         auth_frame = ws.receive(timeout=AUTH_TIMEOUT_SECONDS)
-        if not isinstance(auth_frame, str) or len(auth_frame.encode("utf-8")) > 8192:
-            raise ValueError("invalid authentication frame")
-        auth = json.loads(auth_frame)
-        if not isinstance(auth, dict) or set(auth) != {"type", "ticket"} or auth.get("type") != "auth":
-            raise ValueError("missing authentication frame")
-        claims = _verify_ticket(auth["ticket"])
+        claims = _verify_ticket(_parse_auth_frame(auth_frame))
     except (ValueError, TypeError, json.JSONDecodeError):
         ws.close(reason="invalid or expired ticket")
         return
