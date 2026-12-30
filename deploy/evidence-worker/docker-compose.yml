@@ -56,4 +56,3 @@ volumes:
 networks:
   rescueiq-private:
     driver: bridge
-    internal: true
