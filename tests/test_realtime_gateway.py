@@ -165,3 +165,18 @@ def test_notification_parser_accepts_only_scoped_positive_integer_ids():
         assert gateway._parse_notification(json.dumps(payload), allowed) is None
     assert gateway._parse_notification("x" * 4097, allowed) is None
     assert gateway._parse_notification("not-json", allowed) is None
+
+
+
+def test_readiness_reports_malformed_redis_url_as_unavailable(monkeypatch):
+    monkeypatch.setenv("RESCUEIQ_REALTIME_REDIS_URL", "redis://malformed")
+    monkeypatch.setenv("RESCUEIQ_REALTIME_TICKET_SECRET", "x" * 48)
+    monkeypatch.setenv("RESCUEIQ_REALTIME_ALLOWED_ORIGINS", "https://rescueiq.vercel.app")
+
+    def reject_url(*args, **kwargs):
+        raise ValueError("malformed Redis URL")
+
+    monkeypatch.setattr(gateway.redis.Redis, "from_url", reject_url)
+    response = gateway.app.test_client().get("/health/ready")
+    assert response.status_code == 503
+    assert response.get_json() == {"status": "not_ready", "reason": "redis_unavailable"}
