@@ -903,6 +903,7 @@ def test_unit_device_list_is_role_scoped_and_never_returns_token_hash(monkeypatc
     device = response.get_json()["devices"][0]
     assert device["device_name"] == "Tablet"
     assert device["status"] == "ACTIVE"
+    assert device["last_sequence"] == 0
     assert "token_hash" not in device
     assert "device_token" not in device
 
