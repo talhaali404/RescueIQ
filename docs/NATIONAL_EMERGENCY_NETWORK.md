@@ -47,6 +47,7 @@ Tables are created additively during the existing application initialization. Ex
 - `POST /api/network/admin/evidence/<id>/review` - approve or reject a submitted document; approval is permitted only after a clean malware scan, while administrators may reject pending evidence regardless of scan status.
 - `POST /api/network/admin/evidence/<id>/rescan` - re-fetch a stored object, verify its size and SHA-256 digest, then rescan it through ClamAV; infected or unverifiable objects are quarantined from downloads.
 - Approval is allowed only from `PENDING`; rejection is terminal, and reactivation is allowed only from `SUSPENDED`.
+- Organization activation additionally requires at least one `APPROVED` verification document whose current malware-scan status is `CLEAN`; a later quarantine or unknown scan state prevents activation.
 
 ### Units and tracking
 
