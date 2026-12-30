@@ -29,14 +29,23 @@ class _MemoryBody:
 class _MemoryEvidenceStore:
     def __init__(self):
         self.objects = {}
+        self.metadata = {}
         self.last_put = None
 
     def put_object(self, **kwargs):
         self.last_put = kwargs
-        self.objects[(kwargs["Bucket"], kwargs["Key"])] = kwargs["Body"].read()
+        key = (kwargs["Bucket"], kwargs["Key"])
+        self.objects[key] = kwargs["Body"].read()
+        self.metadata[key] = dict(kwargs.get("Metadata") or {})
 
     def get_object(self, Bucket, Key):
-        return {"Body": _MemoryBody(self.objects[(Bucket, Key)])}
+        key = (Bucket, Key)
+        raw = self.objects[key]
+        return {
+            "Body": _MemoryBody(raw),
+            "ContentLength": len(raw),
+            "Metadata": self.metadata.get(key, {}),
+        }
 
     def delete_object(self, Bucket, Key):
         self.objects.pop((Bucket, Key), None)
