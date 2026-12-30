@@ -987,6 +987,11 @@ def test_admin_evidence_rescan_quarantines_infected_objects_and_blocks_download(
     infected = admin.post(f"/api/network/admin/evidence/{evidence_id}/rescan", json={})
     assert infected.status_code == 200
     assert infected.get_json()["scan_status"] == "QUARANTINED"
+    unsafe_approval = admin.post(
+        f"/api/network/admin/evidence/{evidence_id}/review",
+        json={"decision": "APPROVE", "note": "Should remain blocked"},
+    )
+    assert unsafe_approval.status_code == 409
     blocked = admin.get(f"/api/network/evidence/{evidence_id}/download")
     assert blocked.status_code == 423
 
