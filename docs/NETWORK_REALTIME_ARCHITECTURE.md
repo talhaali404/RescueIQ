@@ -1,0 +1,68 @@
+# National Emergency Network real-time architecture
+
+Status: Architecture proposal for the active development branch. This document does not claim that real-time delivery or calling has been implemented.
+
+## Decision boundary
+
+The existing application has a Vercel serverless entry point and a Render web-service blueprint with a Redis-compatible key-value service. A persistent real-time connection must not be attached to the Vercel Flask function: serverless request lifetimes are not a reliable WebSocket session host.
+
+The recommended topology is therefore:
+
+- Keep the existing Flask application and REST APIs as the source of truth.
+- Host a separate persistent real-time gateway on a long-running service (the existing Render service family is the first deployment candidate).
+- Use the already provisioned shared Redis service for cross-worker event fan-out and short-lived presence metadata. Do not use process-local dictionaries as shared state.
+- Keep REST polling available as a fallback until the real-time gateway has passed end-to-end acceptance.
+- Keep voice/group calling as a separate media subsystem. Do not tunnel audio through the application event gateway.
+
+This is a deployment direction, not permission to deploy or provision paid infrastructure.
+
+## Event gateway contract
+
+The gateway should authenticate a connection using the existing signed-in account session or a short-lived, single-purpose connection ticket minted by Flask. It must not accept a user ID, organization ID or role supplied by the browser as proof of identity.
+
+After authentication, the server derives the user's active organization memberships and incident access from the database. Every subscription and every event delivery must be scoped to those permissions. A room name supplied by a client is never sufficient authorization.
+
+Initial event allowlist:
+
+| Event | Authorized recipients | Payload |
+|---|---|---|
+| `network.message.created` | Active participants in that incident conversation | Message ID, conversation ID, sender display name, text, creation time |
+| `network.message.read` | Authorized participants in that conversation | Conversation ID, user display name, last-read message ID |
+| `network.dispatch.updated` | Authorized members of the target organization and administrators | Dispatch ID, incident ID, status, response metadata |
+| `network.unit.location.updated` | Administrators and authorized members of that unit's organization | Unit ID, coordinates, accuracy, recorded time, freshness |
+| `network.unit.availability.updated` | Administrators and authorized members of that unit's organization | Unit ID, availability, updated time |
+
+Do not broadcast evidence contents, bearer tokens, credential hashes, private contact details, full user records, or unrestricted incident reports. Event payloads should be minimal and clients should re-fetch authoritative state through the existing access-controlled REST endpoint.
+
+## Delivery and reliability
+
+- Treat PostgreSQL/SQLite records as authoritative; Redis is transport/presence infrastructure, not the durable message store.
+- Publish events only after the database transaction commits. A rolled-back write must never generate a success event.
+- Include a stable event ID and entity version/cursor so clients can deduplicate and recover missed updates.
+- Reconnect with bounded exponential backoff and jitter. After reconnect, clients re-fetch messages using `after_id`, refresh dispatch state and reload currently authorized live units.
+- Use server-side heartbeat and idle timeouts. Expire presence rather than assuming a disconnected client is still online.
+- Enforce per-user connection limits, message size limits, origin validation, rate limits and audit logging.
+- Do not promise exactly-once delivery. Design for at-least-once delivery with client-side deduplication.
+- If Redis or the gateway is unavailable, the REST polling path remains usable and the UI must show that live updates are degraded.
+
+## Voice and group calling
+
+Voice needs a dedicated WebRTC media/signalling provider or a self-hosted SFU. Before implementation, select the provider and confirm its data residency, retention, encryption, recording defaults, emergency-service suitability, pricing, regional availability and operational support.
+
+The application should issue short-lived room grants only after checking incident participation and organization status. Grants must be scoped to one room and one role, expire quickly, and be revocable. Never put provider API secrets in browser code. Recording must be disabled by default unless a documented legal and operational policy explicitly authorizes it.
+
+No provider is selected by this ADR, so voice calling remains unimplemented.
+
+## Deployment and operations gates
+
+Before enabling the gateway:
+
+1. Confirm the persistent hosting region and service owner.
+2. Confirm Redis TLS, private networking, credentials, eviction policy and outage behavior.
+3. Add gateway health/readiness endpoints and connection/queue metrics without logging message bodies or tokens.
+4. Configure trusted origins, HTTPS/WSS, session-cookie policy and secret rotation.
+5. Test revoked users, suspended organizations, removed memberships, incident closure, reconnect, duplicate events, Redis outage and cross-organization isolation.
+6. Run load tests for expected concurrent connections and reconnect storms.
+7. Keep the gateway feature flag off until security and operational acceptance is complete.
+
+A green application test suite alone does not satisfy these gates. Do not use this feature for real emergency operations until agency authorization, security review and operational acceptance are complete.
