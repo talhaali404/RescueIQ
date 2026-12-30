@@ -92,6 +92,11 @@ class LocationTrackingService : Service() {
         }
         try {
             client.requestLocationUpdates(request, callback!!, mainLooper)
+                .addOnFailureListener {
+                    // Do not leave a foreground notification implying GPS is active
+                    // when Google Play Services rejected the registration.
+                    stopTracking()
+                }
         } catch (_: SecurityException) {
             stopTracking()
         }
