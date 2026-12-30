@@ -1405,10 +1405,16 @@ def install_organization_network(
             """, (device_id,)).fetchone()
             if not device:
                 return json_error("Device not found.", 404)
-            if not organization_member(
-                device["organization_id"], {"OWNER", "ADMIN", "DISPATCHER"},
-                db=db, require_active_org=False,
-            ):
+            member = db.execute("""
+                SELECT m.member_role, m.status, o.status AS organization_status
+                FROM organization_members m
+                JOIN organizations o ON o.id=m.organization_id
+                WHERE m.organization_id=? AND m.user_id=?
+            """, (device["organization_id"], session.get("user_id"))).fetchone()
+            if (not member
+                    or member["member_role"] not in {"OWNER", "ADMIN", "DISPATCHER"}
+                    or member["status"] not in {"ACTIVE", "SUSPENDED"}
+                    or member["organization_status"] not in {"ACTIVE", "SUSPENDED"}):
                 return json_error("You cannot revoke this device.", 403)
             if device["status"] == "REVOKED":
                 return jsonify({"device_id": device_id, "status": "REVOKED"})
