@@ -1753,15 +1753,24 @@ def install_organization_network(
                 return json_error("Only an organization owner, admin or dispatcher can set maintenance status.", 403)
             if unit["availability"] == "BUSY":
                 return json_error("A confirmed busy unit must be released through dispatch review.", 409)
+            freshness_clause = ""
+            update_params = [availability, unit_id, unit["organization_id"], unit["availability"]]
             if availability == "AVAILABLE":
                 cutoff = utc_text(datetime.now(timezone.utc) - timedelta(minutes=2))
                 if (unit["latitude"] is None or unit["longitude"] is None
                         or not unit["last_seen_at"] or unit["last_seen_at"] < cutoff):
                     return json_error("A fresh GPS location is required before marking a unit available.", 409)
-            updated = db.execute("""
+                # Recheck freshness in the write itself. Otherwise a location can
+                # age past the two-minute boundary between the read and UPDATE.
+                freshness_clause = """
+                    AND latitude IS NOT NULL AND longitude IS NOT NULL
+                    AND last_seen_at IS NOT NULL AND last_seen_at>=?
+                """
+                update_params.append(cutoff)
+            updated = db.execute(f"""
                 UPDATE organization_units SET availability=?
-                WHERE id=? AND organization_id=? AND availability=?
-            """, (availability, unit_id, unit["organization_id"], unit["availability"]))
+                WHERE id=? AND organization_id=? AND availability=?{freshness_clause}
+            """, tuple(update_params))
             if updated.rowcount != 1:
                 return json_error("Unit availability changed concurrently. Refresh and try again.", 409)
             if record_audit_event and unit["availability"] != availability:
