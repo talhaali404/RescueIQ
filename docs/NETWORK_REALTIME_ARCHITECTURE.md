@@ -4,14 +4,14 @@ Status: Architecture proposal for the active development branch. This document d
 
 ## Decision boundary
 
-The existing application has a Vercel serverless entry point and a Render web-service blueprint with a Redis-compatible key-value service. A persistent real-time connection must not be attached to the Vercel Flask function: serverless request lifetimes are not a reliable WebSocket session host.
+The existing application has a Vercel serverless entry point and a Render web-service blueprint with a Redis-compatible key-value service. The first incremental runtime step now implemented is Redis-backed server-sent events (SSE) for browser conversation notifications. A persistent WebSocket connection must not be attached to the Vercel Flask function: serverless request lifetimes are not a reliable WebSocket session host.
 
 The recommended topology is therefore:
 
 - Keep the existing Flask application and REST APIs as the source of truth.
 - Host a separate persistent real-time gateway on a long-running service (the existing Render service family is the first deployment candidate).
 - Use the already provisioned shared Redis service for cross-worker event fan-out and short-lived presence metadata. Do not use process-local dictionaries as shared state.
-- Keep REST polling available as a fallback until the real-time gateway has passed end-to-end acceptance.
+- Keep REST polling available as a fallback; the current SSE stream carries message-created notifications only, and the browser re-fetches authoritative message content through REST.
 - Keep voice/group calling as a separate media subsystem. Do not tunnel audio through the application event gateway.
 
 This is a deployment direction, not permission to deploy or provision paid infrastructure.
@@ -22,7 +22,7 @@ The gateway should authenticate a connection using the existing signed-in accoun
 
 After authentication, the server derives the user's active organization memberships and incident access from the database. Every subscription and every event delivery must be scoped to those permissions. A room name supplied by a client is never sufficient authorization.
 
-Initial event allowlist:
+Future gateway event allowlist (the current SSE implementation publishes conversation-message notifications only):
 
 | Event | Authorized recipients | Payload |
 |---|---|---|
@@ -51,7 +51,7 @@ Voice needs a dedicated WebRTC media/signalling provider or a self-hosted SFU. B
 
 The application should issue short-lived room grants only after checking incident participation and organization status. Grants must be scoped to one room and one role, expire quickly, and be revocable. Never put provider API secrets in browser code. Recording must be disabled by default unless a documented legal and operational policy explicitly authorizes it.
 
-No provider is selected by this ADR, so voice calling remains unimplemented.
+No provider is selected by this ADR, so voice calling remains unimplemented. The current SSE implementation is not a substitute for voice signalling or media transport.
 
 ## Deployment and operations gates
 
