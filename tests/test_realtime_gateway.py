@@ -140,3 +140,20 @@ def test_auth_frame_requires_exact_shape_and_bounded_ticket():
                   " " * 8193):
         with pytest.raises(ValueError):
             gateway._parse_auth_frame(frame)
+
+
+def test_notification_parser_accepts_only_scoped_positive_integer_ids():
+    allowed = [12, 13]
+    assert gateway._parse_notification(json.dumps({"conversation_id": 12, "message_id": 88}), allowed) == {
+        "conversation_id": 12, "message_id": 88
+    }
+    for payload in (
+        {"conversation_id": 99, "message_id": 88},
+        {"conversation_id": 12, "message_id": 0},
+        {"conversation_id": True, "message_id": 88},
+        {"conversation_id": 12, "message_id": "88"},
+        [],
+    ):
+        assert gateway._parse_notification(json.dumps(payload), allowed) is None
+    assert gateway._parse_notification("x" * 4097, allowed) is None
+    assert gateway._parse_notification("not-json", allowed) is None
