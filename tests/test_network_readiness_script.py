@@ -1,0 +1,75 @@
+import importlib.util
+from pathlib import Path
+
+
+MODULE_PATH = Path(__file__).resolve().parents[1] / "scripts" / "check_network_readiness.py"
+SPEC = importlib.util.spec_from_file_location("network_readiness", MODULE_PATH)
+readiness = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(readiness)
+
+
+class _FakeClamAV:
+    def __init__(self, response=b"PONG\\0"):
+        self.response = response
+        self.sent = b""
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        return False
+
+    def settimeout(self, _timeout):
+        pass
+
+    def sendall(self, data):
+        self.sent += data
+
+    def recv(self, _size):
+        return self.response
+
+
+def test_clamav_preflight_uses_ping_and_requires_pong(monkeypatch):
+    fake = _FakeClamAV()
+    monkeypatch.setenv("RESCUEIQ_CLAMAV_HOST", "clamav.internal")
+    monkeypatch.setenv("RESCUEIQ_CLAMAV_PORT", "3310")
+    monkeypatch.setattr(readiness.socket, "create_connection", lambda *_a, **_k: fake)
+    ok, detail = readiness.check_clamav()
+    assert ok
+    assert "PING/PONG" in detail
+    assert fake.sent == b"zPING\\0"
+
+
+def test_clamav_preflight_fails_closed_when_unconfigured(monkeypatch):
+    monkeypatch.delenv("RESCUEIQ_CLAMAV_HOST", raising=False)
+    ok, detail = readiness.check_clamav()
+    assert not ok
+    assert "missing" in detail
+
+
+def test_storage_preflight_checks_private_bucket_without_exposing_credentials(monkeypatch):
+    called = {}
+
+    class FakeS3:
+        def head_bucket(self, **kwargs):
+            called.update(kwargs)
+
+    monkeypatch.setenv("RESCUEIQ_EVIDENCE_STORAGE_PROVIDER", "r2")
+    monkeypatch.setenv("RESCUEIQ_EVIDENCE_S3_BUCKET", "private-evidence")
+    monkeypatch.setenv("RESCUEIQ_EVIDENCE_S3_ENDPOINT_URL", "https://account.r2.cloudflarestorage.com")
+    monkeypatch.setenv("RESCUEIQ_EVIDENCE_S3_ACCESS_KEY_ID", "test-access")
+    monkeypatch.setenv("RESCUEIQ_EVIDENCE_S3_SECRET_ACCESS_KEY", "test-secret")
+    monkeypatch.setattr(readiness.boto3, "client", lambda **_kwargs: FakeS3())
+    ok, detail = readiness.check_storage()
+    assert ok
+    assert "HeadBucket" in detail
+    assert called == {"Bucket": "private-evidence"}
+
+
+def test_storage_preflight_rejects_insecure_endpoint(monkeypatch):
+    monkeypatch.setenv("RESCUEIQ_EVIDENCE_STORAGE_PROVIDER", "r2")
+    monkeypatch.setenv("RESCUEIQ_EVIDENCE_S3_BUCKET", "private-evidence")
+    monkeypatch.setenv("RESCUEIQ_EVIDENCE_S3_ENDPOINT_URL", "http://insecure.example")
+    ok, detail = readiness.check_storage()
+    assert not ok
+    assert "HTTPS" in detail
