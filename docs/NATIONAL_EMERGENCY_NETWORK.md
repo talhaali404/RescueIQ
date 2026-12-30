@@ -63,6 +63,7 @@ Authenticated network read endpoints are rate limited as well as mutation endpoi
 - `POST /api/network/units/<id>/location` — submit a validated location update using an authenticated organization member session.
 - `GET /api/network/units/<id>/devices` — list device names, status, enrollment/last-seen timestamps and the last accepted telemetry sequence for authorized organization operators (rate limited to 60 requests per minute); credential hashes and raw tokens are never returned.
 - `POST /api/network/units/<id>/devices` — enroll a named field device (OWNER/ADMIN/DISPATCHER); the random bearer token is returned once in a `no-store` response and only its SHA-256 hash is stored.
+- `PATCH /api/network/devices/<id>` — rename an active field device (OWNER/ADMIN/DISPATCHER); the change is audited and does not alter its credential or telemetry watermark.
 - `POST /api/network/devices/<id>/rotate-token` — replace an active field-device bearer token (OWNER/ADMIN/DISPATCHER). The new token is returned once with `no-store` caching, the previous token becomes invalid, and the telemetry sequence watermark is preserved.
 - `DELETE /api/network/devices/<id>` — revoke a field-device credential immediately; revoked credentials cannot be rotated.
 - `GET /api/network/devices/<id>/status` — authenticate with an active device bearer token and read the server's sequence watermark, device/unit freshness timestamps and unit availability for offline-queue reconciliation. Revoked or invalid credentials receive `401`.
