@@ -674,6 +674,14 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
     assert token not in stored["token_hash"]
 
     endpoint = f"/api/network/devices/{device_id}/location"
+    status_endpoint = f"/api/network/devices/{device_id}/status"
+    unauthorized_status = owner.get(status_endpoint)
+    assert unauthorized_status.status_code == 401
+    initial_status = owner.get(
+        status_endpoint, headers={"Authorization": f"Bearer {token}"},
+    )
+    assert initial_status.status_code == 200
+    assert initial_status.get_json()["last_sequence"] == 0
     for invalid_sequence in (1.5, True, "1.5", 0, -1, 2**63):
         invalid = owner.post(
             endpoint, headers={"Authorization": f"Bearer {token}"},
@@ -693,6 +701,12 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
     )
     assert accepted.status_code == 200
     assert accepted.get_json()["updated_current_location"] is True
+    synced_status = owner.get(
+        status_endpoint, headers={"Authorization": f"Bearer {token}"},
+    )
+    assert synced_status.status_code == 200
+    assert synced_status.get_json()["last_sequence"] == 1
+    assert synced_status.get_json()["revoked"] is False
     replay = owner.post(
         endpoint, headers={"Authorization": f"Bearer {token}"}, json=accepted_payload,
     )
@@ -796,6 +810,10 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
         ).fetchone()
     assert stored["status"] == "REVOKED"
     assert stored["revoked_at"] is not None
+    revoked_status = owner.get(
+        status_endpoint, headers={"Authorization": f"Bearer {token}"},
+    )
+    assert revoked_status.status_code == 401
 
 
 
