@@ -25,6 +25,7 @@ class LocationTrackingService : Service() {
     private val client by lazy { LocationServices.getFusedLocationProviderClient(this) }
     private lateinit var store: SecureStore
     private var callback: LocationCallback? = null
+    private var callbackEnrollment: Pair<String, String>? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -58,7 +59,11 @@ class LocationTrackingService : Service() {
         // A callback created for an earlier enrollment must never append GPS
         // points to a newly enrolled device after credential rotation or switch.
         startForeground(NOTIFICATION_ID, notification("Sharing GPS with your authorized RescueIQ organization"))
-        if (callback != null) return START_STICKY
+        if (callback != null && callbackEnrollment == enrollment) return START_STICKY
+        // A new enrollment must not inherit a callback created for old credentials.
+        callback?.let { client.removeLocationUpdates(it) }
+        callback = null
+        callbackEnrollment = null
         val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 30_000L)
             .setMinUpdateIntervalMillis(15_000L)
             .setMinUpdateDistanceMeters(25f)
@@ -115,6 +120,7 @@ class LocationTrackingService : Service() {
                 }
             }
         }
+        callbackEnrollment = enrollment
         try {
             client.requestLocationUpdates(request, callback!!, mainLooper)
                 .addOnFailureListener {
@@ -131,6 +137,7 @@ class LocationTrackingService : Service() {
     private fun stopTracking() {
         callback?.let { client.removeLocationUpdates(it) }
         callback = null
+        callbackEnrollment = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -163,6 +170,7 @@ class LocationTrackingService : Service() {
     override fun onDestroy() {
         callback?.let { client.removeLocationUpdates(it) }
         callback = null
+        callbackEnrollment = null
         super.onDestroy()
     }
 
