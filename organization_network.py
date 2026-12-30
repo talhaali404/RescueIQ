@@ -1406,7 +1406,8 @@ def install_organization_network(
             if not device:
                 return json_error("Device not found.", 404)
             if not organization_member(
-                device["organization_id"], {"OWNER", "ADMIN", "DISPATCHER"}, db=db
+                device["organization_id"], {"OWNER", "ADMIN", "DISPATCHER"},
+                db=db, require_active_org=False,
             ):
                 return json_error("You cannot revoke this device.", 403)
             if device["status"] == "REVOKED":
