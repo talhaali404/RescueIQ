@@ -2,7 +2,7 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 RUN useradd --system --uid 10002 --no-create-home gateway
-COPY requirements.txt .
+COPY deploy/realtime-gateway/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 COPY realtime_gateway.py .
 USER 10002
