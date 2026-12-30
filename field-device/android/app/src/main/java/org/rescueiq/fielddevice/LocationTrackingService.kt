@@ -39,9 +39,8 @@ class LocationTrackingService : Service() {
             stopTracking()
             return START_NOT_STICKY
         }
-        // Android may recreate a START_STICKY service with a null intent after
-        // process death. GPS sharing is privacy-sensitive and must be explicitly
-        // started again by an operator rather than silently resumed.
+        // GPS sharing is privacy-sensitive and must be explicitly started by
+        // an operator; a missing or unexpected action never resumes tracking.
         if (intent?.action != ACTION_START) {
             stopSelf()
             return START_NOT_STICKY
@@ -67,7 +66,7 @@ class LocationTrackingService : Service() {
         // A callback created for an earlier enrollment must never append GPS
         // points to a newly enrolled device after credential rotation or switch.
         startForeground(NOTIFICATION_ID, notification("Sharing GPS with your authorized RescueIQ organization"))
-        if (callback != null && callbackEnrollment == enrollment) return START_STICKY
+        if (callback != null && callbackEnrollment == enrollment) return START_NOT_STICKY
         // A new enrollment must not inherit a callback created for old credentials.
         callback?.let { client.removeLocationUpdates(it) }
         callback = null
