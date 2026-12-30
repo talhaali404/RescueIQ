@@ -142,7 +142,7 @@ def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     cutoff = None
     if args.stale_days:
-            cutoff = rescueiq.utc_text(datetime.now(timezone.utc) - timedelta(days=args.stale_days))
+        cutoff = rescueiq.utc_text(datetime.now(timezone.utc) - timedelta(days=args.stale_days))
 
     with rescueiq.connect() as db:
         if cutoff:
