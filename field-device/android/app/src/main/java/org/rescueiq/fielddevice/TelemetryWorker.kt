@@ -44,7 +44,13 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                     val ack = JSONObject(sent.body?.string().orEmpty())
                     val results = ack.optJSONArray("results") ?: return Result.retry()
                     val acknowledged = results.length()
-                    if (acknowledged != batch.length() || ack.optLong("last_sequence", -1) < batch.getJSONObject(batch.length() - 1).optLong("sequence")) return Result.failure()
+                    if (acknowledged != batch.length() ||
+                        ack.optLong("last_sequence", -1) < batch.getJSONObject(batch.length() - 1).optLong("sequence")) return Result.failure()
+                    // Never discard local points unless the server echoes each exact sequence in order.
+                    for (index in 0 until acknowledged) {
+                        if (results.getJSONObject(index).optLong("sequence", -1) !=
+                            batch.getJSONObject(index).optLong("sequence", -2)) return Result.failure()
+                    }
                     // The foreground GPS service may append points while this request is in flight.
                     // Re-read the latest encrypted state and remove only the exact acknowledged sequences.
                     val acknowledgedSequences = (0 until acknowledged).map {
