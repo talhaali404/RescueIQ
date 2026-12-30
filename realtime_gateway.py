@@ -48,12 +48,13 @@ def _verify_ticket(ticket: str) -> dict:
     expiry = claims.get("exp")
     conversations = claims.get("conversations")
     if (set(claims) != {"sub", "conversations", "exp", "jti"}
-            or not isinstance(claims.get("sub"), int) or isinstance(claims.get("sub"), bool) or claims["sub"] <= 0
+            or not isinstance(claims.get("sub"), int) or isinstance(claims.get("sub"), bool) or not 0 < claims["sub"] <= 9223372036854775807
             or not isinstance(expiry, int) or isinstance(expiry, bool) or expiry <= now
             or not isinstance(claims.get("jti"), str) or not 20 <= len(claims["jti"]) <= 128
+            or any(char not in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-" for char in claims["jti"])
             or expiry > now + MAX_TICKET_LIFETIME_SECONDS + 5
             or not isinstance(conversations, list) or not 1 <= len(conversations) <= MAX_CONVERSATIONS
-            or any(not isinstance(item, int) or isinstance(item, bool) or item <= 0 for item in conversations)
+            or any(not isinstance(item, int) or isinstance(item, bool) or not 0 < item <= 9223372036854775807 for item in conversations)
             or len(set(conversations)) != len(conversations)):
         raise ValueError("invalid claims")
     return claims
