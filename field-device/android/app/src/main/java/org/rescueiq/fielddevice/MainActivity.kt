@@ -54,7 +54,19 @@ class MainActivity : AppCompatActivity() {
         root.addView(Button(this).apply { text = "Capture one location & queue"; setOnClickListener { capture() } })
         root.addView(Button(this).apply { text = "Sync queued locations"; setOnClickListener { scheduleSync() } })
         root.addView(Button(this).apply { text = "Sign out & erase credentials"; setOnClickListener {
-            // Stop producers and cancel queued sync before removing the encrypted state.
+            // First invalidate credentials under the shared store lock. Any in-flight
+            // GPS callback or worker then observes the signed-out state before file removal.
+            val invalidated = runCatching {
+                store.update { state ->
+                    state.put("token", "").put("device_id", "").put("queue", JSONArray())
+                        .put("sync_error", "Signed out; local telemetry was intentionally erased.")
+                }
+                true
+            }.getOrDefault(false)
+            if (!invalidated) {
+                status.text = "Could not safely invalidate local credentials. Keep this device offline and contact an authorized operator."
+                return@setOnClickListener
+            }
             stopService(Intent(this, LocationTrackingService::class.java))
             WorkManager.getInstance(this).cancelUniqueWork("rescueiq-field-telemetry-sync")
             WorkManager.getInstance(this).cancelUniqueWork("rescueiq-field-telemetry-sync-once")
