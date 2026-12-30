@@ -64,14 +64,27 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                     if (sent.code == 401 || sent.code == 403 || sent.code == 409) return blocked(store, state, if (sent.code == 409) "Telemetry sequence conflict. Queue is preserved; operator reconciliation is required." else "Device credential or organization access is no longer valid.")
                     if (!sent.isSuccessful) return retry()
                     val ack = JSONObject(readBoundedBody(sent))
-                    val results = ack.optJSONArray("results") ?: return Result.retry()
+                    val results = ack.optJSONArray("results") ?: return Result.failure()
                     val acknowledged = results.length()
-                    if (acknowledged != batch.length() ||
-                        ack.optLong("last_sequence", -1) < batch.getJSONObject(batch.length() - 1).optLong("sequence")) return Result.failure()
+                    val ackWatermark = ack.optLong("last_sequence", -1)
+                    val storedCount = ack.optInt("stored_count", -1)
+                    val duplicateCount = ack.optInt("duplicate_count", -1)
+                    val expectedLastSequence = batch.getJSONObject(batch.length() - 1).optLong("sequence")
+                    if (ack.optLong("device_id", -1) != parsedDeviceId ||
+                        acknowledged != batch.length() ||
+                        ackWatermark < expectedLastSequence ||
+                        ackWatermark > state.optLong("sequence", 0) ||
+                        storedCount < 0 || duplicateCount < 0 ||
+                        storedCount + duplicateCount != acknowledged) return Result.failure()
                     // Never discard local points unless the server echoes each exact sequence in order.
                     for (index in 0 until acknowledged) {
-                        if (results.getJSONObject(index).optLong("sequence", -1) !=
-                            batch.getJSONObject(index).optLong("sequence", -2)) return Result.failure()
+                        val result = results.optJSONObject(index) ?: return Result.failure()
+                        if (result.optLong("sequence", -1) !=
+                            batch.getJSONObject(index).optLong("sequence", -2) ||
+                            !result.has("duplicate") ||
+                            result.opt("duplicate") !is Boolean ||
+                            !result.has("updated_current_location") ||
+                            result.opt("updated_current_location") !is Boolean) return Result.failure()
                     }
                     // The foreground GPS service may append points while this request is in flight.
                     // Re-read the latest encrypted state and remove only the exact acknowledged sequences.
