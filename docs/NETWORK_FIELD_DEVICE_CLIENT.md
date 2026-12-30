@@ -13,7 +13,7 @@ A field client must be designed for intermittent connectivity and must never tre
 - Encrypt queued coordinates and metadata at rest with a per-installation data key protected by platform secure storage. Exclude queue contents from cloud backups where the platform permits.
 - Bound queue size and retention. When the queue is full, surface the condition to the operator; never silently discard unacknowledged emergency telemetry.
 - Use exponential retry with jitter, network-aware backoff and a cap. Do not spin continuously while offline.
-- On reconnect, call the device status endpoint before replay. Reconcile the server watermark and availability, then replay strictly increasing batches of at most 100 points.
+- On reconnect and periodically while online, call the authenticated heartbeat endpoint. It confirms that the credential and organization are still active, refreshes device last-seen time, and returns the authoritative sequence watermark, unit availability, batch endpoint and maximum batch size. Reconcile the watermark and availability, then replay strictly increasing batches of at most 100 points.
 - Remove local points only after a successful acknowledgement. On timeout, retry the exact same sequence and payload; the API's retained receipt makes exact retries idempotent.
 - Treat HTTP 409 as a sequence/payload conflict requiring operator-visible reconciliation. Do not skip forward or rewrite a previously transmitted sequence automatically.
 - Treat 401 as invalid/revoked credentials and 403 as an inactive/suspended organization or unit access denial. Stop telemetry and require an authorized operator to resolve it.
@@ -22,10 +22,10 @@ A field client must be designed for intermittent connectivity and must never tre
 ## Server API sequence
 
 1. Enroll with `POST /api/network/units/<unit_id>/devices`; capture the returned token once.
-2. Reconcile with `GET /api/network/devices/<device_id>/status` using the bearer token.
+2. Reconcile with `POST /api/network/devices/<device_id>/heartbeat` using the bearer token. The response includes `last_sequence`, `unit_availability`, `server_time`, `sync_endpoint` and `max_batch_size`; it is marked `Cache-Control: no-store, private`. The read-only `GET /status` endpoint remains available for diagnostics.
 3. Send one point with `POST /api/network/devices/<device_id>/location` or a strictly increasing batch with `POST /api/network/devices/<device_id>/locations/batch`.
 4. Persist the acknowledgement and delete only acknowledged queue entries.
-5. Reconcile again after long offline periods, app restoration or a sequence conflict.
+5. Reconcile again after long offline periods, app restoration or a sequence conflict. Treat heartbeat 401/403 responses as hard stops; do not continue queue replay.
 6. Revoke with `DELETE /api/network/devices/<device_id>` from an authorized operator session when the device is lost, replaced or retired.
 
 The client must not infer authorization from an organization or unit identifier supplied in a local configuration file. The server remains authoritative.
