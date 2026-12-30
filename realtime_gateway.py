@@ -174,10 +174,17 @@ def notifications(ws):
             event = pubsub.get_message(timeout=0.5)
             if event and event.get("type") == "message":
                 try:
-                    payload = json.loads(event["data"])
-                    conversation_id = int(payload.get("conversation_id", 0))
-                    message_id = int(payload.get("message_id", 0))
-                    if conversation_id not in claims["conversations"] or message_id <= 0:
+                    raw_event = event.get("data", "")
+                    if not isinstance(raw_event, str) or len(raw_event.encode("utf-8")) > 4096:
+                        continue
+                    payload = json.loads(raw_event)
+                    if not isinstance(payload, dict):
+                        continue
+                    conversation_id = payload.get("conversation_id")
+                    message_id = payload.get("message_id")
+                    if (not isinstance(conversation_id, int) or isinstance(conversation_id, bool)
+                            or not isinstance(message_id, int) or isinstance(message_id, bool)
+                            or conversation_id not in claims["conversations"] or message_id <= 0):
                         continue
                     ws.send(json.dumps({
                         "type": "network.message.created",
