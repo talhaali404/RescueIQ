@@ -1322,7 +1322,7 @@ def install_organization_network(
                 JOIN organization_units u ON u.id=d.unit_id
                 WHERE d.id=? AND d.token_hash=?
             """, (device_id, token_hash)).fetchone()
-            if not device:
+            if not device or device["status"] != "ACTIVE":
                 return json_error("Device credential is invalid or revoked.", 401)
         return jsonify({
             "device_id": device["id"],
