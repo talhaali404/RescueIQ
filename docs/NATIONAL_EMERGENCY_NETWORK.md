@@ -54,6 +54,7 @@ Tables are created additively during the existing application initialization. Ex
 - `DELETE /api/network/organizations/<id>/members/<user_id>` - revoke membership without deleting its audit history.
 - `GET /api/network/organizations/<id>/units` — list the organization's units.
 - `POST /api/network/units/<id>/location` — submit a validated location update using an authenticated organization member session.
+- `GET /api/network/units/<id>/devices` — list device names, status and timestamps for authorized organization operators; credential hashes and raw tokens are never returned.
 - `POST /api/network/units/<id>/devices` — enroll a named field device (OWNER/ADMIN/DISPATCHER); the random bearer token is returned once and only its SHA-256 hash is stored.
 - `DELETE /api/network/devices/<id>` — revoke a field-device credential immediately.
 - `POST /api/network/devices/<id>/location` — submit device-authenticated telemetry with a monotonically increasing sequence and optional ISO-8601 capture time. Offline clients can queue points locally and replay them in sequence; delayed points are retained in bounded history but cannot overwrite a newer current location.
