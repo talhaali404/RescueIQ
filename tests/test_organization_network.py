@@ -570,6 +570,10 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     assert read_state.get_json()["last_read_message_id"] == sent.get_json()["message_id"]
     invalid_read = client.post(read_endpoint, json={"message_id": 999999999})
     assert invalid_read.status_code == 400
+    oversized_read = client.post(
+        read_endpoint, json={"message_id": 9223372036854775808},
+    )
+    assert oversized_read.status_code == 400
 
     # Create a genuinely separate incident conversation. The database
     # intentionally enforces one conversation per incident/organization pair.
