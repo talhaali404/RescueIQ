@@ -1870,7 +1870,8 @@ def install_organization_network(
 
     @bp.route("/api/network/conversations/<int:conversation_id>/read", methods=["GET", "POST"])
     @login_required
-    @network_limit("60 per minute")
+    @network_limit("120 per minute", methods=("GET",))
+    @network_limit("60 per minute", methods=("POST",))
     def conversation_read_receipt(conversation_id):
         with connect() as db:
             if not conversation_access(db, conversation_id):
