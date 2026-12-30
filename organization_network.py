@@ -1104,11 +1104,13 @@ def install_organization_network(
                     SELECT member_role, status FROM organization_members
                     WHERE organization_id=? AND user_id=?{target_lock}
                 """, (organization_id, user["id"])).fetchone()
+                previous_role = None
                 if existing:
                     if existing["status"] != "REVOKED":
                         return json_error("This account already has an active or suspended membership.", 409)
                     if actor["member_role"] == "ADMIN" and existing["member_role"] == "ADMIN":
                         return json_error("Only the organization owner can reinstate an administrator.", 403)
+                    previous_role = existing["member_role"]
                     restored = db.execute("""
                         UPDATE organization_members
                         SET member_role=?, status='ACTIVE', organization_suspension_restore=0
@@ -1125,8 +1127,10 @@ def install_organization_network(
                     """, (organization_id, user["id"], role, utc_text()))
                     event_name = "organization.member_added"
                 if record_audit_event:
-                    record_audit_event(db, event_name, "organization", organization_id,
-                                       {"user_id": user["id"], "member_role": role})
+                    details = {"user_id": user["id"], "member_role": role}
+                    if previous_role is not None:
+                        details["previous_role"] = previous_role
+                    record_audit_event(db, event_name, "organization", organization_id, details)
         except Exception:
             return json_error("This account is already a member or could not be added.", 409)
         return jsonify({"organization_id": organization_id, "user_id": user["id"],
