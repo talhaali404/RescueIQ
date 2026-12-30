@@ -18,26 +18,30 @@ import sys
 import threading
 
 
-def positive_int(name: str, default: int, maximum: int) -> int:
+def positive_int(name: str, default: int, maximum: int, minimum: int = 1) -> int:
     raw = os.environ.get(name, str(default)).strip()
     try:
         value = int(raw)
     except ValueError as exc:
         raise ValueError(f"{name} must be an integer") from exc
-    if not 1 <= value <= maximum:
-        raise ValueError(f"{name} must be between 1 and {maximum}")
+    if not minimum <= value <= maximum:
+        raise ValueError(f"{name} must be between {minimum} and {maximum}")
     return value
 
 
 def main() -> int:
+    requested_level = os.environ.get("RESCUEIQ_WORKER_LOG_LEVEL", "INFO").strip().upper()
+    level = getattr(logging, requested_level, logging.INFO)
+    if not isinstance(level, int):
+        level = logging.INFO
     logging.basicConfig(
-        level=os.environ.get("RESCUEIQ_WORKER_LOG_LEVEL", "INFO").upper(),
+        level=level,
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
     logger = logging.getLogger("rescueiq.evidence_worker_loop")
     interval = positive_int("RESCUEIQ_EVIDENCE_WORKER_INTERVAL_SECONDS", 86400, 604800)
     limit = positive_int("RESCUEIQ_EVIDENCE_WORKER_BATCH_LIMIT", 50, 500)
-    stale_days = positive_int("RESCUEIQ_EVIDENCE_WORKER_STALE_DAYS", 30, 3650)
+    stale_days = positive_int("RESCUEIQ_EVIDENCE_WORKER_STALE_DAYS", 30, 3650, minimum=0)
     stopping = threading.Event()
 
     def request_stop(signum, _frame):
