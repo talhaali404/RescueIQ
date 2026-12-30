@@ -297,26 +297,26 @@ def install_organization_network(app, connect, login_required, admin_required, u
             return json_error("A valid existing RescueIQ account email is required.")
         if role not in {"ADMIN", "DISPATCHER", "DRIVER", "VIEWER"}:
             return json_error("Select a valid organization member role.")
-        with connect() as db:
-            organization = db.execute(
-                "SELECT status FROM organizations WHERE id=?", (organization_id,)
-            ).fetchone()
-            if not organization or organization["status"] != "ACTIVE":
-                return json_error("Only verified organizations can add members.", 403)
-            user = db.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
-            if not user:
-                return json_error("No RescueIQ account exists for that email. The person must register first.", 404)
-            try:
+        try:
+            with connect() as db:
+                organization = db.execute(
+                    "SELECT status FROM organizations WHERE id=?", (organization_id,)
+                ).fetchone()
+                if not organization or organization["status"] != "ACTIVE":
+                    return json_error("Only verified organizations can add members.", 403)
+                user = db.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
+                if not user:
+                    return json_error("No RescueIQ account exists for that email. The person must register first.", 404)
                 db.execute("""
                     INSERT INTO organization_members(
                         organization_id, user_id, member_role, status, created_at
                     ) VALUES (?, ?, ?, 'ACTIVE', ?)
                 """, (organization_id, user["id"], role, utc_text()))
-            except Exception:
-                return json_error("This account is already a member or could not be added.", 409)
-            if record_audit_event:
-                record_audit_event(db, "organization.member_added", "organization", organization_id,
-                                   {"user_id": user["id"], "member_role": role})
+                if record_audit_event:
+                    record_audit_event(db, "organization.member_added", "organization", organization_id,
+                                       {"user_id": user["id"], "member_role": role})
+        except Exception:
+            return json_error("This account is already a member or could not be added.", 409)
         return jsonify({"organization_id": organization_id, "user_id": user["id"],
                         "member_role": role, "status": "ACTIVE"}), 201
 
@@ -330,20 +330,20 @@ def install_organization_network(app, connect, login_required, admin_required, u
         code = str(data.get("registration_code", "")).strip()[:100]
         if not name or len(name) > 120 or kind not in unit_types:
             return json_error("Provide a valid unit name and unit type.")
-        with connect() as db:
-            organization = db.execute("SELECT status FROM organizations WHERE id=?",
-                                      (organization_id,)).fetchone()
-            if not organization or organization["status"] != "ACTIVE":
-                return json_error("Only verified organizations can register response units.", 403)
-            try:
+        try:
+            with connect() as db:
+                organization = db.execute("SELECT status FROM organizations WHERE id=?",
+                                          (organization_id,)).fetchone()
+                if not organization or organization["status"] != "ACTIVE":
+                    return json_error("Only verified organizations can register response units.", 403)
                 row = db.execute("""
                     INSERT INTO organization_units(
                         organization_id, unit_name, unit_type, registration_code,
                         availability, created_at
                     ) VALUES (?, ?, ?, ?, 'OFFLINE', ?) RETURNING id
                 """, (organization_id, name, kind, code or None, utc_text())).fetchone()
-            except Exception:
-                return json_error("Unit name already exists or could not be saved.", 409)
+        except Exception:
+            return json_error("Unit name already exists or could not be saved.", 409)
         return jsonify({"unit_id": row[0], "availability": "OFFLINE"}), 201
 
     @bp.get("/api/network/organizations/<int:organization_id>/units")
