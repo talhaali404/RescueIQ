@@ -28,6 +28,7 @@ from flask import (
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_wtf.csrf import CSRFProtect, CSRFError, generate_csrf
 from dotenv import load_dotenv
+from organization_network import init_organization_schema, install_organization_network
 
 load_dotenv()  # Load local API keys without committing .env
 
@@ -783,6 +784,7 @@ def init_db():
     """
     if USE_POSTGRES:
         _init_schema()  # takes a transaction-scoped advisory lock
+        init_organization_schema(connect, USE_POSTGRES)
         return
     lock = sqlite3.connect(f"{DB_PATH}.init-lock", timeout=60)
     try:
@@ -790,6 +792,7 @@ def init_db():
         _init_schema()
     finally:
         lock.close()
+    init_organization_schema(connect, USE_POSTGRES)
 
 
 def _init_schema():
@@ -1215,6 +1218,14 @@ def superadmin_required(fn):
             return redirect(url_for("users"))
         return fn(*args, **kwargs)
     return wrapper
+
+
+# Register additive organization/dispatch/tracking APIs after the existing
+# authentication decorators and shared database utilities are available.
+install_organization_network(
+    app, connect, login_required, admin_required, utc_text,
+    record_audit_event=record_audit_event
+)
 
 
 # ==========================================
