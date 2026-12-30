@@ -86,7 +86,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Regression coverage was added for the above cases; tests have not been executed under the current instruction.
 
 ## Current active task
-Review realtime gateway lease cleanup and authorization lifecycle. Do not run checks.
+Review organization, dispatch, conversation edge cases and API response bounds. Do not run checks.
 
 ## Remaining implementation tasks
 1. Finish source-level worker lifecycle review and implement any justified narrow fixes.
@@ -104,10 +104,12 @@ Review realtime gateway lease cleanup and authorization lifecycle. Do not run ch
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed commit
-`53a4b906694325bd2ac25382faf970a3535bcdd8`
+`039c303e4d82a22619d1d9a622e8cebf1aa86df1`
 
 ## Current session notes
 Worker configuration now matches the documented CLI behavior: zero disables stale CLEAN rescans, and an invalid log-level environment value falls back to INFO. Regression coverage was added but not executed.
+
+Realtime lease refresh now requires the existing lease score to remain strictly in the future; expired leases are removed and the connection must close instead of reviving an expired slot. Regression coverage was added but not executed.
 
 No tests, builds, lint, QA, security scans, or manual checks have been run.
 No merge or deployment has been performed.
