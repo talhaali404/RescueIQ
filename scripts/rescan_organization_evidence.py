@@ -52,13 +52,16 @@ def rescan_one(evidence_id: int) -> str:
         _, bucket, client = network._evidence_store()
         stored = client.get_object(Bucket=bucket, Key=evidence["object_key"])
         body = stored["Body"]
+        metadata = stored.get("Metadata") or {}
         try:
             raw = body.read(network.MAX_EVIDENCE_BYTES + 1)
         finally:
             body.close()
 
         digest = hashlib.sha256(raw).hexdigest()
-        if (len(raw) != evidence["size_bytes"]
+        if (stored.get("ContentLength") != evidence["size_bytes"]
+                or metadata.get("sha256") != evidence["sha256"]
+                or len(raw) != evidence["size_bytes"]
                 or len(raw) > network.MAX_EVIDENCE_BYTES
                 or digest != evidence["sha256"]):
             status = "QUARANTINED"
