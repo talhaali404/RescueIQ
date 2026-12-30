@@ -467,9 +467,12 @@
     $('dispatchOrganizationChoices').innerHTML=data.organizations.length?data.organizations.map(org=>'<label class="network-item"><span><input type="checkbox" name="dispatchOrganizationId" value="'+org.id+'"> '+esc(org.name)+' · '+esc(org.district)+', '+esc(org.province)+'</span></label>').join(''):'<div class="network-empty">No verified organizations are available.</div>';
    }catch(error){$('dispatchOrganizationChoices').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
   }
+  let adminDispatchLoadVersion=0;
   async function loadAdminDispatch(){
+   const loadVersion=++adminDispatchLoadVersion;
    try{
     const data=await api('/api/network/admin/dispatch-requests');
+    if(loadVersion!==adminDispatchLoadVersion)return;
     const rows=await Promise.all(data.dispatch_requests.map(async item=>{
      let unitSelect='';
      if(item.status==='ACCEPTED'){
@@ -481,6 +484,7 @@
      const cancelAction=['PENDING','ACCEPTED','CONFIRMED'].includes(item.status)?'<button class="btn secondary" type="button" data-cancel-dispatch="'+item.id+'">Cancel offer</button>':'';
      return '<article class="network-item"><div class="network-item-main"><strong>#'+item.incident_id+' · '+esc(item.incident_title)+' — '+esc(item.organization_name)+'</strong><small>'+esc(item.incident_location)+' · '+esc(item.message||'No dispatch note')+'</small><small>'+(item.unit_name?'Assigned unit: '+esc(item.unit_name)+' · ':'')+esc(item.created_at)+'</small></div>'+statusPill(item.status)+unitSelect+cancelAction+'</article>';
     }));
+    if(loadVersion!==adminDispatchLoadVersion)return;
     $('adminDispatchList').innerHTML=rows.length?rows.join(''):'<div class="network-empty">No dispatch offers have been created.</div>';
     $('adminDispatchList').querySelectorAll('[data-confirm-dispatch]').forEach(button=>button.addEventListener('click',async()=>{
      const select=$('adminDispatchList').querySelector('[data-confirm-unit="'+button.dataset.confirmDispatch+'"]');
@@ -493,7 +497,7 @@
      try{await api('/api/network/dispatch-requests/'+button.dataset.cancelDispatch+'/cancel',{method:'POST',body:JSON.stringify({note})});$('adminDispatchFeedback').textContent='Dispatch offer cancelled; any assigned unit is offline for operator review.';await loadAdminDispatch();await loadLiveUnits();}
      catch(error){$('adminDispatchFeedback').textContent=error.message;}
     }));
-   }catch(error){$('adminDispatchList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
+   }catch(error){if(loadVersion===adminDispatchLoadVersion)$('adminDispatchList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
   }
   $('adminDispatchForm').addEventListener('submit',async event=>{
    event.preventDefault();const incidentId=Number($('adminDispatchIncidentId').value);
