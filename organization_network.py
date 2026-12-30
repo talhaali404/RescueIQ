@@ -1512,7 +1512,8 @@ def install_organization_network(
         # and bool is an int subclass in Python, so reject both explicitly.
         if isinstance(raw_sequence, bool) or not (
                 isinstance(raw_sequence, int)
-                or (isinstance(raw_sequence, str) and raw_sequence.isascii() and raw_sequence.isdecimal())):
+                or (isinstance(raw_sequence, str) and raw_sequence.isascii()
+                    and raw_sequence.isdecimal() and len(raw_sequence) <= 19)):
             return json_error("Valid coordinates, accuracy and integer sequence are required.")
         raw_latitude = data.get("latitude")
         raw_longitude = data.get("longitude")
@@ -1652,7 +1653,8 @@ def install_organization_network(
             raw_sequence = point.get("sequence")
             if isinstance(raw_sequence, bool) or not (
                     isinstance(raw_sequence, int)
-                    or (isinstance(raw_sequence, str) and raw_sequence.isascii() and raw_sequence.isdecimal())):
+                    or (isinstance(raw_sequence, str) and raw_sequence.isascii()
+                        and raw_sequence.isdecimal() and len(raw_sequence) <= 19)):
                 return json_error("Every point requires an exact positive integer sequence.")
             raw_latitude = point.get("latitude")
             raw_longitude = point.get("longitude")
