@@ -35,11 +35,13 @@ def _verify_ticket(ticket: str) -> dict:
         claims = json.loads(_decode_part(encoded))
     except (ValueError, TypeError, UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError("invalid ticket") from exc
+    if not isinstance(claims, dict):
+        raise ValueError("invalid claims")
     now = int(time.time())
     expiry = claims.get("exp")
     conversations = claims.get("conversations")
     if (not isinstance(claims.get("sub"), int) or isinstance(claims.get("sub"), bool)
-            or not isinstance(expiry, int) or expiry <= now
+            or not isinstance(expiry, int) or isinstance(expiry, bool) or expiry <= now
             or expiry > now + MAX_TICKET_LIFETIME_SECONDS + 5
             or not isinstance(conversations, list) or not 1 <= len(conversations) <= MAX_CONVERSATIONS
             or any(not isinstance(item, int) or isinstance(item, bool) or item <= 0 for item in conversations)
