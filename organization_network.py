@@ -1080,10 +1080,15 @@ def install_organization_network(
                 isinstance(raw_sequence, int)
                 or (isinstance(raw_sequence, str) and raw_sequence.isdigit())):
             return json_error("Valid coordinates, accuracy and integer sequence are required.")
+        raw_latitude = data.get("latitude")
+        raw_longitude = data.get("longitude")
+        raw_accuracy = data.get("accuracy", 0)
+        if any(isinstance(value, bool) for value in (raw_latitude, raw_longitude, raw_accuracy)):
+            return json_error("Valid coordinates, accuracy and integer sequence are required.")
         try:
-            latitude = float(data.get("latitude"))
-            longitude = float(data.get("longitude"))
-            accuracy = float(data.get("accuracy", 0))
+            latitude = float(raw_latitude)
+            longitude = float(raw_longitude)
+            accuracy = float(raw_accuracy)
             sequence = int(raw_sequence)
         except (TypeError, ValueError):
             return json_error("Valid coordinates, accuracy and integer sequence are required.")
@@ -1206,10 +1211,15 @@ def install_organization_network(
                     isinstance(raw_sequence, int)
                     or (isinstance(raw_sequence, str) and raw_sequence.isdigit())):
                 return json_error("Every point requires an exact positive integer sequence.")
+            raw_latitude = point.get("latitude")
+            raw_longitude = point.get("longitude")
+            raw_accuracy = point.get("accuracy", 0)
+            if any(isinstance(value, bool) for value in (raw_latitude, raw_longitude, raw_accuracy)):
+                return json_error("Every point requires valid GPS values and sequence.")
             try:
-                latitude = float(point.get("latitude"))
-                longitude = float(point.get("longitude"))
-                accuracy = float(point.get("accuracy", 0))
+                latitude = float(raw_latitude)
+                longitude = float(raw_longitude)
+                accuracy = float(raw_accuracy)
                 sequence = int(raw_sequence)
             except (TypeError, ValueError):
                 return json_error("Every point requires valid GPS values and sequence.")
