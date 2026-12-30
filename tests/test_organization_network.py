@@ -702,6 +702,39 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
     assert tuple(after) == tuple(before)
     assert history_count >= 3
 
+    # Simulate a long-running device and verify old idempotency receipts are
+    # pruned while the monotonic sequence watermark still rejects old points.
+    with rescueiq.connect() as db:
+        db.executemany("""
+            INSERT INTO organization_device_telemetry_receipts(
+                device_id, sequence, payload_hash, recorded_at,
+                updated_current_location, received_at
+            ) VALUES (?, ?, ?, ?, 0, ?)
+        """, [
+            (device_id, seq, f"{seq:064x}", "2026-12-30T10:00:00+00:00",
+             rescueiq.utc_text())
+            for seq in range(4, 2005)
+        ])
+        db.execute(
+            "UPDATE organization_unit_devices SET last_sequence=2004 WHERE id=?",
+            (device_id,),
+        )
+    latest = owner.post(endpoint, headers={"Authorization": f"Bearer {token}"}, json={
+        "latitude": 25.399, "longitude": 68.360, "sequence": 2005,
+    })
+    assert latest.status_code == 200
+    with rescueiq.connect() as db:
+        receipt_count = db.execute(
+            "SELECT COUNT(*) FROM organization_device_telemetry_receipts WHERE device_id=?",
+            (device_id,),
+        ).fetchone()[0]
+        oldest_receipt = db.execute(
+            "SELECT MIN(sequence) FROM organization_device_telemetry_receipts WHERE device_id=?",
+            (device_id,),
+        ).fetchone()[0]
+    assert receipt_count == network.MAX_TELEMETRY_RECEIPTS_PER_DEVICE
+    assert oldest_receipt == 6
+
     revoked = owner.delete(f"/api/network/devices/{device_id}")
     assert revoked.status_code == 200
     after_revoke = owner.post(endpoint, headers={"Authorization": f"Bearer {token}"}, json={
@@ -762,4 +795,3 @@ def test_unit_device_list_is_role_scoped_and_never_returns_token_hash(monkeypatc
     outsider = rescueiq.app.test_client()
     _session(outsider, outsider_id, "user", "Outsider")
     assert outsider.get(endpoint).status_code == 403
-
