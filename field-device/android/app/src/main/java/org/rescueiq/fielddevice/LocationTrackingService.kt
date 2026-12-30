@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -96,14 +97,21 @@ class LocationTrackingService : Service() {
         }
     }
 
-    private fun notification(message: String): Notification =
-        NotificationCompat.Builder(this, CHANNEL_ID)
+    private fun notification(message: String): Notification {
+        val stopIntent = Intent(this, LocationTrackingService::class.java).setAction(ACTION_STOP)
+        val stopPendingIntent = PendingIntent.getService(
+            this, 7102, stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setContentTitle("RescueIQ Field Device")
             .setContentText(message)
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .addAction(android.R.drawable.ic_media_pause, "Stop sharing", stopPendingIntent)
             .build()
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
