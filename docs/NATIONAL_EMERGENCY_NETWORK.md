@@ -32,7 +32,7 @@ Status: Active development on `feature/national-emergency-network`. This is an a
 | `organization_conversation_reads` | Per-user monotonic last-read cursors for incident conversations |
 
 Tables are created additively during the existing application initialization. Existing tables and records are not dropped or rewritten.
-Supporting indexes cover organization/status lookups, response-unit availability and GPS freshness, telemetry history, dispatch assignments, evidence review and conversation message cursors.
+Supporting indexes cover organization/status lookups, response-unit availability and GPS freshness, telemetry history, dispatch assignments and admin status queues, evidence review and conversation message cursors.
 
 ## API surface
 
