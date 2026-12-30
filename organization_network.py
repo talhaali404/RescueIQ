@@ -1615,12 +1615,14 @@ def install_organization_network(
     @network_limit("30 per minute")
     def confirm_dispatch_offer(request_id):
         data = payload()
-        try:
-            unit_id = int(data.get("unit_id"))
-        except (TypeError, ValueError):
-            return json_error("A valid response unit ID is required.")
-        if unit_id <= 0 or isinstance(data.get("unit_id"), bool):
-            return json_error("A valid response unit ID is required.")
+        raw_unit_id = data.get("unit_id")
+        if isinstance(raw_unit_id, bool) or not (
+                isinstance(raw_unit_id, int)
+                or (isinstance(raw_unit_id, str) and raw_unit_id.isdecimal())):
+            return json_error("A valid integer response unit ID is required.")
+        unit_id = int(raw_unit_id)
+        if unit_id <= 0:
+            return json_error("A valid integer response unit ID is required.")
         note = str(data.get("note", "")).strip()[:1000]
         cutoff = utc_text(datetime.now(timezone.utc) - timedelta(minutes=2))
         try:
