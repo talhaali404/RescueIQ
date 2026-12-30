@@ -912,6 +912,25 @@ def install_organization_network(
                         "status": "ACTIVE", "device_token": token,
                         "warning": "Copy this token now. It cannot be retrieved again."}), 201
 
+    @bp.get("/api/network/units/<int:unit_id>/devices")
+    @login_required
+    def list_unit_devices(unit_id):
+        with connect() as db:
+            unit = db.execute(
+                "SELECT id, organization_id FROM organization_units WHERE id=?", (unit_id,)
+            ).fetchone()
+            if not unit:
+                return json_error("Response unit not found.", 404)
+            if not organization_member(
+                unit["organization_id"], {"OWNER", "ADMIN", "DISPATCHER"}, db=db
+            ):
+                return json_error("You cannot view device credentials for this response unit.", 403)
+            rows = db.execute("""
+                SELECT id, device_name, status, created_at, last_seen_at, revoked_at
+                FROM organization_unit_devices WHERE unit_id=? ORDER BY id DESC
+            """, (unit_id,)).fetchall()
+        return jsonify({"devices": [dict(row) for row in rows]})
+
     @bp.delete("/api/network/devices/<int:device_id>")
     @login_required
     @network_limit("30 per minute")
