@@ -273,6 +273,16 @@ def init_organization_schema(connect, use_postgres=False):
             )
         """)
         db.execute(f"""
+            CREATE TABLE IF NOT EXISTS organization_conversation_reads (
+                id {pk},
+                conversation_id {fk} NOT NULL REFERENCES network_conversations(id) ON DELETE CASCADE,
+                user_id {fk} NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                last_read_message_id BIGINT NOT NULL DEFAULT 0,
+                updated_at TEXT NOT NULL,
+                UNIQUE(conversation_id, user_id)
+            )
+        """)
+        db.execute(f"""
             CREATE TABLE IF NOT EXISTS organization_evidence (
                 id {pk},
                 organization_id {fk} NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
@@ -1570,6 +1580,58 @@ def install_organization_network(
         return jsonify({"messages": messages,
                         "next_after_id": messages[-1]["id"] if messages else after_id,
                         "has_more": raw_after_id is not None and len(messages) == 100})
+
+    @bp.route("/api/network/conversations/<int:conversation_id>/read", methods=["GET", "POST"])
+    @login_required
+    @network_limit("60 per minute")
+    def conversation_read_receipt(conversation_id):
+        with connect() as db:
+            if not conversation_access(db, conversation_id):
+                return json_error("You do not have access to this incident conversation.", 403)
+            user_id = session["user_id"]
+            if request.method == "POST":
+                data = payload()
+                raw_message_id = data.get("message_id")
+                if isinstance(raw_message_id, bool) or not isinstance(raw_message_id, int) or raw_message_id < 0:
+                    return json_error("message_id must be a non-negative integer.")
+                if raw_message_id:
+                    exists = db.execute("""
+                        SELECT 1 FROM network_messages
+                        WHERE id=? AND conversation_id=?
+                    """, (raw_message_id, conversation_id)).fetchone()
+                    if not exists:
+                        return json_error("Message does not belong to this conversation.", 400)
+                db.execute("""
+                    INSERT INTO organization_conversation_reads(
+                        conversation_id, user_id, last_read_message_id, updated_at
+                    ) VALUES (?, ?, ?, ?)
+                    ON CONFLICT(conversation_id, user_id) DO UPDATE SET
+                        last_read_message_id=CASE
+                            WHEN excluded.last_read_message_id > organization_conversation_reads.last_read_message_id
+                            THEN excluded.last_read_message_id
+                            ELSE organization_conversation_reads.last_read_message_id
+                        END,
+                        updated_at=excluded.updated_at
+                """, (conversation_id, user_id, raw_message_id, utc_text()))
+                receipt = db.execute("""
+                    SELECT last_read_message_id, updated_at
+                    FROM organization_conversation_reads
+                    WHERE conversation_id=? AND user_id=?
+                """, (conversation_id, user_id)).fetchone()
+                if record_audit_event:
+                    record_audit_event(db, "network.conversation_read", "network_conversation",
+                                       conversation_id, {"last_read_message_id": receipt["last_read_message_id"]})
+                return jsonify({"conversation_id": conversation_id,
+                                "last_read_message_id": receipt["last_read_message_id"],
+                                "updated_at": receipt["updated_at"]})
+            receipt = db.execute("""
+                SELECT last_read_message_id, updated_at
+                FROM organization_conversation_reads
+                WHERE conversation_id=? AND user_id=?
+            """, (conversation_id, user_id)).fetchone()
+        return jsonify({"conversation_id": conversation_id,
+                        "last_read_message_id": receipt["last_read_message_id"] if receipt else 0,
+                        "updated_at": receipt["updated_at"] if receipt else None})
 
     app.register_blueprint(bp)
     return bp
