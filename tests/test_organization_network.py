@@ -118,6 +118,22 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     assert downloaded.data.startswith(b"%PDF-1.7")
     assert downloaded.headers["X-Content-Type-Options"] == "nosniff"
 
+    with rescueiq.connect() as db:
+        db.execute(
+            "UPDATE organization_evidence SET scan_status='QUARANTINED' WHERE id=?",
+            (evidence_id,),
+        )
+    quarantined_activation = admin.post(
+        f"/api/network/admin/organizations/{organization_id}/review",
+        json={"decision": "APPROVE"},
+    )
+    assert quarantined_activation.status_code == 409
+
+    with rescueiq.connect() as db:
+        db.execute(
+            "UPDATE organization_evidence SET scan_status='CLEAN' WHERE id=?",
+            (evidence_id,),
+        )
     review = admin.post(
         f"/api/network/admin/organizations/{organization_id}/review",
         json={"decision": "APPROVE", "note": "Verification completed for test."},
