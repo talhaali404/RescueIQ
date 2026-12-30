@@ -29,7 +29,7 @@ def rescan_one(evidence_id: int) -> str:
             """
             SELECT id, organization_id, object_key, size_bytes, sha256
             FROM organization_evidence
-            WHERE id=? AND scan_status IN ('UNKNOWN', 'CLEAN')
+            WHERE id=? AND scan_status IN ('UNKNOWN', 'CLEAN') AND scan_token IS NULL
             """,
             (evidence_id,),
         ).fetchone()
@@ -87,14 +87,15 @@ def rescan_one(evidence_id: int) -> str:
         if updated.rowcount != 1:
             logger.warning("Evidence rescan claim changed before completion: id=%s", evidence_id)
             return "CONFLICT"
-        rescueiq.record_audit_event(
-            db,
-            "organization.evidence_rescanned",
-            "organization_evidence",
-            evidence_id,
-            {"organization_id": evidence["organization_id"],
-             "scan_status": status, "source": "scheduled_worker"},
-        )
+        with rescueiq.app.test_request_context():
+            rescueiq.record_audit_event(
+                db,
+                "organization.evidence_rescanned",
+                "organization_evidence",
+                evidence_id,
+                {"organization_id": evidence["organization_id"],
+                 "scan_status": status, "source": "scheduled_worker"},
+            )
     logger.info("Evidence rescan id=%s status=%s detail=%s", evidence_id, status, detail)
     return status
 
