@@ -194,6 +194,7 @@
 <script>
 (()=>{
  const IS_ADMIN = {{ 'true' if network_is_admin else 'false' }};
+ const REALTIME_WS_URL = {{ network_realtime_ws_url|tojson }};
  const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
  let selectedOrganizationId = null;
  let selectedOrganizationName = '';
@@ -423,24 +424,48 @@
  }
  function connectMessageEventStream(conversationId){
   closeMessageEventStream();
-  const stream=new EventSource('/api/network/conversations/'+conversationId+'/events');
-  messageEventStream=stream;
-  stream.addEventListener('message',event=>{
+  const fallback=()=>{
    if(conversationId!==selectedConversationId)return;
-   try{const notice=JSON.parse(event.data);if(Number(notice.conversation_id)===conversationId)void pollMessages(false);}catch(_){}
-  });
-  stream.addEventListener('access_revoked',()=>{
-   if(conversationId!==selectedConversationId)return;
-   closeMessageEventStream();
-   $('conversationFeedback').textContent='Live access ended. Refresh the conversation to verify access.';
-  });
-  stream.addEventListener('unavailable',()=>{
-   if(conversationId===selectedConversationId)$('conversationFeedback').textContent='Live updates unavailable; periodic refresh remains active.';
-   closeMessageEventStream();
-  });
-  stream.onerror=()=>{
-   if(conversationId===selectedConversationId)$('conversationFeedback').textContent='Reconnecting to live updates…';
+   const stream=new EventSource('/api/network/conversations/'+conversationId+'/events');
+   messageEventStream=stream;
+   stream.addEventListener('message',event=>{
+    if(conversationId!==selectedConversationId)return;
+    try{const notice=JSON.parse(event.data);if(Number(notice.conversation_id)===conversationId)void pollMessages(false);}catch(_){}
+   });
+   stream.addEventListener('access_revoked',()=>{
+    if(conversationId!==selectedConversationId)return;
+    closeMessageEventStream();
+    $('conversationFeedback').textContent='Live access ended. Refresh the conversation to verify access.';
+   });
+   stream.addEventListener('unavailable',()=>{
+    if(conversationId===selectedConversationId)$('conversationFeedback').textContent='Live updates unavailable; periodic refresh remains active.';
+    closeMessageEventStream();
+   });
+   stream.onerror=()=>{
+    if(conversationId===selectedConversationId)$('conversationFeedback').textContent='Live updates reconnecting; periodic refresh remains active.';
+   };
   };
+  if(!REALTIME_WS_URL){fallback();return;}
+  void (async()=>{
+   try{
+    const grant=await api('/api/network/realtime-ticket',{method:'POST',body:JSON.stringify({conversation_ids:[conversationId]})});
+    if(conversationId!==selectedConversationId)return;
+    const separator=REALTIME_WS_URL.includes('?')?'&':'?';
+    const socket=new WebSocket(REALTIME_WS_URL+separator+'ticket='+encodeURIComponent(grant.ticket));
+    messageEventStream=socket;
+    socket.addEventListener('message',event=>{
+     if(conversationId!==selectedConversationId)return;
+     try{const notice=JSON.parse(event.data);if(notice.type==='network.message.created'&&Number(notice.conversation_id)===conversationId)void pollMessages(false);}catch(_){}
+    });
+    socket.addEventListener('open',()=>{if(conversationId===selectedConversationId)$('conversationFeedback').textContent='Secure live connection active.';});
+    socket.addEventListener('close',()=>{
+     if(conversationId!==selectedConversationId)return;
+     $('conversationFeedback').textContent='Live connection ended; switching to secure event fallback.';
+     fallback();
+    });
+    socket.addEventListener('error',()=>{try{socket.close();}catch(_){}});
+   }catch(_){fallback();}
+  })();
  }
  async function openConversation(id){
   selectedConversationId=id;lastMessageId=0;$('networkMessageList').innerHTML='';$('networkMessageForm').hidden=false;
