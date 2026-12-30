@@ -1661,14 +1661,19 @@ def install_organization_network(
         try:
             with connect() as db:
                 offer = db.execute("""
-                    SELECT d.id, d.organization_id, d.status, i.status AS incident_status
-                    FROM dispatch_requests d JOIN incidents i ON i.id=d.incident_id
+                    SELECT d.id, d.organization_id, d.status, i.status AS incident_status,
+                           o.status AS organization_status
+                    FROM dispatch_requests d
+                    JOIN incidents i ON i.id=d.incident_id
+                    JOIN organizations o ON o.id=d.organization_id
                     WHERE d.id=?
                 """, (request_id,)).fetchone()
                 if not offer:
                     return json_error("Dispatch offer not found.", 404)
                 if offer["status"] != "ACCEPTED":
                     return json_error("Only an accepted organization offer can be confirmed.", 409)
+                if offer["organization_status"] != "ACTIVE":
+                    return json_error("The responding organization is not active and verified.", 409)
                 if str(offer["incident_status"]).casefold() in {"resolved", "closed", "cancelled"}:
                     return json_error("The incident is no longer active.", 409)
                 claimed = db.execute("""
