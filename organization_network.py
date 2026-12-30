@@ -400,7 +400,7 @@ def install_organization_network(
             options["key_func"] = rate_limit_key
         return limiter.limit(limit, **options)
 
-    def organization_member(organization_id, allowed_roles=None, db=None):
+    def organization_member(organization_id, allowed_roles=None, db=None, require_active_org=True):
         def lookup(connection):
             return connection.execute("""
                 SELECT m.member_role, m.status, o.status AS organization_status
@@ -413,7 +413,9 @@ def install_organization_network(
                 row = lookup(connection)
         else:
             row = lookup(db)
-        if not row or row["status"] != "ACTIVE" or row["organization_status"] != "ACTIVE":
+        if not row or row["status"] != "ACTIVE":
+            return None
+        if require_active_org and row["organization_status"] != "ACTIVE":
             return None
         if allowed_roles and row["member_role"] not in allowed_roles:
             return None
@@ -1150,7 +1152,8 @@ def install_organization_network(
             if not device:
                 return json_error("Device not found.", 404)
             if not organization_member(
-                device["organization_id"], {"OWNER", "ADMIN", "DISPATCHER"}, db=db
+                device["organization_id"], {"OWNER", "ADMIN", "DISPATCHER"},
+                db=db, require_active_org=False,
             ):
                 return json_error("You cannot rotate this device credential.", 403)
             if device["status"] != "ACTIVE":
@@ -1199,7 +1202,8 @@ def install_organization_network(
             if not device:
                 return json_error("Device not found.", 404)
             if not organization_member(
-                device["organization_id"], {"OWNER", "ADMIN", "DISPATCHER"}, db=db
+                device["organization_id"], {"OWNER", "ADMIN", "DISPATCHER"},
+                db=db, require_active_org=False,
             ):
                 return json_error("You cannot revoke this device.", 403)
             if device["status"] == "REVOKED":
