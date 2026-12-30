@@ -27,6 +27,7 @@ from werkzeug.utils import secure_filename
 
 MAX_EVIDENCE_BYTES = 10 * 1024 * 1024
 MAX_LOCATION_HISTORY_PER_UNIT = 1000
+MAX_TELEMETRY_RECEIPTS_PER_DEVICE = 2000
 EVIDENCE_CONTENT_TYPES = {
     b"%PDF-": ("application/pdf", "pdf"),
     b"\x89PNG\r\n\x1a\n": ("image/png", "png"),
@@ -897,6 +898,16 @@ def install_organization_network(
                     updated_current_location, received_at
                 ) VALUES (?, ?, ?, ?, ?, ?)
             """, (device_id, sequence, payload_hash, recorded_at, int(is_current), utc_text()))
+            # Keep idempotency receipts bounded per device. Once an old receipt
+            # ages out, its sequence remains rejected by last_sequence, but the
+            # server no longer promises an exact-retry acknowledgement for it.
+            db.execute("""
+                DELETE FROM organization_device_telemetry_receipts
+                WHERE device_id=? AND id NOT IN (
+                    SELECT id FROM organization_device_telemetry_receipts
+                    WHERE device_id=? ORDER BY sequence DESC LIMIT ?
+                )
+            """, (device_id, device_id, MAX_TELEMETRY_RECEIPTS_PER_DEVICE))
             db.execute("""
                 DELETE FROM vehicle_location_history
                 WHERE unit_id=? AND id NOT IN (
