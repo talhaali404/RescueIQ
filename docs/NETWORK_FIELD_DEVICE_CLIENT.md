@@ -1,0 +1,46 @@
+# National Emergency Network field-device client contract
+
+Status: Implementation specification. The server-side device API exists; this document does not claim that an Android, iOS or other field-device application has been built.
+
+## Client responsibilities
+
+A field client must be designed for intermittent connectivity and must never treat a locally queued location as a server-confirmed update.
+
+- Enroll a device while an authorized organization operator is signed in. Display the one-time bearer token once and store it only in platform secure storage (Android Keystore-backed storage or iOS Keychain). Never store it in browser localStorage, logs, analytics, crash reports or ordinary preferences.
+- Keep the token scoped to one unit. Provide an operator-visible revoke/sign-out action and clear local credentials on logout, device reassignment or suspected compromise.
+- Request location only with explicit operator and platform permission. Show the last capture time and whether the location has actually been acknowledged by the server.
+- Persist the next sequence number and queued points atomically in encrypted application storage. A sequence number must never be reused for a different payload.
+- Encrypt queued coordinates and metadata at rest with a per-installation data key protected by platform secure storage. Exclude queue contents from cloud backups where the platform permits.
+- Bound queue size and retention. When the queue is full, surface the condition to the operator; never silently discard unacknowledged emergency telemetry.
+- Use exponential retry with jitter, network-aware backoff and a cap. Do not spin continuously while offline.
+- On reconnect, call the device status endpoint before replay. Reconcile the server watermark and availability, then replay strictly increasing batches of at most 100 points.
+- Remove local points only after a successful acknowledgement. On timeout, retry the exact same sequence and payload; the API's retained receipt makes exact retries idempotent.
+- Treat HTTP 409 as a sequence/payload conflict requiring operator-visible reconciliation. Do not skip forward or rewrite a previously transmitted sequence automatically.
+- Treat 401 as invalid/revoked credentials and 403 as an inactive/suspended organization or unit access denial. Stop telemetry and require an authorized operator to resolve it.
+- Respect the API's two-minute live-location freshness window. A successful historical replay does not necessarily mean that the live marker was updated; use the response's current-location flag and show stale status clearly.
+
+## Server API sequence
+
+1. Enroll with `POST /api/network/units/<unit_id>/devices`; capture the returned token once.
+2. Reconcile with `GET /api/network/devices/<device_id>/status` using the bearer token.
+3. Send one point with `POST /api/network/devices/<device_id>/location` or a strictly increasing batch with `POST /api/network/devices/<device_id>/locations/batch`.
+4. Persist the acknowledgement and delete only acknowledged queue entries.
+5. Reconcile again after long offline periods, app restoration or a sequence conflict.
+6. Revoke with `DELETE /api/network/devices/<device_id>` from an authorized operator session when the device is lost, replaced or retired.
+
+The client must not infer authorization from an organization or unit identifier supplied in a local configuration file. The server remains authoritative.
+
+## Security and acceptance tests
+
+Before field use, test at minimum:
+
+- Token storage is protected by platform secure storage and is absent from logs, backups and exported diagnostics.
+- App process termination during queue writes cannot corrupt or reuse sequence numbers.
+- Network loss before request, during upload and after server commit but before response.
+- Exact retries, mixed old/new batches, conflicting sequence reuse and expired receipt windows.
+- Device revocation, organization suspension, member removal and unit reassignment while the app is offline.
+- Clock skew, stale capture timestamps, denied location permission, low battery and storage exhaustion.
+- Queue encryption, key invalidation, device lock state and secure deletion on logout/revocation.
+- No duplicate or backwards movement of the server's current live location after replay.
+
+Do not claim end-to-end encryption for location telemetry unless transport, device storage, server processing and key management have been independently reviewed. HTTPS protects data in transit; the current API necessarily processes coordinates on the server.
