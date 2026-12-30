@@ -28,7 +28,7 @@ class SecureStore(private val file: File) {
         return generator.generateKey()
     }
     fun read(): JSONObject = synchronized(PROCESS_LOCK) {
-        if (!file.exists()) return JSONObject().put("token", "").put("device_id", "").put("sequence", 0).put("queue", JSONArray())
+        if (!file.exists()) return JSONObject().put("token", "").put("device_id", "").put("api_base", "").put("sequence", 0).put("queue", JSONArray())
         require(file.isFile && file.length() in 1..MAX_ENCRYPTED_STATE_BYTES) {
             "Encrypted device state has an invalid size; operator recovery is required."
         }
@@ -41,6 +41,10 @@ class SecureStore(private val file: File) {
         val ciphertext = Base64.decode(parts[1], Base64.NO_WRAP)
         require(iv.size == GCM_IV_BYTES && ciphertext.size in GCM_TAG_BYTES..MAX_ENCRYPTED_STATE_BYTES.toInt()) {
             "Encrypted device state has invalid cryptographic parameters; operator recovery is required."
+        }
+        require(Base64.encodeToString(iv, Base64.NO_WRAP) == parts[0] &&
+            Base64.encodeToString(ciphertext, Base64.NO_WRAP) == parts[1]) {
+            "Encrypted device state contains non-canonical encoded data; operator recovery is required."
         }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, iv))
@@ -85,6 +89,7 @@ class SecureStore(private val file: File) {
         }
     }
     fun write(state: JSONObject) = synchronized(PROCESS_LOCK) {
+        validateState(state)
         val plaintext = state.toString().toByteArray(Charsets.UTF_8)
         require(plaintext.size <= MAX_ENCRYPTED_STATE_BYTES) { "Encrypted device state exceeds the safe storage limit." }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
