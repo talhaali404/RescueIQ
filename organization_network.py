@@ -985,6 +985,13 @@ def install_organization_network(
                 return json_error("Device credential is invalid or revoked.", 401)
             if sequence <= device["last_sequence"]:
                 return json_error("Telemetry sequence was already received or is out of order.", 409)
+            sequence_update = db.execute("""
+                UPDATE organization_unit_devices
+                SET last_sequence=?, last_seen_at=?
+                WHERE id=? AND status='ACTIVE' AND last_sequence < ?
+            """, (sequence, utc_text(), device_id, sequence))
+            if sequence_update.rowcount != 1:
+                return json_error("Telemetry sequence was already received or is out of order.", 409)
             db.execute("""
                 INSERT INTO vehicle_location_history(unit_id, latitude, longitude, accuracy, recorded_at)
                 VALUES (?, ?, ?, ?, ?)
@@ -994,10 +1001,6 @@ def install_organization_network(
                 db.execute("""
                     UPDATE organization_units SET latitude=?, longitude=?, last_seen_at=? WHERE id=?
                 """, (latitude, longitude, recorded_at, device["unit_id"]))
-            db.execute("""
-                UPDATE organization_unit_devices
-                SET last_sequence=?, last_seen_at=? WHERE id=? AND status='ACTIVE'
-            """, (sequence, utc_text(), device_id))
             db.execute("""
                 DELETE FROM vehicle_location_history
                 WHERE unit_id=? AND id NOT IN (
