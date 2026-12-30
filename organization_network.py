@@ -1933,9 +1933,10 @@ def install_organization_network(
                     redis_url, socket_connect_timeout=3, socket_timeout=20,
                     decode_responses=True,
                 )
-                pubsub = client.pubsub(ignore_subscribe_messages=True)
-                pubsub.subscribe(f"rescueiq:network:conversation:{conversation_id}")
+                pubsub = None
                 try:
+                    pubsub = client.pubsub(ignore_subscribe_messages=True)
+                    pubsub.subscribe(f"rescueiq:network:conversation:{conversation_id}")
                     yield "event: ready\ndata: {}\n\n"
                     while True:
                         message = pubsub.get_message(timeout=15)
@@ -1950,8 +1951,11 @@ def install_organization_network(
                                     break
                             yield ": keep-alive\n\n"
                 finally:
-                    pubsub.close()
-                    client.close()
+                    try:
+                        if pubsub is not None:
+                            pubsub.close()
+                    finally:
+                        client.close()
             except Exception:
                 app.logger.exception("Network conversation event stream stopped")
                 yield "event: unavailable\ndata: {}\n\n"
