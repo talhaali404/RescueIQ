@@ -56,8 +56,8 @@ Authenticated network read endpoints are rate limited as well as mutation endpoi
 
 - `POST /api/network/organizations/<id>/units` — register a unit for an approved organization.
 - `GET /api/network/organizations/<id>/members` — owner/admin view of organization members.
-- `POST /api/network/organizations/<id>/members` — add an existing RescueIQ account with an organization role.
-- `PATCH /api/network/organizations/<id>/members/<user_id>` - change an active member role under owner/admin rules.
+- `POST /api/network/organizations/<id>/members` — add an existing RescueIQ account with an organization role. Only the organization OWNER may assign the ADMIN role; organization ADMIN members may add non-admin roles only. This restriction is enforced by the API, not only by the portal controls.
+- `PATCH /api/network/organizations/<id>/members/<user_id>` - change an active member role under owner/admin rules; only the OWNER may promote, demote or otherwise manage ADMIN memberships.
 - `DELETE /api/network/organizations/<id>/members/<user_id>` - revoke membership without deleting its audit history.
 - `GET /api/network/organizations/<id>/units` — list the organization's units.
 - `POST /api/network/units/<id>/location` — submit a validated location update using an authenticated organization member session.
