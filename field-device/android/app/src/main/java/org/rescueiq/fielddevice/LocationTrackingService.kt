@@ -57,7 +57,12 @@ class LocationTrackingService : Service() {
                             return
                         }
                         val queue = state.optJSONArray("queue") ?: JSONArray()
-                        if (queue.length() >= 500) return
+                        if (queue.length() >= 500) {
+                            state.put("sync_error", "Offline location queue is full. Connect to the internet and sync before tracking resumes.")
+                            store.write(state)
+                            stopTracking()
+                            return
+                        }
                         val sequence = state.optLong("sequence", 0) + 1
                         queue.put(JSONObject().put("sequence", sequence)
                             .put("latitude", location.latitude).put("longitude", location.longitude)
