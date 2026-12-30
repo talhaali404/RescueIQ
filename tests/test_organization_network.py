@@ -682,6 +682,8 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
     )
     assert initial_status.status_code == 200
     assert initial_status.get_json()["last_sequence"] == 0
+    assert initial_status.headers.get("Cache-Control") == "no-store, private"
+    assert initial_status.headers.get("Pragma") == "no-cache"
     for invalid_sequence in (1.5, True, "1.5", 0, -1, 2**63):
         invalid = owner.post(
             endpoint, headers={"Authorization": f"Bearer {token}"},
