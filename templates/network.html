@@ -125,7 +125,7 @@
     <div class="network-field"><label for="unitDeviceName">DEVICE NAME</label><input id="unitDeviceName" maxlength="100" required placeholder="Ambulance tablet 01"></div>
     <button class="btn primary" type="submit">Enroll device</button>
    </form>
-   <p class="network-feedback" id="unitDeviceToken" role="status"></p>
+   <p class="network-feedback" id="unitDeviceToken" role="status"></p><button class="btn secondary" type="button" id="copyUnitDeviceToken" hidden>Copy device token</button>
    <div class="network-list" id="unitDeviceList"><div class="network-empty">Select a response unit to manage devices.</div></div>
    <p class="network-feedback" id="unitDeviceFeedback" role="status"></p>
   </section>
@@ -193,6 +193,7 @@
  let selectedConversationId = null;
  let lastMessageId = 0;
  let messagePollTimer = null;
+ let latestEnrolledDeviceToken = '';
  const $ = id => document.getElementById(id);
  const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
  async function api(url, options={}){
@@ -386,13 +387,20 @@
   if(!unitId||!deviceName)return;
   try{
    const data=await api('/api/network/units/'+unitId+'/devices',{method:'POST',body:JSON.stringify({device_name:deviceName})});
+   latestEnrolledDeviceToken=data.device_token;
    $('unitDeviceToken').textContent='Copy this token now. It will not be shown again: '+data.device_token;
+   $('copyUnitDeviceToken').hidden=false;
    $('unitDeviceName').value='';
    $('unitDeviceFeedback').textContent='Device enrolled. Store the token securely on the field device.';
    await loadUnitDevices(unitId);
   }catch(error){$('unitDeviceFeedback').textContent=error.message;}
  });
- $('closeUnitDevices').addEventListener('click',()=>{$('unitDevicePanel').hidden=true;$('unitDeviceToken').textContent='';});
+ $('copyUnitDeviceToken').addEventListener('click',async()=>{
+  if(!latestEnrolledDeviceToken)return;
+  try{await navigator.clipboard.writeText(latestEnrolledDeviceToken);$('unitDeviceFeedback').textContent='Device token copied. Store it securely; it cannot be viewed again.';}
+  catch(error){$('unitDeviceFeedback').textContent='Clipboard access was blocked. Copy the token from the one-time display above.';}
+ });
+ $('closeUnitDevices').addEventListener('click',()=>{$('unitDevicePanel').hidden=true;$('unitDeviceToken').textContent='';$('copyUnitDeviceToken').hidden=true;latestEnrolledDeviceToken='';});
  $('unitForm').addEventListener('submit',async event=>{
   event.preventDefault();if(!selectedOrganizationId)return;
   const form=new FormData(event.currentTarget);const data=Object.fromEntries(form.entries());
