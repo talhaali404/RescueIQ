@@ -133,6 +133,14 @@ class MainActivity : AppCompatActivity() {
         status.text = "GPS sharing stopped."
     }
     private fun capture() {
+        val currentState = runCatching { store.read() }.getOrElse {
+            status.text = "Secure device state unavailable."
+            return
+        }
+        if (currentState.optString("token").isBlank() || currentState.optString("device_id").isBlank()) {
+            status.text = "Save active device credentials before capturing a location."
+            return
+        }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 41)
             status.text = "Allow location access, then tap Capture again."; return
@@ -149,6 +157,9 @@ class MainActivity : AppCompatActivity() {
             runCatching {
                 var capturedSequence = 0L
                 store.update { state ->
+                    require(state.optString("token").isNotBlank() && state.optString("device_id").isNotBlank()) {
+                        "Device credentials are unavailable. Re-enrol before capturing locations."
+                    }
                     val queue = state.optJSONArray("queue") ?: JSONArray()
                     require(queue.length() < 500) { "Offline queue is full. Sync before capturing more locations." }
                     val previousSequence = state.optLong("sequence", 0)
