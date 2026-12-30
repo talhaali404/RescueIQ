@@ -1132,13 +1132,16 @@ def install_organization_network(
         with connect() as db:
             device = db.execute("""
                 SELECT d.id, d.unit_id, d.status, d.last_sequence,
-                       u.availability, u.last_seen_at
+                       u.availability, u.last_seen_at, o.status AS organization_status
                 FROM organization_unit_devices d
                 JOIN organization_units u ON u.id=d.unit_id
+                JOIN organizations o ON o.id=u.organization_id
                 WHERE d.id=? AND d.token_hash=?
             """, (device_id, token_hash)).fetchone()
             if not device or device["status"] != "ACTIVE":
                 return json_error("Device credential is invalid or revoked.", 401)
+            if device["organization_status"] != "ACTIVE":
+                return json_error("Device telemetry is disabled while the organization is not active.", 403)
             if sequence <= device["last_sequence"]:
                 receipt = db.execute("""
                     SELECT payload_hash, recorded_at, updated_current_location
@@ -1266,13 +1269,17 @@ def install_organization_network(
 
         with connect() as db:
             device = db.execute("""
-                SELECT d.id, d.unit_id, d.status, d.last_sequence, u.last_seen_at
+                SELECT d.id, d.unit_id, d.status, d.last_sequence,
+                       u.last_seen_at, o.status AS organization_status
                 FROM organization_unit_devices d
                 JOIN organization_units u ON u.id=d.unit_id
+                JOIN organizations o ON o.id=u.organization_id
                 WHERE d.id=? AND d.token_hash=?
             """, (device_id, token_hash)).fetchone()
             if not device or device["status"] != "ACTIVE":
                 return json_error("Device credential is invalid or revoked.", 401)
+            if device["organization_status"] != "ACTIVE":
+                return json_error("Device telemetry is disabled while the organization is not active.", 403)
 
             watermark = device["last_sequence"]
             new_points = []
@@ -1360,13 +1367,17 @@ def install_organization_network(
         with connect() as db:
             device = db.execute("""
                 SELECT d.id, d.unit_id, d.status, d.last_sequence, d.last_seen_at,
-                       d.revoked_at, u.availability, u.last_seen_at AS unit_last_seen_at
+                       d.revoked_at, u.availability, u.last_seen_at AS unit_last_seen_at,
+                       o.status AS organization_status
                 FROM organization_unit_devices d
                 JOIN organization_units u ON u.id=d.unit_id
+                JOIN organizations o ON o.id=u.organization_id
                 WHERE d.id=? AND d.token_hash=?
             """, (device_id, token_hash)).fetchone()
             if not device or device["status"] != "ACTIVE":
                 return json_error("Device credential is invalid or revoked.", 401)
+            if device["organization_status"] != "ACTIVE":
+                return json_error("Device telemetry is disabled while the organization is not active.", 403)
         response = jsonify({
             "device_id": device["id"],
             "unit_id": device["unit_id"],
