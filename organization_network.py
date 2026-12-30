@@ -1018,7 +1018,7 @@ def install_organization_network(
             ):
                 return json_error("You cannot view device credentials for this response unit.", 403)
             rows = db.execute("""
-                SELECT id, device_name, status, created_at, last_seen_at, revoked_at
+                SELECT id, device_name, status, created_at, last_seen_at, revoked_at, last_sequence
                 FROM organization_unit_devices WHERE unit_id=? ORDER BY id DESC
             """, (unit_id,)).fetchall()
         return jsonify({"devices": [dict(row) for row in rows]})
