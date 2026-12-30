@@ -72,6 +72,15 @@ class SecureStore(private val file: File) {
         next
     }
 
+    /** Update only while the encrypted state still satisfies the caller's identity guard. */
+    fun updateIf(predicate: (JSONObject) -> Boolean, transform: (JSONObject) -> JSONObject): JSONObject? = synchronized(PROCESS_LOCK) {
+        val current = read()
+        if (!predicate(current)) return null
+        val next = transform(current)
+        write(next)
+        next
+    }
+
     /** Remove encrypted state and any interrupted atomic-write temporary file. */
     fun clear() = synchronized(PROCESS_LOCK) {
         val temp = File(file.parentFile, file.name + ".tmp")
