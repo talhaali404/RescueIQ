@@ -6,6 +6,7 @@ import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.KeyStore
@@ -41,7 +42,11 @@ class SecureStore(private val file: File) {
             Base64.encodeToString(cipher.doFinal(state.toString().toByteArray()), Base64.NO_WRAP)
         file.parentFile?.mkdirs()
         val temp = File(file.parentFile, file.name + ".tmp")
-        temp.writeText(data)
+        FileOutputStream(temp).use { output ->
+            output.write(data.toByteArray(Charsets.UTF_8))
+            output.flush()
+            output.fd.sync()
+        }
         try {
             Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         } catch (_: Exception) {
