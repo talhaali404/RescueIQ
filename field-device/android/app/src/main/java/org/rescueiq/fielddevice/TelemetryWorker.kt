@@ -29,6 +29,11 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
         val base = inputData.getString("api_base")?.trimEnd('/')
         val parsedDeviceId = deviceId.toLongOrNull()
         if (token.isBlank() || parsedDeviceId == null || parsedDeviceId <= 0 || base.isNullOrBlank()) return Result.failure()
+        // WorkManager input can outlive an enrollment/configuration change. Never send
+        // the current bearer token to a URL that is not the exact encrypted saved base.
+        if (base != state.optString("api_base").trimEnd('/')) {
+            return blocked(store, state, "Queued sync configuration no longer matches the encrypted device API address. Open the app and schedule a fresh sync.")
+        }
         val parsedBase = runCatching { URI(base) }.getOrNull()
         if (parsedBase?.scheme != "https" || parsedBase.host.isNullOrBlank() ||
             parsedBase.userInfo != null || parsedBase.query != null || parsedBase.fragment != null) {
@@ -42,12 +47,16 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 if (response.code == 401 || response.code == 403) return blocked(store, state, "Device credential or organization access is no longer valid. Ask an authorized operator to reconcile access.")
                 if (!response.isSuccessful) return retry()
                 val body = JSONObject(readBoundedBody(response))
-                val watermark = body.optLong("last_sequence", 0)
+                val watermark = body.optLong("last_sequence", -1)
+                val maxBatchSize = body.optInt("max_batch_size", 100)
+                if (watermark < 0 || maxBatchSize !in 1..100) {
+                    return blocked(store, state, "Server heartbeat returned an invalid telemetry watermark or batch limit.")
+                }
                 val queue = state.optJSONArray("queue") ?: JSONArray()
                 if (watermark > state.optLong("sequence", 0)) return blocked(store, state, "Server sequence is ahead of this device. Stop sync and reconcile with an authorized operator.")
                 if (queue.length() == 0) return Result.success()
                 val batch = JSONArray()
-                for (i in 0 until min(queue.length(), min(100, body.optInt("max_batch_size", 100)))) batch.put(queue.getJSONObject(i))
+                for (i in 0 until min(queue.length(), maxBatchSize)) batch.put(queue.getJSONObject(i))
                 val payload = JSONObject().put("locations", batch).toString().toRequestBody("application/json".toMediaType())
                 val upload = Request.Builder().url("$base/api/network/devices/$deviceId/locations/batch")
                     .header("Authorization", "Bearer $token").post(payload).build()
