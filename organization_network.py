@@ -568,13 +568,14 @@ def install_organization_network(
 
     @bp.get("/api/network/organizations/<int:organization_id>/evidence")
     @login_required
+    @network_limit("60 per minute", methods=("GET",))
     def list_organization_evidence(organization_id):
         with connect() as db:
             if not evidence_organization(db, organization_id):
                 return json_error("You cannot view evidence for this organization.", 403)
             rows = db.execute("""
                 SELECT id, original_filename, content_type, size_bytes, status,
-                       created_at, reviewed_at, review_note
+                       scan_status, scanned_at, created_at, reviewed_at, review_note
                 FROM organization_evidence WHERE organization_id=? ORDER BY id DESC LIMIT 100
             """, (organization_id,)).fetchall()
         return jsonify({"evidence": [dict(row) for row in rows]})
