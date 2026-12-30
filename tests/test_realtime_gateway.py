@@ -211,3 +211,13 @@ def test_websocket_closes_cleanly_when_redis_url_cannot_be_parsed(monkeypatch):
     with gateway.app.test_request_context("/ws", headers={"Origin": "https://rescueiq.vercel.app"}):
         gateway.notifications(ws)
     assert ws.closed == ["gateway connection ended"]
+
+
+def test_connection_refresh_rejects_expired_lease(monkeypatch):
+    class FakeRedis:
+        def eval(self, script, key_count, key, connection_id, now_ms, expiry_ms, ttl_ms):
+            assert "tonumber(score) > tonumber(ARGV[2])" in script
+            return 0
+
+    monkeypatch.setattr(gateway.time, "time", lambda: 1000)
+    assert not gateway._refresh_connection(FakeRedis(), 9, "expired-lease")
