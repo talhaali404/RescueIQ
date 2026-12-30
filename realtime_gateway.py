@@ -165,8 +165,6 @@ def notifications(ws):
     claimed = False
     pubsub = None
     try:
-        # Redis must use server-side time for the single-use TTL. A gateway
-        # host with a skewed clock must not shorten ticket replay protection.
         consumed = client.set(
             f"rescueiq:realtime:ticket:{claims['jti']}", "used",
             nx=True, ex=max(1, claims["exp"] - int(time.time()))
