@@ -983,7 +983,8 @@ def install_organization_network(
             return json_error("Valid coordinates, accuracy and integer sequence are required.")
         if not (math.isfinite(latitude) and math.isfinite(longitude)
                 and -90 <= latitude <= 90 and -180 <= longitude <= 180
-                and math.isfinite(accuracy) and 0 <= accuracy <= 100000 and sequence > 0):
+                and math.isfinite(accuracy) and 0 <= accuracy <= 100000
+                and 0 < sequence <= 9223372036854775807):
             return json_error("GPS values or sequence are outside valid bounds.")
         recorded_at = utc_text()
         raw_recorded_at = data.get("recorded_at")
