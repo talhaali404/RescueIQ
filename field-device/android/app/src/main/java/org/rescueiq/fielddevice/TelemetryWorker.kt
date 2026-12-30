@@ -45,18 +45,32 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                     val results = ack.optJSONArray("results") ?: return Result.retry()
                     val acknowledged = results.length()
                     if (acknowledged != batch.length() || ack.optLong("last_sequence", -1) < batch.getJSONObject(batch.length() - 1).optLong("sequence")) return Result.failure()
+                    // The foreground GPS service may append points while this request is in flight.
+                    // Re-read the latest encrypted state and remove only the exact acknowledged sequences.
+                    val acknowledgedSequences = (0 until acknowledged).map {
+                        batch.getJSONObject(it).optLong("sequence")
+                    }.toSet()
+                    val latest = store.read()
+                    val latestQueue = latest.optJSONArray("queue") ?: JSONArray()
                     val remaining = JSONArray()
-                    for (i in acknowledged until queue.length()) remaining.put(queue.getJSONObject(i))
-                    state.put("queue", remaining).put("sync_error", "").put("last_sync_at", java.time.Instant.now().toString())
-                    store.write(state)
+                    for (i in 0 until latestQueue.length()) {
+                        val point = latestQueue.getJSONObject(i)
+                        if (point.optLong("sequence") !in acknowledgedSequences) remaining.put(point)
+                    }
+                    latest.put("queue", remaining).put("sync_error", "").put("last_sync_at", java.time.Instant.now().toString())
+                    store.write(latest)
                     return if (remaining.length() > 0) retry() else Result.success()
                 }
             }
         } catch (_: Exception) { return retry() }
     }
     private fun blocked(store: SecureStore, state: JSONObject, message: String): Result {
-        state.put("sync_error", message).put("last_sync_at", java.time.Instant.now().toString())
-        runCatching { store.write(state) }
+        // Do not overwrite GPS points queued after the worker's initial read.
+        runCatching {
+            val latest = store.read()
+            latest.put("sync_error", message).put("last_sync_at", java.time.Instant.now().toString())
+            store.write(latest)
+        }
         return Result.failure()
     }
     private fun retry(): Result {
