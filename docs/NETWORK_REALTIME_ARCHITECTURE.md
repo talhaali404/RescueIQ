@@ -66,3 +66,19 @@ Before enabling the gateway:
 7. Keep the gateway feature flag off until security and operational acceptance is complete.
 
 A green application test suite alone does not satisfy these gates. Do not use this feature for real emergency operations until agency authorization, security review and operational acceptance are complete.
+
+## Implemented gateway foundation
+
+The branch now includes an initial persistent WebSocket gateway in `realtime_gateway.py`, with a non-root container definition under `deploy/realtime-gateway/`.
+
+- Flask mints a 60-second HMAC-SHA256 connection ticket at `POST /api/network/realtime-ticket`. The request must contain 1–10 unique conversation IDs and the signed-in user must have access to every requested conversation.
+- The gateway verifies the signature, expiry, user claim and conversation scope before subscribing to Redis channels. Browser-supplied room names are never accepted as authorization.
+- The gateway enforces an exact HTTPS origin allowlist, sends notification IDs only, rejects client command frames, and closes the socket when the short-lived ticket expires. Clients must obtain a fresh ticket to reconnect and re-check access.
+- `GET /health/live` and `GET /health/ready` provide process and dependency readiness checks.
+
+Required gateway environment:
+- `RESCUEIQ_REALTIME_TICKET_SECRET`: same random secret (at least 32 characters) in Flask and gateway; keep server-only.
+- `RESCUEIQ_REALTIME_REDIS_URL`: shared Redis connection URL, preferably TLS.
+- `RESCUEIQ_REALTIME_ALLOWED_ORIGINS`: comma-separated exact HTTPS origins, without paths.
+
+The gateway is an initial runtime foundation, not a completed production service. It still needs deployment to a persistent host, browser client integration, load/abuse testing, metrics and operational review. The existing SSE endpoint remains available as a fallback. Do not expose the gateway until its secret, Redis access and exact trusted origins are configured.
