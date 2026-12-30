@@ -11,6 +11,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 import java.net.URI
+import java.io.ByteArrayOutputStream
 import kotlin.math.min
 
 class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -34,7 +35,7 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
             client.newCall(check).execute().use { response ->
                 if (response.code == 401 || response.code == 403) return blocked(store, state, "Device credential or organization access is no longer valid. Ask an authorized operator to reconcile access.")
                 if (!response.isSuccessful) return retry()
-                val body = JSONObject(response.body?.string().orEmpty())
+                val body = JSONObject(readBoundedBody(response))
                 val watermark = body.optLong("last_sequence", 0)
                 val queue = state.optJSONArray("queue") ?: JSONArray()
                 if (watermark > state.optLong("sequence", 0)) return blocked(store, state, "Server sequence is ahead of this device. Stop sync and reconcile with an authorized operator.")
@@ -47,7 +48,7 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 client.newCall(upload).execute().use { sent ->
                     if (sent.code == 401 || sent.code == 403 || sent.code == 409) return blocked(store, state, if (sent.code == 409) "Telemetry sequence conflict. Queue is preserved; operator reconciliation is required." else "Device credential or organization access is no longer valid.")
                     if (!sent.isSuccessful) return retry()
-                    val ack = JSONObject(sent.body?.string().orEmpty())
+                    val ack = JSONObject(readBoundedBody(sent))
                     val results = ack.optJSONArray("results") ?: return Result.retry()
                     val acknowledged = results.length()
                     if (acknowledged != batch.length() ||
@@ -77,6 +78,23 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
             }
         } catch (_: Exception) { return retry() }
     }
+    private fun readBoundedBody(response: okhttp3.Response): String {
+        val stream = response.body?.byteStream() ?: return ""
+        val output = ByteArrayOutputStream()
+        stream.use { input ->
+            val buffer = ByteArray(8192)
+            var total = 0
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                require(total <= MAX_RESPONSE_BYTES) { "Server response exceeded the safe size limit." }
+                output.write(buffer, 0, count)
+            }
+        }
+        return output.toString(Charsets.UTF_8.name())
+    }
+
     private fun blocked(store: SecureStore, state: JSONObject, message: String): Result {
         // Do not overwrite GPS points queued after the worker's initial read.
         runCatching {
@@ -90,4 +108,6 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
     private fun retry(): Result {
         return Result.retry()
     }
+
+    companion object { private const val MAX_RESPONSE_BYTES = 256 * 1024 }
 }
