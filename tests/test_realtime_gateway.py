@@ -31,6 +31,9 @@ def test_ticket_accepts_scoped_unexpired_claims(monkeypatch):
     {"sub": 7, "conversations": [12, 12], "exp": 1050},
     {"sub": True, "conversations": [12], "exp": 1050},
     {"sub": -1, "conversations": [12], "exp": 1050},
+    {"sub": 9223372036854775808, "conversations": [12], "exp": 1050},
+    {"sub": 7, "conversations": [9223372036854775808], "exp": 1050},
+    {"sub": 7, "conversations": [12], "exp": 1050, "jti": "bad nonce! with spaces"},
     {"sub": 7, "conversations": [12], "exp": 1050, "unexpected": "claim"},
     {"sub": 7, "conversations": ["12"], "exp": 1050},
 ])
