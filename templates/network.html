@@ -335,10 +335,16 @@
   if(messagePollTimer)clearInterval(messagePollTimer);
   await pollMessages(true);messagePollTimer=setInterval(()=>pollMessages(false),5000);
  }
+ let messagePollInFlight=false;
  async function pollMessages(initial){
-  if(!selectedConversationId)return;
+  const conversationId=selectedConversationId;
+  if(!conversationId||messagePollInFlight)return;
+  messagePollInFlight=true;
   try{
-   const suffix=initial?'':'?after_id='+lastMessageId;const data=await api('/api/network/conversations/'+selectedConversationId+'/messages'+suffix);
+   const suffix=initial?'':'?after_id='+lastMessageId;const data=await api('/api/network/conversations/'+conversationId+'/messages'+suffix);
+   // Ignore a response from a conversation that was closed or switched while
+   // the request was in flight, and prevent overlapping polls from duplicating messages.
+   if(conversationId!==selectedConversationId)return;
    if(initial&&data.messages.length)$('networkMessageList').innerHTML='';
    if(!data.messages.length&&initial)$('networkMessageList').innerHTML='<div class="network-empty">No messages yet. Send a coordination update.</div>';
    data.messages.forEach(message=>{
@@ -354,7 +360,8 @@
      catch(readError){$('conversationFeedback').textContent='Messages loaded, but read status could not be saved: '+readError.message;}
     }
    }
-  }catch(error){$('conversationFeedback').textContent=error.message;}
+  }catch(error){if(conversationId===selectedConversationId)$('conversationFeedback').textContent=error.message;}
+  finally{messagePollInFlight=false;}
  }
  $('closeEvidencePanel').addEventListener('click',()=>$('evidencePanel').hidden=true);
  $('closeMemberPanel').addEventListener('click',()=>$('memberPanel').hidden=true);
