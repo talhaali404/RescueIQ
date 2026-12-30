@@ -29,6 +29,7 @@ Status: Active development on `feature/national-emergency-network`. This is an a
 | `organization_evidence` | Private object keys, hashes and administrator review status for verification documents |
 | `organization_unit_devices` | Revocable, unit-scoped device credentials; only token hashes are stored |
 | `organization_device_telemetry_receipts` | Idempotent device telemetry acknowledgements for safe retries |
+| `organization_conversation_reads` | Per-user monotonic last-read cursors for incident conversations |
 
 Tables are created additively during the existing application initialization. Existing tables and records are not dropped or rewritten.
 
@@ -72,6 +73,7 @@ Tables are created additively during the existing application initialization. Ex
 - `POST /api/network/dispatch-requests/<id>/cancel` - administrator cancels an offer/assignment; assigned units return to `OFFLINE` for explicit operator review.
 - `POST /api/network/incidents/<id>/conversations` — administrator opens an incident conversation with an approved organization.
 - `GET|POST /api/network/conversations/<id>/messages` - read or send incident-scoped messages; `GET` accepts `after_id` and returns at most 100 messages.
+- `GET|POST /api/network/conversations/<id>/read` - read the signed-in member's last-read message cursor or advance it monotonically; receipts are scoped to the conversation and user.
 - `GET /api/network/routes/estimate?incident_id=<id>&unit_id=<id>` - request a GraphHopper road-network distance/duration estimate for a fresh available unit.
 
 ## Current limitations and next integration work
