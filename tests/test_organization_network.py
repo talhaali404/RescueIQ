@@ -1689,6 +1689,25 @@ def test_scheduled_evidence_worker_keeps_scanner_failures_blocked_and_recovers(m
     assert recovered["scanned_at"]
     assert recovered["scan_token"] is None
 
+def test_sse_notification_parser_rejects_unscoped_or_oversized_payloads():
+    valid = json.dumps({"conversation_id": 12, "message_id": 88})
+    assert network._parse_conversation_notification(valid, 12) == {
+        "conversation_id": 12, "message_id": 88
+    }
+    invalid = [
+        json.dumps({"conversation_id": 13, "message_id": 88}),
+        json.dumps({"conversation_id": 12, "message_id": 0}),
+        json.dumps({"conversation_id": True, "message_id": 88}),
+        json.dumps({"conversation_id": 12, "message_id": "88"}),
+        json.dumps({"conversation_id": 12, "message_id": 88, "body": "not allowed"}),
+        "not-json",
+        "x" * 4097,
+        None,
+    ]
+    for payload in invalid:
+        assert network._parse_conversation_notification(payload, 12) is None
+
+
 def test_conversation_event_stream_fails_closed_without_redis_or_membership(monkeypatch):
     monkeypatch.delenv("RESCUEIQ_REALTIME_REDIS_URL", raising=False)
     monkeypatch.delenv("RESCUEIQ_RATE_LIMIT_STORAGE_URI", raising=False)
