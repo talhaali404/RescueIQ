@@ -201,6 +201,19 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     staff_id = _create_user()
     with rescueiq.connect() as db:
         staff_email = db.execute("SELECT email FROM users WHERE id=?", (staff_id,)).fetchone()["email"]
+    # A non-owner organization administrator must not bypass the UI and
+    # assign the privileged ADMIN role through a direct API request.
+    denied_admin_assignment = client.post(
+        f"/api/network/organizations/{organization_id}/members",
+        json={"email": staff_email, "member_role": "ADMIN"},
+    )
+    assert denied_admin_assignment.status_code == 403
+    with rescueiq.connect() as db:
+        assert db.execute(
+            "SELECT 1 FROM organization_members WHERE organization_id=? AND user_id=?",
+            (organization_id, staff_id),
+        ).fetchone() is None
+
     member = client.post(
         f"/api/network/organizations/{organization_id}/members",
         json={"email": staff_email, "member_role": "DRIVER"},
