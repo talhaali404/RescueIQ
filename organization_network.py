@@ -7,6 +7,7 @@ autonomous vehicle dispatch.
 """
 from __future__ import annotations
 
+import json
 import math
 import logging
 import hashlib
