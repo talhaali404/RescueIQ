@@ -1624,3 +1624,18 @@ def test_scheduled_evidence_worker_keeps_scanner_failures_blocked_and_recovers(m
     assert recovered["scan_status"] == "CLEAN"
     assert recovered["scanned_at"]
     assert recovered["scan_token"] is None
+
+def test_conversation_event_stream_fails_closed_without_redis_or_membership(monkeypatch):
+    monkeypatch.delenv("RESCUEIQ_REALTIME_REDIS_URL", raising=False)
+    monkeypatch.delenv("RESCUEIQ_RATE_LIMIT_STORAGE_URI", raising=False)
+    user_id = _create_user()
+    client = rescueiq.app.test_client()
+    _session(client, user_id, "user", "SSE Test User")
+
+    disabled = client.get("/api/network/conversations/999999/events")
+    assert disabled.status_code == 503
+    assert "not configured" in disabled.get_json()["error"].lower()
+
+    monkeypatch.setenv("RESCUEIQ_REALTIME_REDIS_URL", "redis://127.0.0.1:6379/0")
+    denied = client.get("/api/network/conversations/999999/events")
+    assert denied.status_code == 403
