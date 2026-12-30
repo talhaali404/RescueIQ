@@ -18,6 +18,9 @@ class _MemoryBody:
         while chunk := self.stream.read(chunk_size):
             yield chunk
 
+    def read(self, size=-1):
+        return self.stream.read(size)
+
     def close(self):
         self.stream.close()
 
@@ -841,3 +844,42 @@ def test_unit_device_list_is_role_scoped_and_never_returns_token_hash(monkeypatc
     outsider = rescueiq.app.test_client()
     _session(outsider, outsider_id, "user", "Outsider")
     assert outsider.get(endpoint).status_code == 403
+
+
+
+def test_admin_evidence_rescan_quarantines_infected_objects_and_blocks_download(monkeypatch):
+    monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
+    evidence_store = _MemoryEvidenceStore()
+    monkeypatch.setattr(network, "_evidence_store", lambda: ("s3", "private-test-bucket", evidence_store))
+    scan_results = iter(["CLEAN", "INFECTED", "CLEAN"])
+    monkeypatch.setattr(network, "_scan_evidence", lambda stream: next(scan_results))
+    user_id = _create_user()
+    client = rescueiq.app.test_client()
+    _session(client, user_id, "user", "Network Test User")
+    created = client.post("/api/network/organizations", json={
+        "name": "Evidence rescan test", "organization_type": "NGO",
+        "province": "Sindh", "district": "Hyderabad",
+        "contact_email": "rescan@example.test",
+    })
+    organization_id = created.get_json()["organization_id"]
+    uploaded = client.post(
+        f"/api/network/organizations/{organization_id}/evidence",
+        data={"document": (io.BytesIO(b"%PDF-1.7\\nrescan test document"), "evidence.pdf")},
+        content_type="multipart/form-data",
+    )
+    assert uploaded.status_code == 201
+    evidence_id = uploaded.get_json()["evidence_id"]
+
+    admin = rescueiq.app.test_client()
+    _session(admin, 1, "admin", "Test Admin")
+    infected = admin.post(f"/api/network/admin/evidence/{evidence_id}/rescan", json={})
+    assert infected.status_code == 200
+    assert infected.get_json()["scan_status"] == "QUARANTINED"
+    blocked = admin.get(f"/api/network/evidence/{evidence_id}/download")
+    assert blocked.status_code == 423
+
+    clean = admin.post(f"/api/network/admin/evidence/{evidence_id}/rescan", json={})
+    assert clean.status_code == 200
+    assert clean.get_json()["scan_status"] == "CLEAN"
+    restored = admin.get(f"/api/network/evidence/{evidence_id}/download")
+    assert restored.status_code == 200
