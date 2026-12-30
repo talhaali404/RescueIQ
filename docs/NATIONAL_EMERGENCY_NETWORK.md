@@ -45,7 +45,7 @@ Authenticated network read endpoints are rate limited as well as mutation endpoi
 - `POST /api/network/admin/organizations/<id>/review` — approve, reject, suspend or reactivate.
 - `POST /api/network/organizations/<id>/evidence` - upload a bounded PDF, JPEG or PNG to configured private S3/R2 storage.
 - `GET /api/network/organizations/<id>/evidence` - list authorized evidence metadata, including current malware-scan status and scan timestamp (rate limited).
-- `GET /api/network/evidence/<id>/download` - stream a private document after access checks.
+- `GET /api/network/evidence/<id>/download` - stream a private document after access checks (rate limited to 30 requests per minute).
 - `POST /api/network/admin/evidence/<id>/review` - approve or reject a submitted document; approval is permitted only after a clean malware scan, while administrators may reject pending evidence regardless of scan status.
 - `POST /api/network/admin/evidence/<id>/rescan` - re-fetch a stored object, verify its size and SHA-256 digest, then rescan it through ClamAV; infected or unverifiable objects are quarantined from downloads.
 - Approval is allowed only from `PENDING`; rejection is terminal, and reactivation is allowed only from `SUSPENDED`.
@@ -60,7 +60,7 @@ Authenticated network read endpoints are rate limited as well as mutation endpoi
 - `DELETE /api/network/organizations/<id>/members/<user_id>` - revoke membership without deleting its audit history.
 - `GET /api/network/organizations/<id>/units` — list the organization's units.
 - `POST /api/network/units/<id>/location` — submit a validated location update using an authenticated organization member session.
-- `GET /api/network/units/<id>/devices` — list device names, status, enrollment/last-seen timestamps and the last accepted telemetry sequence for authorized organization operators; credential hashes and raw tokens are never returned.
+- `GET /api/network/units/<id>/devices` — list device names, status, enrollment/last-seen timestamps and the last accepted telemetry sequence for authorized organization operators (rate limited to 60 requests per minute); credential hashes and raw tokens are never returned.
 - `POST /api/network/units/<id>/devices` — enroll a named field device (OWNER/ADMIN/DISPATCHER); the random bearer token is returned once in a `no-store` response and only its SHA-256 hash is stored.
 - `DELETE /api/network/devices/<id>` — revoke a field-device credential immediately.
 - `GET /api/network/devices/<id>/status` — authenticate with an active device bearer token and read the server's sequence watermark, device/unit freshness timestamps and unit availability for offline-queue reconciliation. Revoked or invalid credentials receive `401`.
