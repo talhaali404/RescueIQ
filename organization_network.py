@@ -600,7 +600,7 @@ def install_organization_network(
             return json_error("Decision must be APPROVE or REJECT.")
         status = "APPROVED" if decision == "APPROVE" else "REJECTED"
         with connect() as db:
-            lock_clause = " FOR UPDATE" if app.config.get("USE_POSTGRES") else ""
+            lock_clause = " FOR UPDATE" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
             evidence = db.execute(f"""
                 SELECT id, organization_id, status, scan_status
                 FROM organization_evidence WHERE id=?{lock_clause}
@@ -787,7 +787,7 @@ def install_organization_network(
                 # A rescan claim changes scan_status to UNKNOWN in its own
                 # transaction; lock approved evidence rows before evaluating
                 # their current scan state.
-                lock_clause = " FOR UPDATE" if app.config.get("USE_POSTGRES") else ""
+                lock_clause = " FOR UPDATE" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
                 db.execute(f"""
                     SELECT id FROM organization_evidence
                     WHERE organization_id=? AND status='APPROVED'{lock_clause}
