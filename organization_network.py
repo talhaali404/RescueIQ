@@ -2051,12 +2051,16 @@ def install_organization_network(
             with requests.get(
                 "https://graphhopper.com/api/1/route",
                 params=params,
+                headers={"Accept": "application/json", "Accept-Encoding": "identity"},
                 timeout=(3, 8),
                 allow_redirects=False,
                 stream=True,
             ) as response:
                 if not response.ok:
                     return json_error("GraphHopper could not calculate this route.", 502)
+                content_type = response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+                if content_type != "application/json":
+                    return json_error("GraphHopper returned an unexpected response format.", 502)
                 raw = response.raw.read(1024 * 1024 + 1)
                 if len(raw) > 1024 * 1024:
                     raise ValueError("GraphHopper response exceeded the size limit")
