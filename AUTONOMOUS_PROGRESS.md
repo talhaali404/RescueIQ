@@ -1,0 +1,111 @@
+# RescueIQ Autonomous Development Progress
+
+Repository: `talhaali404/RescueIQ`
+Working branch: `feature/national-emergency-network`
+Pull request: #53 (keep open and draft; do not merge or deploy)
+
+## Execution constraints
+- Preserve existing working functionality; prefer additive, narrowly scoped changes.
+- Do not run tests, builds, lint, QA, security scans, or other checks.
+- Do not merge or deploy.
+- Keep development changes desktop-only unless mobile work is explicitly requested.
+- Avoid template changes unless essential; validate Jinja before any template push, but validation commands are currently prohibited.
+- Provider credentials, external agency agreements, production infrastructure, and physical-device acceptance cannot be completed from source-code changes alone.
+
+## Development roadmap
+
+### A. Core platform and compatibility
+- [x] Preserve the existing Flask application and add the National Emergency Network as an additive feature.
+- [x] Add organization, membership, unit, dispatch, telemetry, conversation, evidence, device, and read-receipt persistence.
+- [x] Support SQLite and PostgreSQL paths with additive initialization/migration behavior.
+- [x] Add supporting indexes for organization/status, availability, telemetry, dispatch, evidence, and conversation queries.
+- [x] Add bounded identifier parsing and database/API input limits.
+
+### B. Organization onboarding and governance
+- [x] Organization registration and pending review lifecycle.
+- [x] Private evidence upload, metadata, review, download authorization, malware scan and quarantine lifecycle.
+- [x] Organization suspension/reactivation and membership suspension restoration safeguards.
+- [x] Owner/admin role enforcement and membership recovery/revocation.
+- [ ] Review all organization lifecycle race/failure paths for any remaining source-level gaps.
+
+### C. Field units and device telemetry
+- [x] Unit registration, member management, availability controls, and fresh-location rules.
+- [x] Device enrollment, one-time bearer credentials, rotation, revocation, and status reconciliation.
+- [x] Bounded telemetry batches, sequence ordering, idempotent receipts, and offline replay contract.
+- [x] Android starter client with encrypted storage, foreground location sharing, bounded offline queue, and WorkManager sync.
+- [ ] Complete remaining source-level client resilience/documentation gaps where safely possible.
+- [blocked] Android SDK build, physical-device, battery, GPS, and fleet acceptance; execution checks are prohibited and no device environment is available in this workflow.
+- [blocked] QR enrollment, device attestation, production distribution/update support; these require a separately designed operational trust and release workflow.
+
+### D. Dispatch, routing, and communication
+- [x] Organization dispatch offers and decisions.
+- [x] Human administrator confirmation, cancellation, and unit assignment safeguards.
+- [x] Incident-scoped conversations, bounded message reads, and monotonic read receipts.
+- [x] GraphHopper road-distance/duration estimate integration with bounded provider responses.
+- [x] Redis-backed SSE and optional short-lived-ticket WebSocket gateway with authorization checks and fallback.
+- [ ] Review remaining dispatch, messaging, and realtime lifecycle failure paths.
+- [blocked] Automatic agency-system dispatch, validated traffic-aware emergency ETAs, road closures, and emergency-vehicle routing require external provider/agency integrations and validation.
+- [blocked] Voice calling and mobile push are not implemented; no provider or product requirements have been approved.
+
+### E. Evidence and background processing
+- [x] Bounded scheduled evidence rescan worker and scan-claim lease recovery.
+- [x] ClamAV worker container and private-network deployment template.
+- [x] Worker retry behavior, graceful shutdown, and failed-scan fail-closed behavior.
+- [ ] Review worker crash/retry and stale-claim handling for source-level gaps.
+- [blocked] Scheduler provisioning, ClamAV signature operations, private scanner connectivity, and provider-backed end-to-end acceptance require operator infrastructure and credentials.
+
+### F. Realtime gateway and deployment configuration
+- [x] WebSocket gateway, single-use tickets, exact HTTPS origin allowlist, and connection leases.
+- [x] Redis readiness/error handling and bounded gateway behavior.
+- [x] Container deployment templates and Render environment declarations.
+- [x] Readiness preflight script for provider configuration.
+- [ ] Review deployment configuration consistency and operational docs for source-level gaps.
+- [blocked] Production gateway host, shared Redis, private object storage, scanner network path, secrets, trusted origins, monitoring, and backups require operator provisioning.
+
+### G. Frontend and user workflows
+- [x] Existing network portal and organization/unit/dispatch/evidence/conversation workflows are included in the branch.
+- [x] Browser authorization and CSRF-protected mutations use existing application protections.
+- [ ] Review the network portal's desktop workflows and API integration for incomplete or inconsistent states without changing templates unless essential.
+- [blocked] Browser UI execution, screenshot QA, and end-to-end checks are prohibited by the current no-check instruction.
+
+### H. Documentation and delivery
+- [x] National Emergency Network architecture and API documentation.
+- [x] Field-device and realtime architecture documentation.
+- [x] Evidence-worker operational documentation.
+- [ ] Keep this progress file updated at each meaningful milestone.
+- [blocked] Automated checks, tests, builds, lint, security scans, QA, merge, and deployment are explicitly prohibited.
+
+## Previously completed development milestones
+- Evidence download verifies stored content length, metadata SHA-256, actual byte count, and actual SHA-256.
+- Identifier and numeric parsing is bounded to prevent oversized values.
+- GraphHopper requests reject redirects, request identity encoding, enforce JSON content type, and cap response bodies.
+- Dispatch decisions re-check incident state in the conditional update.
+- WebSocket origins and gateway URLs use canonical HTTPS/WSS validation.
+- Dispatch admin status queue has a supporting status/id index.
+- Readiness and WebSocket Redis initialization failures are handled without leaking an uninitialized client.
+- Regression coverage was added for the above cases; tests have not been executed under the current instruction.
+
+## Current active task
+Review evidence worker lifecycle and scan-claim recovery paths for source-level failure gaps. Do not run checks.
+
+## Remaining implementation tasks
+1. Finish source-level worker lifecycle review and implement any justified narrow fixes.
+2. Review realtime gateway lease cleanup and authorization lifecycle.
+3. Review organization/dispatch/conversation edge cases and API pagination/response bounds.
+4. Review frontend desktop workflow completeness against implemented endpoints.
+5. Review deployment configuration and documentation consistency.
+6. Update this file after each milestone and record the latest commit.
+
+## Blocked / external acceptance tasks
+- Android build and physical-device acceptance.
+- Real agency identity verification, agreements, onboarding, and dispatch integration.
+- Production infrastructure provisioning, secrets, private scanner connectivity, storage, Redis, gateway hosting, scheduler, monitoring, backups, and operational runbooks.
+- Provider-backed upload/download/routing and malware-scan end-to-end acceptance.
+- Mobile push and voice calling, which are not part of the current implemented scope.
+
+## Last completed commit
+`9ea28874ee6c93cc782f41c019647e1662eef18a`
+
+## Current session notes
+No tests, builds, lint, QA, security scans, or manual checks have been run.
+No merge or deployment has been performed.
