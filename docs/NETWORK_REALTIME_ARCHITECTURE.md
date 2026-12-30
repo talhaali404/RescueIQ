@@ -1,6 +1,6 @@
 # National Emergency Network real-time architecture
 
-Status: Architecture proposal for the active development branch. This document does not claim that real-time delivery or calling has been implemented.
+Status: Architecture and deployment contract for the active development branch. Redis-backed SSE and an initial WebSocket gateway are implemented; production gateway deployment and operational acceptance remain outstanding. Voice calling is not implemented.
 
 ## Decision boundary
 
@@ -18,11 +18,11 @@ This is a deployment direction, not permission to deploy or provision paid infra
 
 ## Event gateway contract
 
-The gateway should authenticate a connection using the existing signed-in account session or a short-lived, single-purpose connection ticket minted by Flask. It must not accept a user ID, organization ID or role supplied by the browser as proof of identity.
+The implemented gateway authenticates using a short-lived, single-purpose HMAC ticket minted by Flask. The ticket is sent in the first WebSocket frame, is consumed once through Redis and is never accepted from a URL query parameter. It must not accept a user ID, organization ID or role supplied by the browser as proof of identity.
 
 After authentication, the server derives the user's active organization memberships and incident access from the database. Every subscription and every event delivery must be scoped to those permissions. A room name supplied by a client is never sufficient authorization.
 
-Future gateway event allowlist (the current SSE implementation publishes conversation-message notifications only):
+Current WebSocket/SSE event allowlist is conversation-message notification IDs only. The following event types are future candidates and are not currently broadcast:
 
 | Event | Authorized recipients | Payload |
 |---|---|---|
@@ -81,4 +81,4 @@ Required gateway environment:
 - `RESCUEIQ_REALTIME_REDIS_URL`: shared Redis connection URL, preferably TLS.
 - `RESCUEIQ_REALTIME_ALLOWED_ORIGINS`: comma-separated exact HTTPS origins, without paths.
 
-The gateway is an initial runtime foundation, not a completed production service. It still needs deployment to a persistent host, browser client integration, load/abuse testing, metrics and operational review. The existing SSE endpoint remains available as a fallback. Do not expose the gateway until its secret, Redis access and exact trusted origins are configured.
+The gateway is an initial runtime foundation, not a completed production service. Browser client integration is present in the Network portal with SSE fallback. It still needs deployment to a persistent host, load/abuse testing, metrics and operational review. Do not expose the gateway until its secret, Redis access and exact trusted origins are configured.
