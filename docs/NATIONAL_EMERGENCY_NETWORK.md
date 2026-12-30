@@ -83,6 +83,10 @@ Authenticated network read endpoints are rate limited as well as mutation endpoi
 - `GET|POST /api/network/conversations/<id>/read` - read the signed-in member's last-read message cursor or advance it monotonically; receipts are scoped to the conversation and user. GET polling is limited to 120 requests per minute and POST updates to 60 per minute per configured limiter key.
 - `GET /api/network/routes/estimate?incident_id=<id>&unit_id=<id>` - request a GraphHopper road-network distance/duration estimate for a fresh available unit.
 
+## Real-time architecture
+
+The proposed event-gateway topology, authorization contract, voice-provider decision boundary and deployment acceptance gates are documented in [NETWORK_REALTIME_ARCHITECTURE.md](NETWORK_REALTIME_ARCHITECTURE.md). This is an architecture proposal only; it does not claim that WebSocket delivery or voice calling is implemented.
+
 ## Current limitations and next integration work
 
 Provider-backed features are unavailable until the operator configures credentials. No demo or fallback data is returned when a provider is missing.
