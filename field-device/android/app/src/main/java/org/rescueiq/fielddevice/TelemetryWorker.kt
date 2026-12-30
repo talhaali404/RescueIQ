@@ -26,12 +26,12 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
             val check = Request.Builder().url("$base/api/network/devices/$deviceId/heartbeat")
                 .header("Authorization", "Bearer $token").post(heartbeat).build()
             client.newCall(check).execute().use { response ->
-                if (response.code == 401 || response.code == 403) return Result.failure()
+                if (response.code == 401 || response.code == 403) return blocked(store, state, "Device credential or organization access is no longer valid. Ask an authorized operator to reconcile access.")
                 if (!response.isSuccessful) return retry()
                 val body = JSONObject(response.body?.string().orEmpty())
                 val watermark = body.optLong("last_sequence", 0)
                 val queue = state.optJSONArray("queue") ?: JSONArray()
-                if (watermark > state.optLong("sequence", 0)) return Result.failure()
+                if (watermark > state.optLong("sequence", 0)) return blocked(store, state, "Server sequence is ahead of this device. Stop sync and reconcile with an authorized operator.")
                 if (queue.length() == 0) return Result.success()
                 val batch = JSONArray()
                 for (i in 0 until min(queue.length(), min(100, body.optInt("max_batch_size", 100)))) batch.put(queue.getJSONObject(i))
@@ -39,7 +39,7 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 val upload = Request.Builder().url("$base/api/network/devices/$deviceId/locations/batch")
                     .header("Authorization", "Bearer $token").post(payload).build()
                 client.newCall(upload).execute().use { sent ->
-                    if (sent.code == 401 || sent.code == 403 || sent.code == 409) return Result.failure()
+                    if (sent.code == 401 || sent.code == 403 || sent.code == 409) return blocked(store, state, if (sent.code == 409) "Telemetry sequence conflict. Queue is preserved; operator reconciliation is required." else "Device credential or organization access is no longer valid.")
                     if (!sent.isSuccessful) return retry()
                     val ack = JSONObject(sent.body?.string().orEmpty())
                     val results = ack.optJSONArray("results") ?: return Result.retry()
@@ -47,12 +47,17 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                     if (acknowledged != batch.length() || ack.optLong("last_sequence", -1) < batch.getJSONObject(batch.length() - 1).optLong("sequence")) return Result.failure()
                     val remaining = JSONArray()
                     for (i in acknowledged until queue.length()) remaining.put(queue.getJSONObject(i))
-                    state.put("queue", remaining)
+                    state.put("queue", remaining).put("sync_error", "").put("last_sync_at", java.time.Instant.now().toString())
                     store.write(state)
                     return if (remaining.length() > 0) retry() else Result.success()
                 }
             }
         } catch (_: Exception) { return retry() }
+    }
+    private fun blocked(store: SecureStore, state: JSONObject, message: String): Result {
+        state.put("sync_error", message).put("last_sync_at", java.time.Instant.now().toString())
+        runCatching { store.write(state) }
+        return Result.failure()
     }
     private fun retry(): Result {
         return Result.retry()
