@@ -242,6 +242,18 @@ def init_organization_schema(connect, use_postgres=False):
             )
         """)
         db.execute(f"""
+            CREATE TABLE IF NOT EXISTS organization_device_telemetry_receipts (
+                id {pk},
+                device_id {fk} NOT NULL REFERENCES organization_unit_devices(id) ON DELETE CASCADE,
+                sequence BIGINT NOT NULL,
+                payload_hash TEXT NOT NULL,
+                recorded_at TEXT NOT NULL,
+                updated_current_location INTEGER NOT NULL DEFAULT 0,
+                received_at TEXT NOT NULL,
+                UNIQUE(device_id, sequence)
+            )
+        """)
+        db.execute(f"""
             CREATE TABLE IF NOT EXISTS network_conversations (
                 id {pk},
                 incident_id {fk} NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
@@ -870,6 +882,12 @@ def install_organization_network(
             # coordinate remains on organization_units; history is a recent
             # diagnostic trail, not an unbounded archive.
             db.execute("""
+                INSERT INTO organization_device_telemetry_receipts(
+                    device_id, sequence, payload_hash, recorded_at,
+                    updated_current_location, received_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
+            """, (device_id, sequence, payload_hash, recorded_at, int(is_current), utc_text()))
+            db.execute("""
                 DELETE FROM vehicle_location_history
                 WHERE unit_id=? AND id NOT IN (
                     SELECT id FROM vehicle_location_history
@@ -1000,6 +1018,9 @@ def install_organization_network(
                 recorded_at = utc_text(parsed)
             except (TypeError, ValueError):
                 return json_error("recorded_at must be a valid ISO-8601 timestamp.")
+        payload_hash = hashlib.sha256(
+            f"{latitude:.8f}|{longitude:.8f}|{accuracy:.3f}|{recorded_at}".encode("utf-8")
+        ).hexdigest()
         with connect() as db:
             device = db.execute("""
                 SELECT d.id, d.unit_id, d.status, d.last_sequence,
@@ -1011,7 +1032,19 @@ def install_organization_network(
             if not device or device["status"] != "ACTIVE":
                 return json_error("Device credential is invalid or revoked.", 401)
             if sequence <= device["last_sequence"]:
-                return json_error("Telemetry sequence was already received or is out of order.", 409)
+                receipt = db.execute("""
+                    SELECT payload_hash, recorded_at, updated_current_location
+                    FROM organization_device_telemetry_receipts
+                    WHERE device_id=? AND sequence=?
+                """, (device_id, sequence)).fetchone()
+                if receipt and receipt["payload_hash"] == payload_hash:
+                    return jsonify({
+                        "device_id": device_id, "unit_id": device["unit_id"],
+                        "sequence": sequence, "stored": True, "duplicate": True,
+                        "updated_current_location": bool(receipt["updated_current_location"]),
+                        "recorded_at": receipt["recorded_at"],
+                    })
+                return json_error("Telemetry sequence was already received with different data or is out of order.", 409)
             sequence_update = db.execute("""
                 UPDATE organization_unit_devices
                 SET last_sequence=?, last_seen_at=?
