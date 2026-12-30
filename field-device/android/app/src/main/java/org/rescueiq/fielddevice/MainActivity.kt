@@ -96,9 +96,14 @@ class MainActivity : AppCompatActivity() {
         try {
             store.update { current ->
                 val existingDevice = current.optString("device_id")
+                val existingBase = current.optString("api_base").trimEnd('/')
+                val existingToken = current.optString("token")
                 val queued = current.optJSONArray("queue")?.length() ?: 0
                 require(existingDevice.isBlank() || existingDevice == id || queued == 0) {
                     "Sync or securely export the pending queue before changing the enrolled device."
+                }
+                require(existingToken.isBlank() || existingDevice != id || existingBase.isBlank() || existingBase == base) {
+                    "The API address cannot be changed for an enrolled device. Sign out and ask an authorized operator to re-enrol it at the trusted address."
                 }
                 current.put("api_base", base).put("device_id", id).put("token", bearer)
                 if (!current.has("sequence")) current.put("sequence", 0)
