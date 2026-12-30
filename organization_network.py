@@ -1785,7 +1785,11 @@ def install_organization_network(
                 update_params.append(cutoff)
             updated = db.execute(f"""
                 UPDATE organization_units SET availability=?
-                WHERE id=? AND organization_id=? AND availability=?{freshness_clause}
+                WHERE id=? AND organization_id=? AND availability=?
+                  AND EXISTS (
+                      SELECT 1 FROM organizations o
+                      WHERE o.id=organization_units.organization_id AND o.status='ACTIVE'
+                  ){freshness_clause}
             """, tuple(update_params))
             if updated.rowcount != 1:
                 return json_error("Unit availability changed concurrently. Refresh and try again.", 409)
