@@ -17,6 +17,7 @@ import secrets
 import os
 import socket
 import struct
+import time
 import uuid
 import io
 from datetime import datetime, timedelta, timezone
@@ -2302,26 +2303,27 @@ def install_organization_network(
                 )
                 pubsub = client.pubsub(ignore_subscribe_messages=True)
                 pubsub.subscribe(f"rescueiq:network:conversation:{conversation_id}")
-                yield "event: ready\ndata: {}\n\n"
+                yield "event: ready\\ndata: {}\\n\\n"
+                next_access_check = time.monotonic() + 15
                 while True:
-                    message = pubsub.get_message(timeout=15)
+                    message = pubsub.get_message(timeout=1)
                     if message and message.get("type") == "message":
                         # Publish only bounded, validated identifiers. Never relay
                         # untrusted Redis payloads or message bodies to browsers.
                         event_data = _parse_conversation_notification(
                             message.get("data", ""), conversation_id
                         )
-                        if event_data is None:
-                            continue
-                        yield "event: message\ndata: " + json.dumps(event_data, separators=(",", ":")) + "\n\n"
-                    else:
-                        # Re-check authorization periodically so a removed or
-                        # suspended member does not retain a long-lived stream.
+                        if event_data is not None:
+                            yield "event: message\\ndata: " + json.dumps(event_data, separators=(",", ":")) + "\\n\\n"
+                    if time.monotonic() >= next_access_check:
+                        # Authorization is time-based, not traffic-based: a busy
+                        # conversation must not keep a removed member's stream alive.
                         with connect() as db:
                             if not conversation_access(db, conversation_id):
-                                yield "event: access_revoked\ndata: {}\n\n"
+                                yield "event: access_revoked\\ndata: {}\\n\\n"
                                 break
-                        yield ": keep-alive\n\n"
+                        next_access_check = time.monotonic() + 15
+                        yield ": keep-alive\\n\\n"
             except GeneratorExit:
                 raise
             except Exception:
