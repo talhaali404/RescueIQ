@@ -1071,6 +1071,10 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
         status_endpoint, headers={"Authorization": f"Bearer {token}"},
     )
     assert revoked_status.status_code == 401
+    # Revocation is idempotent and must not reactivate or alter the credential.
+    repeated_revoke = owner.delete(f"/api/network/devices/{device_id}")
+    assert repeated_revoke.status_code == 200
+    assert repeated_revoke.get_json()["status"] == "REVOKED"
 
 
 
