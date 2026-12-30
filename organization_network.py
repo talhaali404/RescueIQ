@@ -600,8 +600,10 @@ def install_organization_network(
             return json_error("Decision must be APPROVE or REJECT.")
         status = "APPROVED" if decision == "APPROVE" else "REJECTED"
         with connect() as db:
-            evidence = db.execute("""
-                SELECT id, organization_id, status, scan_status FROM organization_evidence WHERE id=?
+            lock_clause = " FOR UPDATE" if app.config.get("USE_POSTGRES") else ""
+            evidence = db.execute(f"""
+                SELECT id, organization_id, status, scan_status
+                FROM organization_evidence WHERE id=?{lock_clause}
             """, (evidence_id,)).fetchone()
             if not evidence:
                 return json_error("Evidence document not found.", 404)
@@ -781,6 +783,15 @@ def install_organization_network(
             if status is None:
                 return json_error("That review decision is not allowed from the current organization status.", 409)
             if status == "ACTIVE":
+                # Serialize activation with concurrent evidence rescans/reviews.
+                # A rescan claim changes scan_status to UNKNOWN in its own
+                # transaction; lock approved evidence rows before evaluating
+                # their current scan state.
+                lock_clause = " FOR UPDATE" if app.config.get("USE_POSTGRES") else ""
+                db.execute(f"""
+                    SELECT id FROM organization_evidence
+                    WHERE organization_id=? AND status='APPROVED'{lock_clause}
+                """, (organization_id,)).fetchall()
                 approved_evidence = db.execute("""
                     SELECT COUNT(*) FROM organization_evidence
                     WHERE organization_id=? AND status='APPROVED' AND scan_status='CLEAN'
