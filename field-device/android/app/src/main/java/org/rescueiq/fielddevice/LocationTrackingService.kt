@@ -1,0 +1,117 @@
+package org.rescueiq.fielddevice
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Explicitly user-started foreground location tracking; stop action immediately removes updates. */
+class LocationTrackingService : Service() {
+    private val client by lazy { LocationServices.getFusedLocationProviderClient(this) }
+    private lateinit var store: SecureStore
+    private var callback: LocationCallback? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        store = SecureStore(filesDir.resolve("device-state.enc"))
+        createChannel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopTracking()
+            return START_NOT_STICKY
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        startForeground(NOTIFICATION_ID, notification("Sharing GPS with your authorized RescueIQ organization"))
+        if (callback != null) return START_STICKY
+        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 30_000L)
+            .setMinUpdateIntervalMillis(15_000L)
+            .setMinUpdateDistanceMeters(25f)
+            .build()
+        callback = object : LocationCallback() {
+            override fun onLocationResult(result: LocationResult) {
+                result.locations.forEach { location ->
+                    runCatching {
+                        val state = store.read()
+                        if (state.optString("token").isBlank() || state.optString("device_id").isBlank()) {
+                            stopTracking()
+                            return
+                        }
+                        val queue = state.optJSONArray("queue") ?: JSONArray()
+                        if (queue.length() >= 500) return
+                        val sequence = state.optLong("sequence", 0) + 1
+                        queue.put(JSONObject().put("sequence", sequence)
+                            .put("latitude", location.latitude).put("longitude", location.longitude)
+                            .put("accuracy", location.accuracy.toDouble())
+                            .put("recorded_at", java.time.Instant.ofEpochMilli(location.time).toString()))
+                        state.put("sequence", sequence).put("queue", queue)
+                        store.write(state)
+                    }
+                }
+            }
+        }
+        try {
+            client.requestLocationUpdates(request, callback!!, mainLooper)
+        } catch (_: SecurityException) {
+            stopTracking()
+        }
+        return START_STICKY
+    }
+
+    private fun stopTracking() {
+        callback?.let { client.removeLocationUpdates(it) }
+        callback = null
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    private fun createChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "RescueIQ location sharing", NotificationManager.IMPORTANCE_LOW))
+        }
+    }
+
+    private fun notification(message: String): Notification =
+        NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_menu_mylocation)
+            .setContentTitle("RescueIQ Field Device")
+            .setContentText(message)
+            .setOngoing(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .build()
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onDestroy() {
+        callback?.let { client.removeLocationUpdates(it) }
+        callback = null
+        super.onDestroy()
+    }
+
+    companion object {
+        const val ACTION_START = "org.rescueiq.fielddevice.START_TRACKING"
+        const val ACTION_STOP = "org.rescueiq.fielddevice.STOP_TRACKING"
+        private const val CHANNEL_ID = "rescueiq-location"
+        private const val NOTIFICATION_ID = 7101
+    }
+}
