@@ -598,8 +598,8 @@ def install_organization_network(
                 return json_error("Evidence document not found.", 404)
             if evidence["status"] != "PENDING":
                 return json_error("Evidence has already been reviewed.", 409)
-            if evidence["scan_status"] != "CLEAN":
-                return json_error("Evidence must pass malware scanning before it can be approved or rejected.", 409)
+            if decision == "APPROVE" and evidence["scan_status"] != "CLEAN":
+                return json_error("Evidence must pass malware scanning before it can be approved.", 409)
             updated = db.execute("""
                 UPDATE organization_evidence
                 SET status=?, reviewed_by=?, reviewed_at=?, review_note=?
