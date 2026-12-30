@@ -165,12 +165,19 @@ def notifications(ws):
     claimed = False
     pubsub = None
     try:
+        # Redis must use server-side time for the single-use TTL. A gateway
+        # host with a skewed clock must not shorten ticket replay protection.
         consumed = client.set(
             f"rescueiq:realtime:ticket:{claims['jti']}", "used",
             nx=True, ex=max(1, claims["exp"] - int(time.time()))
         )
         if not consumed:
             ws.close(reason="ticket already used")
+            return
+        # Recheck expiry immediately before opening the live subscription;
+        # a ticket that expires during Redis setup is never promoted to ready.
+        if claims["exp"] <= int(time.time()):
+            ws.close(reason="ticket expired")
             return
         claimed = _claim_connection(client, claims["sub"], connection_id)
         if not claimed:
@@ -179,8 +186,11 @@ def notifications(ws):
         pubsub = client.pubsub(ignore_subscribe_messages=True)
         channels = [f"rescueiq:network:conversation:{item}" for item in claims["conversations"]]
         pubsub.subscribe(*channels)
+        if claims["exp"] <= int(time.time()):
+            ws.close(reason="ticket expired")
+            return
         ws.send(json.dumps({"type": "ready", "conversation_ids": claims["conversations"]}))
-        deadline = min(claims["exp"], int(time.time()) + MAX_TICKET_LIFETIME_SECONDS)
+        deadline = claims["exp"]
         last_lease_refresh = time.monotonic()
         while int(time.time()) < deadline:
             if time.monotonic() - last_lease_refresh >= 30:
