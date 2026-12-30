@@ -210,8 +210,11 @@ def ready():
         client.close()
     if len(os.environ.get("RESCUEIQ_REALTIME_TICKET_SECRET", "")) < 32:
         return {"status": "not_ready", "reason": "ticket_secret_missing"}, 503
-    if not os.environ.get("RESCUEIQ_REALTIME_ALLOWED_ORIGINS", "").strip():
+    origins = [item.strip() for item in os.environ.get("RESCUEIQ_REALTIME_ALLOWED_ORIGINS", "").split(",") if item.strip()]
+    if not origins:
         return {"status": "not_ready", "reason": "origins_missing"}, 503
+    if len(origins) > 20 or len(set(origins)) != len(origins) or any(not _origin_allowed(item) for item in origins):
+        return {"status": "not_ready", "reason": "origins_invalid"}, 503
     return {"status": "ready"}
 
 
