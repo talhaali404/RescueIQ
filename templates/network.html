@@ -192,6 +192,7 @@
  let selectedConversationId = null;
  let lastMessageId = 0;
  let messagePollTimer = null;
+ let messageEventStream = null;
  let latestEnrolledDeviceToken = '';
  const $ = id => document.getElementById(id);
  const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
