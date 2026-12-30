@@ -1,0 +1,94 @@
+package org.rescueiq.fielddevice
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.work.BackoffPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.workDataOf
+import com.google.android.gms.location.LocationServices
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
+
+class MainActivity : AppCompatActivity() {
+    private lateinit var store: SecureStore
+    private lateinit var api: EditText
+    private lateinit var device: EditText
+    private lateinit var token: EditText
+    private lateinit var status: TextView
+    private val locationClient by lazy { LocationServices.getFusedLocationProviderClient(this) }
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        store = SecureStore(filesDir.resolve("device-state.enc"))
+        val state = runCatching { store.read() }.getOrElse { JSONObject() }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 36, 32, 24) }
+        fun field(label: String, value: String, secret: Boolean = false): EditText {
+            root.addView(TextView(this).apply { text = label })
+            return EditText(this).apply { setText(value); hint = label; isSingleLine = true; if (secret) inputType = 129; root.addView(this) }
+        }
+        root.addView(TextView(this).apply { text = "RESCUEIQ · FIELD DEVICE"; textSize = 22f })
+        api = field("HTTPS API base URL", state.optString("api_base"))
+        device = field("Enrolled device ID", state.optString("device_id"))
+        token = field("One-time device token", state.optString("token"), true)
+        status = TextView(this).apply { text = "Credentials are encrypted on this device."; root.addView(this) }
+        root.addView(Button(this).apply { text = "Save secure device credentials"; setOnClickListener { saveCredentials() } })
+        root.addView(Button(this).apply { text = "Capture location & queue"; setOnClickListener { capture() } })
+        root.addView(Button(this).apply { text = "Sync queued locations"; setOnClickListener { scheduleSync() } })
+        root.addView(Button(this).apply { text = "Sign out & erase credentials"; setOnClickListener { store.clear(); token.text.clear(); device.text.clear(); status.text = "Local credentials erased. Re-enrol with an authorized operator." } })
+        setContentView(root)
+    }
+    private fun saveCredentials() {
+        val base = api.text.toString().trim().trimEnd('/')
+        val id = device.text.toString().trim()
+        val bearer = token.text.toString().trim()
+        if (!base.startsWith("https://") || id.toLongOrNull() == null || bearer.isBlank()) {
+            status.text = "Enter an HTTPS API URL, numeric device ID and one-time token."; return
+        }
+        val current = runCatching { store.read() }.getOrElse { JSONObject() }
+        current.put("api_base", base).put("device_id", id).put("token", bearer)
+        if (!current.has("sequence")) current.put("sequence", 0)
+        if (!current.has("queue")) current.put("queue", JSONArray())
+        store.write(current)
+        token.text.clear()
+        status.text = "Credentials saved encrypted. Token input cleared from the screen."
+    }
+    private fun capture() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 41)
+            status.text = "Allow location access, then tap Capture again."; return
+        }
+        locationClient.lastLocation.addOnSuccessListener { location ->
+            if (location == null) { status.text = "No recent GPS fix. Move outdoors and retry."; return@addOnSuccessListener }
+            runCatching {
+                val state = store.read()
+                val queue = state.optJSONArray("queue") ?: JSONArray()
+                require(queue.length() < 500) { "Offline queue is full. Sync before capturing more locations." }
+                val sequence = state.optLong("sequence", 0) + 1
+                queue.put(JSONObject().put("sequence", sequence).put("latitude", location.latitude)
+                    .put("longitude", location.longitude).put("accuracy", location.accuracy.toDouble())
+                    .put("recorded_at", java.time.Instant.ofEpochMilli(location.time).toString()))
+                state.put("sequence", sequence).put("queue", queue)
+                store.write(state)
+                status.text = "Location queued securely · sequence $sequence · waiting for server acknowledgement."
+            }.onFailure { status.text = it.message ?: "Could not queue location." }
+        }.addOnFailureListener { status.text = "GPS unavailable: ${it.message}" }
+    }
+    private fun scheduleSync() {
+        val state = runCatching { store.read() }.getOrElse { status.text = "Secure state unavailable."; return }
+        if (state.optString("token").isBlank()) { status.text = "Save device credentials first."; return }
+        val work = OneTimeWorkRequestBuilder<TelemetryWorker>()
+            .setInputData(workDataOf("api_base" to state.optString("api_base")))
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS).build()
+        WorkManager.getInstance(this).enqueue(work)
+        status.text = "Sync scheduled. Unacknowledged points remain encrypted until acknowledged."
+    }
+}
