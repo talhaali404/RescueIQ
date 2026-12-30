@@ -8,6 +8,8 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.net.URI
+import java.math.BigDecimal
+import java.time.OffsetDateTime
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.KeyStore
@@ -77,9 +79,8 @@ class SecureStore(private val file: File) {
                 "Encrypted device API address is invalid or unsafe; operator recovery is required."
             }
         }
-        require(state.opt("sequence") is Number) { "Encrypted telemetry sequence is invalid." }
-        val sequence = state.getLong("sequence")
-        require(sequence >= 0) { "Encrypted telemetry sequence is invalid." }
+        val sequence = exactLong(state.opt("sequence"))
+        require(sequence != null && sequence >= 0) { "Encrypted telemetry sequence is invalid." }
         val queue = state.opt("queue")
         require(queue is JSONArray && queue.length() <= MAX_QUEUED_POINTS) {
             "Encrypted telemetry queue is invalid or exceeds its safe limit."
@@ -87,21 +88,28 @@ class SecureStore(private val file: File) {
         var previousSequence = 0L
         for (index in 0 until queue.length()) {
             val point = queue.optJSONObject(index) ?: throw IllegalArgumentException("Encrypted telemetry queue contains an invalid point.")
-            require(point.opt("sequence") is Number) { "Encrypted telemetry point has an invalid sequence." }
-            val pointSequence = point.getLong("sequence")
+            val pointSequence = exactLong(point.opt("sequence"))
+                ?: throw IllegalArgumentException("Encrypted telemetry point has an invalid sequence.")
             val latitude = point.optDouble("latitude", Double.NaN)
             val longitude = point.optDouble("longitude", Double.NaN)
             val accuracy = point.optDouble("accuracy", Double.NaN)
             val recordedAt = point.optString("recorded_at")
-            require(pointSequence > previousSequence && pointSequence <= sequence &&
+            val timestampValid = runCatching { OffsetDateTime.parse(recordedAt) }.isSuccess
+            require(pointSequence > previousSequence && pointSequence <= sequence!! &&
                 latitude.isFinite() && latitude in -90.0..90.0 &&
                 longitude.isFinite() && longitude in -180.0..180.0 &&
-                accuracy.isFinite() && accuracy in 0.0..500.0 && recordedAt.isNotBlank()) {
+                accuracy.isFinite() && accuracy in 0.0..500.0 && timestampValid) {
                 "Encrypted telemetry queue contains invalid or out-of-order location data."
             }
             previousSequence = pointSequence
         }
     }
+    /** Reject fractional, overflowing or otherwise coercible JSON sequence values. */
+    private fun exactLong(value: Any?): Long? {
+        if (value !is Number) return null
+        return runCatching { BigDecimal(value.toString()).longValueExact() }.getOrNull()
+    }
+
     fun write(state: JSONObject) = synchronized(PROCESS_LOCK) {
         validateState(state)
         val plaintext = state.toString().toByteArray(Charsets.UTF_8)
