@@ -1,6 +1,6 @@
 # National Emergency Network field-device client contract
 
-Status: Implementation specification. The server-side device API exists; this document does not claim that an Android, iOS or other field-device application has been built.
+Status: Android starter implementation exists under `field-device/android/`; this contract remains the security and acceptance specification. The app has not yet been SDK-built or hardware-tested and is not approved for operational deployment.
 
 ## Client responsibilities
 
@@ -28,7 +28,7 @@ A field client must be designed for intermittent connectivity and must never tre
 5. Reconcile again after long offline periods, app restoration or a sequence conflict. Treat heartbeat 401/403 responses as hard stops; do not continue queue replay.
 6. Rotate a credential with `POST /api/network/devices/<device_id>/rotate-token` from an authorized owner/admin/dispatcher session if the token may be exposed. The replacement is returned once, the old token stops authenticating immediately, and the sequence watermark is preserved so an existing encrypted queue can continue reconciliation with the new token. Revoke with `DELETE /api/network/devices/<device_id>` when the device is lost, retired or must be disabled; revoked credentials cannot be rotated and require a fresh enrollment.
 
-The client must not infer authorization from an organization or unit identifier supplied in a local configuration file. The server remains authoritative.
+The current Android starter implements encrypted token/queue storage, explicit foreground GPS sharing, bounded queueing, WorkManager retry, heartbeat reconciliation and sequence-acknowledgement handling. It does not yet implement QR enrollment or hardware-backed device attestation. The client must not infer authorization from an organization or unit identifier supplied in a local configuration file. The server remains authoritative.
 
 ## Security and acceptance tests
 
