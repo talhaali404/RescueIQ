@@ -62,11 +62,17 @@ class MainActivity : AppCompatActivity() {
         if (!base.startsWith("https://") || id.toLongOrNull() == null || bearer.isBlank()) {
             status.text = "Enter an HTTPS API URL, numeric device ID and one-time token."; return
         }
-        val current = runCatching { store.read() }.getOrElse { JSONObject() }
-        current.put("api_base", base).put("device_id", id).put("token", bearer)
-        if (!current.has("sequence")) current.put("sequence", 0)
-        if (!current.has("queue")) current.put("queue", JSONArray())
-        store.write(current)
+        try {
+            store.update { current ->
+                current.put("api_base", base).put("device_id", id).put("token", bearer)
+                if (!current.has("sequence")) current.put("sequence", 0)
+                if (!current.has("queue")) current.put("queue", JSONArray())
+                current
+            }
+        } catch (error: Exception) {
+            status.text = "Could not securely save credentials: " + (error.message ?: "encrypted storage error")
+            return
+        }
         token.text.clear()
         schedulePeriodicSync(base)
         status.text = "Credentials saved encrypted. Token input cleared from the screen."
