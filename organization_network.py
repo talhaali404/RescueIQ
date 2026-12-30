@@ -897,7 +897,7 @@ def install_organization_network(
                       evidence["organization_id"]))
                 if suspended.rowcount == 1:
                     db.execute("""
-                        UPDATE organization_members SET status='SUSPENDED'
+                        UPDATE organization_members SET status='SUSPENDED', organization_suspension_restore=1
                         WHERE organization_id=? AND status='ACTIVE'
                     """, (evidence["organization_id"],))
                     if record_audit_event:
