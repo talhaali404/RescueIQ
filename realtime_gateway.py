@@ -198,7 +198,7 @@ def notifications(ws):
                     "type": "network.message.created",
                     "conversation_id": notification["conversation_id"],
                     "message_id": notification["message_id"],
-                }, separators=(",", ":"))
+                }, separators=(",", ":")))
         ws.close(reason="ticket expired; reconnect for fresh authorization")
     except Exception:
         app.logger.exception("Realtime gateway connection ended")
