@@ -1,3 +1,4 @@
+import hashlib
 import io
 import sqlite3
 import tempfile
@@ -1181,7 +1182,7 @@ def test_device_telemetry_is_disabled_when_organization_is_suspended(monkeypatch
     monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
     owner_id = _create_user()
     token = "suspended-organization-device-token"
-    token_hash = __import__("hashlib").sha256(token.encode("utf-8")).hexdigest()
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
     with rescueiq.connect() as db:
         organization = db.execute("""
             INSERT INTO organizations(name, organization_type, province, district,
