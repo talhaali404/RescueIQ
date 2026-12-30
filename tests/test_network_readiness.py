@@ -46,3 +46,21 @@ def test_realtime_preflight_rejects_noncanonical_gateway_urls(
     ok, detail = readiness.check_realtime()
     assert ok is False
     assert "WebSocket gateway URL" in detail
+
+
+@pytest.mark.parametrize("origin", [
+    "https://rescueiq.example/",
+    "https://rescueiq.example?",
+    "https://rescueiq.example#",
+    "https://rescueiq.example/path",
+    "https://user@rescueiq.example",
+    "http://rescueiq.example",
+])
+def test_realtime_preflight_rejects_noncanonical_allowed_origins(
+    monkeypatch, realtime_environment, origin
+):
+    monkeypatch.setenv("RESCUEIQ_REALTIME_ALLOWED_ORIGINS", origin)
+    monkeypatch.setenv("RESCUEIQ_REALTIME_WS_URL", "wss://gateway.example/ws")
+    ok, detail = readiness.check_realtime()
+    assert ok is False
+    assert "Allowed origins" in detail
