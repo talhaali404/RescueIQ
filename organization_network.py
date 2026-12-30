@@ -414,7 +414,8 @@ def install_organization_network(
     def network_portal():
         return render_template(
             "network.html",
-            network_is_admin=session.get("role") == "admin"
+            network_is_admin=session.get("role") == "admin",
+            network_realtime_ws_url=os.environ.get("RESCUEIQ_REALTIME_WS_URL", "").strip()
         )
 
     def json_error(message, status=400):
