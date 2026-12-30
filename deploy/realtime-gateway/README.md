@@ -23,3 +23,5 @@ This is a deployable code foundation; it is not deployed by this change. Configu
 
 
 The container currently starts one Gunicorn gthread worker with 64 threads, so each instance has a bounded initial ceiling for concurrent long-lived sockets. This is a starting resource profile, not a national-scale capacity claim. Set ingress connection limits and scale horizontally after load testing; each replica must use the same private Redis and ticket-signing secret. Keep the per-user five-connection limit enforced by the shared Redis lease set across all replicas.
+
+Gunicorn uses a 25-second graceful shutdown window inside the Compose service's 30-second stop grace period. Existing sockets are given a bounded close window; clients reconnect through a fresh short-lived ticket or use the SSE fallback.
