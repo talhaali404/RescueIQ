@@ -105,16 +105,17 @@ class MainActivity : AppCompatActivity() {
                 return@addOnSuccessListener
             }
             runCatching {
-                val state = store.read()
-                val queue = state.optJSONArray("queue") ?: JSONArray()
-                require(queue.length() < 500) { "Offline queue is full. Sync before capturing more locations." }
-                val sequence = state.optLong("sequence", 0) + 1
-                queue.put(JSONObject().put("sequence", sequence).put("latitude", location.latitude)
-                    .put("longitude", location.longitude).put("accuracy", location.accuracy.toDouble())
-                    .put("recorded_at", java.time.Instant.ofEpochMilli(location.time).toString()))
-                state.put("sequence", sequence).put("queue", queue)
-                store.write(state)
-                status.text = "Location queued securely · sequence $sequence · waiting for server acknowledgement."
+                var capturedSequence = 0L
+                store.update { state ->
+                    val queue = state.optJSONArray("queue") ?: JSONArray()
+                    require(queue.length() < 500) { "Offline queue is full. Sync before capturing more locations." }
+                    capturedSequence = state.optLong("sequence", 0) + 1
+                    queue.put(JSONObject().put("sequence", capturedSequence).put("latitude", location.latitude)
+                        .put("longitude", location.longitude).put("accuracy", location.accuracy.toDouble())
+                        .put("recorded_at", java.time.Instant.ofEpochMilli(location.time).toString()))
+                    state.put("sequence", capturedSequence).put("queue", queue)
+                }
+                status.text = "Location queued securely · sequence $capturedSequence · waiting for server acknowledgement."
             }.onFailure { status.text = it.message ?: "Could not queue location." }
         }.addOnFailureListener { status.text = "GPS unavailable: ${it.message}" }
     }
