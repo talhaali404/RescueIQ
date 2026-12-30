@@ -488,6 +488,28 @@ def install_organization_network(
             ).fetchone()
         return True
 
+    def lock_organization_unit(db, unit_id):
+        """Serialize unit writes after locking its organization first."""
+        owner = db.execute(
+            "SELECT organization_id FROM organization_units WHERE id=?",
+            (unit_id,),
+        ).fetchone()
+        if not owner:
+            return None
+        if app.config.get("RESCUEIQ_USE_POSTGRES"):
+            db.execute(
+                "SELECT id FROM organizations WHERE id=? FOR UPDATE",
+                (owner["organization_id"],),
+            ).fetchone()
+            db.execute(
+                "SELECT id FROM organization_units WHERE id=? FOR UPDATE",
+                (unit_id,),
+            ).fetchone()
+        return db.execute("""
+            SELECT id, organization_id, availability, latitude, longitude, last_seen_at
+            FROM organization_units WHERE id=?
+        """, (unit_id,)).fetchone()
+
     def organization_member(organization_id, allowed_roles=None, db=None, require_active_org=True):
         def lookup(connection):
             return connection.execute("""
@@ -1116,6 +1138,11 @@ def install_organization_network(
             return json_error("Provide a valid unit name and unit type.")
         try:
             with connect() as db:
+                if app.config.get("RESCUEIQ_USE_POSTGRES"):
+                    db.execute(
+                        "SELECT id FROM organizations WHERE id=? FOR UPDATE",
+                        (organization_id,),
+                    ).fetchone()
                 organization = db.execute("SELECT status FROM organizations WHERE id=?",
                                           (organization_id,)).fetchone()
                 if not organization or organization["status"] != "ACTIVE":
@@ -1164,20 +1191,24 @@ def install_organization_network(
             return json_error("Valid latitude and longitude are required.")
         if not (math.isfinite(latitude) and math.isfinite(longitude)
                 and -90 <= latitude <= 90 and -180 <= longitude <= 180
-                and math.isfinite(accuracy) and 0 <= accuracy <= 100000):
+                and math.isfinite(accuracy) and 0 <= accuracy <= 500):
             return json_error("GPS coordinates or accuracy are outside valid bounds.")
         stamp = utc_text()
         with connect() as db:
-            unit = db.execute("""
-                SELECT id, organization_id, availability FROM organization_units WHERE id=?
-            """, (unit_id,)).fetchone()
+            unit = lock_organization_unit(db, unit_id)
             if not unit or not organization_member(
                 unit["organization_id"], {"OWNER", "ADMIN", "DISPATCHER", "DRIVER"}, db=db
             ):
                 return json_error("You cannot update this response unit.", 403)
-            db.execute("""
-                UPDATE organization_units SET latitude=?, longitude=?, last_seen_at=? WHERE id=?
-            """, (latitude, longitude, stamp, unit_id))
+            updated = db.execute("""
+                UPDATE organization_units SET latitude=?, longitude=?, last_seen_at=?
+                WHERE id=? AND organization_id=? AND EXISTS (
+                    SELECT 1 FROM organizations o
+                    WHERE o.id=organization_units.organization_id AND o.status='ACTIVE'
+                )
+            """, (latitude, longitude, stamp, unit_id, unit["organization_id"]))
+            if updated.rowcount != 1:
+                return json_error("Organization or response-unit status changed during GPS update. Refresh and try again.", 409)
             db.execute("""
                 INSERT INTO vehicle_location_history(unit_id, latitude, longitude, accuracy, recorded_at)
                 VALUES (?, ?, ?, ?, ?)
@@ -1204,9 +1235,7 @@ def install_organization_network(
         token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
         stamp = utc_text()
         with connect() as db:
-            unit = db.execute(
-                "SELECT id, organization_id FROM organization_units WHERE id=?", (unit_id,)
-            ).fetchone()
+            unit = lock_organization_unit(db, unit_id)
             if not unit:
                 return json_error("Response unit not found.", 404)
             if not organization_member(
