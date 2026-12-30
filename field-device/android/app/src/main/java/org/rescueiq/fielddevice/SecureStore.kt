@@ -42,21 +42,27 @@ class SecureStore(private val file: File) {
         return JSONObject(String(cipher.doFinal(Base64.decode(parts[1], Base64.NO_WRAP)), Charsets.UTF_8))
     }
     fun write(state: JSONObject) = synchronized(PROCESS_LOCK) {
+        val plaintext = state.toString().toByteArray(Charsets.UTF_8)
+        require(plaintext.size <= MAX_ENCRYPTED_STATE_BYTES) { "Encrypted device state exceeds the safe storage limit." }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key())
         val data = Base64.encodeToString(cipher.iv, Base64.NO_WRAP) + ":" +
-            Base64.encodeToString(cipher.doFinal(state.toString().toByteArray()), Base64.NO_WRAP)
+            Base64.encodeToString(cipher.doFinal(plaintext), Base64.NO_WRAP)
         file.parentFile?.mkdirs()
         val temp = File(file.parentFile, file.name + ".tmp")
-        FileOutputStream(temp).use { output ->
-            output.write(data.toByteArray(Charsets.UTF_8))
-            output.flush()
-            output.fd.sync()
-        }
         try {
-            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        } catch (_: Exception) {
-            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            FileOutputStream(temp).use { output ->
+                output.write(data.toByteArray(Charsets.UTF_8))
+                output.flush()
+                output.fd.sync()
+            }
+            try {
+                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: Exception) {
+                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
+            if (temp.exists()) temp.delete()
         }
     }
     /** Atomically read, transform and persist state across GPS callbacks and sync workers. */
