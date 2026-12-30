@@ -1298,3 +1298,46 @@ def test_device_telemetry_is_disabled_when_organization_is_suspended(monkeypatch
     assert stored["last_sequence"] == 0
     assert unit_location["latitude"] is None
     assert unit_location["longitude"] is None
+
+def test_field_device_heartbeat_authenticates_and_returns_sync_watermark(monkeypatch):
+    monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
+    owner_id = _create_user()
+    token = "field-device-heartbeat-token"
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    with rescueiq.connect() as db:
+        organization = db.execute("""
+            INSERT INTO organizations(name, organization_type, province, district,
+                contact_email, status, created_by, created_at)
+            VALUES ('Heartbeat agency', 'RESCUE_SERVICE', 'Sindh', 'Hyderabad',
+                'heartbeat@example.test', 'ACTIVE', ?, ?) RETURNING id
+        """, (owner_id, rescueiq.utc_text())).fetchone()
+        unit = db.execute("""
+            INSERT INTO organization_units(organization_id, unit_name, unit_type, created_at)
+            VALUES (?, 'Heartbeat ambulance', 'AMBULANCE', ?) RETURNING id
+        """, (organization[0], rescueiq.utc_text())).fetchone()
+        device = db.execute("""
+            INSERT INTO organization_unit_devices(
+                unit_id, device_name, token_hash, status, created_by, created_at, last_sequence
+            ) VALUES (?, 'Field tablet', ?, 'ACTIVE', ?, ?, 17) RETURNING id
+        """, (unit[0], token_hash, owner_id, rescueiq.utc_text())).fetchone()
+
+    client = rescueiq.app.test_client()
+    endpoint = f"/api/network/devices/{device[0]}/heartbeat"
+    denied = client.post(endpoint, json={}, headers={"Authorization": "Bearer wrong-token"})
+    assert denied.status_code == 401
+
+    response = client.post(endpoint, json={}, headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 200
+    payload = response.get_json()
+    assert payload["device_id"] == device[0]
+    assert payload["unit_id"] == unit[0]
+    assert payload["last_sequence"] == 17
+    assert payload["max_batch_size"] == 100
+    assert payload["sync_endpoint"].endswith("/locations/batch")
+    assert response.headers["Cache-Control"] == "no-store, private"
+    with rescueiq.connect() as db:
+        stored = db.execute(
+            "SELECT last_seen_at FROM organization_unit_devices WHERE id=?", (device[0],)
+        ).fetchone()
+    assert stored["last_seen_at"] == payload["server_time"]
+
