@@ -274,6 +274,52 @@ def install_organization_network(app, connect, login_required, admin_required, u
                                    {"before": current["status"], "after": status, "note": note})
         return jsonify({"organization_id": organization_id, "status": status})
 
+    @bp.get("/api/network/organizations/<int:organization_id>/members")
+    @login_required
+    @member_required({"OWNER", "ADMIN"})
+    def list_organization_members(organization_id):
+        with connect() as db:
+            rows = db.execute("""
+                SELECT m.user_id, u.name, u.email, m.member_role, m.status, m.created_at
+                FROM organization_members m JOIN users u ON u.id=m.user_id
+                WHERE m.organization_id=? ORDER BY m.member_role, u.name
+            """, (organization_id,)).fetchall()
+        return jsonify({"members": [dict(row) for row in rows]})
+
+    @bp.post("/api/network/organizations/<int:organization_id>/members")
+    @login_required
+    @member_required({"OWNER", "ADMIN"})
+    def add_organization_member(organization_id):
+        data = payload()
+        email = str(data.get("email", "")).strip().lower()
+        role = str(data.get("member_role", "VIEWER")).upper()
+        if not email or len(email) > 254 or "@" not in email:
+            return json_error("A valid existing RescueIQ account email is required.")
+        if role not in {"ADMIN", "DISPATCHER", "DRIVER", "VIEWER"}:
+            return json_error("Select a valid organization member role.")
+        with connect() as db:
+            organization = db.execute(
+                "SELECT status FROM organizations WHERE id=?", (organization_id,)
+            ).fetchone()
+            if not organization or organization["status"] != "ACTIVE":
+                return json_error("Only verified organizations can add members.", 403)
+            user = db.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
+            if not user:
+                return json_error("No RescueIQ account exists for that email. The person must register first.", 404)
+            try:
+                db.execute("""
+                    INSERT INTO organization_members(
+                        organization_id, user_id, member_role, status, created_at
+                    ) VALUES (?, ?, ?, 'ACTIVE', ?)
+                """, (organization_id, user["id"], role, utc_text()))
+            except Exception:
+                return json_error("This account is already a member or could not be added.", 409)
+            if record_audit_event:
+                record_audit_event(db, "organization.member_added", "organization", organization_id,
+                                   {"user_id": user["id"], "member_role": role})
+        return jsonify({"organization_id": organization_id, "user_id": user["id"],
+                        "member_role": role, "status": "ACTIVE"}), 201
+
     @bp.post("/api/network/organizations/<int:organization_id>/units")
     @login_required
     @member_required({"OWNER", "ADMIN", "DISPATCHER"})
