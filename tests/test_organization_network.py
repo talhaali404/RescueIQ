@@ -1353,3 +1353,61 @@ def test_field_device_heartbeat_authenticates_and_returns_sync_watermark(monkeyp
     revoked = client.post(endpoint, json={}, headers={"Authorization": f"Bearer {token}"})
     assert revoked.status_code == 401
 
+
+
+
+def test_field_device_token_rotation_invalidates_old_token_and_preserves_watermark(monkeypatch):
+    monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
+    owner_id = _create_user()
+    old_token = "field-device-token-before-rotation"
+    old_hash = hashlib.sha256(old_token.encode("utf-8")).hexdigest()
+    with rescueiq.connect() as db:
+        organization = db.execute("""
+            INSERT INTO organizations(name, organization_type, province, district,
+                contact_email, status, created_by, created_at)
+            VALUES ('Rotation agency', 'RESCUE_SERVICE', 'Sindh', 'Hyderabad',
+                'rotation@example.test', 'ACTIVE', ?, ?) RETURNING id
+        """, (owner_id, rescueiq.utc_text())).fetchone()
+        organization_id = organization[0]
+        db.execute("""
+            INSERT INTO organization_members(
+                organization_id, user_id, member_role, status, created_at
+            ) VALUES (?, ?, 'OWNER', 'ACTIVE', ?)
+        """, (organization_id, owner_id, rescueiq.utc_text()))
+        unit = db.execute("""
+            INSERT INTO organization_units(organization_id, unit_name, unit_type, created_at)
+            VALUES (?, 'Rotation ambulance', 'AMBULANCE', ?) RETURNING id
+        """, (organization_id, rescueiq.utc_text())).fetchone()
+        device = db.execute("""
+            INSERT INTO organization_unit_devices(
+                unit_id, device_name, token_hash, status, created_by, created_at, last_sequence
+            ) VALUES (?, 'Field tablet', ?, 'ACTIVE', ?, ?, 23) RETURNING id
+        """, (unit[0], old_hash, owner_id, rescueiq.utc_text())).fetchone()
+
+    operator = rescueiq.app.test_client()
+    _session(operator, owner_id, "user", "Device Owner")
+    device_id = device[0]
+    rotated = operator.post(f"/api/network/devices/{device_id}/rotate-token", json={})
+    assert rotated.status_code == 200
+    payload = rotated.get_json()
+    new_token = payload["device_token"]
+    assert new_token and new_token != old_token
+    assert payload["last_sequence"] == 23
+    assert rotated.headers["Cache-Control"] == "no-store, private"
+
+    endpoint = f"/api/network/devices/{device_id}/heartbeat"
+    assert operator.post(
+        endpoint, json={}, headers={"Authorization": f"Bearer {old_token}"},
+    ).status_code == 401
+    accepted = operator.post(
+        endpoint, json={}, headers={"Authorization": f"Bearer {new_token}"},
+    )
+    assert accepted.status_code == 200
+    assert accepted.get_json()["last_sequence"] == 23
+
+    listed = operator.get(f"/api/network/units/{unit[0]}/devices")
+    assert listed.status_code == 200
+    listed_device = listed.get_json()["devices"][0]
+    assert listed_device["status"] == "ACTIVE"
+    assert "token_hash" not in listed_device
+    assert "device_token" not in listed_device
