@@ -1713,7 +1713,9 @@ def test_scheduled_evidence_worker_keeps_scanner_failures_blocked_and_recovers(m
     with rescueiq.connect() as db:
         db.execute("""
             UPDATE organization_evidence
-            SET scan_status='UNKNOWN', scanned_at=NULL
+            SET scan_status='UNKNOWN', scanned_at=NULL,
+                scan_token='abandoned-worker-claim',
+                scan_claimed_at='2000-01-01T00:00:00'
             WHERE id=?
         """, (evidence_id,))
 
