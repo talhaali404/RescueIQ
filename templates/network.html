@@ -8,6 +8,8 @@
 .network-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,.8fr);gap:18px;align-items:start}
 .network-panel{min-width:0}
 .network-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.network-authorization-declaration{display:flex;align-items:flex-start;gap:10px;margin:14px 0;padding:14px;border:1px solid var(--line,rgba(148,163,184,.22));border-radius:12px;font-size:13px;line-height:1.55;color:var(--muted,#aab6c8)}
+.network-authorization-declaration input{flex:0 0 auto;margin-top:3px;accent-color:var(--accent,#38bdf8)}
 .network-field{display:grid;gap:6px;margin-bottom:12px}
 .network-field label{font-size:10px;font-weight:800;letter-spacing:.08em;color:var(--muted,#9aa4b2)}
 .network-field input,.network-field select,.network-field textarea{width:100%;min-height:42px;padding:10px 12px;border:1px solid var(--border,#2a3b50);border-radius:9px;background:var(--panel-2,#111d2d);color:inherit;font:inherit}
@@ -70,7 +72,14 @@
      <div class="network-field"><label for="orgPhone">CONTACT PHONE</label><input id="orgPhone" name="contact_phone" maxlength="40" placeholder="+92..."></div>
     </div>
     <div class="network-field"><label for="orgArea">SERVICE AREA</label><textarea id="orgArea" name="service_area" maxlength="500" placeholder="Districts, stations or service coverage"></textarea></div>
-    <button class="btn primary" type="submit">Submit for verification</button>
+    <div class="network-section-head"><div><div class="panel-kicker">UNIVERSAL AUTHORIZATION</div><h3>Authorized representative</h3></div></div>
+    <div class="network-form-grid">
+     <div class="network-field"><label for="orgRepresentative">REPRESENTATIVE FULL NAME</label><input id="orgRepresentative" name="authorized_representative" maxlength="160" required autocomplete="name" placeholder="Full legal name"></div>
+     <div class="network-field"><label for="orgDesignation">DESIGNATION / POSITION</label><input id="orgDesignation" name="representative_designation" maxlength="120" required placeholder="Director, CEO, Medical Superintendent..."></div>
+     <div class="network-field"><label for="orgAuthorizationBasis">AUTHORITY BASIS</label><select id="orgAuthorizationBasis" name="authorization_basis" required><option value="">Select authorization basis</option><option value="OWNER">Owner / proprietor</option><option value="BOARD_RESOLUTION">Board resolution</option><option value="GOVERNMENT_APPOINTMENT">Government appointment / delegation</option><option value="POWER_OF_ATTORNEY">Power of attorney</option><option value="OTHER">Other documented authority</option></select></div>
+    </div>
+    <label class="network-authorization-declaration"><input type="checkbox" name="authorization_confirmed" value="true" required><span>I confirm that I am authorized to submit this application on behalf of the organization, that the information and documents supplied are accurate to the best of my knowledge, and that RescueIQ may contact the organization to verify this submission. I understand that submission does not itself establish government recognition or legal authorization.</span></label>
+    <button class="btn primary" type="submit">Submit authorization & organization for verification</button>
     <p class="network-feedback" id="organizationFeedback" role="status"></p>
    </form>
   </section>
