@@ -942,10 +942,15 @@ def install_organization_network(
     @network_limit("120 per minute")
     def update_unit_location(unit_id):
         data = payload()
+        raw_latitude = data.get("latitude")
+        raw_longitude = data.get("longitude")
+        raw_accuracy = data.get("accuracy", 0)
+        if any(isinstance(value, bool) for value in (raw_latitude, raw_longitude, raw_accuracy)):
+            return json_error("Valid latitude and longitude are required.")
         try:
-            latitude = float(data.get("latitude"))
-            longitude = float(data.get("longitude"))
-            accuracy = float(data.get("accuracy", 0))
+            latitude = float(raw_latitude)
+            longitude = float(raw_longitude)
+            accuracy = float(raw_accuracy)
         except (TypeError, ValueError):
             return json_error("Valid latitude and longitude are required.")
         if not (math.isfinite(latitude) and math.isfinite(longitude)
