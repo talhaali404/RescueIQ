@@ -124,13 +124,13 @@ def _scan_evidence(stream):
     try:
         with socket.create_connection((host, port), timeout=timeout) as connection:
             connection.settimeout(timeout)
-            connection.sendall(b"zINSTREAM\\0")
+            connection.sendall(b"zINSTREAM\0")
             while chunk := stream.read(64 * 1024):
                 connection.sendall(struct.pack("!I", len(chunk)))
                 connection.sendall(chunk)
             connection.sendall(struct.pack("!I", 0))
             response = bytearray()
-            while len(response) < 4096 and b"\\0" not in response:
+            while len(response) < 4096 and b"\0" not in response:
                 part = connection.recv(1024)
                 if not part:
                     break
@@ -140,7 +140,7 @@ def _scan_evidence(stream):
     finally:
         stream.seek(0)
 
-    result = bytes(response).split(b"\\0", 1)[0].decode("utf-8", "replace")
+    result = bytes(response).split(b"\0", 1)[0].decode("utf-8", "replace")
     if result.endswith(": OK"):
         return "CLEAN"
     if result.endswith(" FOUND"):
