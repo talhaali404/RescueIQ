@@ -382,6 +382,7 @@ def init_organization_schema(connect, use_postgres=False):
         db.execute("CREATE INDEX IF NOT EXISTS idx_org_status_created ON organizations(status, created_at DESC)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_org_members_user ON organization_members(user_id, status)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_org_units_status ON organization_units(organization_id, availability)")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_network_units_freshness ON organization_units(last_seen_at DESC, availability)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_dispatch_org_status ON dispatch_requests(organization_id, status, created_at DESC)")
         # The feature branch may already have initialized the earlier schema.
         # Add assignment fields without dropping or rewriting existing rows.
