@@ -38,7 +38,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(TextView(this).apply { text = "RESCUEIQ · FIELD DEVICE"; textSize = 22f })
         api = field("HTTPS API base URL", state.optString("api_base"))
         device = field("Enrolled device ID", state.optString("device_id"))
-        token = field("One-time device token", state.optString("token"), true)
+        token = field("One-time device token (shown only during entry)", "", true)
         status = TextView(this).apply { text = "Credentials are encrypted on this device."; root.addView(this) }
         root.addView(Button(this).apply { text = "Save secure device credentials"; setOnClickListener { saveCredentials() } })
         root.addView(Button(this).apply { text = "Capture location & queue"; setOnClickListener { capture() } })
