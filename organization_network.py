@@ -795,23 +795,31 @@ def install_organization_network(
     @network_limit("30 per minute")
     def rescan_organization_evidence(evidence_id):
         with connect() as db:
-            evidence = db.execute("""
-                SELECT id, organization_id, object_key, size_bytes, sha256, status
-                FROM organization_evidence WHERE id=?
+            lock_clause = " FOR UPDATE" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
+            evidence = db.execute(f"""
+                SELECT id, organization_id, object_key, size_bytes, sha256, status,
+                       scan_token, scan_claimed_at
+                FROM organization_evidence WHERE id=?{lock_clause}
             """, (evidence_id,)).fetchone()
             if not evidence:
                 return json_error("Evidence document not found.", 404)
-            # Close the approval window before contacting object storage or
-            # the malware scanner. A concurrent reviewer must not approve an
-            # old CLEAN result while a rescan is in progress.
-            # A unique claim token prevents an older, slower rescan from
-            # overwriting the result of a newer concurrent rescan.
+            # Do not start a second scan while a worker or another administrator
+            # owns a live claim. Stale claims are recoverable after 15 minutes.
+            claim_cutoff = utc_text(datetime.now(timezone.utc) - timedelta(minutes=15))
+            if (evidence["scan_token"] and evidence["scan_claimed_at"]
+                    and evidence["scan_claimed_at"] >= claim_cutoff):
+                return json_error("Evidence is already being scanned. Refresh shortly.", 409)
+            # Close the approval window before contacting storage or ClamAV.
+            # The token fences out any older scan that finishes after this one.
             scan_token = uuid.uuid4().hex
-            db.execute("""
+            claimed = db.execute("""
                 UPDATE organization_evidence
                 SET scan_status='UNKNOWN', scanned_at=NULL, scan_token=?, scan_claimed_at=?
                 WHERE id=?
-            """, (scan_token, utc_text(), evidence_id))
+                  AND (scan_token IS NULL OR scan_claimed_at IS NULL OR scan_claimed_at<?)
+            """, (scan_token, utc_text(), evidence_id, claim_cutoff))
+            if claimed.rowcount != 1:
+                return json_error("Evidence is already being scanned. Refresh shortly.", 409)
         def release_scan_claim():
             with connect() as db:
                 db.execute("""
