@@ -53,6 +53,13 @@ class SecureStore(private val file: File) {
             Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }
     }
+    /** Atomically read, transform and persist state across GPS callbacks and sync workers. */
+    fun update(transform: (JSONObject) -> JSONObject): JSONObject = synchronized(PROCESS_LOCK) {
+        val next = transform(read())
+        write(next)
+        next
+    }
+
     fun clear() = synchronized(PROCESS_LOCK) { file.delete() }
 
     companion object { private val PROCESS_LOCK = Any() }
