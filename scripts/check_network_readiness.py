@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import socket
 import sys
+from urllib.parse import urlparse
 
 import boto3
 from botocore.config import Config
@@ -75,6 +76,31 @@ def check_storage() -> tuple[bool, str]:
         return False, "bucket check failed; verify endpoint, IAM and bucket permissions"
 
 
+def check_realtime() -> tuple[bool, str]:
+    """Validate the server-side WebSocket gateway configuration without exposing secrets."""
+    redis_url = os.environ.get("RESCUEIQ_REALTIME_REDIS_URL", "").strip()
+    secret = os.environ.get("RESCUEIQ_REALTIME_TICKET_SECRET", "")
+    raw_origins = os.environ.get("RESCUEIQ_REALTIME_ALLOWED_ORIGINS", "")
+    origins = [item.strip() for item in raw_origins.split(",") if item.strip()]
+    if not redis_url.startswith(("redis://", "rediss://")):
+        return False, "RESCUEIQ_REALTIME_REDIS_URL must use redis:// or rediss://"
+    if len(secret) < 32:
+        return False, "RESCUEIQ_REALTIME_TICKET_SECRET must contain at least 32 characters"
+    if not 1 <= len(origins) <= 20 or len(set(origins)) != len(origins):
+        return False, "Configure 1-20 unique exact HTTPS origins"
+    for origin in origins:
+        try:
+            parsed = urlparse(origin)
+            _ = parsed.port
+            if (parsed.scheme != "https" or not parsed.hostname or parsed.path not in ("", "/")
+                    or parsed.query or parsed.fragment or parsed.username or parsed.password
+                    or f"{parsed.scheme}://{parsed.netloc}" != origin):
+                return False, "Allowed origins must be exact HTTPS origins without paths or credentials"
+        except ValueError:
+            return False, "Allowed origins contain an invalid port or URL"
+    return True, "Redis URL, ticket-secret length and exact HTTPS origins configured"
+
+
 def main() -> int:
     checks = {
         "Evidence storage": check_storage(),
@@ -84,6 +110,7 @@ def main() -> int:
             "API key configured" if os.environ.get("RESCUEIQ_GRAPHHOPPER_API_KEY", "").strip()
             else "RESCUEIQ_GRAPHHOPPER_API_KEY is missing",
         ),
+        "Realtime gateway configuration": check_realtime(),
     }
     failed = False
     print("RescueIQ National Emergency Network dependency preflight")
