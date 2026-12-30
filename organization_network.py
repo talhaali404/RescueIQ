@@ -9,10 +9,96 @@ from __future__ import annotations
 
 import math
 import logging
+import hashlib
+import os
+import uuid
 from datetime import datetime, timedelta, timezone
-from functools import wraps
+from functools import lru_cache, wraps
 
-from flask import Blueprint, jsonify, render_template, request, session
+import boto3
+import requests
+from botocore.config import Config
+from flask import Blueprint, Response, jsonify, render_template, request, session
+from werkzeug.utils import secure_filename
+
+
+MAX_EVIDENCE_BYTES = 10 * 1024 * 1024
+MAX_LOCATION_HISTORY_PER_UNIT = 1000
+EVIDENCE_CONTENT_TYPES = {
+    b"%PDF-": ("application/pdf", "pdf"),
+    b"\x89PNG\r\n\x1a\n": ("image/png", "png"),
+    b"\xff\xd8\xff": ("image/jpeg", "jpg"),
+}
+
+
+class EvidenceStorageUnavailable(RuntimeError):
+    """Raised when private object storage is not configured or reachable."""
+
+
+class DispatchConfirmationConflict(RuntimeError):
+    """Raised to roll back a partial assignment after a concurrent change."""
+
+
+def _evidence_storage_config():
+    provider = os.environ.get("RESCUEIQ_EVIDENCE_STORAGE_PROVIDER", "").strip().lower()
+    bucket = os.environ.get("RESCUEIQ_EVIDENCE_S3_BUCKET", "").strip()
+    endpoint = os.environ.get("RESCUEIQ_EVIDENCE_S3_ENDPOINT_URL", "").strip() or None
+    region = os.environ.get("RESCUEIQ_EVIDENCE_S3_REGION", "").strip()
+    access_key = os.environ.get("RESCUEIQ_EVIDENCE_S3_ACCESS_KEY_ID", "").strip() or None
+    secret_key = os.environ.get("RESCUEIQ_EVIDENCE_S3_SECRET_ACCESS_KEY", "") or None
+    if provider not in {"s3", "r2"} or not bucket:
+        raise EvidenceStorageUnavailable("Private evidence storage is not configured.")
+    if provider == "r2" and not endpoint:
+        raise EvidenceStorageUnavailable("The R2 S3 endpoint is not configured.")
+    if endpoint and not endpoint.lower().startswith("https://"):
+        raise EvidenceStorageUnavailable("The S3-compatible endpoint must use HTTPS.")
+    if bool(access_key) != bool(secret_key):
+        raise EvidenceStorageUnavailable("Both S3 access key values must be configured together.")
+    return provider, bucket, endpoint, region, access_key, secret_key
+
+
+@lru_cache(maxsize=4)
+def _s3_client(provider, endpoint, region, access_key, secret_key):
+    options = {
+        "service_name": "s3",
+        "region_name": "auto" if provider == "r2" else (region or "us-east-1"),
+        "config": Config(connect_timeout=3, read_timeout=10,
+                          retries={"max_attempts": 2, "mode": "standard"}),
+    }
+    if endpoint:
+        options["endpoint_url"] = endpoint
+    if access_key and secret_key:
+        options["aws_access_key_id"] = access_key
+        options["aws_secret_access_key"] = secret_key
+    try:
+        return boto3.client(**options)
+    except Exception as exc:
+        raise EvidenceStorageUnavailable("Private evidence storage is unavailable.") from exc
+
+
+def _evidence_store():
+    provider, bucket, endpoint, region, access_key, secret_key = _evidence_storage_config()
+    return provider, bucket, _s3_client(provider, endpoint, region, access_key, secret_key)
+
+
+def _detected_document(stream):
+    stream.seek(0)
+    prefix = stream.read(16)
+    stream.seek(0, 2)
+    size = stream.tell()
+    stream.seek(0)
+    content_type = extension = None
+    for signature, detected in EVIDENCE_CONTENT_TYPES.items():
+        if prefix.startswith(signature):
+            content_type, extension = detected
+            break
+    if not content_type or size <= 0 or size > MAX_EVIDENCE_BYTES:
+        return None
+    digest = hashlib.sha256()
+    while chunk := stream.read(64 * 1024):
+        digest.update(chunk)
+    stream.seek(0)
+    return content_type, extension, size, digest.hexdigest()
 
 
 def init_organization_schema(connect, use_postgres=False):
@@ -76,6 +162,10 @@ def init_organization_schema(connect, use_postgres=False):
                 response_note TEXT,
                 created_at TEXT NOT NULL,
                 responded_at TEXT,
+                unit_id {fk} REFERENCES organization_units(id),
+                confirmed_by {fk} REFERENCES users(id),
+                confirmed_at TEXT,
+                confirmation_note TEXT,
                 UNIQUE(incident_id, organization_id)
             )
         """)
@@ -108,15 +198,61 @@ def init_organization_schema(connect, use_postgres=False):
                 created_at TEXT NOT NULL
             )
         """)
+        db.execute(f"""
+            CREATE TABLE IF NOT EXISTS organization_evidence (
+                id {pk},
+                organization_id {fk} NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+                uploaded_by {fk} NOT NULL REFERENCES users(id),
+                object_key TEXT NOT NULL UNIQUE,
+                original_filename TEXT NOT NULL,
+                content_type TEXT NOT NULL,
+                size_bytes INTEGER NOT NULL,
+                sha256 TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'PENDING',
+                created_at TEXT NOT NULL,
+                reviewed_by {fk} REFERENCES users(id),
+                reviewed_at TEXT,
+                review_note TEXT
+            )
+        """)
         db.execute("CREATE INDEX IF NOT EXISTS idx_org_status_created ON organizations(status, created_at DESC)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_org_members_user ON organization_members(user_id, status)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_org_units_status ON organization_units(organization_id, availability)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_dispatch_org_status ON dispatch_requests(organization_id, status, created_at DESC)")
+        # The feature branch may already have initialized the earlier schema.
+        # Add assignment fields without dropping or rewriting existing rows.
+        dispatch_columns = {
+            "unit_id": f"{fk} REFERENCES organization_units(id)",
+            "confirmed_by": f"{fk} REFERENCES users(id)",
+            "confirmed_at": "TEXT",
+            "confirmation_note": "TEXT",
+        }
+        if use_postgres:
+            for column, definition in dispatch_columns.items():
+                db.execute(
+                    f"ALTER TABLE dispatch_requests ADD COLUMN IF NOT EXISTS {column} {definition}"
+                )
+        else:
+            existing = {
+                row["name"] for row in db.execute("PRAGMA table_info(dispatch_requests)").fetchall()
+            }
+            for column, definition in dispatch_columns.items():
+                if column not in existing:
+                    db.execute(f"ALTER TABLE dispatch_requests ADD COLUMN {column} {definition}")
+        db.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_dispatch_confirmed_unit
+            ON dispatch_requests(unit_id)
+            WHERE unit_id IS NOT NULL AND status='CONFIRMED'
+        """)
         db.execute("CREATE INDEX IF NOT EXISTS idx_vehicle_location_unit_time ON vehicle_location_history(unit_id, recorded_at DESC)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_network_messages_conversation ON network_messages(conversation_id, id DESC)")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_org_evidence_org_status ON organization_evidence(organization_id, status, id DESC)")
 
 
-def install_organization_network(app, connect, login_required, admin_required, utc_text, record_audit_event=None):
+def install_organization_network(
+    app, connect, login_required, admin_required, utc_text,
+    record_audit_event=None, limiter=None, rate_limit_key=None,
+):
     """Register organization, dispatch, tracking and incident-chat endpoints."""
     bp = Blueprint("network", __name__)
 
@@ -141,21 +277,58 @@ def install_organization_network(app, connect, login_required, admin_required, u
         return jsonify({"error": message}), status
 
     def payload():
-        return request.get_json(silent=True) or {}
+        data = request.get_json(silent=True)
+        return data if isinstance(data, dict) else {}
 
-    def organization_member(organization_id, allowed_roles=None):
-        with connect() as db:
-            row = db.execute("""
+    def network_limit(limit, methods=("POST",)):
+        if limiter is None:
+            return lambda fn: fn
+        options = {"methods": list(methods)} if methods else {}
+        if rate_limit_key is not None:
+            options["key_func"] = rate_limit_key
+        return limiter.limit(limit, **options)
+
+    def organization_member(organization_id, allowed_roles=None, db=None):
+        def lookup(connection):
+            return connection.execute("""
                 SELECT m.member_role, m.status, o.status AS organization_status
                 FROM organization_members m
                 JOIN organizations o ON o.id=m.organization_id
                 WHERE m.organization_id=? AND m.user_id=?
             """, (organization_id, session.get("user_id"))).fetchone()
+        if db is None:
+            with connect() as connection:
+                row = lookup(connection)
+        else:
+            row = lookup(db)
         if not row or row["status"] != "ACTIVE" or row["organization_status"] != "ACTIVE":
             return None
         if allowed_roles and row["member_role"] not in allowed_roles:
             return None
         return row
+
+    def evidence_organization(db, organization_id):
+        organization = db.execute("""
+            SELECT id, status, created_by FROM organizations WHERE id=?
+        """, (organization_id,)).fetchone()
+        if not organization:
+            return None
+        if session.get("role") == "admin":
+            return organization
+        member = organization_member(organization_id, db=db)
+        if member and member["member_role"] in {"OWNER", "ADMIN"}:
+            return organization
+        # The submitting owner must be able to attach verification documents
+        # while the application is pending and the owner membership is pending.
+        if (organization["status"] == "PENDING"
+                and organization["created_by"] == session.get("user_id")):
+            owner = db.execute("""
+                SELECT 1 FROM organization_members
+                WHERE organization_id=? AND user_id=? AND member_role='OWNER' AND status='PENDING'
+            """, (organization_id, session.get("user_id"))).fetchone()
+            if owner:
+                return organization
+        return None
 
     def member_required(roles=None):
         def decorate(fn):
@@ -169,6 +342,7 @@ def install_organization_network(app, connect, login_required, admin_required, u
 
     @bp.post("/api/network/organizations")
     @login_required
+    @network_limit("5 per hour")
     def create_organization():
         data = payload()
         name = str(data.get("name", "")).strip()
@@ -213,6 +387,154 @@ def install_organization_network(app, connect, login_required, admin_required, u
         return jsonify({"organization_id": organization_id, "status": "PENDING",
                         "message": "Organization submitted for administrator verification."}), 201
 
+    @bp.post("/api/network/organizations/<int:organization_id>/evidence")
+    @login_required
+    @network_limit("5 per hour")
+    def upload_organization_evidence(organization_id):
+        # The base application caps ordinary requests at 1 MiB. This route has
+        # its own bounded limit, set before Werkzeug parses multipart content.
+        request.max_content_length = MAX_EVIDENCE_BYTES + 1024 * 1024
+        with connect() as db:
+            if not evidence_organization(db, organization_id):
+                return json_error("You cannot upload evidence for this organization.", 403)
+        uploaded = request.files.get("document")
+        if uploaded is None or not uploaded.filename:
+            return json_error("Select a PDF, JPEG or PNG verification document.")
+        detected = _detected_document(uploaded.stream)
+        if not detected:
+            return json_error("Document must be a valid PDF, JPEG or PNG no larger than 10 MiB.")
+        content_type, extension, size, digest = detected
+        original = secure_filename(uploaded.filename) or "organization-evidence"
+        stem = os.path.splitext(original)[0][:120] or "organization-evidence"
+        original = f"{stem}.{extension}"
+        object_key = f"private/organization-evidence/{organization_id}/{uuid.uuid4().hex}.{extension}"
+        try:
+            provider, bucket, client = _evidence_store()
+        except EvidenceStorageUnavailable:
+            return json_error("Private evidence storage is not configured or unavailable.", 503)
+        upload_args = {
+            "Bucket": bucket,
+            "Key": object_key,
+            "Body": uploaded.stream,
+            "ContentLength": size,
+            "ContentType": content_type,
+            "CacheControl": "private, no-store",
+            "Metadata": {"sha256": digest},
+        }
+        # R2 encrypts all stored objects automatically. For AWS S3, request
+        # SSE-S3 explicitly; neither provider receives public ACLs.
+        if provider == "s3":
+            upload_args["ServerSideEncryption"] = "AES256"
+        try:
+            client.put_object(**upload_args)
+            with connect() as db:
+                if not evidence_organization(db, organization_id):
+                    raise PermissionError("Organization access changed during upload.")
+                row = db.execute("""
+                    INSERT INTO organization_evidence(
+                        organization_id, uploaded_by, object_key, original_filename,
+                        content_type, size_bytes, sha256, status, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?) RETURNING id
+                """, (organization_id, session["user_id"], object_key, original,
+                      content_type, size, digest, utc_text())).fetchone()
+                if record_audit_event:
+                    record_audit_event(db, "organization.evidence_uploaded", "organization_evidence", row[0],
+                                       {"organization_id": organization_id, "size_bytes": size,
+                                        "content_type": content_type, "sha256": digest})
+        except PermissionError:
+            try:
+                client.delete_object(Bucket=bucket, Key=object_key)
+            except Exception:
+                app.logger.exception("Could not remove an uncommitted organization evidence object")
+            return json_error("Organization access changed during upload. Retry after refreshing.", 403)
+        except Exception:
+            try:
+                client.delete_object(Bucket=bucket, Key=object_key)
+            except Exception:
+                app.logger.exception("Could not remove an uncommitted organization evidence object")
+            app.logger.exception("Organization evidence upload failed")
+            return json_error("Evidence upload could not be completed.", 503)
+        return jsonify({"evidence_id": row[0], "status": "PENDING",
+                        "message": "Document uploaded to private storage for administrator review."}), 201
+
+    @bp.get("/api/network/organizations/<int:organization_id>/evidence")
+    @login_required
+    def list_organization_evidence(organization_id):
+        with connect() as db:
+            if not evidence_organization(db, organization_id):
+                return json_error("You cannot view evidence for this organization.", 403)
+            rows = db.execute("""
+                SELECT id, original_filename, content_type, size_bytes, status,
+                       created_at, reviewed_at, review_note
+                FROM organization_evidence WHERE organization_id=? ORDER BY id DESC LIMIT 100
+            """, (organization_id,)).fetchall()
+        return jsonify({"evidence": [dict(row) for row in rows]})
+
+    @bp.post("/api/network/admin/evidence/<int:evidence_id>/review")
+    @login_required
+    @admin_required
+    @network_limit("60 per minute")
+    def review_organization_evidence(evidence_id):
+        data = payload()
+        decision = str(data.get("decision", "")).strip().upper()
+        note = str(data.get("note", "")).strip()[:1000]
+        if decision not in {"APPROVE", "REJECT"}:
+            return json_error("Decision must be APPROVE or REJECT.")
+        status = "APPROVED" if decision == "APPROVE" else "REJECTED"
+        with connect() as db:
+            evidence = db.execute("""
+                SELECT id, organization_id, status FROM organization_evidence WHERE id=?
+            """, (evidence_id,)).fetchone()
+            if not evidence:
+                return json_error("Evidence document not found.", 404)
+            if evidence["status"] != "PENDING":
+                return json_error("Evidence has already been reviewed.", 409)
+            updated = db.execute("""
+                UPDATE organization_evidence
+                SET status=?, reviewed_by=?, reviewed_at=?, review_note=?
+                WHERE id=? AND status='PENDING'
+            """, (status, session["user_id"], utc_text(), note or None, evidence_id))
+            if updated.rowcount != 1:
+                return json_error("Evidence status changed during review. Refresh and try again.", 409)
+            if record_audit_event:
+                record_audit_event(db, "organization.evidence_reviewed", "organization_evidence", evidence_id,
+                                   {"organization_id": evidence["organization_id"],
+                                    "status": status, "note": note})
+        return jsonify({"evidence_id": evidence_id, "status": status})
+
+    @bp.get("/api/network/evidence/<int:evidence_id>/download")
+    @login_required
+    def download_organization_evidence(evidence_id):
+        with connect() as db:
+            evidence = db.execute("""
+                SELECT id, organization_id, object_key, original_filename, content_type, size_bytes
+                FROM organization_evidence WHERE id=?
+            """, (evidence_id,)).fetchone()
+            if not evidence or not evidence_organization(db, evidence["organization_id"]):
+                return json_error("Evidence document not found.", 404)
+        try:
+            _, bucket, client = _evidence_store()
+            body = client.get_object(Bucket=bucket, Key=evidence["object_key"])["Body"]
+        except EvidenceStorageUnavailable:
+            return json_error("Private evidence storage is not configured or unavailable.", 503)
+        except Exception:
+            app.logger.exception("Organization evidence download failed")
+            return json_error("Evidence document could not be retrieved.", 503)
+
+        def stream_object():
+            try:
+                yield from body.iter_chunks(chunk_size=64 * 1024)
+            finally:
+                body.close()
+
+        filename = secure_filename(evidence["original_filename"]) or "organization-evidence"
+        response = Response(stream_object(), content_type=evidence["content_type"], direct_passthrough=True)
+        response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+        response.headers["Content-Length"] = str(evidence["size_bytes"])
+        response.headers["Cache-Control"] = "private, no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
     @bp.get("/api/network/organizations")
     @login_required
     def my_organizations():
@@ -247,24 +569,42 @@ def install_organization_network(app, connect, login_required, admin_required, u
     @bp.post("/api/network/admin/organizations/<int:organization_id>/review")
     @login_required
     @admin_required
+    @network_limit("30 per minute")
     def review_organization(organization_id):
         data = payload()
         decision = str(data.get("decision", "")).upper()
         note = str(data.get("note", "")).strip()[:1000]
         if decision not in {"APPROVE", "REJECT", "SUSPEND", "REACTIVATE"}:
             return json_error("Decision must be APPROVE, REJECT, SUSPEND or REACTIVATE.")
-        status = {"APPROVE": "ACTIVE", "REJECT": "REJECTED",
-                  "SUSPEND": "SUSPENDED", "REACTIVATE": "ACTIVE"}[decision]
         stamp = utc_text()
         with connect() as db:
             current = db.execute("SELECT id, status FROM organizations WHERE id=?",
                                  (organization_id,)).fetchone()
             if not current:
                 return json_error("Organization not found.", 404)
-            db.execute("""
+            transitions = {
+                "PENDING": {"APPROVE": "ACTIVE", "REJECT": "REJECTED"},
+                "ACTIVE": {"SUSPEND": "SUSPENDED"},
+                "SUSPENDED": {"REACTIVATE": "ACTIVE"},
+                "REJECTED": {},
+            }
+            status = transitions.get(current["status"], {}).get(decision)
+            if status is None:
+                return json_error("That review decision is not allowed from the current organization status.", 409)
+            if decision == "APPROVE":
+                approved_evidence = db.execute("""
+                    SELECT COUNT(*) FROM organization_evidence
+                    WHERE organization_id=? AND status='APPROVED'
+                """, (organization_id,)).fetchone()[0]
+                if approved_evidence < 1:
+                    return json_error("Approve at least one private verification document before activating this organization.", 409)
+            updated = db.execute("""
                 UPDATE organizations SET status=?, reviewed_by=?, reviewed_at=?, review_note=?
-                WHERE id=?
-            """, (status, session["user_id"], stamp, note or None, organization_id))
+                WHERE id=? AND status=?
+            """, (status, session["user_id"], stamp, note or None,
+                  organization_id, current["status"]))
+            if updated.rowcount != 1:
+                return json_error("Organization status changed during review. Refresh and try again.", 409)
             db.execute("""
                 UPDATE organization_members SET status=?
                 WHERE organization_id=? AND member_role='OWNER'
@@ -289,6 +629,7 @@ def install_organization_network(app, connect, login_required, admin_required, u
     @bp.post("/api/network/organizations/<int:organization_id>/members")
     @login_required
     @member_required({"OWNER", "ADMIN"})
+    @network_limit("30 per hour")
     def add_organization_member(organization_id):
         data = payload()
         email = str(data.get("email", "")).strip().lower()
@@ -320,9 +661,73 @@ def install_organization_network(app, connect, login_required, admin_required, u
         return jsonify({"organization_id": organization_id, "user_id": user["id"],
                         "member_role": role, "status": "ACTIVE"}), 201
 
+    @bp.patch("/api/network/organizations/<int:organization_id>/members/<int:user_id>")
+    @login_required
+    @member_required({"OWNER", "ADMIN"})
+    @network_limit("60 per hour")
+    def update_organization_member(organization_id, user_id):
+        data = payload()
+        role = str(data.get("member_role", "")).strip().upper()
+        if role not in {"ADMIN", "DISPATCHER", "DRIVER", "VIEWER"}:
+            return json_error("Select a valid organization member role.")
+        with connect() as db:
+            actor = organization_member(organization_id, db=db)
+            target = db.execute("""
+                SELECT member_role, status FROM organization_members
+                WHERE organization_id=? AND user_id=?
+            """, (organization_id, user_id)).fetchone()
+            if not target or target["status"] != "ACTIVE":
+                return json_error("Active organization member not found.", 404)
+            if target["member_role"] == "OWNER":
+                return json_error("The organization owner role cannot be changed here.", 409)
+            if actor["member_role"] == "ADMIN" and (
+                role == "ADMIN" or target["member_role"] == "ADMIN"
+            ):
+                return json_error("Only the organization owner can manage administrator roles.", 403)
+            updated = db.execute("""
+                UPDATE organization_members SET member_role=?
+                WHERE organization_id=? AND user_id=? AND status='ACTIVE' AND member_role=?
+            """, (role, organization_id, user_id, target["member_role"]))
+            if updated.rowcount != 1:
+                return json_error("Member role changed concurrently. Refresh and try again.", 409)
+            if record_audit_event:
+                record_audit_event(db, "organization.member_role_changed", "organization", organization_id,
+                                   {"user_id": user_id, "before": target["member_role"], "after": role})
+        return jsonify({"organization_id": organization_id, "user_id": user_id,
+                        "member_role": role, "status": "ACTIVE"})
+
+    @bp.delete("/api/network/organizations/<int:organization_id>/members/<int:user_id>")
+    @login_required
+    @member_required({"OWNER", "ADMIN"})
+    @network_limit("60 per hour")
+    def revoke_organization_member(organization_id, user_id):
+        with connect() as db:
+            actor = organization_member(organization_id, db=db)
+            target = db.execute("""
+                SELECT member_role, status FROM organization_members
+                WHERE organization_id=? AND user_id=?
+            """, (organization_id, user_id)).fetchone()
+            if not target or target["status"] != "ACTIVE":
+                return json_error("Active organization member not found.", 404)
+            if target["member_role"] == "OWNER":
+                return json_error("The organization owner cannot be removed here.", 409)
+            if actor["member_role"] == "ADMIN" and target["member_role"] == "ADMIN":
+                return json_error("Only the organization owner can revoke an administrator.", 403)
+            revoked = db.execute("""
+                UPDATE organization_members SET status='REVOKED'
+                WHERE organization_id=? AND user_id=? AND status='ACTIVE' AND member_role=?
+            """, (organization_id, user_id, target["member_role"]))
+            if revoked.rowcount != 1:
+                return json_error("Membership changed concurrently. Refresh and try again.", 409)
+            if record_audit_event:
+                record_audit_event(db, "organization.member_revoked", "organization", organization_id,
+                                   {"user_id": user_id, "member_role": target["member_role"]})
+        return jsonify({"organization_id": organization_id, "user_id": user_id, "status": "REVOKED"})
+
     @bp.post("/api/network/organizations/<int:organization_id>/units")
     @login_required
     @member_required({"OWNER", "ADMIN", "DISPATCHER"})
+    @network_limit("30 per hour")
     def create_unit(organization_id):
         data = payload()
         name = str(data.get("unit_name", "")).strip()
@@ -342,6 +747,9 @@ def install_organization_network(app, connect, login_required, admin_required, u
                         availability, created_at
                     ) VALUES (?, ?, ?, ?, 'OFFLINE', ?) RETURNING id
                 """, (organization_id, name, kind, code or None, utc_text())).fetchone()
+                if record_audit_event:
+                    record_audit_event(db, "organization.unit_created", "organization_unit", row[0],
+                                       {"organization_id": organization_id, "unit_type": kind})
         except Exception:
             return json_error("Unit name already exists or could not be saved.", 409)
         return jsonify({"unit_id": row[0], "availability": "OFFLINE"}), 201
@@ -360,6 +768,7 @@ def install_organization_network(app, connect, login_required, admin_required, u
 
     @bp.post("/api/network/units/<int:unit_id>/location")
     @login_required
+    @network_limit("120 per minute")
     def update_unit_location(unit_id):
         data = payload()
         try:
@@ -375,19 +784,71 @@ def install_organization_network(app, connect, login_required, admin_required, u
         stamp = utc_text()
         with connect() as db:
             unit = db.execute("""
-                SELECT id, organization_id FROM organization_units WHERE id=?
+                SELECT id, organization_id, availability FROM organization_units WHERE id=?
             """, (unit_id,)).fetchone()
-            if not unit or not organization_member(unit["organization_id"], {"OWNER", "ADMIN", "DISPATCHER", "DRIVER"}):
+            if not unit or not organization_member(
+                unit["organization_id"], {"OWNER", "ADMIN", "DISPATCHER", "DRIVER"}, db=db
+            ):
                 return json_error("You cannot update this response unit.", 403)
             db.execute("""
-                UPDATE organization_units SET latitude=?, longitude=?,
-                    availability='AVAILABLE', last_seen_at=? WHERE id=?
+                UPDATE organization_units SET latitude=?, longitude=?, last_seen_at=? WHERE id=?
             """, (latitude, longitude, stamp, unit_id))
             db.execute("""
                 INSERT INTO vehicle_location_history(unit_id, latitude, longitude, accuracy, recorded_at)
                 VALUES (?, ?, ?, ?, ?)
             """, (unit_id, latitude, longitude, accuracy, stamp))
-        return jsonify({"unit_id": unit_id, "availability": "AVAILABLE", "recorded_at": stamp})
+            # Keep telemetry storage bounded per unit. The separate current
+            # coordinate remains on organization_units; history is a recent
+            # diagnostic trail, not an unbounded archive.
+            db.execute("""
+                DELETE FROM vehicle_location_history
+                WHERE unit_id=? AND id NOT IN (
+                    SELECT id FROM vehicle_location_history
+                    WHERE unit_id=? ORDER BY id DESC LIMIT ?
+                )
+            """, (unit_id, unit_id, MAX_LOCATION_HISTORY_PER_UNIT))
+        return jsonify({"unit_id": unit_id, "availability": unit["availability"], "recorded_at": stamp})
+
+    @bp.post("/api/network/units/<int:unit_id>/availability")
+    @login_required
+    @network_limit("30 per minute")
+    def update_unit_availability(unit_id):
+        data = payload()
+        availability = str(data.get("availability", "")).strip().upper()
+        if availability not in {"AVAILABLE", "OFFLINE", "MAINTENANCE"}:
+            return json_error("Availability must be AVAILABLE, OFFLINE or MAINTENANCE.")
+        with connect() as db:
+            unit = db.execute("""
+                SELECT id, organization_id, availability, latitude, longitude, last_seen_at
+                FROM organization_units WHERE id=?
+            """, (unit_id,)).fetchone()
+            if not unit:
+                return json_error("Response unit not found.", 404)
+            member = organization_member(
+                unit["organization_id"], {"OWNER", "ADMIN", "DISPATCHER", "DRIVER"}, db=db
+            )
+            if not member:
+                return json_error("You cannot update this response unit.", 403)
+            if member["member_role"] == "DRIVER" and availability == "MAINTENANCE":
+                return json_error("Only an organization owner, admin or dispatcher can set maintenance status.", 403)
+            if unit["availability"] == "BUSY":
+                return json_error("A confirmed busy unit must be released through dispatch review.", 409)
+            if availability == "AVAILABLE":
+                cutoff = utc_text(datetime.now(timezone.utc) - timedelta(minutes=2))
+                if (unit["latitude"] is None or unit["longitude"] is None
+                        or not unit["last_seen_at"] or unit["last_seen_at"] < cutoff):
+                    return json_error("A fresh GPS location is required before marking a unit available.", 409)
+            updated = db.execute("""
+                UPDATE organization_units SET availability=?
+                WHERE id=? AND organization_id=? AND availability=?
+            """, (availability, unit_id, unit["organization_id"], unit["availability"]))
+            if updated.rowcount != 1:
+                return json_error("Unit availability changed concurrently. Refresh and try again.", 409)
+            if record_audit_event and unit["availability"] != availability:
+                record_audit_event(db, "organization.unit_availability_changed", "organization_unit", unit_id,
+                                   {"organization_id": unit["organization_id"],
+                                    "before": unit["availability"], "after": availability})
+        return jsonify({"unit_id": unit_id, "availability": availability})
 
     @bp.get("/api/network/units/live")
     @login_required
@@ -405,25 +866,133 @@ def install_organization_network(app, connect, login_required, admin_required, u
             """, (utc_text(datetime.now(timezone.utc) - timedelta(minutes=2)),)).fetchall()
         return jsonify({"units": [dict(row) for row in rows], "freshness_seconds": 120})
 
+    @bp.get("/api/network/admin/organizations/<int:organization_id>/units/available")
+    @login_required
+    @admin_required
+    def admin_available_units(organization_id):
+        cutoff = utc_text(datetime.now(timezone.utc) - timedelta(minutes=2))
+        with connect() as db:
+            organization = db.execute(
+                "SELECT id FROM organizations WHERE id=? AND status='ACTIVE'",
+                (organization_id,),
+            ).fetchone()
+            if not organization:
+                return json_error("Verified organization not found.", 404)
+            rows = db.execute("""
+                SELECT id, unit_name, unit_type, availability, last_seen_at,
+                       latitude, longitude
+                FROM organization_units
+                WHERE organization_id=? AND availability='AVAILABLE'
+                  AND last_seen_at IS NOT NULL AND last_seen_at>=?
+                ORDER BY unit_name
+            """, (organization_id, cutoff)).fetchall()
+        return jsonify({"units": [dict(row) for row in rows], "freshness_seconds": 120})
+
+    @bp.get("/api/network/routes/estimate")
+    @login_required
+    @admin_required
+    @network_limit("60 per minute", methods=("GET",))
+    def estimate_road_route():
+        incident_id = request.args.get("incident_id", type=int)
+        unit_id = request.args.get("unit_id", type=int)
+        if not incident_id or incident_id <= 0 or not unit_id or unit_id <= 0:
+            return json_error("Valid incident_id and unit_id values are required.")
+        api_key = os.environ.get("RESCUEIQ_GRAPHHOPPER_API_KEY", "").strip()
+        if not api_key:
+            return json_error("GraphHopper routing is not configured.", 503)
+        profile = os.environ.get("RESCUEIQ_GRAPHHOPPER_PROFILE", "car").strip().lower()
+        if profile not in {"car", "truck"}:
+            return json_error("Configured GraphHopper vehicle profile is unsupported.", 503)
+        cutoff = utc_text(datetime.now(timezone.utc) - timedelta(minutes=2))
+        with connect() as db:
+            route = db.execute("""
+                SELECT i.id AS incident_id, i.latitude AS incident_latitude,
+                       i.longitude AS incident_longitude, u.id AS unit_id,
+                       u.latitude AS unit_latitude, u.longitude AS unit_longitude,
+                       u.last_seen_at, u.availability, o.status AS organization_status
+                FROM incidents i
+                JOIN organization_units u ON u.id=?
+                JOIN organizations o ON o.id=u.organization_id
+                WHERE i.id=?
+            """, (unit_id, incident_id)).fetchone()
+        if not route:
+            return json_error("Incident or response unit not found.", 404)
+        if route["organization_status"] != "ACTIVE":
+            return json_error("The response unit's organization is not verified and active.", 409)
+        if route["availability"] != "AVAILABLE" or not route["last_seen_at"] or route["last_seen_at"] < cutoff:
+            return json_error("Road routing requires a fresh GPS location from an available unit.", 409)
+        coords = (
+            route["unit_latitude"], route["unit_longitude"],
+            route["incident_latitude"], route["incident_longitude"],
+        )
+        if any(value is None or not math.isfinite(float(value)) for value in coords):
+            return json_error("Incident and response unit must both have valid GPS coordinates.", 409)
+        if not (-90 <= coords[0] <= 90 and -180 <= coords[1] <= 180
+                and -90 <= coords[2] <= 90 and -180 <= coords[3] <= 180):
+            return json_error("Stored GPS coordinates are outside valid geographic bounds.", 409)
+        params = [
+            ("point", f"{coords[0]},{coords[1]}"),
+            ("point", f"{coords[2]},{coords[3]}"),
+            ("profile", profile),
+            ("calc_points", "false"),
+            ("instructions", "false"),
+            ("key", api_key),
+        ]
+        try:
+            response = requests.get(
+                "https://graphhopper.com/api/1/route", params=params, timeout=(3, 8)
+            )
+            if not response.ok:
+                return json_error("GraphHopper could not calculate this route.", 502)
+            paths = response.json().get("paths")
+            if not isinstance(paths, list) or not paths:
+                return json_error("GraphHopper returned no route for these coordinates.", 404)
+            distance_meters = float(paths[0]["distance"])
+            duration_seconds = float(paths[0]["time"]) / 1000.0
+            if (not math.isfinite(distance_meters) or distance_meters <= 0
+                    or not math.isfinite(duration_seconds) or duration_seconds <= 0):
+                raise ValueError("Invalid GraphHopper route metrics")
+        except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError):
+            # Do not log the request URL: GraphHopper requires the API key in it.
+            return json_error("GraphHopper route calculation failed or returned invalid data.", 502)
+        return jsonify({
+            "incident_id": incident_id,
+            "unit_id": unit_id,
+            "provider": "GraphHopper",
+            "profile": profile,
+            "distance_meters": round(distance_meters, 1),
+            "duration_seconds": round(duration_seconds),
+            "traffic_aware": False,
+            "limitations": "Road-network estimate only; current traffic, closures and emergency access are not verified.",
+        })
+
     @bp.post("/api/network/incidents/<int:incident_id>/dispatch-offers")
     @login_required
     @admin_required
+    @network_limit("30 per minute")
     def create_dispatch_offers(incident_id):
         data = payload()
         raw_ids = data.get("organization_ids")
         message = str(data.get("message", "")).strip()[:1000]
         if not isinstance(raw_ids, list) or not raw_ids or len(raw_ids) > 30:
             return json_error("Provide between 1 and 30 organization IDs.")
-        try:
-            organization_ids = list(dict.fromkeys(int(value) for value in raw_ids))
-        except (TypeError, ValueError):
-            return json_error("Organization IDs must be integers.")
+        organization_ids = []
+        for value in raw_ids:
+            if isinstance(value, bool) or not isinstance(value, (int, str)):
+                return json_error("Organization IDs must be positive integers.")
+            if isinstance(value, str) and not value.isdecimal():
+                return json_error("Organization IDs must be positive integers.")
+            parsed = int(value)
+            if parsed <= 0:
+                return json_error("Organization IDs must be positive integers.")
+            if parsed not in organization_ids:
+                organization_ids.append(parsed)
         stamp = utc_text()
         created = []
         with connect() as db:
             incident = db.execute("SELECT id, status FROM incidents WHERE id=?",
                                   (incident_id,)).fetchone()
-            if not incident or incident["status"] == "Resolved":
+            if not incident or str(incident["status"]).casefold() in {"resolved", "closed", "cancelled"}:
                 return json_error("Active incident not found.", 404)
             for organization_id in organization_ids:
                 org = db.execute("SELECT id FROM organizations WHERE id=? AND status='ACTIVE'",
@@ -447,6 +1016,7 @@ def install_organization_network(app, connect, login_required, admin_required, u
 
     @bp.post("/api/network/dispatch-requests/<int:request_id>/decision")
     @login_required
+    @network_limit("60 per minute")
     def decide_dispatch_offer(request_id):
         data = payload()
         decision = str(data.get("decision", "")).upper()
@@ -455,24 +1025,116 @@ def install_organization_network(app, connect, login_required, admin_required, u
             return json_error("Decision must be ACCEPT or REJECT.")
         with connect() as db:
             offer = db.execute("""
-                SELECT id, organization_id, status FROM dispatch_requests WHERE id=?
+            SELECT id, organization_id, status, requested_by FROM dispatch_requests WHERE id=?
             """, (request_id,)).fetchone()
             if not offer:
                 return json_error("Dispatch offer not found.", 404)
-            if not organization_member(offer["organization_id"], {"OWNER", "ADMIN", "DISPATCHER"}):
+            if not organization_member(
+                offer["organization_id"], {"OWNER", "ADMIN", "DISPATCHER"}, db=db
+            ):
                 return json_error("You cannot respond to this organization's offer.", 403)
             if offer["status"] != "PENDING":
                 return json_error("This dispatch offer has already been answered.", 409)
             status = "ACCEPTED" if decision == "ACCEPT" else "REJECTED"
-            db.execute("""
+            updated = db.execute("""
                 UPDATE dispatch_requests SET status=?, response_note=?, responded_at=?
                 WHERE id=? AND status='PENDING'
             """, (status, note or None, utc_text(), request_id))
+            if updated.rowcount != 1:
+                return json_error("Dispatch offer changed while you were responding. Refresh and try again.", 409)
             if record_audit_event:
                 record_audit_event(db, "dispatch.offer_" + status.lower(), "dispatch_request",
                                    request_id, {"organization_id": offer["organization_id"], "note": note})
         return jsonify({"request_id": request_id, "status": status,
                         "message": "Acceptance records organization availability; a human dispatcher must still confirm unit assignment."})
+
+    @bp.post("/api/network/dispatch-requests/<int:request_id>/confirm")
+    @login_required
+    @admin_required
+    @network_limit("30 per minute")
+    def confirm_dispatch_offer(request_id):
+        data = payload()
+        try:
+            unit_id = int(data.get("unit_id"))
+        except (TypeError, ValueError):
+            return json_error("A valid response unit ID is required.")
+        if unit_id <= 0 or isinstance(data.get("unit_id"), bool):
+            return json_error("A valid response unit ID is required.")
+        note = str(data.get("note", "")).strip()[:1000]
+        cutoff = utc_text(datetime.now(timezone.utc) - timedelta(minutes=2))
+        try:
+            with connect() as db:
+                offer = db.execute("""
+                    SELECT d.id, d.organization_id, d.status, i.status AS incident_status
+                    FROM dispatch_requests d JOIN incidents i ON i.id=d.incident_id
+                    WHERE d.id=?
+                """, (request_id,)).fetchone()
+                if not offer:
+                    return json_error("Dispatch offer not found.", 404)
+                if offer["status"] != "ACCEPTED":
+                    return json_error("Only an accepted organization offer can be confirmed.", 409)
+                if str(offer["incident_status"]).casefold() in {"resolved", "closed", "cancelled"}:
+                    return json_error("The incident is no longer active.", 409)
+                claimed = db.execute("""
+                    UPDATE organization_units SET availability='BUSY'
+                    WHERE id=? AND organization_id=? AND availability='AVAILABLE'
+                      AND last_seen_at IS NOT NULL AND last_seen_at>=?
+                """, (unit_id, offer["organization_id"], cutoff))
+                if claimed.rowcount != 1:
+                    return json_error("Choose a fresh, available unit from the responding organization.", 409)
+                confirmed_at = utc_text()
+                confirmed = db.execute("""
+                    UPDATE dispatch_requests
+                    SET status='CONFIRMED', unit_id=?, confirmed_by=?, confirmed_at=?, confirmation_note=?
+                    WHERE id=? AND status='ACCEPTED'
+                """, (unit_id, session["user_id"], confirmed_at, note or None, request_id))
+                if confirmed.rowcount != 1:
+                    raise DispatchConfirmationConflict()
+                if record_audit_event:
+                    record_audit_event(db, "dispatch.assignment_confirmed", "dispatch_request", request_id,
+                                       {"organization_id": offer["organization_id"], "unit_id": unit_id,
+                                        "confirmation_note": note})
+        except DispatchConfirmationConflict:
+            return json_error("Dispatch offer changed during confirmation. No unit assignment was saved.", 409)
+        except Exception:
+            app.logger.exception("Dispatch confirmation failed")
+            return json_error("Dispatch confirmation could not be saved.", 500)
+        return jsonify({"request_id": request_id, "unit_id": unit_id, "status": "CONFIRMED",
+                        "message": "Human dispatcher confirmation recorded. No external agency dispatch was sent."})
+
+    @bp.post("/api/network/dispatch-requests/<int:request_id>/cancel")
+    @login_required
+    @admin_required
+    @network_limit("30 per minute")
+    def cancel_dispatch_offer(request_id):
+        data = payload()
+        note = str(data.get("note", "")).strip()[:1000]
+        with connect() as db:
+            offer = db.execute("""
+                SELECT id, organization_id, status, unit_id FROM dispatch_requests WHERE id=?
+            """, (request_id,)).fetchone()
+            if not offer:
+                return json_error("Dispatch offer not found.", 404)
+            if offer["status"] not in {"PENDING", "ACCEPTED", "CONFIRMED"}:
+                return json_error("This dispatch offer cannot be cancelled from its current status.", 409)
+            cancelled = db.execute("""
+                UPDATE dispatch_requests SET status='CANCELLED', confirmation_note=?
+                WHERE id=? AND status=?
+            """, (note or None, request_id, offer["status"]))
+            if cancelled.rowcount != 1:
+                return json_error("Dispatch offer changed during cancellation. Refresh and try again.", 409)
+            if offer["unit_id"] is not None:
+                # Cancellation does not assert that a unit is operationally
+                # available. A member must explicitly set it available again.
+                db.execute("""
+                    UPDATE organization_units SET availability='OFFLINE'
+                    WHERE id=? AND availability='BUSY'
+                """, (offer["unit_id"],))
+            if record_audit_event:
+                record_audit_event(db, "dispatch.offer_cancelled", "dispatch_request", request_id,
+                                   {"organization_id": offer["organization_id"], "before": offer["status"],
+                                    "note": note})
+        return jsonify({"request_id": request_id, "status": "CANCELLED"})
 
     @bp.get("/api/network/dispatch-requests")
     @login_required
@@ -483,26 +1145,85 @@ def install_organization_network(app, connect, login_required, admin_required, u
         with connect() as db:
             rows = db.execute("""
                 SELECT d.id, d.incident_id, d.status, d.message, d.response_note,
-                       d.created_at, d.responded_at, i.title, i.category,
+                       d.created_at, d.responded_at, d.unit_id, d.confirmed_at,
+                       d.confirmation_note, i.title, i.category,
                        i.severity, i.location
                 FROM dispatch_requests d JOIN incidents i ON i.id=d.incident_id
                 WHERE d.organization_id=? ORDER BY d.id DESC LIMIT 100
             """, (organization_id,)).fetchall()
         return jsonify({"dispatch_requests": [dict(row) for row in rows]})
 
+    @bp.get("/api/network/admin/dispatch-requests")
+    @login_required
+    @admin_required
+    def admin_dispatch_requests():
+        status = str(request.args.get("status", "ALL")).strip().upper()
+        if status not in {"PENDING", "ACCEPTED", "REJECTED", "CONFIRMED", "CANCELLED", "ALL"}:
+            return json_error("Invalid dispatch request status.")
+        with connect() as db:
+            rows = db.execute("""
+                SELECT d.id, d.incident_id, d.organization_id, d.status, d.message,
+                       d.response_note, d.unit_id, d.created_at, d.responded_at,
+                       d.confirmed_at, d.confirmation_note, i.title AS incident_title,
+                       i.location AS incident_location, o.name AS organization_name,
+                       u.unit_name
+                FROM dispatch_requests d
+                JOIN incidents i ON i.id=d.incident_id
+                JOIN organizations o ON o.id=d.organization_id
+                LEFT JOIN organization_units u ON u.id=d.unit_id
+                WHERE (?='ALL' OR d.status=?)
+                ORDER BY d.id DESC LIMIT 200
+            """, (status, status)).fetchall()
+        return jsonify({"dispatch_requests": [dict(row) for row in rows]})
+
     def conversation_access(db, conversation_id):
         row = db.execute("""
-            SELECT id, organization_id FROM network_conversations WHERE id=?
+            SELECT id, organization_id, incident_id, created_by FROM network_conversations WHERE id=?
         """, (conversation_id,)).fetchone()
         if not row:
             return None
-        if session.get("role") == "admin" or organization_member(row["organization_id"]):
+        if (session.get("role") == "admin"
+                or organization_member(row["organization_id"], db=db)):
             return row
         return None
+
+    @bp.get("/api/network/admin/conversations")
+    @login_required
+    @admin_required
+    def admin_conversations():
+        with connect() as db:
+            rows = db.execute("""
+                SELECT c.id, c.incident_id, c.organization_id, c.created_by, c.created_at,
+                       i.title AS incident_title, o.name AS organization_name,
+                       (SELECT MAX(m.id) FROM network_messages m WHERE m.conversation_id=c.id) AS last_message_id,
+                       (SELECT MAX(m.created_at) FROM network_messages m WHERE m.conversation_id=c.id) AS last_message_at
+                FROM network_conversations c
+                JOIN incidents i ON i.id=c.incident_id
+                JOIN organizations o ON o.id=c.organization_id
+                ORDER BY COALESCE(last_message_id, 0) DESC, c.id DESC LIMIT 100
+            """).fetchall()
+        return jsonify({"conversations": [dict(row) for row in rows]})
+
+    @bp.get("/api/network/organizations/<int:organization_id>/conversations")
+    @login_required
+    @member_required()
+    def organization_conversations(organization_id):
+        with connect() as db:
+            rows = db.execute("""
+                SELECT c.id, c.incident_id, c.organization_id, c.created_by, c.created_at,
+                       i.title AS incident_title,
+                       (SELECT MAX(m.id) FROM network_messages m WHERE m.conversation_id=c.id) AS last_message_id,
+                       (SELECT MAX(m.created_at) FROM network_messages m WHERE m.conversation_id=c.id) AS last_message_at
+                FROM network_conversations c JOIN incidents i ON i.id=c.incident_id
+                WHERE c.organization_id=?
+                ORDER BY COALESCE(last_message_id, 0) DESC, c.id DESC LIMIT 100
+            """, (organization_id,)).fetchall()
+        return jsonify({"conversations": [dict(row) for row in rows]})
 
     @bp.post("/api/network/incidents/<int:incident_id>/conversations")
     @login_required
     @admin_required
+    @network_limit("30 per minute")
     def create_conversation(incident_id):
         data = payload()
         organization_id = data.get("organization_id")
@@ -511,10 +1232,11 @@ def install_organization_network(app, connect, login_required, admin_required, u
         except (TypeError, ValueError):
             return json_error("A valid organization ID is required.")
         with connect() as db:
-            incident = db.execute("SELECT id FROM incidents WHERE id=?", (incident_id,)).fetchone()
+            incident = db.execute("SELECT id, status FROM incidents WHERE id=?", (incident_id,)).fetchone()
             organization = db.execute("SELECT id FROM organizations WHERE id=? AND status='ACTIVE'",
                                       (organization_id,)).fetchone()
-            if not incident or not organization:
+            if (not incident or str(incident["status"]).casefold() in {"resolved", "closed", "cancelled"}
+                    or not organization):
                 return json_error("Active incident and verified organization are required.", 404)
             row = db.execute("""
                 INSERT INTO network_conversations(incident_id, organization_id, created_by, created_at)
@@ -529,11 +1251,15 @@ def install_organization_network(app, connect, login_required, admin_required, u
                     SELECT id FROM network_conversations WHERE incident_id=? AND organization_id=?
                 """, (incident_id, organization_id)).fetchone()
                 conversation_id = existing[0]
+            if row and record_audit_event:
+                record_audit_event(db, "network.conversation_created", "network_conversation", conversation_id,
+                                   {"incident_id": incident_id, "organization_id": organization_id})
         return jsonify({"conversation_id": conversation_id, "incident_id": incident_id,
                         "organization_id": organization_id}), 201
 
     @bp.route("/api/network/conversations/<int:conversation_id>/messages", methods=["GET", "POST"])
     @login_required
+    @network_limit("60 per minute", methods=("POST",))
     def conversation_messages(conversation_id):
         with connect() as db:
             if not conversation_access(db, conversation_id):
@@ -547,14 +1273,34 @@ def install_organization_network(app, connect, login_required, admin_required, u
                     INSERT INTO network_messages(conversation_id, sender_user_id, message_text, created_at)
                     VALUES (?, ?, ?, ?) RETURNING id
                 """, (conversation_id, session["user_id"], message, utc_text())).fetchone()
+                if record_audit_event:
+                    record_audit_event(db, "network.message_sent", "network_conversation", conversation_id,
+                                       {"message_id": row[0], "sender_user_id": session["user_id"]})
                 return jsonify({"message_id": row[0], "conversation_id": conversation_id}), 201
-            rows = db.execute("""
-                SELECT m.id, m.sender_user_id, u.name AS sender_name,
-                       m.message_text, m.created_at
-                FROM network_messages m JOIN users u ON u.id=m.sender_user_id
-                WHERE m.conversation_id=? ORDER BY m.id DESC LIMIT 100
-            """, (conversation_id,)).fetchall()
-        return jsonify({"messages": [dict(row) for row in reversed(rows)]})
+            raw_after_id = request.args.get("after_id")
+            after_id = request.args.get("after_id", default=0, type=int)
+            if after_id < 0 or (raw_after_id is not None and str(after_id) != raw_after_id):
+                return json_error("after_id must be a non-negative integer.")
+            if raw_after_id is None:
+                rows = db.execute("""
+                    SELECT m.id, m.sender_user_id, u.name AS sender_name,
+                           m.message_text, m.created_at
+                    FROM network_messages m JOIN users u ON u.id=m.sender_user_id
+                    WHERE m.conversation_id=? ORDER BY m.id DESC LIMIT 100
+                """, (conversation_id,)).fetchall()
+                rows = list(reversed(rows))
+            else:
+                rows = db.execute("""
+                    SELECT m.id, m.sender_user_id, u.name AS sender_name,
+                           m.message_text, m.created_at
+                    FROM network_messages m JOIN users u ON u.id=m.sender_user_id
+                    WHERE m.conversation_id=? AND m.id>?
+                    ORDER BY m.id ASC LIMIT 100
+                """, (conversation_id, after_id)).fetchall()
+        messages = [dict(row) for row in rows]
+        return jsonify({"messages": messages,
+                        "next_after_id": messages[-1]["id"] if messages else after_id,
+                        "has_more": raw_after_id is not None and len(messages) == 100})
 
     app.register_blueprint(bp)
     return bp

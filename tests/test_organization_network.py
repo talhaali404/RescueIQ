@@ -1,6 +1,40 @@
+import io
+import sqlite3
+import tempfile
 import uuid
+from contextlib import contextmanager
+from pathlib import Path
 
 import app as rescueiq
+import organization_network as network
+
+
+class _MemoryBody:
+    def __init__(self, data):
+        self.stream = io.BytesIO(data)
+
+    def iter_chunks(self, chunk_size):
+        while chunk := self.stream.read(chunk_size):
+            yield chunk
+
+    def close(self):
+        self.stream.close()
+
+
+class _MemoryEvidenceStore:
+    def __init__(self):
+        self.objects = {}
+        self.last_put = None
+
+    def put_object(self, **kwargs):
+        self.last_put = kwargs
+        self.objects[(kwargs["Bucket"], kwargs["Key"])] = kwargs["Body"].read()
+
+    def get_object(self, Bucket, Key):
+        return {"Body": _MemoryBody(self.objects[(Bucket, Key)])}
+
+    def delete_object(self, Bucket, Key):
+        self.objects.pop((Bucket, Key), None)
 
 
 def _session(client, user_id, role, name):
@@ -20,8 +54,10 @@ def _create_user():
     return row[0]
 
 
-def test_organization_registration_requires_review_and_admin_can_approve(monkeypatch):
+def test_organization_registration_requires_document_review_and_dispatcher_confirmation(monkeypatch):
     monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
+    evidence_store = _MemoryEvidenceStore()
+    monkeypatch.setattr(network, "_evidence_store", lambda: ("s3", "private-test-bucket", evidence_store))
     user_id = _create_user()
     client = rescueiq.app.test_client()
     _session(client, user_id, "user", "Network Test User")
@@ -38,12 +74,45 @@ def test_organization_registration_requires_review_and_admin_can_approve(monkeyp
     organization_id = created.get_json()["organization_id"]
     assert created.get_json()["status"] == "PENDING"
 
+    admin = rescueiq.app.test_client()
+    _session(admin, 1, "admin", "Test Admin")
+    missing_document_approval = admin.post(
+        f"/api/network/admin/organizations/{organization_id}/review",
+        json={"decision": "APPROVE"},
+    )
+    assert missing_document_approval.status_code == 409
+
+    oversized = client.post(
+        f"/api/network/organizations/{organization_id}/evidence",
+        data={"document": (io.BytesIO(b"%PDF-1.7\n" + b"x" * network.MAX_EVIDENCE_BYTES), "large.pdf")},
+        content_type="multipart/form-data",
+    )
+    assert oversized.status_code == 400
+
+    upload = client.post(
+        f"/api/network/organizations/{organization_id}/evidence",
+        data={"document": (io.BytesIO(b"%PDF-1.7\\nverification evidence"), "license.pdf")},
+        content_type="multipart/form-data",
+    )
+    assert upload.status_code == 201
+    assert evidence_store.last_put["ServerSideEncryption"] == "AES256"
+    assert "ACL" not in evidence_store.last_put
+    evidence_id = upload.get_json()["evidence_id"]
+
     pending = client.get("/api/network/organizations")
     assert pending.status_code == 200
     assert pending.get_json()["organizations"][0]["status"] == "PENDING"
 
-    admin = rescueiq.app.test_client()
-    _session(admin, 1, "admin", "Test Admin")
+    evidence_review = admin.post(
+        f"/api/network/admin/evidence/{evidence_id}/review",
+        json={"decision": "APPROVE", "note": "Document inspected in test."},
+    )
+    assert evidence_review.status_code == 200
+    downloaded = admin.get(f"/api/network/evidence/{evidence_id}/download")
+    assert downloaded.status_code == 200
+    assert downloaded.data.startswith(b"%PDF-1.7")
+    assert downloaded.headers["X-Content-Type-Options"] == "nosniff"
+
     review = admin.post(
         f"/api/network/admin/organizations/{organization_id}/review",
         json={"decision": "APPROVE", "note": "Verification completed for test."},
@@ -61,12 +130,34 @@ def test_organization_registration_requires_review_and_admin_can_approve(monkeyp
     assert member.status_code == 201
     assert member.get_json()["member_role"] == "DRIVER"
 
+    promoted = client.patch(
+        f"/api/network/organizations/{organization_id}/members/{staff_id}",
+        json={"member_role": "ADMIN"},
+    )
+    assert promoted.status_code == 200
+    staff = rescueiq.app.test_client()
+    _session(staff, staff_id, "user", "Network Test User")
+    cannot_manage_admin = staff.patch(
+        f"/api/network/organizations/{organization_id}/members/{staff_id}",
+        json={"member_role": "DRIVER"},
+    )
+    assert cannot_manage_admin.status_code == 403
+    demoted = client.patch(
+        f"/api/network/organizations/{organization_id}/members/{staff_id}",
+        json={"member_role": "DRIVER"},
+    )
+    assert demoted.status_code == 200
+
     units = client.post(
         f"/api/network/organizations/{organization_id}/units",
         json={"unit_name": "Test Ambulance 01", "unit_type": "AMBULANCE"},
     )
     assert units.status_code == 201
     unit_id = units.get_json()["unit_id"]
+    unavailable_without_location = client.post(
+        f"/api/network/units/{unit_id}/availability", json={"availability": "AVAILABLE"}
+    )
+    assert unavailable_without_location.status_code == 409
 
     driver = rescueiq.app.test_client()
     _session(driver, staff_id, "user", "Network Test User")
@@ -75,17 +166,70 @@ def test_organization_registration_requires_review_and_admin_can_approve(monkeyp
         json={"latitude": 25.3960, "longitude": 68.3578, "accuracy": 12},
     )
     assert location.status_code == 200
-    assert location.get_json()["availability"] == "AVAILABLE"
+    assert location.get_json()["availability"] == "OFFLINE"
+    available = client.post(
+        f"/api/network/units/{unit_id}/availability",
+        json={"availability": "AVAILABLE"},
+    )
+    assert available.status_code == 200
+    eligible_units = admin.get(
+        f"/api/network/admin/organizations/{organization_id}/units/available"
+    )
+    assert eligible_units.status_code == 200
+    assert [unit["id"] for unit in eligible_units.get_json()["units"]] == [unit_id]
 
     with rescueiq.connect() as db:
         incident = db.execute("""
             INSERT INTO incidents(
                 title, description, category, severity, priority, location,
-                status, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?) RETURNING id
+                latitude, longitude, status, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Pending', ?) RETURNING id
         """, ("Network test incident", "Test incident for organization dispatch.",
-              "Medical", "High", 78, "Hyderabad", "2026-12-30 10:00")).fetchone()
+              "Medical", "High", 78, "Hyderabad", 25.40, 68.36, "2026-12-30 10:00")).fetchone()
     incident_id = incident[0]
+    with rescueiq.connect() as db:
+        closed_incident = db.execute("""
+            INSERT INTO incidents(
+                title, description, category, severity, priority, location,
+                latitude, longitude, status, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Cancelled', ?) RETURNING id
+        """, ("Closed network test incident", "Must not receive offers.",
+              "Medical", "Low", 10, "Hyderabad", 25.40, 68.36,
+              rescueiq.utc_text())).fetchone()
+    closed_incident_id = closed_incident[0]
+    closed_offer = admin.post(
+        f"/api/network/incidents/{closed_incident_id}/dispatch-offers",
+        json={"organization_ids": [organization_id]},
+    )
+    assert closed_offer.status_code == 404
+    closed_conversation = admin.post(
+        f"/api/network/incidents/{closed_incident_id}/conversations",
+        json={"organization_id": organization_id},
+    )
+    assert closed_conversation.status_code == 404
+
+    class _GraphHopperResponse:
+        ok = True
+
+        @staticmethod
+        def json():
+            return {"paths": [{"distance": 4100.5, "time": 360000}]}
+
+    def graphhopper_get(url, params, timeout):
+        assert url == "https://graphhopper.com/api/1/route"
+        assert dict(params)["profile"] == "car"
+        assert timeout == (3, 8)
+        return _GraphHopperResponse()
+
+    monkeypatch.setenv("RESCUEIQ_GRAPHHOPPER_API_KEY", "test-only-key")
+    monkeypatch.setattr(network.requests, "get", graphhopper_get)
+    route = admin.get(
+        f"/api/network/routes/estimate?incident_id={incident_id}&unit_id={unit_id}"
+    )
+    assert route.status_code == 200
+    assert route.get_json()["distance_meters"] == 4100.5
+    assert route.get_json()["duration_seconds"] == 360
+    assert route.get_json()["traffic_aware"] is False
 
     offered = admin.post(
         f"/api/network/incidents/{incident_id}/dispatch-offers",
@@ -105,6 +249,41 @@ def test_organization_registration_requires_review_and_admin_can_approve(monkeyp
     assert accepted.status_code == 200
     assert accepted.get_json()["status"] == "ACCEPTED"
 
+    confirmed = admin.post(
+        f"/api/network/dispatch-requests/{request_id}/confirm",
+        json={"unit_id": unit_id, "note": "Dispatcher confirmed response unit."},
+    )
+    assert confirmed.status_code == 200
+    assert confirmed.get_json()["status"] == "CONFIRMED"
+    assert confirmed.get_json()["unit_id"] == unit_id
+    repeated_confirmation = admin.post(
+        f"/api/network/dispatch-requests/{request_id}/confirm", json={"unit_id": unit_id}
+    )
+    assert repeated_confirmation.status_code == 409
+    with rescueiq.connect() as db:
+        unit = db.execute("SELECT availability FROM organization_units WHERE id=?", (unit_id,)).fetchone()
+        dispatch = db.execute("SELECT status, unit_id FROM dispatch_requests WHERE id=?", (request_id,)).fetchone()
+    assert unit["availability"] == "BUSY"
+    assert dispatch["status"] == "CONFIRMED" and dispatch["unit_id"] == unit_id
+    cannot_release_busy = client.post(
+        f"/api/network/units/{unit_id}/availability", json={"availability": "AVAILABLE"}
+    )
+    assert cannot_release_busy.status_code == 409
+    cancelled = admin.post(
+        f"/api/network/dispatch-requests/{request_id}/cancel",
+        json={"note": "Test assignment released by command staff."},
+    )
+    assert cancelled.status_code == 200
+    with rescueiq.connect() as db:
+        released_unit = db.execute(
+            "SELECT availability FROM organization_units WHERE id=?", (unit_id,)
+        ).fetchone()
+        cancelled_request = db.execute(
+            "SELECT status FROM dispatch_requests WHERE id=?", (request_id,)
+        ).fetchone()
+    assert released_unit["availability"] == "OFFLINE"
+    assert cancelled_request["status"] == "CANCELLED"
+
     conversation = admin.post(
         f"/api/network/incidents/{incident_id}/conversations",
         json={"organization_id": organization_id},
@@ -123,6 +302,18 @@ def test_organization_registration_requires_review_and_admin_can_approve(monkeyp
     assert messages.get_json()["messages"][0]["message_text"] == (
         "We are ready to coordinate with the command center."
     )
+    assert messages.get_json()["next_after_id"] == sent.get_json()["message_id"]
+    assert messages.get_json()["has_more"] is False
+
+    revoked = client.delete(
+        f"/api/network/organizations/{organization_id}/members/{staff_id}"
+    )
+    assert revoked.status_code == 200
+    no_longer_member = driver.post(
+        f"/api/network/units/{unit_id}/location",
+        json={"latitude": 25.3961, "longitude": 68.3579, "accuracy": 12},
+    )
+    assert no_longer_member.status_code == 403
 
 
 def test_organization_network_rejects_invalid_gps_and_unverified_units(monkeypatch):
@@ -147,9 +338,142 @@ def test_organization_network_requires_authentication():
     assert response.status_code in (302, 401)
 
 
+def test_network_json_array_returns_validation_error_not_server_error(monkeypatch):
+    monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
+    user_id = _create_user()
+    client = rescueiq.app.test_client()
+    _session(client, user_id, "user", "Network Test User")
+    response = client.post("/api/network/organizations", json=["invalid", "shape"])
+    assert response.status_code == 400
+
+
+def test_evidence_upload_fails_closed_without_storage_and_rejects_unknown_file_type(monkeypatch):
+    monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
+    for name in (
+        "RESCUEIQ_EVIDENCE_STORAGE_PROVIDER", "RESCUEIQ_EVIDENCE_S3_BUCKET",
+        "RESCUEIQ_EVIDENCE_S3_REGION", "RESCUEIQ_EVIDENCE_S3_ENDPOINT_URL",
+        "RESCUEIQ_EVIDENCE_S3_ACCESS_KEY_ID", "RESCUEIQ_EVIDENCE_S3_SECRET_ACCESS_KEY",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    user_id = _create_user()
+    client = rescueiq.app.test_client()
+    _session(client, user_id, "user", "Network Test User")
+    created = client.post("/api/network/organizations", json={
+        "name": "Storage configuration test",
+        "organization_type": "NGO",
+        "province": "Sindh",
+        "district": "Hyderabad",
+        "contact_email": "storage@example.test",
+    })
+    organization_id = created.get_json()["organization_id"]
+    invalid = client.post(
+        f"/api/network/organizations/{organization_id}/evidence",
+        data={"document": (io.BytesIO(b"not a PDF"), "document.pdf")},
+        content_type="multipart/form-data",
+    )
+    assert invalid.status_code == 400
+    unavailable = client.post(
+        f"/api/network/organizations/{organization_id}/evidence",
+        data={"document": (io.BytesIO(b"%PDF-1.7\nvalid test bytes"), "document.pdf")},
+        content_type="multipart/form-data",
+    )
+    assert unavailable.status_code == 503
+    assert "key" not in unavailable.get_json()
+
+
+def test_unit_location_history_is_bounded_per_unit(monkeypatch):
+    monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
+    user_id = _create_user()
+    with rescueiq.connect() as db:
+        organization = db.execute("""
+            INSERT INTO organizations(name, organization_type, province, district,
+                contact_email, status, created_by, created_at)
+            VALUES ('History test', 'NGO', 'Sindh', 'Hyderabad', 'history@example.test',
+                'ACTIVE', ?, ?) RETURNING id
+        """, (user_id, rescueiq.utc_text())).fetchone()
+        organization_id = organization[0]
+        db.execute("""
+            INSERT INTO organization_members(organization_id, user_id, member_role, status, created_at)
+            VALUES (?, ?, 'DRIVER', 'ACTIVE', ?)
+        """, (organization_id, user_id, rescueiq.utc_text()))
+        unit = db.execute("""
+            INSERT INTO organization_units(organization_id, unit_name, unit_type, availability, created_at)
+            VALUES (?, 'History unit', 'AMBULANCE', 'OFFLINE', ?) RETURNING id
+        """, (organization_id, rescueiq.utc_text())).fetchone()
+        unit_id = unit[0]
+        db.executemany("""
+            INSERT INTO vehicle_location_history(unit_id, latitude, longitude, accuracy, recorded_at)
+            VALUES (?, 25.4, 68.3, 10, ?)
+        """, [(unit_id, f"2026-12-30T00:{i // 60:02d}:{i % 60:02d}")
+              for i in range(network.MAX_LOCATION_HISTORY_PER_UNIT + 5)])
+    client = rescueiq.app.test_client()
+    _session(client, user_id, "user", "Network Test User")
+    update = client.post(
+        f"/api/network/units/{unit_id}/location",
+        json={"latitude": 25.396, "longitude": 68.357, "accuracy": 12},
+    )
+    assert update.status_code == 200
+    with rescueiq.connect() as db:
+        count = db.execute(
+            "SELECT COUNT(*) FROM vehicle_location_history WHERE unit_id=?", (unit_id,)
+        ).fetchone()[0]
+    assert count == network.MAX_LOCATION_HISTORY_PER_UNIT
+
+
+def test_network_mutations_require_csrf():
+    user_id = _create_user()
+    client = rescueiq.app.test_client()
+    _session(client, user_id, "user", "Network Test User")
+    response = client.post("/api/network/organizations", json={"name": "No CSRF"})
+    assert response.status_code == 400
+
+
+def test_organization_review_rejects_invalid_state_transition(monkeypatch):
+    monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
+    admin = rescueiq.app.test_client()
+    _session(admin, 1, "admin", "Test Admin")
+    user_id = _create_user()
+    applicant = rescueiq.app.test_client()
+    _session(applicant, user_id, "user", "Network Test User")
+    created = applicant.post("/api/network/organizations", json={
+        "name": "Rejected before approval",
+        "organization_type": "NGO",
+        "province": "Sindh",
+        "district": "Hyderabad",
+        "contact_email": "ngo@example.test",
+    })
+    organization_id = created.get_json()["organization_id"]
+    rejected = admin.post(
+        f"/api/network/admin/organizations/{organization_id}/review",
+        json={"decision": "REJECT"},
+    )
+    assert rejected.status_code == 200
+    reactivate_rejected = admin.post(
+        f"/api/network/admin/organizations/{organization_id}/review",
+        json={"decision": "REACTIVATE"},
+    )
+    assert reactivate_rejected.status_code == 409
+
+
 def test_network_portal_template_compiles():
     template = rescueiq.app.jinja_env.get_template("network.html")
     assert template is not None
+
+
+def test_all_jinja_templates_compile():
+    for template_name in rescueiq.app.jinja_env.list_templates():
+        assert rescueiq.app.jinja_env.get_template(template_name) is not None
+
+
+def test_static_css_and_javascript_have_no_jinja_delimiter_collisions():
+    static_root = Path(rescueiq.app.static_folder)
+    collisions = []
+    for pattern in ("**/*.css", "**/*.js"):
+        for path in static_root.glob(pattern):
+            source = path.read_text(encoding="utf-8")
+            if "{{" in source or "{%" in source:
+                collisions.append(str(path.relative_to(static_root)))
+    assert collisions == []
 
 
 def test_organization_network_schema_is_additive():
@@ -162,5 +486,50 @@ def test_organization_network_schema_is_additive():
     assert {
         "organizations", "organization_members", "organization_units",
         "dispatch_requests", "vehicle_location_history",
-        "network_conversations", "network_messages",
+        "network_conversations", "network_messages", "organization_evidence",
     }.issubset(tables)
+
+
+def test_old_dispatch_schema_migrates_additively_and_repeatedly():
+    with tempfile.TemporaryDirectory(prefix="rescueiq-network-migration-") as folder:
+        database_path = Path(folder) / "network.sqlite3"
+
+        @contextmanager
+        def connect():
+            db = sqlite3.connect(database_path)
+            db.row_factory = sqlite3.Row
+            try:
+                yield db
+                db.commit()
+            except Exception:
+                db.rollback()
+                raise
+            finally:
+                db.close()
+
+        with connect() as db:
+            db.execute("CREATE TABLE users (id INTEGER PRIMARY KEY)")
+            db.execute("CREATE TABLE incidents (id INTEGER PRIMARY KEY)")
+            db.execute("""
+                CREATE TABLE dispatch_requests (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    incident_id INTEGER NOT NULL REFERENCES incidents(id),
+                    organization_id INTEGER NOT NULL REFERENCES organizations(id),
+                    requested_by INTEGER NOT NULL REFERENCES users(id),
+                    status TEXT NOT NULL DEFAULT 'PENDING', message TEXT,
+                    response_note TEXT, created_at TEXT NOT NULL, responded_at TEXT,
+                    UNIQUE(incident_id, organization_id)
+                )
+            """)
+
+        network.init_organization_schema(connect)
+        network.init_organization_schema(connect)
+        with connect() as db:
+            columns = {
+                row["name"] for row in db.execute("PRAGMA table_info(dispatch_requests)").fetchall()
+            }
+            indexes = {
+                row["name"] for row in db.execute("PRAGMA index_list(dispatch_requests)").fetchall()
+            }
+        assert {"unit_id", "confirmed_by", "confirmed_at", "confirmation_note"}.issubset(columns)
+        assert "idx_dispatch_confirmed_unit" in indexes

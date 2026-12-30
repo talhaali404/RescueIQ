@@ -28,7 +28,11 @@ from flask import (
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_wtf.csrf import CSRFProtect, CSRFError, generate_csrf
 from dotenv import load_dotenv
-from organization_network import init_organization_schema, install_organization_network
+from organization_network import (
+    MAX_EVIDENCE_BYTES,
+    init_organization_schema,
+    install_organization_network,
+)
 
 load_dotenv()  # Load local API keys without committing .env
 
@@ -260,6 +264,18 @@ limiter = Limiter(
     strategy="fixed-window",
     headers_enabled=True,
 )
+
+
+@app.before_request
+def set_network_evidence_upload_limit():
+    # This runs before Flask-WTF parses multipart form data, so verification
+    # documents can use their dedicated bounded limit while other requests keep
+    # the application's 1 MiB ceiling.
+    if (request.method == "POST"
+            and re.fullmatch(r"/api/network/organizations/\d+/evidence", request.path)):
+        request.max_content_length = MAX_EVIDENCE_BYTES + 1024 * 1024
+
+
 csrf = CSRFProtect(app)
 
 # High enough for a school or office that shares one public IP.
@@ -1224,7 +1240,9 @@ def superadmin_required(fn):
 # authentication decorators and shared database utilities are available.
 install_organization_network(
     app, connect, login_required, admin_required, utc_text,
-    record_audit_event=record_audit_event
+    record_audit_event=record_audit_event,
+    limiter=limiter,
+    rate_limit_key=client_key,
 )
 
 

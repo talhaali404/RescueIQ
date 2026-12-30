@@ -7,11 +7,12 @@ Status: Active development on `feature/national-emergency-network`. This is an a
 - Existing citizen accounts, incident records, AI triage, simulations, response teams, notifications, audit events, and dashboards remain in place.
 - SQLite remains supported for local/demo use; PostgreSQL remains supported for shared deployments.
 - Organization accounts are separate from citizen/admin account roles. Membership and organization status are checked on every network API request.
-- Organization registration starts in `PENDING`. An administrator must approve it before members can register units or receive dispatch offers.
-- Dispatch offers are requests for an organization to respond. Acceptance records willingness/availability only; it does not autonomously assign or dispatch a vehicle. A human dispatcher remains responsible for incident assignment.
+- Organization registration starts in `PENDING`. An administrator must review at least one approved private evidence document before activation.
+- Dispatch offers are requests for an organization to respond. Acceptance is not dispatch. An administrator must explicitly confirm an accepted offer against a fresh, available unit; no external agency dispatch is sent.
+- Unit availability is changed through an authorized status action. A fresh GPS update is required before marking a unit available; a confirmed busy unit can only be released through dispatch cancellation and returns offline for operator review.
 - Vehicle GPS updates are accepted only from active organization members with an authorized operational role. Coordinates and accuracy are validated.
 - Live vehicle locations are treated as fresh for two minutes; stale telemetry is not returned as live.
-- Incident conversations are scoped to the incident and participating organization. Messages are limited to 4,000 characters.
+- Incident conversations are scoped to the incident and participating organization. Messages are limited to 4,000 characters and support incremental `after_id` reads for polling clients.
 - Mutating endpoints remain behind the application's existing login and CSRF protection.
 
 ## New database tables
@@ -25,6 +26,7 @@ Status: Active development on `feature/national-emergency-network`. This is an a
 | `vehicle_location_history` | Timestamped GPS telemetry |
 | `network_conversations` | Incident-scoped organization conversations |
 | `network_messages` | Messages exchanged in a conversation |
+| `organization_evidence` | Private object keys, hashes and administrator review status for verification documents |
 
 Tables are created additively during the existing application initialization. Existing tables and records are not dropped or rewritten.
 
@@ -36,33 +38,50 @@ Tables are created additively during the existing application initialization. Ex
 - `GET /api/network/organizations` — list the signed-in user's memberships.
 - `GET /api/network/admin/organizations?status=PENDING` — administrator review queue.
 - `POST /api/network/admin/organizations/<id>/review` — approve, reject, suspend or reactivate.
+- `POST /api/network/organizations/<id>/evidence` - upload a bounded PDF, JPEG or PNG to configured private S3/R2 storage.
+- `GET /api/network/organizations/<id>/evidence` - list authorized evidence metadata.
+- `GET /api/network/evidence/<id>/download` - stream a private document after access checks.
+- `POST /api/network/admin/evidence/<id>/review` - approve or reject a submitted document.
+- Approval is allowed only from `PENDING`; rejection is terminal, and reactivation is allowed only from `SUSPENDED`.
 
 ### Units and tracking
 
 - `POST /api/network/organizations/<id>/units` — register a unit for an approved organization.
 - `GET /api/network/organizations/<id>/members` — owner/admin view of organization members.
 - `POST /api/network/organizations/<id>/members` — add an existing RescueIQ account with an organization role.
+- `PATCH /api/network/organizations/<id>/members/<user_id>` - change an active member role under owner/admin rules.
+- `DELETE /api/network/organizations/<id>/members/<user_id>` - revoke membership without deleting its audit history.
 - `GET /api/network/organizations/<id>/units` — list the organization's units.
 - `POST /api/network/units/<id>/location` — submit a validated location update.
+- `POST /api/network/units/<id>/availability` - set `AVAILABLE`, `OFFLINE` or `MAINTENANCE`; `BUSY` is reserved for confirmed assignments.
 - `GET /api/network/units/live` — administrator view of fresh, verified-organization unit telemetry.
+- `GET /api/network/admin/organizations/<id>/units/available` - administrator list used for human confirmation of a fresh response unit.
 
 ### Dispatch and communication
 
 - `POST /api/network/incidents/<id>/dispatch-offers` — administrator sends offers to selected approved organizations.
 - `GET /api/network/dispatch-requests?organization_id=<id>` — organization reviews its offers.
 - `POST /api/network/dispatch-requests/<id>/decision` — organization accepts or rejects an offer.
+- `POST /api/network/dispatch-requests/<id>/confirm` - administrator confirms an accepted offer against a fresh available unit.
+- `POST /api/network/dispatch-requests/<id>/cancel` - administrator cancels an offer/assignment; assigned units return to `OFFLINE` for explicit operator review.
 - `POST /api/network/incidents/<id>/conversations` — administrator opens an incident conversation with an approved organization.
-- `GET|POST /api/network/conversations/<id>/messages` — read or send incident-scoped messages.
+- `GET|POST /api/network/conversations/<id>/messages` - read or send incident-scoped messages; `GET` accepts `after_id` and returns at most 100 messages.
+- `GET /api/network/routes/estimate?incident_id=<id>&unit_id=<id>` - request a GraphHopper road-network distance/duration estimate for a fresh available unit.
 
 ## Current limitations and next integration work
 
-This first integrated network slice establishes the backend data model and protected API workflows. It does not yet provide:
+Provider-backed features are unavailable until the operator configures credentials. No demo or fallback data is returned when a provider is missing.
 
-- Organization-facing desktop portal screens or administrator verification UI.
-- Secure evidence/document upload to managed object storage.
-- Real-time WebSocket delivery, push notifications or voice calling.
-- Road-network routing, validated ETA calculation or automatic agency-system integrations.
-- Unit assignment from an accepted offer; that remains a separate human-confirmed action.
+- `RESCUEIQ_EVIDENCE_STORAGE_PROVIDER=s3|r2`, `RESCUEIQ_EVIDENCE_S3_BUCKET`, `RESCUEIQ_EVIDENCE_S3_REGION`; R2 also requires `RESCUEIQ_EVIDENCE_S3_ENDPOINT_URL`. Supply access keys through the deployment secret manager, or use the AWS role credential chain for S3.
+- `RESCUEIQ_GRAPHHOPPER_API_KEY` and `RESCUEIQ_GRAPHHOPPER_PROFILE` are required for route estimates. GraphHopper time is a road-network estimate; traffic, closures and emergency access are not verified.
+
+This branch still does not provide:
+
+- Response-unit device enrollment, device-scoped credentials or offline telemetry buffering. GPS updates use authenticated organization-member sessions, so an approved field-device integration is still required before operational tracking.
+- Malware scanning or quarantine for uploaded evidence. File signatures, sizes, private storage and attachment-only downloads are enforced, but document scanning must be added before operational use.
+- Real-time WebSocket delivery, push notifications or voice calling. Message reads can be polled incrementally, but polling is not described as push/realtime delivery.
+- Automatic agency-system dispatch, traffic-aware validated ETA, road closures or emergency-vehicle routing profiles.
 - Agency identity verification, legal onboarding or operational agreements.
+- Provider-backed upload, download and routing integration smoke tests; they require an approved private bucket and GraphHopper account key and are not run against production in this change.
 
 Do not represent a registered organization or unit as a real emergency-service partner until independently verified. Do not use this development branch for real emergency dispatch. Production requires agency authorization, security review, data governance, monitoring, resilience and operational acceptance testing.
