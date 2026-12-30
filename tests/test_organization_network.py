@@ -1288,6 +1288,11 @@ def test_device_telemetry_is_disabled_when_organization_is_suspended(monkeypatch
             "sequence": 2, "latitude": 25.3961, "longitude": 68.3579,
         }]},
     ).status_code == 403
+    assert client.post(
+        f"/api/network/devices/{device_id}/heartbeat",
+        headers=headers,
+        json={},
+    ).status_code == 403
     with rescueiq.connect() as db:
         stored = db.execute(
             "SELECT last_sequence FROM organization_unit_devices WHERE id=?", (device_id,)
@@ -1340,4 +1345,11 @@ def test_field_device_heartbeat_authenticates_and_returns_sync_watermark(monkeyp
             "SELECT last_seen_at FROM organization_unit_devices WHERE id=?", (device[0],)
         ).fetchone()
     assert stored["last_seen_at"] == payload["server_time"]
+    with rescueiq.connect() as db:
+        db.execute(
+            "UPDATE organization_unit_devices SET status='REVOKED', revoked_at=? WHERE id=?",
+            (rescueiq.utc_text(), device[0]),
+        )
+    revoked = client.post(endpoint, json={}, headers={"Authorization": f"Bearer {token}"})
+    assert revoked.status_code == 401
 
