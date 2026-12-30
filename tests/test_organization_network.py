@@ -532,7 +532,7 @@ def test_organization_network_schema_is_additive():
         }
     assert {
         "organizations", "organization_members", "organization_units",
-        "dispatch_requests", "vehicle_location_history",
+        "dispatch_requests", "vehicle_location_history", "organization_unit_devices",
         "network_conversations", "network_messages", "organization_evidence",
     }.issubset(tables)
 
