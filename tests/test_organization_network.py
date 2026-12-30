@@ -1689,6 +1689,32 @@ def test_scheduled_evidence_worker_keeps_scanner_failures_blocked_and_recovers(m
     assert recovered["scanned_at"]
     assert recovered["scan_token"] is None
 
+    with rescueiq.connect() as db:
+        db.execute("""
+            UPDATE organization_evidence SET status='APPROVED' WHERE id=?
+        """, (evidence_id,))
+        db.execute("""
+            UPDATE organizations SET status='ACTIVE' WHERE id=?
+        """, (organization_id,))
+        db.execute("""
+            UPDATE organization_members SET status='ACTIVE'
+            WHERE organization_id=? AND user_id=?
+        """, (organization_id, user_id))
+
+    monkeypatch.setattr(network, "_scan_evidence", lambda stream: "INFECTED")
+    assert evidence_worker.rescan_one(evidence_id) == "QUARANTINED"
+    with rescueiq.connect() as db:
+        suspended_org = db.execute(
+            "SELECT status FROM organizations WHERE id=?", (organization_id,)
+        ).fetchone()
+        suspended_member = db.execute("""
+            SELECT status FROM organization_members
+            WHERE organization_id=? AND user_id=?
+        """, (organization_id, user_id)).fetchone()
+    assert suspended_org["status"] == "SUSPENDED"
+    assert suspended_member["status"] == "SUSPENDED"
+
+
 def test_sse_notification_parser_rejects_unscoped_or_oversized_payloads():
     valid = json.dumps({"conversation_id": 12, "message_id": 88})
     assert network._parse_conversation_notification(valid, 12) == {
