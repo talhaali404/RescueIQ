@@ -1684,13 +1684,14 @@ def install_organization_network(
         cutoff = utc_text(datetime.now(timezone.utc) - timedelta(minutes=2))
         try:
             with connect() as db:
-                offer = db.execute("""
+                lock_clause = " FOR UPDATE OF d, i, o" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
+                offer = db.execute(f"""
                     SELECT d.id, d.organization_id, d.status, i.status AS incident_status,
                            o.status AS organization_status
                     FROM dispatch_requests d
                     JOIN incidents i ON i.id=d.incident_id
                     JOIN organizations o ON o.id=d.organization_id
-                    WHERE d.id=?
+                    WHERE d.id=?{lock_clause}
                 """, (request_id,)).fetchone()
                 if not offer:
                     return json_error("Dispatch offer not found.", 404)
