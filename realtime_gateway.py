@@ -24,7 +24,10 @@ AUTH_TIMEOUT_SECONDS = 5
 
 
 def _decode_part(value: str) -> bytes:
-    return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+    if not isinstance(value, str) or not value or len(value) > 8192:
+        raise ValueError("invalid encoded part")
+    padded = value + "=" * (-len(value) % 4)
+    return base64.b64decode(padded.encode("ascii"), altchars=b"-_", validate=True)
 
 
 def _verify_ticket(ticket: str) -> dict:
