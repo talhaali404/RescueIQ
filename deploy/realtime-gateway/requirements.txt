@@ -1,0 +1,4 @@
+flask>=3.1,<4
+flask-sock>=0.7,<1
+redis>=5,<7
+gunicorn>=23,<24
