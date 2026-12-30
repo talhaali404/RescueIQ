@@ -76,7 +76,7 @@ Provider-backed features are unavailable until the operator configures credentia
 - `RESCUEIQ_CLAMAV_HOST`, `RESCUEIQ_CLAMAV_PORT` (default `3310`) and `RESCUEIQ_CLAMAV_TIMEOUT` (default `10`) are required for evidence uploads. ClamAV must be reachable only over a trusted private network; uploads fail closed if scanning cannot complete.
 - `RESCUEIQ_GRAPHHOPPER_API_KEY` and `RESCUEIQ_GRAPHHOPPER_PROFILE` are required for route estimates. GraphHopper time is a road-network estimate; traffic, closures and emergency access are not verified.
 
-This branch still does not provide:
+Run `python scripts/check_network_readiness.py` after setting the provider environment variables to perform a read-only dependency preflight. It checks private bucket access, ClamAV PING/PONG reachability and GraphHopper key presence without printing credentials or changing data. A passing preflight is not a substitute for end-to-end upload, malware, routing, security or operational acceptance tests.\n\nThis branch still does not provide:
 
 - Response-unit device enrollment, device-scoped credentials or offline telemetry buffering. GPS updates use authenticated organization-member sessions, so an approved field-device integration is still required before operational tracking.
 - Malware quarantine and post-upload rescanning. Uploads are scanned through a private ClamAV daemon before storage; a missing or unreachable scanner fails closed. Operators must keep ClamAV signatures updated and isolate its TCP port on a private network.
