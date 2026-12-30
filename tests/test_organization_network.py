@@ -705,6 +705,13 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
         "latitude": 25.397, "longitude": 68.358, "sequence": 2,
     })
     assert next_point.status_code == 200
+    # A retry for an older sequence is still acknowledged while its receipt
+    # remains in the bounded retention window, even after newer telemetry.
+    delayed_retry = owner.post(
+        endpoint, headers={"Authorization": f"Bearer {token}"}, json=accepted_payload,
+    )
+    assert delayed_retry.status_code == 200
+    assert delayed_retry.get_json()["duplicate"] is True
 
     # A delayed offline point may be retained for history, but must not move
     # the live unit marker backwards after a newer point has arrived.
