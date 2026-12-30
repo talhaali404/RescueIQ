@@ -7,4 +7,4 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY realtime_gateway.py .
 USER 10002
 EXPOSE 8080
-CMD ["gunicorn", "--bind", "0.0.0.0:8080", "--workers", "1", "--threads", "8", "--worker-class", "gthread", "--timeout", "0", "realtime_gateway:app"]
+CMD ["gunicorn", "--bind", "0.0.0.0:8080", "--workers", "1", "--threads", "64", "--worker-class", "gthread", "--timeout", "0", "realtime_gateway:app"]
