@@ -2559,8 +2559,9 @@ def install_organization_network(
                 return json_error("You do not have access to this incident conversation.", 403)
             raw_after_id = request.args.get("after_id")
             after_id = request.args.get("after_id", default=0, type=int)
-            if after_id < 0 or (raw_after_id is not None and str(after_id) != raw_after_id):
-                return json_error("after_id must be a non-negative integer.")
+            if (after_id < 0 or after_id > 9223372036854775807
+                    or (raw_after_id is not None and str(after_id) != raw_after_id)):
+                return json_error("after_id must be a non-negative 64-bit integer.")
             if raw_after_id is None:
                 rows = db.execute("""
                     SELECT m.id, m.sender_user_id, u.name AS sender_name,
