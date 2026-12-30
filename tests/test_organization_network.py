@@ -633,15 +633,26 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
         "latitude": 25.396, "longitude": 68.357, "sequence": 1,
     })
     assert missing.status_code == 401
-    accepted = owner.post(endpoint, headers={"Authorization": f"Bearer {token}"}, json={
-        "latitude": 25.396, "longitude": 68.357, "accuracy": 10, "sequence": 1,
-    })
+    accepted_payload = {
+        "latitude": 25.396, "longitude": 68.357, "accuracy": 10,
+        "sequence": 1, "recorded_at": "2026-12-30T10:00:00+00:00",
+    }
+    accepted = owner.post(
+        endpoint, headers={"Authorization": f"Bearer {token}"}, json=accepted_payload,
+    )
     assert accepted.status_code == 200
     assert accepted.get_json()["updated_current_location"] is True
-    replay = owner.post(endpoint, headers={"Authorization": f"Bearer {token}"}, json={
-        "latitude": 25.397, "longitude": 68.358, "sequence": 1,
-    })
-    assert replay.status_code == 409
+    replay = owner.post(
+        endpoint, headers={"Authorization": f"Bearer {token}"}, json=accepted_payload,
+    )
+    assert replay.status_code == 200
+    assert replay.get_json()["duplicate"] is True
+    changed_replay = owner.post(
+        endpoint, headers={"Authorization": f"Bearer {token}"}, json={
+            **accepted_payload, "latitude": 25.397,
+        },
+    )
+    assert changed_replay.status_code == 409
     next_point = owner.post(endpoint, headers={"Authorization": f"Bearer {token}"}, json={
         "latitude": 25.397, "longitude": 68.358, "sequence": 2,
     })
