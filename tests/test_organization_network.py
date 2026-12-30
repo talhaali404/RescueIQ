@@ -231,6 +231,22 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
             "SELECT 1 FROM organization_members WHERE organization_id=? AND user_id=?",
             (organization_id, additional_id),
         ).fetchone() is None
+
+    owner_added_admin = client.post(
+        f"/api/network/organizations/{organization_id}/members",
+        json={"email": additional_email, "member_role": "ADMIN"},
+    )
+    assert owner_added_admin.status_code == 201
+    cannot_promote_or_demote_admin = staff.patch(
+        f"/api/network/organizations/{organization_id}/members/{additional_id}",
+        json={"member_role": "DRIVER"},
+    )
+    assert cannot_promote_or_demote_admin.status_code == 403
+    cannot_revoke_admin = staff.delete(
+        f"/api/network/organizations/{organization_id}/members/{additional_id}"
+    )
+    assert cannot_revoke_admin.status_code == 403
+
     cannot_manage_admin = staff.patch(
         f"/api/network/organizations/{organization_id}/members/{staff_id}",
         json={"member_role": "DRIVER"},
