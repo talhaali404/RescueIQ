@@ -76,7 +76,7 @@ Authenticated network read endpoints are rate limited as well as mutation endpoi
 - `POST /api/network/incidents/<id>/dispatch-offers` — administrator sends offers to selected approved organizations.
 - `GET /api/network/dispatch-requests?organization_id=<id>` — organization reviews its offers.
 - `POST /api/network/dispatch-requests/<id>/decision` — organization accepts or rejects an offer.
-- `POST /api/network/dispatch-requests/<id>/confirm` - administrator confirms an accepted offer against a fresh available unit.
+- `POST /api/network/dispatch-requests/<id>/confirm` - administrator confirms an accepted offer against a fresh available unit. PostgreSQL confirmation locks the offer, incident and organization rows while validating/claiming the unit, serializing confirmation against concurrent cancellation, incident closure and organization suspension.
 - `POST /api/network/dispatch-requests/<id>/cancel` - administrator cancels an offer/assignment; assigned units return to `OFFLINE` for explicit operator review.
 - `POST /api/network/incidents/<id>/conversations` — administrator opens an incident conversation with an approved organization.
 - `GET|POST /api/network/conversations/<id>/messages` - read or send incident-scoped messages; `GET` accepts `after_id` and returns at most 100 messages. Message polling is rate limited to 120 requests per minute per configured limiter key; sending is limited to 60 per minute.
