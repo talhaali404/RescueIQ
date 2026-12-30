@@ -58,6 +58,9 @@ def test_gateway_origin_requires_exact_https_allowlist(monkeypatch):
     assert not gateway._origin_allowed("http://rescueiq.vercel.app")
     assert not gateway._origin_allowed("https://evil.example")
     assert not gateway._origin_allowed(None)
+    assert not gateway._origin_allowed("https://rescueiq.vercel.app.evil.example")
+    assert not gateway._origin_allowed("https://rescueiq.vercel.app/path")
+    assert not gateway._origin_allowed("https://user@rescueiq.vercel.app")
 
 
 def test_ticket_requires_nonce_identifier(monkeypatch):
