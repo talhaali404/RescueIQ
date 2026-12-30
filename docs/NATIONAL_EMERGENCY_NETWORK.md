@@ -35,7 +35,7 @@ Tables are created additively during the existing application initialization. Ex
 
 ## API surface
 
-Authenticated network read endpoints are rate limited as well as mutation endpoints; limits are tuned per endpoint to reduce accidental polling overload and enumeration pressure.
+Authenticated network read endpoints are rate limited as well as mutation endpoints; limits are tuned per endpoint to reduce accidental polling overload and enumeration pressure. Production uses shared Redis without silently falling back to per-process memory if Redis becomes unavailable; the in-memory exception is limited to an explicitly enabled Vercel exhibition deployment.
 
 ### Organization onboarding and review
 
