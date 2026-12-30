@@ -969,6 +969,7 @@ def test_old_dispatch_schema_migrates_additively_and_repeatedly():
             }
         assert {"unit_id", "confirmed_by", "confirmed_at", "confirmation_note"}.issubset(columns)
         assert "idx_dispatch_confirmed_unit" in indexes
+        assert "idx_dispatch_status_id" in indexes
 
 
 def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(monkeypatch):
