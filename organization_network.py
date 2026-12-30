@@ -1314,6 +1314,7 @@ def install_organization_network(
         })
 
     @bp.get("/api/network/devices/<int:device_id>/status")
+    @network_limit("180 per minute")
     def device_telemetry_status(device_id):
         authorization = request.headers.get("Authorization", "")
         scheme, _, supplied_token = authorization.partition(" ")
