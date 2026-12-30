@@ -19,6 +19,7 @@
   <nav class="main-nav" id="mainNavigation" aria-label="Main navigation">
     {% if session.get('user_id') %}
       <a class="nav-primary" href="{{ url_for('dashboard') }}">{% if session.get('role') == 'admin' %}Command Center{% else %}Home{% endif %}</a>
+      <a class="network-nav-link" href="{{ url_for('network.network_portal') }}">Network</a>
       <a class="nav-notifications-link" href="{{ url_for('notifications_page') }}"><span>Notifications</span><span class="notification-count" id="navUnreadCount" {% if not nav_unread_notifications %}hidden{% endif %}>{{ nav_unread_notifications if nav_unread_notifications < 100 else '99+' }}</span></a>
       {% if session.get('role') == 'admin' %}
       <details class="nav-menu">
@@ -62,6 +63,9 @@
 .mfa-management-panel .mfa-password-label{display:grid;gap:7px;margin:12px 0;color:#b9cadd;font-size:10px;font-weight:800;letter-spacing:.75px}
 .mfa-management-panel .mfa-password-label input{width:100%;min-height:44px;padding:11px 12px;border:1px solid #2b4057;border-radius:9px;background:#091525;color:#edf5ff;font:13px 'DM Sans';letter-spacing:0}
 .mfa-management-panel>.btn{align-self:flex-start}
+.network-nav-link{color:var(--muted,#a9b7c9);font-size:12px;font-weight:700;text-decoration:none;padding:8px 10px;border-radius:8px}
+.network-nav-link:hover{color:#fff;background:rgba(65,190,220,.10)}
+@media(max-width:700px){.network-nav-link{display:none!important}}
 @media(max-width:600px){.mfa-management-panel>.btn{width:100%}}
 </style>
 {% if session.get('user_id') %}
