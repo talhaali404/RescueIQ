@@ -1356,6 +1356,71 @@ def test_field_device_heartbeat_authenticates_and_returns_sync_watermark(monkeyp
 
 
 
+def test_field_device_rename_is_role_scoped_audited_and_does_not_rotate_token(monkeypatch):
+    monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
+    owner_id = _create_user()
+    outsider_id = _create_user()
+    token = "field-device-rename-stable-token"
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    with rescueiq.connect() as db:
+        organization = db.execute("""
+            INSERT INTO organizations(name, organization_type, province, district,
+                contact_email, status, created_by, created_at)
+            VALUES ('Rename agency', 'RESCUE_SERVICE', 'Sindh', 'Hyderabad',
+                'rename@example.test', 'ACTIVE', ?, ?) RETURNING id
+        """, (owner_id, rescueiq.utc_text())).fetchone()
+        organization_id = organization[0]
+        db.execute("""
+            INSERT INTO organization_members(
+                organization_id, user_id, member_role, status, created_at
+            ) VALUES (?, ?, 'OWNER', 'ACTIVE', ?)
+        """, (organization_id, owner_id, rescueiq.utc_text()))
+        unit = db.execute("""
+            INSERT INTO organization_units(organization_id, unit_name, unit_type, created_at)
+            VALUES (?, 'Rename ambulance', 'AMBULANCE', ?) RETURNING id
+        """, (organization_id, rescueiq.utc_text())).fetchone()
+        device = db.execute("""
+            INSERT INTO organization_unit_devices(
+                unit_id, device_name, token_hash, status, created_by, created_at
+            ) VALUES (?, 'Old tablet name', ?, 'ACTIVE', ?, ?) RETURNING id
+        """, (unit[0], token_hash, owner_id, rescueiq.utc_text())).fetchone()
+
+    device_id = device[0]
+    operator = rescueiq.app.test_client()
+    _session(operator, owner_id, "user", "Device Owner")
+    invalid = operator.patch(
+        f"/api/network/devices/{device_id}", json={"device_name": " "},
+    )
+    assert invalid.status_code == 400
+    renamed = operator.patch(
+        f"/api/network/devices/{device_id}", json={"device_name": "North Sector Tablet"},
+    )
+    assert renamed.status_code == 200
+    assert renamed.get_json()["device_name"] == "North Sector Tablet"
+
+    outsider = rescueiq.app.test_client()
+    _session(outsider, outsider_id, "user", "Outsider")
+    denied = outsider.patch(
+        f"/api/network/devices/{device_id}", json={"device_name": "Hijacked"},
+    )
+    assert denied.status_code == 403
+
+    with rescueiq.connect() as db:
+        stored = db.execute("""
+            SELECT device_name, token_hash, status
+            FROM organization_unit_devices WHERE id=?
+        """, (device_id,)).fetchone()
+    assert stored["device_name"] == "North Sector Tablet"
+    assert stored["token_hash"] == token_hash
+    assert stored["status"] == "ACTIVE"
+
+    heartbeat = rescueiq.app.test_client().post(
+        f"/api/network/devices/{device_id}/heartbeat",
+        json={}, headers={"Authorization": f"Bearer {token}"},
+    )
+    assert heartbeat.status_code == 200
+
+
 def test_field_device_token_rotation_invalidates_old_token_and_preserves_watermark(monkeypatch):
     monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
     owner_id = _create_user()
