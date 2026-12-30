@@ -2556,11 +2556,13 @@ def install_organization_network(
                 try:
                     import redis
                     publisher = redis.Redis.from_url(redis_url, socket_connect_timeout=2, socket_timeout=2)
-                    publisher.publish(
-                        f"rescueiq:network:conversation:{conversation_id}",
-                        json.dumps({"conversation_id": conversation_id, "message_id": message_id}),
-                    )
-                    publisher.close()
+                    try:
+                        publisher.publish(
+                            f"rescueiq:network:conversation:{conversation_id}",
+                            json.dumps({"conversation_id": conversation_id, "message_id": message_id}),
+                        )
+                    finally:
+                        publisher.close()
                 except Exception:
                     app.logger.exception("Network message saved but live notification publish failed")
             return jsonify({"message_id": message_id, "conversation_id": conversation_id}), 201
