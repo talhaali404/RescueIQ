@@ -47,6 +47,8 @@ services:
       context: ../..
       dockerfile: deploy/evidence-worker/Dockerfile
     restart: unless-stopped
+    # Let an in-flight scan finish and release its database claim on shutdown.
+    stop_grace_period: 30m
     env_file:
       - ../../.env
     environment:
