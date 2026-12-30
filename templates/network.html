@@ -585,12 +585,23 @@
     }));
    }catch(error){if(loadVersion===adminDispatchLoadVersion)$('adminDispatchList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
   }
+  let adminDispatchSubmitInFlight=false;
   $('adminDispatchForm').addEventListener('submit',async event=>{
-   event.preventDefault();const incidentId=Number($('adminDispatchIncidentId').value);
+   event.preventDefault();
+   if(adminDispatchSubmitInFlight)return;
+   const incidentId=Number($('adminDispatchIncidentId').value);
    const organizationIds=Array.from(document.querySelectorAll('input[name="dispatchOrganizationId"]:checked')).map(input=>Number(input.value));
+   const message=$('adminDispatchMessage').value;
+   const submitButton=$('adminDispatchForm').querySelector('button[type="submit"]');
    if(!incidentId||!organizationIds.length){$('adminDispatchFeedback').textContent='Enter an incident ID and select at least one verified organization.';return;}
-   try{const result=await api('/api/network/incidents/'+incidentId+'/dispatch-offers',{method:'POST',body:JSON.stringify({organization_ids:organizationIds,message:$('adminDispatchMessage').value})});$('adminDispatchFeedback').textContent=result.created_count+' new response offer(s) created.';await loadAdminDispatch();}
-   catch(error){$('adminDispatchFeedback').textContent=error.message;}
+   adminDispatchSubmitInFlight=true;
+   if(submitButton)submitButton.disabled=true;
+   try{
+    const result=await api('/api/network/incidents/'+incidentId+'/dispatch-offers',{method:'POST',body:JSON.stringify({organization_ids:organizationIds,message})});
+    $('adminDispatchFeedback').textContent=result.created_count+' new response offer(s) created.';
+    await loadAdminDispatch();
+   }catch(error){$('adminDispatchFeedback').textContent=error.message;}
+   finally{adminDispatchSubmitInFlight=false;if(submitButton&&submitButton.isConnected)submitButton.disabled=false;}
   });
   $('refreshAdminDispatch').addEventListener('click',loadAdminDispatch);
   $('refreshAdminDispatch').addEventListener('click',loadAdminOrganizations);
@@ -603,13 +614,24 @@
     $('conversationFeedback').textContent='Incident conversation is ready.';await loadConversations();
    }catch(error){if(!$('conversationPanel').hidden&&conversationLoadAtAction===conversationListLoadVersion)$('conversationFeedback').textContent=error.message;}
   });
+  let routeEstimateVersion=0;
   $('liveUnitList').addEventListener('click',async event=>{
    const button=event.target.closest('[data-route-unit]');if(!button)return;
    const incidentId=Number($('routeIncidentId').value);
+   const unitId=String(button.dataset.routeUnit);
    if(!incidentId){$('routeFeedback').textContent='Enter an incident ID first.';return;}
+   const requestVersion=++routeEstimateVersion;
+   const incidentInput=$('routeIncidentId');
+   const incidentValue=incidentInput.value;
+   button.disabled=true;
    $('routeFeedback').textContent='Requesting GraphHopper road estimate…';
-   try{const route=await api('/api/network/routes/estimate?incident_id='+incidentId+'&unit_id='+button.dataset.routeUnit);$('routeFeedback').textContent=(route.distance_meters/1000).toFixed(1)+' km · about '+Math.ceil(route.duration_seconds/60)+' min by '+route.profile+'. '+route.limitations;}
-   catch(error){$('routeFeedback').textContent=error.message;}
+   try{
+    const route=await api('/api/network/routes/estimate?incident_id='+encodeURIComponent(incidentId)+'&unit_id='+encodeURIComponent(unitId));
+    if(requestVersion!==routeEstimateVersion||incidentInput.value!==incidentValue)return;
+    $('routeFeedback').textContent=(route.distance_meters/1000).toFixed(1)+' km · about '+Math.ceil(route.duration_seconds/60)+' min by '+route.profile+'. '+route.limitations;
+   }catch(error){
+    if(requestVersion===routeEstimateVersion&&incidentInput.value===incidentValue)$('routeFeedback').textContent=error.message;
+   }finally{if(button.isConnected)button.disabled=false;}
   });
   $('refreshReviews').addEventListener('click',loadReviews);
   $('refreshLiveUnits').addEventListener('click',loadLiveUnits);
