@@ -40,6 +40,8 @@ Tables are created additively during the existing application initialization. Ex
 ### Units and tracking
 
 - `POST /api/network/organizations/<id>/units` — register a unit for an approved organization.
+- `GET /api/network/organizations/<id>/members` — owner/admin view of organization members.
+- `POST /api/network/organizations/<id>/members` — add an existing RescueIQ account with an organization role.
 - `GET /api/network/organizations/<id>/units` — list the organization's units.
 - `POST /api/network/units/<id>/location` — submit a validated location update.
 - `GET /api/network/units/live` — administrator view of fresh, verified-organization unit telemetry.
