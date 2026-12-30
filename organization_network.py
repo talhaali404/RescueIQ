@@ -703,6 +703,7 @@ def install_organization_network(
 
     @bp.get("/api/network/organizations")
     @login_required
+    @network_limit("60 per minute", methods=("GET",))
     def my_organizations():
         with connect() as db:
             rows = db.execute("""
@@ -717,6 +718,7 @@ def install_organization_network(
     @bp.get("/api/network/admin/organizations")
     @login_required
     @admin_required
+    @network_limit("60 per minute", methods=("GET",))
     def pending_organizations():
         status = str(request.args.get("status", "PENDING")).upper()
         if status not in {"PENDING", "ACTIVE", "REJECTED", "SUSPENDED", "ALL"}:
@@ -783,6 +785,7 @@ def install_organization_network(
     @bp.get("/api/network/organizations/<int:organization_id>/members")
     @login_required
     @member_required({"OWNER", "ADMIN"})
+    @network_limit("60 per minute", methods=("GET",))
     def list_organization_members(organization_id):
         with connect() as db:
             rows = db.execute("""
@@ -923,6 +926,7 @@ def install_organization_network(
     @bp.get("/api/network/organizations/<int:organization_id>/units")
     @login_required
     @member_required()
+    @network_limit("120 per minute", methods=("GET",))
     def list_units(organization_id):
         with connect() as db:
             rows = db.execute("""
@@ -1406,6 +1410,7 @@ def install_organization_network(
     @bp.get("/api/network/units/live")
     @login_required
     @admin_required
+    @network_limit("120 per minute", methods=("GET",))
     def live_units():
         with connect() as db:
             rows = db.execute("""
@@ -1422,6 +1427,7 @@ def install_organization_network(
     @bp.get("/api/network/admin/organizations/<int:organization_id>/units/available")
     @login_required
     @admin_required
+    @network_limit("120 per minute", methods=("GET",))
     def admin_available_units(organization_id):
         cutoff = utc_text(datetime.now(timezone.utc) - timedelta(minutes=2))
         with connect() as db:
@@ -1691,6 +1697,7 @@ def install_organization_network(
 
     @bp.get("/api/network/dispatch-requests")
     @login_required
+    @network_limit("120 per minute", methods=("GET",))
     def organization_dispatch_requests():
         organization_id = request.args.get("organization_id", type=int)
         if not organization_id or not organization_member(organization_id):
@@ -1709,6 +1716,7 @@ def install_organization_network(
     @bp.get("/api/network/admin/dispatch-requests")
     @login_required
     @admin_required
+    @network_limit("120 per minute", methods=("GET",))
     def admin_dispatch_requests():
         status = str(request.args.get("status", "ALL")).strip().upper()
         if status not in {"PENDING", "ACCEPTED", "REJECTED", "CONFIRMED", "CANCELLED", "ALL"}:
@@ -1743,6 +1751,7 @@ def install_organization_network(
     @bp.get("/api/network/admin/conversations")
     @login_required
     @admin_required
+    @network_limit("120 per minute", methods=("GET",))
     def admin_conversations():
         with connect() as db:
             rows = db.execute("""
@@ -1760,6 +1769,7 @@ def install_organization_network(
     @bp.get("/api/network/organizations/<int:organization_id>/conversations")
     @login_required
     @member_required()
+    @network_limit("120 per minute", methods=("GET",))
     def organization_conversations(organization_id):
         with connect() as db:
             rows = db.execute("""
