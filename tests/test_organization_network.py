@@ -2,6 +2,7 @@ import io
 import sqlite3
 import tempfile
 import uuid
+from datetime import datetime, timedelta, timezone
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -646,10 +647,38 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
     })
     assert next_point.status_code == 200
 
+    # A delayed offline point may be retained for history, but must not move
+    # the live unit marker backwards after a newer point has arrived.
+    with rescueiq.connect() as db:
+        before = db.execute(
+            "SELECT latitude, longitude, last_seen_at FROM organization_units WHERE id=?",
+            (unit_id,),
+        ).fetchone()
+    delayed_time = (datetime.now(timezone.utc) - timedelta(minutes=2)).isoformat()
+    delayed = owner.post(
+        endpoint, headers={"Authorization": f"Bearer {token}"}, json={
+            "latitude": 25.300, "longitude": 68.200, "accuracy": 15,
+            "sequence": 3, "recorded_at": delayed_time,
+        },
+    )
+    assert delayed.status_code == 200
+    assert delayed.get_json()["stored"] is True
+    assert delayed.get_json()["updated_current_location"] is False
+    with rescueiq.connect() as db:
+        after = db.execute(
+            "SELECT latitude, longitude, last_seen_at FROM organization_units WHERE id=?",
+            (unit_id,),
+        ).fetchone()
+        history_count = db.execute(
+            "SELECT COUNT(*) FROM vehicle_location_history WHERE unit_id=?", (unit_id,)
+        ).fetchone()[0]
+    assert tuple(after) == tuple(before)
+    assert history_count >= 3
+
     revoked = owner.delete(f"/api/network/devices/{device_id}")
     assert revoked.status_code == 200
     after_revoke = owner.post(endpoint, headers={"Authorization": f"Bearer {token}"}, json={
-        "latitude": 25.398, "longitude": 68.359, "sequence": 3,
+        "latitude": 25.398, "longitude": 68.359, "sequence": 4,
     })
     assert after_revoke.status_code == 401
     with rescueiq.connect() as db:
