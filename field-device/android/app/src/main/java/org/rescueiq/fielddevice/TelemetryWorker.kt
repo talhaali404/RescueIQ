@@ -49,8 +49,15 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 val body = JSONObject(readBoundedBody(response))
                 val watermark = body.optLong("last_sequence", -1)
                 val maxBatchSize = body.optInt("max_batch_size", 100)
-                if (watermark < 0 || maxBatchSize !in 1..100) {
-                    return blocked(store, state, "Server heartbeat returned an invalid telemetry watermark or batch limit.")
+                val heartbeatDeviceId = body.optLong("device_id", -1)
+                val heartbeatUnitId = body.optLong("unit_id", -1)
+                val availability = body.optString("unit_availability")
+                val syncEndpoint = body.optString("sync_endpoint")
+                if (heartbeatDeviceId != parsedDeviceId || heartbeatUnitId <= 0 ||
+                    watermark < 0 || maxBatchSize !in 1..100 ||
+                    availability !in setOf("AVAILABLE", "BUSY", "OFFLINE", "MAINTENANCE") ||
+                    syncEndpoint != "/api/network/devices/$deviceId/locations/batch") {
+                    return blocked(store, state, "Server heartbeat returned an invalid device identity, unit state, telemetry watermark, batch limit or sync endpoint.")
                 }
                 val queue = state.optJSONArray("queue") ?: JSONArray()
                 if (watermark > state.optLong("sequence", 0)) return blocked(store, state, "Server sequence is ahead of this device. Stop sync and reconcile with an authorized operator.")
