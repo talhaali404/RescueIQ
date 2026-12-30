@@ -74,6 +74,10 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
         "province": "Sindh",
         "district": "Hyderabad",
         "contact_email": "ops@example.test",
+        "authorized_representative": "Test Authorized Representative",
+        "representative_designation": "Director",
+        "authorization_basis": "OWNER",
+        "authorization_confirmed": True,
         "registration_number": "TEST-001",
     })
     assert created.status_code == 201
@@ -513,6 +517,42 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     assert no_longer_member.status_code == 403
 
 
+def test_organization_registration_requires_universal_authorization(monkeypatch):
+    monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
+    user_id = _create_user()
+    client = rescueiq.app.test_client()
+    _session(client, user_id, "user", "Network Test User")
+    payload = {
+        "name": "Authorization Test Organization",
+        "organization_type": "NGO",
+        "province": "Sindh",
+        "district": "Hyderabad",
+        "contact_email": "authorization@example.test",
+    }
+    missing = client.post("/api/network/organizations", json=payload)
+    assert missing.status_code == 400
+    assert "authorized representative" in missing.get_json()["error"].lower()
+
+    payload.update({
+        "authorized_representative": "Ayesha Test",
+        "representative_designation": "Director",
+        "authorization_basis": "BOARD_RESOLUTION",
+        "authorization_confirmed": True,
+    })
+    created = client.post("/api/network/organizations", json=payload)
+    assert created.status_code == 201
+    with rescueiq.connect() as db:
+        organization = db.execute("""
+            SELECT authorized_representative, representative_designation,
+                   authorization_basis, authorization_confirmed
+            FROM organizations WHERE id=?
+        """, (created.get_json()["organization_id"],)).fetchone()
+    assert organization["authorized_representative"] == "Ayesha Test"
+    assert organization["representative_designation"] == "Director"
+    assert organization["authorization_basis"] == "BOARD_RESOLUTION"
+    assert organization["authorization_confirmed"] == 1
+
+
 def test_organization_network_rejects_invalid_gps_and_unverified_units(monkeypatch):
     monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
     user_id = _create_user()
@@ -562,6 +602,10 @@ def test_evidence_upload_fails_closed_without_storage_and_rejects_unknown_file_t
         "province": "Sindh",
         "district": "Hyderabad",
         "contact_email": "storage@example.test",
+        "authorized_representative": "Test Authorized Representative",
+        "representative_designation": "Director",
+        "authorization_basis": "OWNER",
+        "authorization_confirmed": True,
     })
     organization_id = created.get_json()["organization_id"]
     invalid = client.post(
@@ -592,6 +636,10 @@ def test_evidence_upload_fails_closed_when_malware_scanner_is_unavailable(monkey
         "name": "Scanner unavailable test", "organization_type": "NGO",
         "province": "Sindh", "district": "Hyderabad",
         "contact_email": "scanner@example.test",
+        "authorized_representative": "Test Authorized Representative",
+        "representative_designation": "Director",
+        "authorization_basis": "OWNER",
+        "authorization_confirmed": True,
     })
     organization_id = created.get_json()["organization_id"]
     response = client.post(
@@ -613,6 +661,10 @@ def test_evidence_upload_rejects_malware_scanner_findings(monkeypatch):
         "name": "Scanner detection test", "organization_type": "NGO",
         "province": "Sindh", "district": "Hyderabad",
         "contact_email": "infected@example.test",
+        "authorized_representative": "Test Authorized Representative",
+        "representative_designation": "Director",
+        "authorization_basis": "OWNER",
+        "authorization_confirmed": True,
     })
     organization_id = created.get_json()["organization_id"]
     response = client.post(
@@ -1140,6 +1192,10 @@ def test_admin_evidence_rescan_quarantines_infected_objects_and_blocks_download(
         "name": "Evidence rescan test", "organization_type": "NGO",
         "province": "Sindh", "district": "Hyderabad",
         "contact_email": "rescan@example.test",
+        "authorized_representative": "Test Authorized Representative",
+        "representative_designation": "Director",
+        "authorization_basis": "OWNER",
+        "authorization_confirmed": True,
     })
     organization_id = created.get_json()["organization_id"]
     uploaded = client.post(
@@ -1579,6 +1635,10 @@ def test_scheduled_evidence_worker_keeps_scanner_failures_blocked_and_recovers(m
         "province": "Sindh",
         "district": "Hyderabad",
         "contact_email": "scheduled-worker@example.test",
+        "authorized_representative": "Test Authorized Representative",
+        "representative_designation": "Director",
+        "authorization_basis": "OWNER",
+        "authorization_confirmed": True,
     })
     assert created.status_code == 201
     organization_id = created.get_json()["organization_id"]
