@@ -2594,8 +2594,9 @@ def install_organization_network(
             if request.method == "POST":
                 data = payload()
                 raw_message_id = data.get("message_id")
-                if isinstance(raw_message_id, bool) or not isinstance(raw_message_id, int) or raw_message_id < 0:
-                    return json_error("message_id must be a non-negative integer.")
+                if (isinstance(raw_message_id, bool) or not isinstance(raw_message_id, int)
+                        or raw_message_id < 0 or raw_message_id > 9223372036854775807):
+                    return json_error("message_id must be a non-negative 64-bit integer.")
                 if raw_message_id:
                     exists = db.execute("""
                         SELECT 1 FROM network_messages
