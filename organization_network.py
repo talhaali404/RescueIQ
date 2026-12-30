@@ -240,6 +240,24 @@ def init_organization_schema(connect, use_postgres=False):
                 UNIQUE(organization_id, user_id)
             )
         """)
+        membership_columns = {
+            "organization_suspension_restore": "INTEGER NOT NULL DEFAULT 0",
+        }
+        if use_postgres:
+            for column, definition in membership_columns.items():
+                db.execute(
+                    f"ALTER TABLE organization_members ADD COLUMN IF NOT EXISTS {column} {definition}"
+                )
+        else:
+            existing_membership_columns = {
+                row["name"] for row in db.execute("PRAGMA table_info(organization_members)").fetchall()
+            }
+            for column, definition in membership_columns.items():
+                if column not in existing_membership_columns:
+                    db.execute(
+                        f"ALTER TABLE organization_members ADD COLUMN {column} {definition}"
+                    )
+
         db.execute(f"""
             CREATE TABLE IF NOT EXISTS organization_units (
                 id {pk},
@@ -994,19 +1012,28 @@ def install_organization_network(
                 return json_error("Organization status changed during review. Refresh and try again.", 409)
             if status == "SUSPENDED":
                 db.execute("""
-                    UPDATE organization_members SET status='SUSPENDED'
+                    UPDATE organization_members
+                    SET status='SUSPENDED', organization_suspension_restore=1
                     WHERE organization_id=? AND status='ACTIVE'
                 """, (organization_id,))
             elif status == "ACTIVE":
-                # Initial approval activates the pending owner. Reactivation
-                # restores only memberships suspended with the organization;
-                # pending invitations must never be promoted implicitly.
-                member_statuses = ("PENDING", "SUSPENDED") if current["status"] == "PENDING" else ("SUSPENDED",)
-                placeholders = ", ".join("?" for _ in member_statuses)
-                db.execute(f"""
-                    UPDATE organization_members SET status='ACTIVE'
-                    WHERE organization_id=? AND status IN ({placeholders})
-                """, (organization_id, *member_statuses))
+                if current["status"] == "PENDING":
+                    # Initial approval activates only the pending owner.
+                    db.execute("""
+                        UPDATE organization_members
+                        SET status='ACTIVE', organization_suspension_restore=0
+                        WHERE organization_id=? AND status='PENDING'
+                    """, (organization_id,))
+                else:
+                    # Restore only members who were active immediately before
+                    # organization suspension. Independently suspended members
+                    # retain their suspension after the organization reactivates.
+                    db.execute("""
+                        UPDATE organization_members
+                        SET status='ACTIVE', organization_suspension_restore=0
+                        WHERE organization_id=? AND status='SUSPENDED'
+                          AND organization_suspension_restore=1
+                    """, (organization_id,))
             if record_audit_event:
                 record_audit_event(db, "organization.reviewed", "organization", organization_id,
                                    {"before": current["status"], "after": status, "note": note})
