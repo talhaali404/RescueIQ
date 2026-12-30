@@ -1432,12 +1432,57 @@ def install_organization_network(
         response.headers["Pragma"] = "no-cache"
         return response
 
+    @bp.post("/api/network/devices/<int:device_id>/heartbeat")
+    @network_limit("180 per minute")
+    def device_heartbeat(device_id):
+        """Authenticate a field device and acknowledge its sync watermark."""
+        authorization = request.headers.get("Authorization", "")
+        scheme, _, supplied_token = authorization.partition(" ")
+        if scheme.lower() != "bearer" or not supplied_token or len(supplied_token) > 200:
+            return json_error("A valid device bearer token is required.", 401)
+        token_hash = hashlib.sha256(supplied_token.encode("utf-8")).hexdigest()
+        now = utc_text()
+        with connect() as db:
+            device = db.execute("""
+                SELECT d.id, d.unit_id, d.status, d.last_sequence,
+                       u.availability, o.status AS organization_status
+                FROM organization_unit_devices d
+                JOIN organization_units u ON u.id=d.unit_id
+                JOIN organizations o ON o.id=u.organization_id
+                WHERE d.id=? AND d.token_hash=?
+            """, (device_id, token_hash)).fetchone()
+            if not device or device["status"] != "ACTIVE":
+                return json_error("Device credential is invalid or revoked.", 401)
+            if device["organization_status"] != "ACTIVE":
+                return json_error("Device telemetry is disabled while the organization is not active.", 403)
+            updated = db.execute("""
+                UPDATE organization_unit_devices
+                SET last_seen_at=?
+                WHERE id=? AND token_hash=? AND status='ACTIVE'
+            """, (now, device_id, token_hash))
+            if updated.rowcount != 1:
+                return json_error("Device credential changed during heartbeat; retry.", 409)
+        response = jsonify({
+            "device_id": device["id"],
+            "unit_id": device["unit_id"],
+            "server_time": now,
+            "last_sequence": device["last_sequence"],
+            "unit_availability": device["availability"],
+            "sync_endpoint": f"/api/network/devices/{device_id}/locations/batch",
+            "max_batch_size": 100,
+        })
+        response.headers["Cache-Control"] = "no-store, private"
+        response.headers["Pragma"] = "no-cache"
+        return response
+
     device_location_view = bp.post(
         "/api/network/devices/<int:device_id>/location"
     )(network_limit("180 per minute")(device_location_update))
+    device_heartbeat_view = bp.view_functions.get("device_heartbeat")
     if csrf is not None:
         csrf.exempt(device_location_view)
         csrf.exempt(device_location_batch)
+        csrf.exempt(device_heartbeat_view)
 
     @bp.post("/api/network/units/<int:unit_id>/availability")
     @login_required
