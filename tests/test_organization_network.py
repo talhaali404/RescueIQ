@@ -1174,3 +1174,57 @@ def test_legacy_evidence_without_scan_metadata_is_marked_unknown(tmp_path):
         ).fetchone()
     assert legacy["scan_status"] == "UNKNOWN"
     assert legacy["scanned_at"] is None
+
+
+
+def test_device_telemetry_is_disabled_when_organization_is_suspended(monkeypatch):
+    monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
+    owner_id = _create_user()
+    token = "suspended-organization-device-token"
+    token_hash = __import__("hashlib").sha256(token.encode("utf-8")).hexdigest()
+    with rescueiq.connect() as db:
+        organization = db.execute("""
+            INSERT INTO organizations(name, organization_type, province, district,
+                contact_email, status, created_by, created_at)
+            VALUES ('Suspended device agency', 'RESCUE_SERVICE', 'Sindh', 'Hyderabad',
+                'suspended-device@example.test', 'ACTIVE', ?, ?) RETURNING id
+        """, (owner_id, rescueiq.utc_text())).fetchone()
+        unit = db.execute("""
+            INSERT INTO organization_units(organization_id, unit_name, unit_type, created_at)
+            VALUES (?, 'Suspended unit', 'AMBULANCE', ?) RETURNING id
+        """, (organization[0], rescueiq.utc_text())).fetchone()
+        device = db.execute("""
+            INSERT INTO organization_unit_devices(
+                unit_id, device_name, token_hash, status, created_by, created_at
+            ) VALUES (?, 'Field tablet', ?, 'ACTIVE', ?, ?) RETURNING id
+        """, (unit[0], token_hash, owner_id, rescueiq.utc_text())).fetchone()
+        db.execute("UPDATE organizations SET status='SUSPENDED' WHERE id=?", (organization[0],))
+
+    client = rescueiq.app.test_client()
+    headers = {"Authorization": f"Bearer {token}"}
+    device_id = device[0]
+    assert client.get(
+        f"/api/network/devices/{device_id}/status", headers=headers
+    ).status_code == 403
+    assert client.post(
+        f"/api/network/devices/{device_id}/location",
+        headers=headers,
+        json={"sequence": 1, "latitude": 25.3960, "longitude": 68.3578},
+    ).status_code == 403
+    assert client.post(
+        f"/api/network/devices/{device_id}/locations/batch",
+        headers=headers,
+        json={"locations": [{
+            "sequence": 2, "latitude": 25.3961, "longitude": 68.3579,
+        }]},
+    ).status_code == 403
+    with rescueiq.connect() as db:
+        stored = db.execute(
+            "SELECT last_sequence FROM organization_unit_devices WHERE id=?", (device_id,)
+        ).fetchone()
+        unit_location = db.execute(
+            "SELECT latitude, longitude FROM organization_units WHERE id=?", (unit[0],)
+        ).fetchone()
+    assert stored["last_sequence"] == 0
+    assert unit_location["latitude"] is None
+    assert unit_location["longitude"] is None
