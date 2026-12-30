@@ -377,6 +377,7 @@ def init_organization_schema(connect, use_postgres=False):
             "scan_status": "TEXT NOT NULL DEFAULT 'UNKNOWN'",
             "scanned_at": "TEXT",
             "scan_token": "TEXT",
+            "scan_claimed_at": "TEXT",
         }
         if use_postgres:
             for column, definition in evidence_columns.items():
@@ -390,6 +391,14 @@ def init_organization_schema(connect, use_postgres=False):
             for column, definition in evidence_columns.items():
                 if column not in existing_evidence_columns:
                     db.execute(f"ALTER TABLE organization_evidence ADD COLUMN {column} {definition}")
+        # A process can die while holding a scan claim. Give pre-migration claims
+        # a fresh lease, then let the worker reclaim claims older than 15 minutes.
+        claim_now = datetime.now(timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds")
+        db.execute("""
+            UPDATE organization_evidence
+            SET scan_claimed_at=?
+            WHERE scan_token IS NOT NULL AND scan_claimed_at IS NULL
+        """, (claim_now,))
         # Legacy evidence predates malware-scan metadata. Never treat it as clean.
         # Newly uploaded and successfully scanned evidence always has scanned_at set.
         db.execute("""
@@ -431,6 +440,7 @@ def init_organization_schema(connect, use_postgres=False):
         db.execute("CREATE INDEX IF NOT EXISTS idx_vehicle_location_unit_time ON vehicle_location_history(unit_id, recorded_at DESC)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_network_messages_conversation ON network_messages(conversation_id, id DESC)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_org_evidence_org_status ON organization_evidence(organization_id, status, id DESC)")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_org_evidence_scan_claim ON organization_evidence(scan_status, scan_claimed_at, id)")
 
 
 def install_organization_network(
@@ -799,14 +809,14 @@ def install_organization_network(
             scan_token = uuid.uuid4().hex
             db.execute("""
                 UPDATE organization_evidence
-                SET scan_status='UNKNOWN', scanned_at=NULL, scan_token=?
+                SET scan_status='UNKNOWN', scanned_at=NULL, scan_token=?, scan_claimed_at=?
                 WHERE id=?
-            """, (scan_token, evidence_id))
+            """, (scan_token, utc_text(), evidence_id))
         def release_scan_claim():
             with connect() as db:
                 db.execute("""
                     UPDATE organization_evidence
-                    SET scan_status='UNKNOWN', scanned_at=NULL, scan_token=NULL
+                    SET scan_status='UNKNOWN', scanned_at=NULL, scan_token=NULL, scan_claimed_at=NULL
                     WHERE id=? AND scan_token=?
                 """, (evidence_id, scan_token))
 
@@ -853,7 +863,7 @@ def install_organization_network(
         with connect() as db:
             updated = db.execute("""
                 UPDATE organization_evidence
-                SET scan_status=?, scanned_at=?, scan_token=NULL
+                SET scan_status=?, scanned_at=?, scan_token=NULL, scan_claimed_at=NULL
                 WHERE id=? AND scan_token=?
             """, (scan_status, utc_text(), evidence_id, scan_token))
             if updated.rowcount != 1:
