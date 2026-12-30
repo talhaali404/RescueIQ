@@ -1938,25 +1938,25 @@ def install_organization_network(
                 pubsub = client.pubsub(ignore_subscribe_messages=True)
                 pubsub.subscribe(f"rescueiq:network:conversation:{conversation_id}")
                 try:
-                    yield "event: ready\\ndata: {}\\n\\n"
+                    yield "event: ready\ndata: {}\n\n"
                     while True:
                         message = pubsub.get_message(timeout=15)
                         if message and message.get("type") == "message":
-                            yield f"event: message\\ndata: {message['data']}\\n\\n"
+                            yield f"event: message\ndata: {message['data']}\n\n"
                         else:
                             # Re-check authorization periodically so a removed or
                             # suspended member does not retain a long-lived stream.
                             with connect() as db:
                                 if not conversation_access(db, conversation_id):
-                                    yield "event: access_revoked\\ndata: {}\\n\\n"
+                                    yield "event: access_revoked\ndata: {}\n\n"
                                     break
-                            yield ": keep-alive\\n\\n"
+                            yield ": keep-alive\n\n"
                 finally:
                     pubsub.close()
                     client.close()
             except Exception:
                 app.logger.exception("Network conversation event stream stopped")
-                yield "event: unavailable\\ndata: {}\\n\\n"
+                yield "event: unavailable\ndata: {}\n\n"
 
         response = Response(event_stream(), mimetype="text/event-stream")
         response.headers["Cache-Control"] = "no-cache, no-store, private"
