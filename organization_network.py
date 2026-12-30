@@ -2287,7 +2287,8 @@ def install_organization_network(
     @network_limit("120 per minute", methods=("GET",))
     def organization_dispatch_requests():
         organization_id = request.args.get("organization_id", type=int)
-        if not organization_id or not organization_member(organization_id):
+        if (not organization_id or organization_id <= 0 or organization_id > 9223372036854775807
+                or not organization_member(organization_id)):
             return json_error("Active organization membership is required.", 403)
         with connect() as db:
             rows = db.execute("""
