@@ -45,6 +45,7 @@ Tables are created additively during the existing application initialization. Ex
 - `GET /api/network/organizations/<id>/evidence` - list authorized evidence metadata.
 - `GET /api/network/evidence/<id>/download` - stream a private document after access checks.
 - `POST /api/network/admin/evidence/<id>/review` - approve or reject a submitted document.
+- `POST /api/network/admin/evidence/<id>/rescan` - re-fetch a stored object, verify its size and SHA-256 digest, then rescan it through ClamAV; infected or unverifiable objects are quarantined from downloads.
 - Approval is allowed only from `PENDING`; rejection is terminal, and reactivation is allowed only from `SUSPENDED`.
 
 ### Units and tracking
@@ -87,7 +88,7 @@ Provider-backed features are unavailable until the operator configures credentia
 Run `python scripts/check_network_readiness.py` after setting the provider environment variables to perform a read-only dependency preflight. It checks private bucket access, ClamAV PING/PONG reachability and GraphHopper key presence without printing credentials or changing data. A passing preflight is not a substitute for end-to-end upload, malware, routing, security or operational acceptance tests.\n\nThis branch still does not provide:
 
 - A production field-device application still needs to implement encrypted local offline queues, secure token storage, retry/backoff, sequence persistence and delivery status. The API accepts replayed queued points with sequence protection; it does not itself provide a mobile app or durable client-side queue.
-- Malware quarantine and post-upload rescanning. Uploads are scanned through a private ClamAV daemon before storage; a missing or unreachable scanner fails closed. Operators must keep ClamAV signatures updated and isolate its TCP port on a private network.
+- Automated scheduled malware rescanning and signature-update orchestration. Administrators can manually rescan stored evidence; infected or integrity-mismatched objects are quarantined, and downloads remain blocked until a clean rescan. Uploads are scanned before storage and fail closed if scanning is unavailable. Operators must keep ClamAV signatures updated and isolate its TCP port on a private network.
 - Real-time WebSocket delivery, push notifications or voice calling. Message reads can be polled incrementally, but polling is not described as push/realtime delivery.
 - Automatic agency-system dispatch, traffic-aware validated ETA, road closures or emergency-vehicle routing profiles.
 - Agency identity verification, legal onboarding or operational agreements.
