@@ -39,7 +39,7 @@ def rescan_one(evidence_id: int) -> str:
             """
             UPDATE organization_evidence
             SET scan_status='UNKNOWN', scanned_at=NULL, scan_token=?
-            WHERE id=? AND scan_status IN ('UNKNOWN', 'CLEAN')
+            WHERE id=? AND scan_status IN ('UNKNOWN', 'CLEAN') AND scan_token IS NULL
             """,
             (scan_token, evidence_id),
         )
