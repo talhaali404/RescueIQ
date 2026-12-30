@@ -44,14 +44,19 @@ class LocationTrackingService : Service() {
         }
         // START_STICKY may restart a service after Android reclaims its process.
         // Never resume location sharing unless the encrypted enrollment is still active.
-        val enrolled = runCatching {
+        val enrollment = runCatching {
             val state = store.read()
-            state.optString("token").isNotBlank() && state.optString("device_id").toLongOrNull()?.let { it > 0 } == true
-        }.getOrDefault(false)
-        if (!enrolled) {
+            val savedToken = state.optString("token")
+            val savedDeviceId = state.optString("device_id")
+            if (savedToken.isBlank() || savedDeviceId.toLongOrNull()?.let { it > 0 } != true) null
+            else savedToken to savedDeviceId
+        }.getOrNull()
+        if (enrollment == null) {
             stopSelf()
             return START_NOT_STICKY
         }
+        // A callback created for an earlier enrollment must never append GPS
+        // points to a newly enrolled device after credential rotation or switch.
         startForeground(NOTIFICATION_ID, notification("Sharing GPS with your authorized RescueIQ organization"))
         if (callback != null) return START_STICKY
         val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 30_000L)
@@ -70,8 +75,9 @@ class LocationTrackingService : Service() {
                     runCatching {
                         var queueFull = false
                         store.update { state ->
-                            if (state.optString("token").isBlank() || state.optString("device_id").isBlank()) {
-                                throw IllegalStateException("Device credentials are unavailable.")
+                            if (state.optString("token") != enrollment.first ||
+                                state.optString("device_id") != enrollment.second) {
+                                throw IllegalStateException("Device enrollment changed; GPS sharing stopped.")
                             }
                             val queue = state.optJSONArray("queue") ?: JSONArray()
                             if (queue.length() >= 500) {
