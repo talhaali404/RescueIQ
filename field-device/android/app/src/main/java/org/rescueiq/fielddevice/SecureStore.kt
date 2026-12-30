@@ -29,7 +29,13 @@ class SecureStore(private val file: File) {
     }
     fun read(): JSONObject = synchronized(PROCESS_LOCK) {
         if (!file.exists()) return JSONObject().put("token", "").put("device_id", "").put("sequence", 0).put("queue", JSONArray())
+        require(file.isFile && file.length() in 1..MAX_ENCRYPTED_STATE_BYTES) {
+            "Encrypted device state has an invalid size; operator recovery is required."
+        }
         val parts = file.readText().split(":")
+        require(parts.size == 2 && parts[0].length <= 64 && parts[1].length <= MAX_ENCRYPTED_STATE_BYTES) {
+            "Encrypted device state is corrupt; operator recovery is required."
+        }
         require(parts.size == 2) { "Encrypted device state is corrupt; operator recovery is required." }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, Base64.decode(parts[0], Base64.NO_WRAP)))
@@ -68,5 +74,8 @@ class SecureStore(private val file: File) {
         stateRemoved && tempRemoved
     }
 
-    companion object { private val PROCESS_LOCK = Any() }
+    companion object {
+        private const val MAX_ENCRYPTED_STATE_BYTES = 4L * 1024L * 1024L
+        private val PROCESS_LOCK = Any()
+    }
 }
