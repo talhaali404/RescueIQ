@@ -60,7 +60,13 @@ class SecureStore(private val file: File) {
         next
     }
 
-    fun clear() = synchronized(PROCESS_LOCK) { file.delete() }
+    /** Remove encrypted state and any interrupted atomic-write temporary file. */
+    fun clear() = synchronized(PROCESS_LOCK) {
+        val temp = File(file.parentFile, file.name + ".tmp")
+        val stateRemoved = !file.exists() || file.delete()
+        val tempRemoved = !temp.exists() || temp.delete()
+        stateRemoved && tempRemoved
+    }
 
     companion object { private val PROCESS_LOCK = Any() }
 }
