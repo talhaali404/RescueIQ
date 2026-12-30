@@ -10,6 +10,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
+import java.net.URI
 import kotlin.math.min
 
 class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -20,7 +21,12 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
         val token = state.optString("token")
         val deviceId = state.optString("device_id")
         val base = inputData.getString("api_base")?.trimEnd('/')
-        if (token.isBlank() || deviceId.isBlank() || base.isNullOrBlank()) return Result.failure()
+        if (token.isBlank() || deviceId.toLongOrNull() == null || base.isNullOrBlank()) return Result.failure()
+        val parsedBase = runCatching { URI(base) }.getOrNull()
+        if (parsedBase?.scheme != "https" || parsedBase.host.isNullOrBlank() ||
+            parsedBase.userInfo != null || parsedBase.query != null || parsedBase.fragment != null) {
+            return blocked(store, state, "Configured API URL is invalid or unsafe. Update it to a trusted HTTPS address.")
+        }
         try {
             val heartbeat = JSONObject().toString().toRequestBody("application/json".toMediaType())
             val check = Request.Builder().url("$base/api/network/devices/$deviceId/heartbeat")
