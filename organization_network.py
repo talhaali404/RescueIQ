@@ -774,7 +774,14 @@ def install_organization_network(
                 return json_error("Evidence is quarantined pending a successful malware rescan.", 423)
         try:
             _, bucket, client = _evidence_store()
-            body = client.get_object(Bucket=bucket, Key=evidence["object_key"])["Body"]
+            stored = client.get_object(Bucket=bucket, Key=evidence["object_key"])
+            body = stored["Body"]
+            metadata = stored.get("Metadata") or {}
+            if (stored.get("ContentLength") != evidence["size_bytes"]
+                    or metadata.get("sha256") != evidence["sha256"]):
+                body.close()
+                app.logger.error("Organization evidence metadata integrity check failed for evidence %s", evidence_id)
+                return json_error("Evidence integrity verification failed; download is blocked pending administrator review.", 423)
         except EvidenceStorageUnavailable:
             return json_error("Private evidence storage is not configured or unavailable.", 503)
         except Exception:
