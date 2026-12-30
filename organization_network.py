@@ -889,25 +889,7 @@ def install_organization_network(
                 INSERT INTO vehicle_location_history(unit_id, latitude, longitude, accuracy, recorded_at)
                 VALUES (?, ?, ?, ?, ?)
             """, (unit_id, latitude, longitude, accuracy, stamp))
-            # Keep telemetry storage bounded per unit. The separate current
-            # coordinate remains on organization_units; history is a recent
-            # diagnostic trail, not an unbounded archive.
-            db.execute("""
-                INSERT INTO organization_device_telemetry_receipts(
-                    device_id, sequence, payload_hash, recorded_at,
-                    updated_current_location, received_at
-                ) VALUES (?, ?, ?, ?, ?, ?)
-            """, (device_id, sequence, payload_hash, recorded_at, int(is_current), utc_text()))
-            # Keep idempotency receipts bounded per device. Once an old receipt
-            # ages out, its sequence remains rejected by last_sequence, but the
-            # server no longer promises an exact-retry acknowledgement for it.
-            db.execute("""
-                DELETE FROM organization_device_telemetry_receipts
-                WHERE device_id=? AND id NOT IN (
-                    SELECT id FROM organization_device_telemetry_receipts
-                    WHERE device_id=? ORDER BY sequence DESC LIMIT ?
-                )
-            """, (device_id, device_id, MAX_TELEMETRY_RECEIPTS_PER_DEVICE))
+            # Keep telemetry history bounded per unit.
             db.execute("""
                 DELETE FROM vehicle_location_history
                 WHERE unit_id=? AND id NOT IN (
@@ -1082,6 +1064,24 @@ def install_organization_network(
                 db.execute("""
                     UPDATE organization_units SET latitude=?, longitude=?, last_seen_at=? WHERE id=?
                 """, (latitude, longitude, recorded_at, device["unit_id"]))
+            # Persist the idempotency receipt in the same transaction as the
+            # sequence watermark and location history so exact retries can be
+            # acknowledged safely.
+            db.execute("""
+                INSERT INTO organization_device_telemetry_receipts(
+                    device_id, sequence, payload_hash, recorded_at,
+                    updated_current_location, received_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
+            """, (device_id, sequence, payload_hash, recorded_at, int(is_current), utc_text()))
+            # Keep only the newest receipts per device. Older sequences remain
+            # rejected by last_sequence even after their receipt is pruned.
+            db.execute("""
+                DELETE FROM organization_device_telemetry_receipts
+                WHERE device_id=? AND id NOT IN (
+                    SELECT id FROM organization_device_telemetry_receipts
+                    WHERE device_id=? ORDER BY sequence DESC LIMIT ?
+                )
+            """, (device_id, device_id, MAX_TELEMETRY_RECEIPTS_PER_DEVICE))
             db.execute("""
                 DELETE FROM vehicle_location_history
                 WHERE unit_id=? AND id NOT IN (
