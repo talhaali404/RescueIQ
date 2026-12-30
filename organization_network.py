@@ -1793,11 +1793,14 @@ def install_organization_network(
     @network_limit("30 per minute")
     def create_conversation(incident_id):
         data = payload()
-        organization_id = data.get("organization_id")
-        try:
-            organization_id = int(organization_id)
-        except (TypeError, ValueError):
-            return json_error("A valid organization ID is required.")
+        raw_organization_id = data.get("organization_id")
+        if isinstance(raw_organization_id, bool) or not (
+                isinstance(raw_organization_id, int)
+                or (isinstance(raw_organization_id, str) and raw_organization_id.isdecimal())):
+            return json_error("A valid integer organization ID is required.")
+        organization_id = int(raw_organization_id)
+        if organization_id <= 0:
+            return json_error("A valid integer organization ID is required.")
         with connect() as db:
             incident = db.execute("SELECT id, status FROM incidents WHERE id=?", (incident_id,)).fetchone()
             organization = db.execute("SELECT id FROM organizations WHERE id=? AND status='ACTIVE'",
