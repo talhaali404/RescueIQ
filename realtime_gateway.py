@@ -74,6 +74,24 @@ def _parse_auth_frame(frame: str) -> str:
     return ticket
 
 
+def _parse_notification(raw_event: str, allowed_conversations: list[int]) -> dict | None:
+    if not isinstance(raw_event, str) or len(raw_event.encode("utf-8")) > 4096:
+        return None
+    try:
+        payload = json.loads(raw_event)
+    except (TypeError, json.JSONDecodeError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    conversation_id = payload.get("conversation_id")
+    message_id = payload.get("message_id")
+    if (not isinstance(conversation_id, int) or isinstance(conversation_id, bool)
+            or not isinstance(message_id, int) or isinstance(message_id, bool)
+            or conversation_id not in allowed_conversations or message_id <= 0):
+        return None
+    return {"conversation_id": conversation_id, "message_id": message_id}
+
+
 def _origin_allowed(origin: str | None) -> bool:
     allowed = {item.strip() for item in os.environ.get("RESCUEIQ_REALTIME_ALLOWED_ORIGINS", "").split(",") if item.strip()}
     if not origin or not allowed:
@@ -173,26 +191,14 @@ def notifications(ws):
                 return
             event = pubsub.get_message(timeout=0.5)
             if event and event.get("type") == "message":
-                try:
-                    raw_event = event.get("data", "")
-                    if not isinstance(raw_event, str) or len(raw_event.encode("utf-8")) > 4096:
-                        continue
-                    payload = json.loads(raw_event)
-                    if not isinstance(payload, dict):
-                        continue
-                    conversation_id = payload.get("conversation_id")
-                    message_id = payload.get("message_id")
-                    if (not isinstance(conversation_id, int) or isinstance(conversation_id, bool)
-                            or not isinstance(message_id, int) or isinstance(message_id, bool)
-                            or conversation_id not in claims["conversations"] or message_id <= 0):
-                        continue
-                    ws.send(json.dumps({
-                        "type": "network.message.created",
-                        "conversation_id": conversation_id,
-                        "message_id": message_id,
-                    }, separators=(",", ":")))
-                except (ValueError, TypeError, json.JSONDecodeError):
+                notification = _parse_notification(event.get("data", ""), claims["conversations"])
+                if notification is None:
                     continue
+                ws.send(json.dumps({
+                    "type": "network.message.created",
+                    "conversation_id": notification["conversation_id"],
+                    "message_id": notification["message_id"],
+                }, separators=(",", ":"))
         ws.close(reason="ticket expired; reconnect for fresh authorization")
     except Exception:
         app.logger.exception("Realtime gateway connection ended")
