@@ -1443,13 +1443,17 @@ def install_organization_network(
         token_hash = hashlib.sha256(supplied_token.encode("utf-8")).hexdigest()
         now = utc_text()
         with connect() as db:
-            device = db.execute("""
+            # Match telemetry writes: serialize heartbeat with credential
+            # revocation and organization suspension on PostgreSQL. SQLite's
+            # write transaction already serializes the update.
+            lock_clause = " FOR UPDATE OF d, u, o" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
+            device = db.execute(f"""
                 SELECT d.id, d.unit_id, d.status, d.last_sequence,
                        u.availability, o.status AS organization_status
                 FROM organization_unit_devices d
                 JOIN organization_units u ON u.id=d.unit_id
                 JOIN organizations o ON o.id=u.organization_id
-                WHERE d.id=? AND d.token_hash=?
+                WHERE d.id=? AND d.token_hash=?{lock_clause}
             """, (device_id, token_hash)).fetchone()
             if not device or device["status"] != "ACTIVE":
                 return json_error("Device credential is invalid or revoked.", 401)
