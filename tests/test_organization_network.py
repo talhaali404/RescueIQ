@@ -371,14 +371,15 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
               rescueiq.utc_text())).fetchone()
     closed_incident_id = closed_incident[0]
 
-    stale_incident = db.execute("""
-        INSERT INTO incidents(
-            title, description, category, severity, priority, location,
-            latitude, longitude, status, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Pending', ?) RETURNING id
-    """, ("Stale dispatch test", "Offer must not be accepted after closure.",
-          "Medical", "High", 70, "Hyderabad", 25.40, 68.36,
-          rescueiq.utc_text())).fetchone()
+    with rescueiq.connect() as db:
+        stale_incident = db.execute("""
+            INSERT INTO incidents(
+                title, description, category, severity, priority, location,
+                latitude, longitude, status, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Pending', ?) RETURNING id
+        """, ("Stale dispatch test", "Offer must not be accepted after closure.",
+              "Medical", "High", 70, "Hyderabad", 25.40, 68.36,
+              rescueiq.utc_text())).fetchone()
     stale_incident_id = stale_incident[0]
     stale_offer = admin.post(
         f"/api/network/incidents/{stale_incident_id}/dispatch-offers",
