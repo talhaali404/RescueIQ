@@ -807,14 +807,14 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
         """, [
             (device_id, seq, f"{seq:064x}", "2026-12-30T10:00:00+00:00",
              rescueiq.utc_text())
-            for seq in range(4, 2005)
+            for seq in range(6, 2006)
         ])
         db.execute(
-            "UPDATE organization_unit_devices SET last_sequence=2004 WHERE id=?",
+            "UPDATE organization_unit_devices SET last_sequence=2005 WHERE id=?",
             (device_id,),
         )
     latest = owner.post(endpoint, headers={"Authorization": f"Bearer {token}"}, json={
-        "latitude": 25.399, "longitude": 68.360, "sequence": 2005,
+        "latitude": 25.399, "longitude": 68.360, "sequence": 2006,
     })
     assert latest.status_code == 200
     with rescueiq.connect() as db:
@@ -827,7 +827,7 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
             (device_id,),
         ).fetchone()[0]
     assert receipt_count == network.MAX_TELEMETRY_RECEIPTS_PER_DEVICE
-    assert oldest_receipt == 6
+    assert oldest_receipt == 7
     # A sequence older than the retained receipt window remains rejected;
     # it must not be accepted as new data after its acknowledgement expires.
     expired_retry = owner.post(endpoint, headers={"Authorization": f"Bearer {token}"}, json={
