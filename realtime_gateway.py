@@ -61,7 +61,11 @@ def _origin_allowed(origin: str | None) -> bool:
         return False
     parsed = urlparse(origin)
     normalized = f"{parsed.scheme}://{parsed.netloc}"
-    return normalized in allowed and parsed.scheme == "https"
+    # Origin headers are scheme/host/port only; reject malformed values rather than
+    # silently normalizing paths, credentials, queries or fragments.
+    if parsed.scheme != "https" or not parsed.netloc or parsed.path not in ("", "/") or parsed.query or parsed.fragment or parsed.username or parsed.password:
+        return False
+    return normalized in allowed
 
 
 def _claim_connection(client, user_id: int, connection_id: str) -> bool:
@@ -72,8 +76,10 @@ def _claim_connection(client, user_id: int, connection_id: str) -> bool:
         "redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', ARGV[1]); "
         "redis.call('ZADD', KEYS[1], ARGV[2], ARGV[3]); "
         "redis.call('PEXPIRE', KEYS[1], ARGV[4]); "
-        "return redis.call('ZCARD', KEYS[1])",
-        1, key, now_ms, expiry_ms, connection_id, CONNECTION_LEASE_SECONDS * 2000
+        "local count = redis.call('ZCARD', KEYS[1]); "
+        "if count > tonumber(ARGV[5]) then redis.call('ZREM', KEYS[1], ARGV[3]); return 0 end; "
+        "return count",
+        1, key, now_ms, expiry_ms, connection_id, CONNECTION_LEASE_SECONDS * 2000, MAX_CONNECTIONS_PER_USER
     )
     return int(count) <= MAX_CONNECTIONS_PER_USER
 
