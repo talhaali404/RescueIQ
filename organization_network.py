@@ -592,12 +592,14 @@ def install_organization_network(
         status = "APPROVED" if decision == "APPROVE" else "REJECTED"
         with connect() as db:
             evidence = db.execute("""
-                SELECT id, organization_id, status FROM organization_evidence WHERE id=?
+                SELECT id, organization_id, status, scan_status FROM organization_evidence WHERE id=?
             """, (evidence_id,)).fetchone()
             if not evidence:
                 return json_error("Evidence document not found.", 404)
             if evidence["status"] != "PENDING":
                 return json_error("Evidence has already been reviewed.", 409)
+            if evidence["scan_status"] != "CLEAN":
+                return json_error("Evidence must pass malware scanning before it can be approved or rejected.", 409)
             updated = db.execute("""
                 UPDATE organization_evidence
                 SET status=?, reviewed_by=?, reviewed_at=?, review_note=?
