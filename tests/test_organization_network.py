@@ -782,6 +782,18 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
     )
     assert replay.status_code == 200
     assert replay.get_json()["duplicate_count"] == 2
+    mixed_retry = owner.post(
+        batch_endpoint, headers={"Authorization": f"Bearer {token}"}, json={
+            "locations": [
+                {"latitude": 25.402, "longitude": 68.362, "accuracy": 10, "sequence": 5},
+                {"latitude": 25.404, "longitude": 68.364, "accuracy": 8, "sequence": 6},
+            ],
+        },
+    )
+    assert mixed_retry.status_code == 200
+    assert mixed_retry.get_json()["duplicate_count"] == 1
+    assert mixed_retry.get_json()["stored_count"] == 1
+
     invalid_batch = owner.post(
         batch_endpoint, headers={"Authorization": f"Bearer {token}"}, json={
             "locations": [
@@ -807,14 +819,14 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
         """, [
             (device_id, seq, f"{seq:064x}", "2026-12-30T10:00:00+00:00",
              rescueiq.utc_text())
-            for seq in range(6, 2006)
+            for seq in range(7, 2007)
         ])
         db.execute(
-            "UPDATE organization_unit_devices SET last_sequence=2005 WHERE id=?",
+            "UPDATE organization_unit_devices SET last_sequence=2006 WHERE id=?",
             (device_id,),
         )
     latest = owner.post(endpoint, headers={"Authorization": f"Bearer {token}"}, json={
-        "latitude": 25.399, "longitude": 68.360, "sequence": 2006,
+        "latitude": 25.399, "longitude": 68.360, "sequence": 2007,
     })
     assert latest.status_code == 200
     with rescueiq.connect() as db:
@@ -827,7 +839,7 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
             (device_id,),
         ).fetchone()[0]
     assert receipt_count == network.MAX_TELEMETRY_RECEIPTS_PER_DEVICE
-    assert oldest_receipt == 7
+    assert oldest_receipt == 8
     # A sequence older than the retained receipt window remains rejected;
     # it must not be accepted as new data after its acknowledgement expires.
     expired_retry = owner.post(endpoint, headers={"Authorization": f"Bearer {token}"}, json={
