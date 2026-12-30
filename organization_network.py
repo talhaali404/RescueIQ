@@ -1164,6 +1164,34 @@ def install_organization_network(
                         "sequence": sequence, "stored": True,
                         "updated_current_location": is_current, "recorded_at": recorded_at})
 
+    @bp.get("/api/network/devices/<int:device_id>/status")
+    def device_telemetry_status(device_id):
+        authorization = request.headers.get("Authorization", "")
+        scheme, _, supplied_token = authorization.partition(" ")
+        if scheme.lower() != "bearer" or not supplied_token or len(supplied_token) > 200:
+            return json_error("A valid device bearer token is required.", 401)
+        token_hash = hashlib.sha256(supplied_token.encode("utf-8")).hexdigest()
+        with connect() as db:
+            device = db.execute("""
+                SELECT d.id, d.unit_id, d.status, d.last_sequence, d.last_seen_at,
+                       d.revoked_at, u.availability, u.last_seen_at AS unit_last_seen_at
+                FROM organization_unit_devices d
+                JOIN organization_units u ON u.id=d.unit_id
+                WHERE d.id=? AND d.token_hash=?
+            """, (device_id, token_hash)).fetchone()
+            if not device:
+                return json_error("Device credential is invalid or revoked.", 401)
+        return jsonify({
+            "device_id": device["id"],
+            "unit_id": device["unit_id"],
+            "status": device["status"],
+            "revoked": device["status"] != "ACTIVE",
+            "last_sequence": device["last_sequence"],
+            "device_last_seen_at": device["last_seen_at"],
+            "unit_availability": device["availability"],
+            "unit_last_seen_at": device["unit_last_seen_at"],
+        })
+
     device_location_view = bp.post(
         "/api/network/devices/<int:device_id>/location"
     )(network_limit("180 per minute")(device_location_update))
