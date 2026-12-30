@@ -27,6 +27,7 @@ Status: Active development on `feature/national-emergency-network`. This is an a
 | `network_conversations` | Incident-scoped organization conversations |
 | `network_messages` | Messages exchanged in a conversation |
 | `organization_evidence` | Private object keys, hashes and administrator review status for verification documents |
+| `organization_unit_devices` | Revocable, unit-scoped device credentials; only token hashes are stored |
 
 Tables are created additively during the existing application initialization. Existing tables and records are not dropped or rewritten.
 
@@ -52,7 +53,10 @@ Tables are created additively during the existing application initialization. Ex
 - `PATCH /api/network/organizations/<id>/members/<user_id>` - change an active member role under owner/admin rules.
 - `DELETE /api/network/organizations/<id>/members/<user_id>` - revoke membership without deleting its audit history.
 - `GET /api/network/organizations/<id>/units` — list the organization's units.
-- `POST /api/network/units/<id>/location` — submit a validated location update.
+- `POST /api/network/units/<id>/location` — submit a validated location update using an authenticated organization member session.
+- `POST /api/network/units/<id>/devices` — enroll a named field device (OWNER/ADMIN/DISPATCHER); the random bearer token is returned once and only its SHA-256 hash is stored.
+- `DELETE /api/network/devices/<id>` — revoke a field-device credential immediately.
+- `POST /api/network/devices/<id>/location` — submit device-authenticated telemetry with a monotonically increasing sequence and optional ISO-8601 capture time. Offline clients can queue points locally and replay them in sequence; delayed points are retained in bounded history but cannot overwrite a newer current location.
 - `POST /api/network/units/<id>/availability` - set `AVAILABLE`, `OFFLINE` or `MAINTENANCE`; `BUSY` is reserved for confirmed assignments.
 - `GET /api/network/units/live` — administrator view of fresh, verified-organization unit telemetry.
 - `GET /api/network/admin/organizations/<id>/units/available` - administrator list used for human confirmation of a fresh response unit.
@@ -78,7 +82,7 @@ Provider-backed features are unavailable until the operator configures credentia
 
 Run `python scripts/check_network_readiness.py` after setting the provider environment variables to perform a read-only dependency preflight. It checks private bucket access, ClamAV PING/PONG reachability and GraphHopper key presence without printing credentials or changing data. A passing preflight is not a substitute for end-to-end upload, malware, routing, security or operational acceptance tests.\n\nThis branch still does not provide:
 
-- Response-unit device enrollment, device-scoped credentials or offline telemetry buffering. GPS updates use authenticated organization-member sessions, so an approved field-device integration is still required before operational tracking.
+- A production field-device application still needs to implement encrypted local offline queues, secure token storage, retry/backoff, sequence persistence and delivery status. The API accepts replayed queued points with sequence protection; it does not itself provide a mobile app or durable client-side queue.
 - Malware quarantine and post-upload rescanning. Uploads are scanned through a private ClamAV daemon before storage; a missing or unreachable scanner fails closed. Operators must keep ClamAV signatures updated and isolate its TCP port on a private network.
 - Real-time WebSocket delivery, push notifications or voice calling. Message reads can be polled incrementally, but polling is not described as push/realtime delivery.
 - Automatic agency-system dispatch, traffic-aware validated ETA, road closures or emergency-vehicle routing profiles.
