@@ -15,6 +15,6 @@ docker run --rm -p 8080:8080 \
 
 Configure the same ticket secret and Redis URL in the Flask web service. Set `RESCUEIQ_REALTIME_WS_URL=wss://your-gateway-host/ws` in the Flask service. The allowed origins list must contain exact HTTPS origins only. Do not expose Redis or the ticket secret to browsers.
 
-The gateway consumes each 60-second ticket once through Redis, subscribes only to the ticket's conversation channels, and sends message IDs only. The Network portal then fetches message bodies from the existing access-controlled REST API. On ticket expiry or gateway disconnect, the portal falls back to the existing SSE endpoint and periodic REST refresh.
+The browser opens the WebSocket without credentials in its URL, then sends the short-lived ticket in its first authentication frame (within five seconds). This keeps bearer tickets out of proxy URL/access logs. The gateway consumes each 60-second ticket once through Redis, subscribes only to the ticket's conversation channels, and sends message IDs only. Per-user connection limits use unique expiring Redis sorted-set leases, so stale connections age out without counter underflow. The Network portal then fetches message bodies from the existing access-controlled REST API. On ticket expiry or gateway disconnect, the portal falls back to the existing SSE endpoint and periodic REST refresh.
 
 This is a deployable code foundation; it is not deployed by this change. Configure a persistent WebSocket-capable host, TLS, private Redis connectivity, secrets and origin allowlist before enabling it.
