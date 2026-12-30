@@ -148,6 +148,33 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     assert review.status_code == 200
     assert review.get_json()["status"] == "ACTIVE"
 
+    suspended = admin.post(
+        f"/api/network/admin/organizations/{organization_id}/review",
+        json={"decision": "SUSPEND", "note": "Test suspension."},
+    )
+    assert suspended.status_code == 200
+    with rescueiq.connect() as db:
+        db.execute(
+            "UPDATE organization_evidence SET scan_status='QUARANTINED' WHERE id=?",
+            (evidence_id,),
+        )
+    unsafe_reactivation = admin.post(
+        f"/api/network/admin/organizations/{organization_id}/review",
+        json={"decision": "REACTIVATE", "note": "Must require a clean rescan."},
+    )
+    assert unsafe_reactivation.status_code == 409
+    with rescueiq.connect() as db:
+        db.execute(
+            "UPDATE organization_evidence SET scan_status='CLEAN' WHERE id=?",
+            (evidence_id,),
+        )
+    safe_reactivation = admin.post(
+        f"/api/network/admin/organizations/{organization_id}/review",
+        json={"decision": "REACTIVATE", "note": "Evidence is clean again."},
+    )
+    assert safe_reactivation.status_code == 200
+    assert safe_reactivation.get_json()["status"] == "ACTIVE"
+
     staff_id = _create_user()
     with rescueiq.connect() as db:
         staff_email = db.execute("SELECT email FROM users WHERE id=?", (staff_id,)).fetchone()["email"]
