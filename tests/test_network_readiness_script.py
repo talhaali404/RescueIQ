@@ -98,3 +98,46 @@ def test_storage_preflight_rejects_partial_credentials(monkeypatch):
     ok, detail = readiness.check_storage()
     assert not ok
     assert "both S3 credentials" in detail
+
+
+def test_supabase_storage_preflight_uses_project_region_and_path_style(monkeypatch):
+    called = {}
+
+    class FakeS3:
+        def head_bucket(self, **kwargs):
+            called["bucket"] = kwargs["Bucket"]
+
+    monkeypatch.setenv("RESCUEIQ_EVIDENCE_STORAGE_PROVIDER", "supabase")
+    monkeypatch.setenv("RESCUEIQ_EVIDENCE_S3_BUCKET", "private-evidence")
+    monkeypatch.setenv(
+        "RESCUEIQ_EVIDENCE_S3_ENDPOINT_URL",
+        "https://gacxujtqebnqhdrrmorm.storage.supabase.co/storage/v1/s3",
+    )
+    monkeypatch.setenv("RESCUEIQ_EVIDENCE_S3_REGION", "ap-south-1")
+    monkeypatch.setenv("RESCUEIQ_EVIDENCE_S3_ACCESS_KEY_ID", "test-access")
+    monkeypatch.setenv("RESCUEIQ_EVIDENCE_S3_SECRET_ACCESS_KEY", "test-secret")
+
+    def fake_client(**kwargs):
+        called.update(kwargs)
+        return FakeS3()
+
+    monkeypatch.setattr(readiness.boto3, "client", fake_client)
+    ok, detail = readiness.check_storage()
+    assert ok
+    assert "HeadBucket" in detail
+    assert called["region_name"] == "ap-south-1"
+    assert called["config"].s3["addressing_style"] == "path"
+    assert called["bucket"] == "private-evidence"
+
+
+def test_supabase_storage_preflight_requires_region_and_endpoint(monkeypatch):
+    monkeypatch.setenv("RESCUEIQ_EVIDENCE_STORAGE_PROVIDER", "supabase")
+    monkeypatch.setenv("RESCUEIQ_EVIDENCE_S3_BUCKET", "private-evidence")
+    monkeypatch.setenv(
+        "RESCUEIQ_EVIDENCE_S3_ENDPOINT_URL",
+        "https://example.storage.supabase.co/storage/v1/s3",
+    )
+    monkeypatch.delenv("RESCUEIQ_EVIDENCE_S3_REGION", raising=False)
+    ok, detail = readiness.check_storage()
+    assert not ok
+    assert "region" in detail.lower()
