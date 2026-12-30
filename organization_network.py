@@ -2128,11 +2128,11 @@ def install_organization_network(
         for raw_id in conversation_ids:
             if isinstance(raw_id, bool) or not (
                     isinstance(raw_id, int)
-                    or (isinstance(raw_id, str) and raw_id.isdigit())):
+                    or (isinstance(raw_id, str) and raw_id.isascii() and raw_id.isdecimal())):
                 return json_error("Conversation IDs must be positive integers.")
             conversation_id = int(raw_id)
-            if conversation_id <= 0 or conversation_id in normalized:
-                return json_error("Conversation IDs must be unique positive integers.")
+            if conversation_id <= 0 or conversation_id > 9223372036854775807 or conversation_id in normalized:
+                return json_error("Conversation IDs must be unique positive 64-bit integers.")
             normalized.append(conversation_id)
         with connect() as db:
             if not all(conversation_access(db, conversation_id) for conversation_id in normalized):
