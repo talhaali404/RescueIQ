@@ -47,7 +47,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(Button(this).apply { text = "Save secure device credentials"; setOnClickListener { saveCredentials() } })
         root.addView(Button(this).apply { text = "Capture location & queue"; setOnClickListener { capture() } })
         root.addView(Button(this).apply { text = "Sync queued locations"; setOnClickListener { scheduleSync() } })
-        root.addView(Button(this).apply { text = "Sign out & erase credentials"; setOnClickListener { store.clear(); token.text.clear(); device.text.clear(); status.text = "Local credentials erased. Re-enrol with an authorized operator." } })
+        root.addView(Button(this).apply { text = "Sign out & erase credentials"; setOnClickListener { store.clear(); WorkManager.getInstance(this).cancelUniqueWork("rescueiq-field-telemetry-sync"); token.text.clear(); device.text.clear(); status.text = "Local credentials erased and periodic sync cancelled. Re-enrol with an authorized operator." } })
         setContentView(root)
         schedulePeriodicSync(state.optString("api_base"))
     }
