@@ -8,6 +8,8 @@ autonomous vehicle dispatch.
 from __future__ import annotations
 
 import json
+import base64
+import hmac
 import math
 import logging
 import hashlib
@@ -2108,6 +2110,42 @@ def install_organization_network(
                                    {"incident_id": incident_id, "organization_id": organization_id})
         return jsonify({"conversation_id": conversation_id, "incident_id": incident_id,
                         "organization_id": organization_id}), 201
+
+    @bp.post("/api/network/realtime-ticket")
+    @login_required
+    @network_limit("30 per minute")
+    def create_realtime_ticket():
+        """Mint a short-lived, conversation-scoped ticket for the separate WS gateway."""
+        secret = os.environ.get("RESCUEIQ_REALTIME_TICKET_SECRET", "")
+        if len(secret) < 32:
+            return json_error("Real-time gateway ticket signing is not configured.", 503)
+        data = payload()
+        conversation_ids = data.get("conversation_ids")
+        if not isinstance(conversation_ids, list) or not 1 <= len(conversation_ids) <= 10:
+            return json_error("conversation_ids must contain between 1 and 10 conversation IDs.")
+        normalized = []
+        for raw_id in conversation_ids:
+            if isinstance(raw_id, bool):
+                return json_error("Conversation IDs must be positive integers.")
+            try:
+                conversation_id = int(raw_id)
+            except (TypeError, ValueError):
+                return json_error("Conversation IDs must be positive integers.")
+            if conversation_id <= 0 or conversation_id in normalized:
+                return json_error("Conversation IDs must be unique positive integers.")
+            normalized.append(conversation_id)
+        with connect() as db:
+            if not all(conversation_access(db, conversation_id) for conversation_id in normalized):
+                return json_error("One or more conversations are not accessible.", 403)
+        expires_at = int(datetime.now(timezone.utc).timestamp()) + 60
+        claims = {"sub": int(session["user_id"]), "conversations": normalized, "exp": expires_at}
+        payload_bytes = json.dumps(claims, separators=(",", ":"), sort_keys=True).encode("utf-8")
+        encoded = base64.urlsafe_b64encode(payload_bytes).rstrip(b"=").decode("ascii")
+        signature = hmac.new(secret.encode("utf-8"), encoded.encode("ascii"), hashlib.sha256).digest()
+        ticket = encoded + "." + base64.urlsafe_b64encode(signature).rstrip(b"=").decode("ascii")
+        response = jsonify({"ticket": ticket, "expires_at": expires_at, "expires_in": 60})
+        response.headers["Cache-Control"] = "no-store, private"
+        return response
 
     @bp.get("/api/network/conversations/<int:conversation_id>/events")
     @login_required
