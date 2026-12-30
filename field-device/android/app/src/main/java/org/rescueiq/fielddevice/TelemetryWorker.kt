@@ -10,6 +10,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
+import kotlin.math.min
 
 class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     private val client = OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build()
