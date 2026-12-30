@@ -765,6 +765,14 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
     assert history_count >= 3
 
     batch_endpoint = f"/api/network/devices/{device_id}/locations/batch"
+    empty_batch_capture_time = owner.post(
+        batch_endpoint, headers={"Authorization": f"Bearer {token}"}, json={
+            "locations": [
+                {"latitude": 25.401, "longitude": 68.361, "sequence": 4, "recorded_at": ""},
+            ],
+        },
+    )
+    assert empty_batch_capture_time.status_code == 400
     batch = owner.post(
         batch_endpoint, headers={"Authorization": f"Bearer {token}"}, json={
             "locations": [
