@@ -2002,8 +2002,9 @@ def install_organization_network(
     def estimate_road_route():
         incident_id = request.args.get("incident_id", type=int)
         unit_id = request.args.get("unit_id", type=int)
-        if not incident_id or incident_id <= 0 or not unit_id or unit_id <= 0:
-            return json_error("Valid incident_id and unit_id values are required.")
+        if (not incident_id or incident_id <= 0 or incident_id > 9223372036854775807
+                or not unit_id or unit_id <= 0 or unit_id > 9223372036854775807):
+            return json_error("Valid positive 64-bit incident_id and unit_id values are required.")
         api_key = os.environ.get("RESCUEIQ_GRAPHHOPPER_API_KEY", "").strip()
         if not api_key:
             return json_error("GraphHopper routing is not configured.", 503)
