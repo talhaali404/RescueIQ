@@ -45,7 +45,10 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
             val check = Request.Builder().url("$base/api/network/devices/$deviceId/heartbeat")
                 .header("Authorization", "Bearer $token").post(heartbeat).build()
             client.newCall(check).execute().use { response ->
-                if (response.code == 401 || response.code == 403) return blocked(store, state, "Device credential or organization access is no longer valid. Ask an authorized operator to reconcile access.")
+                if (response.code == 401 || response.code == 403) {
+                    stopLocationSharing()
+                    return blocked(store, state, "Device credential or organization access is no longer valid. GPS sharing was stopped; ask an authorized operator to reconcile access.")
+                }
                 if (!response.isSuccessful) return retry()
                 val body = JSONObject(readBoundedBody(response))
                 val watermark = exactLong(body.opt("last_sequence")) ?: -1L
@@ -69,7 +72,14 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 val upload = Request.Builder().url("$base/api/network/devices/$deviceId/locations/batch")
                     .header("Authorization", "Bearer $token").post(payload).build()
                 client.newCall(upload).execute().use { sent ->
-                    if (sent.code == 401 || sent.code == 403 || sent.code == 409) return blocked(store, state, if (sent.code == 409) "Telemetry sequence conflict. Queue is preserved; operator reconciliation is required." else "Device credential or organization access is no longer valid.")
+                    if (sent.code == 401 || sent.code == 403 || sent.code == 409) {
+                        if (sent.code == 401 || sent.code == 403) stopLocationSharing()
+                        return blocked(
+                            store, state,
+                            if (sent.code == 409) "Telemetry sequence conflict. Queue is preserved; operator reconciliation is required."
+                            else "Device credential or organization access is no longer valid. GPS sharing was stopped; ask an authorized operator to reconcile access."
+                        )
+                    }
                     if (!sent.isSuccessful) return retry()
                     val ack = JSONObject(readBoundedBody(sent))
                     val results = ack.optJSONArray("results") ?: return Result.failure()
@@ -168,6 +178,14 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
         }
         return Result.failure()
     }
+    private fun stopLocationSharing() {
+        // A revoked device or suspended organization must not keep collecting GPS
+        // points locally after the server has explicitly denied its credentials.
+        applicationContext.stopService(
+            android.content.Intent(applicationContext, LocationTrackingService::class.java)
+        )
+    }
+
     private fun retry(): Result {
         return Result.retry()
     }
