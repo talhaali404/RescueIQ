@@ -756,6 +756,13 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
         ).fetchone()[0]
     assert receipt_count == network.MAX_TELEMETRY_RECEIPTS_PER_DEVICE
     assert oldest_receipt == 6
+    # A sequence older than the retained receipt window remains rejected;
+    # it must not be accepted as new data after its acknowledgement expires.
+    expired_retry = owner.post(endpoint, headers={"Authorization": f"Bearer {token}"}, json={
+        "latitude": 25.300, "longitude": 68.200, "accuracy": 15,
+        "sequence": 3, "recorded_at": delayed_time,
+    })
+    assert expired_retry.status_code == 409
 
     revoked = owner.delete(f"/api/network/devices/{device_id}")
     assert revoked.status_code == 200
