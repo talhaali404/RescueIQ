@@ -105,10 +105,11 @@ def check_realtime() -> tuple[bool, str]:
         try:
             parsed_gateway = urlparse(gateway_url)
             _ = parsed_gateway.port
+            canonical_gateway_url = f"{parsed_gateway.scheme}://{parsed_gateway.netloc}{parsed_gateway.path}"
             if (parsed_gateway.scheme != "wss" or not parsed_gateway.hostname
                     or parsed_gateway.path != "/ws" or parsed_gateway.query
                     or parsed_gateway.fragment or parsed_gateway.username
-                    or parsed_gateway.password):
+                    or parsed_gateway.password or gateway_url != canonical_gateway_url):
                 return False, "WebSocket gateway URL must be a wss:// origin ending in /ws without credentials or query parameters"
         except ValueError:
             return False, "WebSocket gateway URL contains an invalid port or URL"
