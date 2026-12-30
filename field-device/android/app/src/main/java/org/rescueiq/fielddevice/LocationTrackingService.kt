@@ -26,6 +26,7 @@ class LocationTrackingService : Service() {
     private lateinit var store: SecureStore
     private var callback: LocationCallback? = null
     private var callbackEnrollment: Pair<String, String>? = null
+    @Volatile private var trackingRequested = false
 
     override fun onCreate() {
         super.onCreate()
@@ -68,7 +69,8 @@ class LocationTrackingService : Service() {
             .setMinUpdateIntervalMillis(15_000L)
             .setMinUpdateDistanceMeters(25f)
             .build()
-        callback = object : LocationCallback() {
+        trackingRequested = true
+        val activeCallback = object : LocationCallback() {
             override fun onLocationResult(result: LocationResult) {
                 result.locations.forEach { location ->
                     if (!location.latitude.isFinite() || !location.longitude.isFinite() ||
@@ -120,13 +122,22 @@ class LocationTrackingService : Service() {
                 }
             }
         }
+        callback = activeCallback
         callbackEnrollment = enrollment
         try {
-            client.requestLocationUpdates(request, callback!!, mainLooper)
+            client.requestLocationUpdates(request, activeCallback, mainLooper)
+                .addOnSuccessListener {
+                    // Stop can race asynchronous registration. If the request was
+                    // cancelled or replaced before Play Services completed, remove
+                    // this exact callback so GPS cannot silently restart.
+                    if (!trackingRequested || callback !== activeCallback || callbackEnrollment != enrollment) {
+                        client.removeLocationUpdates(activeCallback)
+                    }
+                }
                 .addOnFailureListener {
                     // Do not leave a foreground notification implying GPS is active
                     // when Google Play Services rejected the registration.
-                    stopTracking()
+                    if (callback === activeCallback) stopTracking()
                 }
         } catch (_: SecurityException) {
             stopTracking()
@@ -135,6 +146,7 @@ class LocationTrackingService : Service() {
     }
 
     private fun stopTracking() {
+        trackingRequested = false
         callback?.let { client.removeLocationUpdates(it) }
         callback = null
         callbackEnrollment = null
@@ -169,6 +181,7 @@ class LocationTrackingService : Service() {
 
     override fun onDestroy() {
         callback?.let { client.removeLocationUpdates(it) }
+        trackingRequested = false
         callback = null
         callbackEnrollment = null
         super.onDestroy()
