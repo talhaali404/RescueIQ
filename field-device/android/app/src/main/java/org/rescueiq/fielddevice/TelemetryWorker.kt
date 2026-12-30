@@ -10,8 +10,6 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
-import kotlin.math.min
-import kotlin.random.Random
 
 class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     private val client = OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build()
@@ -43,10 +41,11 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                     if (sent.code == 401 || sent.code == 403 || sent.code == 409) return Result.failure()
                     if (!sent.isSuccessful) return retry()
                     val ack = JSONObject(sent.body?.string().orEmpty())
-                    val accepted = ack.optInt("accepted", 0)
-                    if (accepted !in 0..batch.length()) return Result.failure()
+                    val results = ack.optJSONArray("results") ?: return Result.retry()
+                    val acknowledged = results.length()
+                    if (acknowledged != batch.length() || ack.optLong("last_sequence", -1) < batch.getJSONObject(batch.length() - 1).optLong("sequence")) return Result.failure()
                     val remaining = JSONArray()
-                    for (i in accepted until queue.length()) remaining.put(queue.getJSONObject(i))
+                    for (i in acknowledged until queue.length()) remaining.put(queue.getJSONObject(i))
                     state.put("queue", remaining)
                     store.write(state)
                     return if (remaining.length() > 0) retry() else Result.success()
@@ -55,7 +54,6 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
         } catch (_: Exception) { return retry() }
     }
     private fun retry(): Result {
-        val delay = min(6 * 60 * 60L, 30L * (1L shl min(runAttemptCount, 10))) + Random.nextLong(0, 20)
-        return Result.retry().also { /* WorkManager applies configured backoff; bounded jitter is used by scheduling policy. */ }
+        return Result.retry()
     }
 }
