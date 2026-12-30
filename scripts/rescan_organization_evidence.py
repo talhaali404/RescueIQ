@@ -13,6 +13,7 @@ import hashlib
 import io
 import logging
 import uuid
+from datetime import datetime, timedelta, timezone
 
 import app as rescueiq
 import organization_network as network
@@ -24,24 +25,30 @@ logger = logging.getLogger("rescueiq.evidence_rescan")
 def rescan_one(evidence_id: int) -> str:
     """Claim, verify, scan, and persist one evidence record safely."""
     scan_token = uuid.uuid4().hex
+    now = rescueiq.utc_text()
+    claim_expired_before = rescueiq.utc_text(
+        datetime.now(timezone.utc) - timedelta(minutes=15)
+    )
     with rescueiq.connect() as db:
         evidence = db.execute(
             """
             SELECT id, organization_id, object_key, size_bytes, sha256, status
             FROM organization_evidence
-            WHERE id=? AND scan_status IN ('UNKNOWN', 'CLEAN') AND scan_token IS NULL
+            WHERE id=? AND scan_status IN ('UNKNOWN', 'CLEAN')
+              AND (scan_token IS NULL OR scan_claimed_at IS NULL OR scan_claimed_at<?)
             """,
-            (evidence_id,),
+            (evidence_id, claim_expired_before),
         ).fetchone()
         if not evidence:
             return "SKIPPED"
         claimed = db.execute(
             """
             UPDATE organization_evidence
-            SET scan_status='UNKNOWN', scanned_at=NULL, scan_token=?
-            WHERE id=? AND scan_status IN ('UNKNOWN', 'CLEAN') AND scan_token IS NULL
+            SET scan_status='UNKNOWN', scanned_at=NULL, scan_token=?, scan_claimed_at=?
+            WHERE id=? AND scan_status IN ('UNKNOWN', 'CLEAN')
+              AND (scan_token IS NULL OR scan_claimed_at IS NULL OR scan_claimed_at<?)
             """,
-            (scan_token, evidence_id),
+            (scan_token, now, evidence_id, claim_expired_before),
         )
         if claimed.rowcount != 1:
             return "SKIPPED"
@@ -82,7 +89,7 @@ def rescan_one(evidence_id: int) -> str:
         updated = db.execute(
             """
             UPDATE organization_evidence
-            SET scan_status=?, scanned_at=?, scan_token=NULL
+            SET scan_status=?, scanned_at=?, scan_token=NULL, scan_claimed_at=NULL
             WHERE id=? AND scan_token=?
             """,
             (status, rescueiq.utc_text(), evidence_id, scan_token),
@@ -135,31 +142,31 @@ def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     cutoff = None
     if args.stale_days:
-        from datetime import datetime, timedelta, timezone
-        cutoff = (datetime.now(timezone.utc) - timedelta(days=args.stale_days)).replace(
-            tzinfo=None
-        ).isoformat(timespec="seconds")
+            cutoff = rescueiq.utc_text(datetime.now(timezone.utc) - timedelta(days=args.stale_days))
 
     with rescueiq.connect() as db:
         if cutoff:
             rows = db.execute(
                 """
                 SELECT id FROM organization_evidence
-                WHERE scan_token IS NULL
+                WHERE (scan_token IS NULL OR scan_claimed_at IS NULL OR scan_claimed_at<?)
                   AND (scan_status='UNKNOWN' OR
                        (scan_status='CLEAN' AND (scanned_at IS NULL OR scanned_at<?)))
                 ORDER BY created_at ASC, id ASC LIMIT ?
                 """,
-                (cutoff, args.limit),
+                (rescueiq.utc_text(datetime.now(timezone.utc) - timedelta(minutes=15)),
+                 cutoff, args.limit),
             ).fetchall()
         else:
             rows = db.execute(
                 """
                 SELECT id FROM organization_evidence
-                WHERE scan_token IS NULL AND scan_status='UNKNOWN'
+                WHERE (scan_token IS NULL OR scan_claimed_at IS NULL OR scan_claimed_at<?)
+                  AND scan_status='UNKNOWN'
                 ORDER BY created_at ASC, id ASC LIMIT ?
                 """,
-                (args.limit,),
+                (rescueiq.utc_text(datetime.now(timezone.utc) - timedelta(minutes=15)),
+                 args.limit),
             ).fetchall()
 
     totals = {"CLEAN": 0, "QUARANTINED": 0, "UNKNOWN": 0, "SKIPPED": 0, "CONFLICT": 0}
