@@ -1302,8 +1302,10 @@ def install_organization_network(
         recorded_at = utc_text()
         raw_recorded_at = data.get("recorded_at")
         if raw_recorded_at is not None:
+            if not isinstance(raw_recorded_at, str) or len(raw_recorded_at) > 64:
+                return json_error("recorded_at must be a valid ISO-8601 timestamp.")
             try:
-                parsed = datetime.fromisoformat(str(raw_recorded_at).replace("Z", "+00:00"))
+                parsed = datetime.fromisoformat(raw_recorded_at.replace("Z", "+00:00"))
                 if parsed.tzinfo is None:
                     parsed = parsed.replace(tzinfo=timezone.utc)
                 parsed = parsed.astimezone(timezone.utc)
@@ -1409,6 +1411,8 @@ def install_organization_network(
         prepared = []
         previous_sequence = 0
         now = datetime.now(timezone.utc)
+        if len(locations) > 100:
+            return json_error("Telemetry batch exceeds the maximum of 100 points.")
         for point in locations:
             if not isinstance(point, dict):
                 return json_error("Every telemetry point must be an object.")
@@ -1440,8 +1444,10 @@ def install_organization_network(
             recorded_at = utc_text()
             raw_recorded_at = point.get("recorded_at")
             if raw_recorded_at is not None:
+                if not isinstance(raw_recorded_at, str) or len(raw_recorded_at) > 64:
+                    return json_error("recorded_at must be a valid ISO-8601 timestamp.")
                 try:
-                    parsed = datetime.fromisoformat(str(raw_recorded_at).replace("Z", "+00:00"))
+                    parsed = datetime.fromisoformat(raw_recorded_at.replace("Z", "+00:00"))
                     if parsed.tzinfo is None:
                         parsed = parsed.replace(tzinfo=timezone.utc)
                     parsed = parsed.astimezone(timezone.utc)
