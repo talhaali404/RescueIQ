@@ -1164,6 +1164,149 @@ def install_organization_network(
                         "sequence": sequence, "stored": True,
                         "updated_current_location": is_current, "recorded_at": recorded_at})
 
+    @bp.post("/api/network/devices/<int:device_id>/locations/batch")
+    @network_limit("30 per minute")
+    def device_location_batch(device_id):
+        """Accept an ordered, bounded offline telemetry batch atomically."""
+        authorization = request.headers.get("Authorization", "")
+        scheme, _, supplied_token = authorization.partition(" ")
+        if scheme.lower() != "bearer" or not supplied_token or len(supplied_token) > 200:
+            return json_error("A valid device bearer token is required.", 401)
+        token_hash = hashlib.sha256(supplied_token.encode("utf-8")).hexdigest()
+        data = payload()
+        locations = data.get("locations")
+        if not isinstance(locations, list) or not 1 <= len(locations) <= 100:
+            return json_error("locations must contain between 1 and 100 telemetry points.")
+
+        prepared = []
+        previous_sequence = 0
+        now = datetime.now(timezone.utc)
+        for point in locations:
+            if not isinstance(point, dict):
+                return json_error("Every telemetry point must be an object.")
+            raw_sequence = point.get("sequence")
+            if isinstance(raw_sequence, bool) or not (
+                    isinstance(raw_sequence, int)
+                    or (isinstance(raw_sequence, str) and raw_sequence.isdigit())):
+                return json_error("Every point requires an exact positive integer sequence.")
+            try:
+                latitude = float(point.get("latitude"))
+                longitude = float(point.get("longitude"))
+                accuracy = float(point.get("accuracy", 0))
+                sequence = int(raw_sequence)
+            except (TypeError, ValueError):
+                return json_error("Every point requires valid GPS values and sequence.")
+            if not (math.isfinite(latitude) and math.isfinite(longitude)
+                    and -90 <= latitude <= 90 and -180 <= longitude <= 180
+                    and math.isfinite(accuracy) and 0 <= accuracy <= 100000
+                    and 0 < sequence <= 9223372036854775807):
+                return json_error("GPS values or sequence are outside valid bounds.")
+            if sequence <= previous_sequence:
+                return json_error("Batch sequences must be strictly increasing.")
+            previous_sequence = sequence
+            recorded_at = utc_text()
+            raw_recorded_at = point.get("recorded_at")
+            if raw_recorded_at:
+                try:
+                    parsed = datetime.fromisoformat(str(raw_recorded_at).replace("Z", "+00:00"))
+                    if parsed.tzinfo is None:
+                        parsed = parsed.replace(tzinfo=timezone.utc)
+                    parsed = parsed.astimezone(timezone.utc)
+                    if parsed > now + timedelta(minutes=5) or parsed < now - timedelta(days=7):
+                        return json_error("Queued telemetry must be no more than seven days old or five minutes in the future.")
+                    recorded_at = utc_text(parsed)
+                except (TypeError, ValueError):
+                    return json_error("recorded_at must be a valid ISO-8601 timestamp.")
+            payload_hash = hashlib.sha256(
+                f"{latitude:.8f}|{longitude:.8f}|{accuracy:.3f}|{recorded_at}".encode("utf-8")
+            ).hexdigest()
+            prepared.append((sequence, latitude, longitude, accuracy, recorded_at, payload_hash))
+
+        with connect() as db:
+            device = db.execute("""
+                SELECT d.id, d.unit_id, d.status, d.last_sequence, u.last_seen_at
+                FROM organization_unit_devices d
+                JOIN organization_units u ON u.id=d.unit_id
+                WHERE d.id=? AND d.token_hash=?
+            """, (device_id, token_hash)).fetchone()
+            if not device or device["status"] != "ACTIVE":
+                return json_error("Device credential is invalid or revoked.", 401)
+
+            watermark = device["last_sequence"]
+            new_points = []
+            results = []
+            for sequence, latitude, longitude, accuracy, recorded_at, payload_hash in prepared:
+                if sequence <= watermark:
+                    receipt = db.execute("""
+                        SELECT payload_hash, recorded_at, updated_current_location
+                        FROM organization_device_telemetry_receipts
+                        WHERE device_id=? AND sequence=?
+                    """, (device_id, sequence)).fetchone()
+                    if not receipt or receipt["payload_hash"] != payload_hash:
+                        return json_error("A batch sequence conflicts with received telemetry or is outside the retry window.", 409)
+                    results.append({
+                        "sequence": sequence, "duplicate": True,
+                        "updated_current_location": bool(receipt["updated_current_location"]),
+                        "recorded_at": receipt["recorded_at"],
+                    })
+                else:
+                    watermark = sequence
+                    new_points.append((sequence, latitude, longitude, accuracy, recorded_at, payload_hash))
+
+            if new_points:
+                updated = db.execute("""
+                    UPDATE organization_unit_devices SET last_sequence=?, last_seen_at=?
+                    WHERE id=? AND status='ACTIVE' AND last_sequence=?
+                """, (watermark, utc_text(), device_id, device["last_sequence"]))
+                if updated.rowcount != 1:
+                    return json_error("Device telemetry changed concurrently; retry the batch.", 409)
+
+            current_seen = device["last_seen_at"]
+            for sequence, latitude, longitude, accuracy, recorded_at, payload_hash in new_points:
+                db.execute("""
+                    INSERT INTO vehicle_location_history(unit_id, latitude, longitude, accuracy, recorded_at)
+                    VALUES (?, ?, ?, ?, ?)
+                """, (device["unit_id"], latitude, longitude, accuracy, recorded_at))
+                is_current = not current_seen or recorded_at >= current_seen
+                if is_current:
+                    db.execute("""
+                        UPDATE organization_units SET latitude=?, longitude=?, last_seen_at=? WHERE id=?
+                    """, (latitude, longitude, recorded_at, device["unit_id"]))
+                    current_seen = recorded_at
+                db.execute("""
+                    INSERT INTO organization_device_telemetry_receipts(
+                        device_id, sequence, payload_hash, recorded_at,
+                        updated_current_location, received_at
+                    ) VALUES (?, ?, ?, ?, ?, ?)
+                """, (device_id, sequence, payload_hash, recorded_at, int(is_current), utc_text()))
+                results.append({
+                    "sequence": sequence, "duplicate": False,
+                    "updated_current_location": is_current, "recorded_at": recorded_at,
+                })
+
+            if new_points:
+                db.execute("""
+                    DELETE FROM organization_device_telemetry_receipts
+                    WHERE device_id=? AND id NOT IN (
+                        SELECT id FROM organization_device_telemetry_receipts
+                        WHERE device_id=? ORDER BY sequence DESC LIMIT ?
+                    )
+                """, (device_id, device_id, MAX_TELEMETRY_RECEIPTS_PER_DEVICE))
+                db.execute("""
+                    DELETE FROM vehicle_location_history
+                    WHERE unit_id=? AND id NOT IN (
+                        SELECT id FROM vehicle_location_history
+                        WHERE unit_id=? ORDER BY id DESC LIMIT ?
+                    )
+                """, (device["unit_id"], device["unit_id"], MAX_LOCATION_HISTORY_PER_UNIT))
+
+        return jsonify({
+            "device_id": device_id, "unit_id": device["unit_id"],
+            "stored_count": len(new_points),
+            "duplicate_count": len(prepared) - len(new_points),
+            "last_sequence": watermark, "results": results,
+        })
+
     @bp.get("/api/network/devices/<int:device_id>/status")
     def device_telemetry_status(device_id):
         authorization = request.headers.get("Authorization", "")
