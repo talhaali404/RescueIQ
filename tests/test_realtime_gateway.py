@@ -79,11 +79,14 @@ def test_connection_claim_uses_expiring_unique_leases(monkeypatch):
             self.members = {}
             self.expiry = {}
         def eval(self, script, key_count, key, *args):
-            now_ms, expiry_ms, connection_id, ttl_ms = args
+            now_ms, expiry_ms, connection_id, ttl_ms, maximum = args
             self.members.setdefault(key, {})
             self.members[key] = {member: score for member, score in self.members[key].items() if score > int(now_ms)}
             self.members[key][connection_id] = int(expiry_ms)
             self.expiry[key] = int(ttl_ms)
+            if len(self.members[key]) > int(maximum):
+                self.members[key].pop(connection_id, None)
+                return 0
             return len(self.members[key])
     client = FakeRedis()
     monkeypatch.setattr(gateway.time, "time", lambda: 1000)
@@ -97,3 +100,25 @@ def test_connection_refresh_fails_if_lease_was_removed(monkeypatch):
         def eval(self, script, key_count, key, connection_id, expiry_ms, ttl_ms):
             return 0
     assert not gateway._refresh_connection(FakeRedis(), 9, "a" * 32)
+
+
+def test_connection_claim_rejects_over_limit_without_leaking_lease(monkeypatch):
+    class FakeRedis:
+        def __init__(self):
+            self.members = {}
+        def eval(self, script, key_count, key, *args):
+            now_ms, expiry_ms, connection_id, ttl_ms, maximum = args
+            members = self.members.setdefault(key, {})
+            members.update({member: score for member, score in list(members.items()) if score > int(now_ms)})
+            members[connection_id] = int(expiry_ms)
+            if len(members) > int(maximum):
+                members.pop(connection_id, None)
+                return 0
+            return len(members)
+    client = FakeRedis()
+    monkeypatch.setattr(gateway.time, "time", lambda: 1000)
+    for index in range(gateway.MAX_CONNECTIONS_PER_USER):
+        assert gateway._claim_connection(client, 9, str(index))
+    assert not gateway._claim_connection(client, 9, "overflow")
+    assert "overflow" not in client.members["rescueiq:realtime:connections:9"]
+    assert len(client.members["rescueiq:realtime:connections:9"]) == gateway.MAX_CONNECTIONS_PER_USER
