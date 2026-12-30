@@ -345,15 +345,21 @@
  }
  async function openConversations(organizationId,name){
   selectedOrganizationId=organizationId;selectedOrganizationName=name;$('conversationPanel').hidden=false;
-  $('conversationFeedback').textContent='';await loadConversations();
+  $('conversationFeedback').textContent='';$('conversationList').innerHTML='<div class="network-empty">Loading conversations…</div>';await loadConversations();
  }
+ let conversationListLoadVersion=0;
  async function loadConversations(){
+  const organizationId=selectedOrganizationId;
+  const organizationName=selectedOrganizationName;
+  const loadVersion=++conversationListLoadVersion;
+  if(!IS_ADMIN&&!organizationId)return;
   try{
-   const url=IS_ADMIN?'/api/network/admin/conversations':'/api/network/organizations/'+selectedOrganizationId+'/conversations';
+   const url=IS_ADMIN?'/api/network/admin/conversations':'/api/network/organizations/'+organizationId+'/conversations';
    const data=await api(url);
-   $('conversationList').innerHTML=data.conversations.length?data.conversations.map(item=>'<article class="network-item"><div class="network-item-main"><strong>#'+item.incident_id+' · '+esc(item.incident_title||'Incident')+'</strong><small>'+esc(item.organization_name||selectedOrganizationName)+' · '+(item.last_message_at?'Latest message '+esc(item.last_message_at):'No messages yet')+'</small></div><button class="btn secondary" type="button" data-conversation="'+item.id+'">Open</button></article>').join(''):'<div class="network-empty">No incident conversations yet.</div>';
+   if(loadVersion!==conversationListLoadVersion||$('conversationPanel').hidden||(!IS_ADMIN&&organizationId!==selectedOrganizationId))return;
+   $('conversationList').innerHTML=data.conversations.length?data.conversations.map(item=>'<article class="network-item"><div class="network-item-main"><strong>#'+item.incident_id+' · '+esc(item.incident_title||'Incident')+'</strong><small>'+esc(item.organization_name||organizationName)+' · '+(item.last_message_at?'Latest message '+esc(item.last_message_at):'No messages yet')+'</small></div><button class="btn secondary" type="button" data-conversation="'+item.id+'">Open</button></article>').join(''):'<div class="network-empty">No incident conversations yet.</div>';
    $('conversationList').querySelectorAll('[data-conversation]').forEach(button=>button.addEventListener('click',()=>openConversation(Number(button.dataset.conversation))));
-  }catch(error){$('conversationList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
+  }catch(error){if(loadVersion===conversationListLoadVersion&&!$('conversationPanel').hidden&& (IS_ADMIN||organizationId===selectedOrganizationId))$('conversationList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
  }
  async function openConversation(id){
   selectedConversationId=id;lastMessageId=0;$('networkMessageList').innerHTML='';$('networkMessageForm').hidden=false;
@@ -402,18 +408,22 @@
  $('closeConversationPanel').addEventListener('click',()=>{ $('conversationPanel').hidden=true;selectedConversationId=null;messagePollQueuedInitial=false;if(messagePollTimer)clearInterval(messagePollTimer);messagePollTimer=null; });
  $('refreshConversations').addEventListener('click',loadConversations);
  if($('evidenceUploadForm'))$('evidenceUploadForm').addEventListener('submit',async event=>{
-  event.preventDefault();const file=$('evidenceDocument').files[0];if(!file||!selectedOrganizationId)return;
+  event.preventDefault();const file=$('evidenceDocument').files[0];const evidenceOrganizationId=selectedOrganizationId;if(!file||!evidenceOrganizationId)return;
   const form=new FormData();form.append('document',file);
   try{
-   const response=await fetch('/api/network/organizations/'+selectedOrganizationId+'/evidence',{method:'POST',body:form,credentials:'same-origin',headers:{'X-CSRFToken':csrf,'Accept':'application/json'}});
+   const response=await fetch('/api/network/organizations/'+evidenceOrganizationId+'/evidence',{method:'POST',body:form,credentials:'same-origin',headers:{'X-CSRFToken':csrf,'Accept':'application/json'}});
    let data={};try{data=await response.json()}catch(_){}if(!response.ok)throw new Error(data.error||'Upload failed ('+response.status+')');
+   if(evidenceOrganizationId!==selectedOrganizationId||$('evidencePanel').hidden)return;
    $('evidenceFeedback').textContent=data.message;$('evidenceUploadForm').reset();await loadEvidence();
-  }catch(error){$('evidenceFeedback').textContent=error.message;}
+  }catch(error){if(evidenceOrganizationId===selectedOrganizationId&&!$('evidencePanel').hidden)$('evidenceFeedback').textContent=error.message;}
  });
  $('memberForm').addEventListener('submit',async event=>{
-  event.preventDefault();if(!selectedOrganizationId)return;
-  try{await api('/api/network/organizations/'+selectedOrganizationId+'/members',{method:'POST',body:JSON.stringify({email:$('memberEmail').value,member_role:$('memberRole').value})});$('memberFeedback').textContent='Member added.';event.currentTarget.reset();await loadMembers();}
-  catch(error){$('memberFeedback').textContent=error.message;}
+  event.preventDefault();const memberOrganizationId=selectedOrganizationId;if(!memberOrganizationId)return;
+  try{
+   await api('/api/network/organizations/'+memberOrganizationId+'/members',{method:'POST',body:JSON.stringify({email:$('memberEmail').value,member_role:$('memberRole').value})});
+   if(memberOrganizationId!==selectedOrganizationId||$('memberPanel').hidden)return;
+   $('memberFeedback').textContent='Member added.';event.currentTarget.reset();await loadMembers();
+  }catch(error){if(memberOrganizationId===selectedOrganizationId&&!$('memberPanel').hidden)$('memberFeedback').textContent=error.message;}
  });
  $('networkMessageForm').addEventListener('submit',async event=>{
   event.preventDefault();if(!selectedConversationId)return;
