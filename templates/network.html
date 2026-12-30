@@ -359,8 +359,8 @@
    if(data.messages.length){
     $('networkMessageList').scrollTop=$('networkMessageList').scrollHeight;
     if(!document.hidden){
-     try{await api('/api/network/conversations/'+selectedConversationId+'/read',{method:'POST',body:JSON.stringify({message_id:lastMessageId})});}
-     catch(readError){$('conversationFeedback').textContent='Messages loaded, but read status could not be saved: '+readError.message;}
+     try{await api('/api/network/conversations/'+conversationId+'/read',{method:'POST',body:JSON.stringify({message_id:lastMessageId})});}
+     catch(readError){if(conversationId===selectedConversationId)$('conversationFeedback').textContent='Messages loaded, but read status could not be saved: '+readError.message;}
     }
    }
   }catch(error){if(conversationId===selectedConversationId)$('conversationFeedback').textContent=error.message;}
@@ -374,7 +374,7 @@
  }
  $('closeEvidencePanel').addEventListener('click',()=>$('evidencePanel').hidden=true);
  $('closeMemberPanel').addEventListener('click',()=>$('memberPanel').hidden=true);
- $('closeConversationPanel').addEventListener('click',()=>{ $('conversationPanel').hidden=true;if(messagePollTimer)clearInterval(messagePollTimer);messagePollTimer=null; });
+ $('closeConversationPanel').addEventListener('click',()=>{ $('conversationPanel').hidden=true;selectedConversationId=null;messagePollQueuedInitial=false;if(messagePollTimer)clearInterval(messagePollTimer);messagePollTimer=null; });
  $('refreshConversations').addEventListener('click',loadConversations);
  if($('evidenceUploadForm'))$('evidenceUploadForm').addEventListener('submit',async event=>{
   event.preventDefault();const file=$('evidenceDocument').files[0];if(!file||!selectedOrganizationId)return;
