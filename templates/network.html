@@ -426,8 +426,10 @@
  }
  function connectMessageEventStream(conversationId){
   closeMessageEventStream();
+  let fallbackStarted=false;
   const fallback=()=>{
-   if(conversationId!==selectedConversationId)return;
+   if(conversationId!==selectedConversationId||fallbackStarted)return;
+   fallbackStarted=true;
    const stream=new EventSource('/api/network/conversations/'+conversationId+'/events');
    messageEventStream=stream;
    stream.addEventListener('message',event=>{
