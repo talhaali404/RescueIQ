@@ -56,10 +56,12 @@ def _evidence_storage_config():
     region = os.environ.get("RESCUEIQ_EVIDENCE_S3_REGION", "").strip()
     access_key = os.environ.get("RESCUEIQ_EVIDENCE_S3_ACCESS_KEY_ID", "").strip() or None
     secret_key = os.environ.get("RESCUEIQ_EVIDENCE_S3_SECRET_ACCESS_KEY", "") or None
-    if provider not in {"s3", "r2"} or not bucket:
+    if provider not in {"s3", "r2", "supabase"} or not bucket:
         raise EvidenceStorageUnavailable("Private evidence storage is not configured.")
-    if provider == "r2" and not endpoint:
-        raise EvidenceStorageUnavailable("The R2 S3 endpoint is not configured.")
+    if provider in {"r2", "supabase"} and not endpoint:
+        raise EvidenceStorageUnavailable("The configured S3-compatible storage endpoint is missing.")
+    if provider == "supabase" and not region:
+        raise EvidenceStorageUnavailable("The Supabase Storage project region is not configured.")
     if endpoint and not endpoint.lower().startswith("https://"):
         raise EvidenceStorageUnavailable("The S3-compatible endpoint must use HTTPS.")
     if bool(access_key) != bool(secret_key):
@@ -72,8 +74,12 @@ def _s3_client(provider, endpoint, region, access_key, secret_key):
     options = {
         "service_name": "s3",
         "region_name": "auto" if provider == "r2" else (region or "us-east-1"),
-        "config": Config(connect_timeout=3, read_timeout=10,
-                          retries={"max_attempts": 2, "mode": "standard"}),
+        "config": Config(
+            connect_timeout=3,
+            read_timeout=10,
+            retries={"max_attempts": 2, "mode": "standard"},
+            s3={"addressing_style": "path"} if provider == "supabase" else {},
+        ),
     }
     if endpoint:
         options["endpoint_url"] = endpoint
