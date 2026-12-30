@@ -438,6 +438,10 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     assert route.get_json()["distance_meters"] == 4100.5
     assert route.get_json()["duration_seconds"] == 360
     assert route.get_json()["traffic_aware"] is False
+    oversized_route_id = admin.get(
+        "/api/network/routes/estimate?incident_id=9223372036854775808&unit_id=1"
+    )
+    assert oversized_route_id.status_code == 400
 
     offered = admin.post(
         f"/api/network/incidents/{incident_id}/dispatch-offers",
