@@ -622,6 +622,12 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
     assert token not in stored["token_hash"]
 
     endpoint = f"/api/network/devices/{device_id}/location"
+    for invalid_sequence in (1.5, True, "1.5", 0, -1):
+        invalid = owner.post(
+            endpoint, headers={"Authorization": f"Bearer {token}"},
+            json={"latitude": 25.396, "longitude": 68.357, "sequence": invalid_sequence},
+        )
+        assert invalid.status_code == 400
     missing = owner.post(endpoint, json={
         "latitude": 25.396, "longitude": 68.357, "sequence": 1,
     })
