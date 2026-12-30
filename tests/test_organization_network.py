@@ -1557,3 +1557,70 @@ def test_device_management_rejects_suspended_organizations_and_revoked_devices(m
     assert stored["device_name"] == "Guard tablet"
     assert stored["token_hash"] == token_hash
     assert stored["status"] == "REVOKED"
+
+
+def test_scheduled_evidence_worker_keeps_scanner_failures_blocked_and_recovers(monkeypatch):
+    from scripts import rescan_organization_evidence as evidence_worker
+
+    monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
+    evidence_store = _MemoryEvidenceStore()
+    monkeypatch.setattr(
+        network, "_evidence_store",
+        lambda: ("s3", "private-worker-test-bucket", evidence_store),
+    )
+    monkeypatch.setattr(network, "_scan_evidence", lambda stream: "CLEAN")
+
+    user_id = _create_user()
+    client = rescueiq.app.test_client()
+    _session(client, user_id, "user", "Worker Test User")
+    created = client.post("/api/network/organizations", json={
+        "name": "Scheduled worker test",
+        "organization_type": "NGO",
+        "province": "Sindh",
+        "district": "Hyderabad",
+        "contact_email": "scheduled-worker@example.test",
+    })
+    assert created.status_code == 201
+    organization_id = created.get_json()["organization_id"]
+
+    uploaded = client.post(
+        f"/api/network/organizations/{organization_id}/evidence",
+        data={"document": (
+            io.BytesIO(b"%PDF-1.7\\nworker rescan test document"),
+            "worker-evidence.pdf",
+        )},
+        content_type="multipart/form-data",
+    )
+    assert uploaded.status_code == 201
+    evidence_id = uploaded.get_json()["evidence_id"]
+
+    with rescueiq.connect() as db:
+        db.execute("""
+            UPDATE organization_evidence
+            SET scan_status='UNKNOWN', scanned_at=NULL
+            WHERE id=?
+        """, (evidence_id,))
+
+    def unavailable_scan(stream):
+        raise network.EvidenceMalwareScanUnavailable("scanner unavailable in regression test")
+
+    monkeypatch.setattr(network, "_scan_evidence", unavailable_scan)
+    assert evidence_worker.rescan_one(evidence_id) == "UNKNOWN"
+    with rescueiq.connect() as db:
+        blocked = db.execute("""
+            SELECT scan_status, scan_token
+            FROM organization_evidence WHERE id=?
+        """, (evidence_id,)).fetchone()
+    assert blocked["scan_status"] == "UNKNOWN"
+    assert blocked["scan_token"] is None
+
+    monkeypatch.setattr(network, "_scan_evidence", lambda stream: "CLEAN")
+    assert evidence_worker.rescan_one(evidence_id) == "CLEAN"
+    with rescueiq.connect() as db:
+        recovered = db.execute("""
+            SELECT scan_status, scanned_at, scan_token
+            FROM organization_evidence WHERE id=?
+        """, (evidence_id,)).fetchone()
+    assert recovered["scan_status"] == "CLEAN"
+    assert recovered["scanned_at"]
+    assert recovered["scan_token"] is None
