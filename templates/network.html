@@ -333,9 +333,12 @@
  async function openConversation(id){
   selectedConversationId=id;lastMessageId=0;$('networkMessageList').innerHTML='';$('networkMessageForm').hidden=false;
   if(messagePollTimer)clearInterval(messagePollTimer);
-  await pollMessages(true);messagePollTimer=setInterval(()=>pollMessages(false),5000);
+  if(messagePollInFlight)messagePollQueuedInitial=true;
+  else await pollMessages(true);
+  messagePollTimer=setInterval(()=>pollMessages(false),5000);
  }
  let messagePollInFlight=false;
+ let messagePollQueuedInitial=false;
  async function pollMessages(initial){
   const conversationId=selectedConversationId;
   if(!conversationId||messagePollInFlight)return;
@@ -361,7 +364,13 @@
     }
    }
   }catch(error){if(conversationId===selectedConversationId)$('conversationFeedback').textContent=error.message;}
-  finally{messagePollInFlight=false;}
+  finally{
+   messagePollInFlight=false;
+   if(messagePollQueuedInitial&&selectedConversationId){
+    messagePollQueuedInitial=false;
+    void pollMessages(true);
+   }
+  }
  }
  $('closeEvidencePanel').addEventListener('click',()=>$('evidencePanel').hidden=true);
  $('closeMemberPanel').addEventListener('click',()=>$('memberPanel').hidden=true);
