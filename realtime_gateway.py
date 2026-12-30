@@ -7,6 +7,7 @@ import hmac
 import json
 import os
 import time
+import uuid
 from urllib.parse import urlparse
 
 import redis
@@ -19,6 +20,7 @@ MAX_TICKET_LIFETIME_SECONDS = 60
 MAX_CONVERSATIONS = 10
 MAX_CONNECTIONS_PER_USER = 5
 CONNECTION_LEASE_SECONDS = 120
+AUTH_TIMEOUT_SECONDS = 5
 
 
 def _decode_part(value: str) -> bytes:
@@ -62,63 +64,84 @@ def _origin_allowed(origin: str | None) -> bool:
     return normalized in allowed and parsed.scheme == "https"
 
 
+def _claim_connection(client, user_id: int, connection_id: str) -> bool:
+    key = f"rescueiq:realtime:connections:{user_id}"
+    now_ms = int(time.time() * 1000)
+    expiry_ms = now_ms + CONNECTION_LEASE_SECONDS * 1000
+    count = client.eval(
+        "redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', ARGV[1]); "
+        "redis.call('ZADD', KEYS[1], ARGV[2], ARGV[3]); "
+        "redis.call('PEXPIRE', KEYS[1], ARGV[4]); "
+        "return redis.call('ZCARD', KEYS[1])",
+        1, key, now_ms, expiry_ms, connection_id, CONNECTION_LEASE_SECONDS * 2000
+    )
+    return int(count) <= MAX_CONNECTIONS_PER_USER
+
+
+def _refresh_connection(client, user_id: int, connection_id: str) -> bool:
+    key = f"rescueiq:realtime:connections:{user_id}"
+    now_ms = int(time.time() * 1000)
+    expiry_ms = now_ms + CONNECTION_LEASE_SECONDS * 1000
+    return bool(client.eval(
+        "if redis.call('ZSCORE', KEYS[1], ARGV[1]) then "
+        "redis.call('ZADD', KEYS[1], ARGV[2], ARGV[1]); "
+        "redis.call('PEXPIRE', KEYS[1], ARGV[3]); return 1 end; return 0",
+        1, key, connection_id, expiry_ms, CONNECTION_LEASE_SECONDS * 2000
+    ))
+
+
 @sock.route("/ws")
 def notifications(ws):
     if not _origin_allowed(request.headers.get("Origin")):
         ws.close(reason="origin not allowed")
         return
+
+    # Authenticate in the first frame so bearer tickets never enter proxy URLs or access logs.
     try:
-        claims = _verify_ticket(request.args.get("ticket", ""))
-    except ValueError:
+        auth_frame = ws.receive(timeout=AUTH_TIMEOUT_SECONDS)
+        auth = json.loads(auth_frame) if isinstance(auth_frame, str) else None
+        if not isinstance(auth, dict) or set(auth) != {"type", "ticket"} or auth.get("type") != "auth":
+            raise ValueError("missing authentication frame")
+        claims = _verify_ticket(auth["ticket"])
+    except (ValueError, TypeError, json.JSONDecodeError):
         ws.close(reason="invalid or expired ticket")
         return
+
     redis_url = os.environ.get("RESCUEIQ_REALTIME_REDIS_URL", "").strip()
     if not redis_url.startswith(("redis://", "rediss://")):
         ws.close(reason="gateway unavailable")
         return
     client = redis.Redis.from_url(redis_url, socket_connect_timeout=3, socket_timeout=3, decode_responses=True)
+    connection_id = uuid.uuid4().hex
+    connection_key = f"rescueiq:realtime:connections:{claims['sub']}"
+    claimed = False
+    pubsub = None
     try:
         consumed = client.set(
             f"rescueiq:realtime:ticket:{claims['jti']}", "used",
             nx=True, ex=max(1, claims["exp"] - int(time.time()))
         )
-    except Exception:
-        client.close()
-        ws.close(reason="gateway unavailable")
-        return
-    if not consumed:
-        client.close()
-        ws.close(reason="ticket already used")
-        return
-    connection_key = "rescueiq:realtime:connections:" + str(claims["sub"])
-    try:
-        count = client.eval(
-            "local n=redis.call('INCR', KEYS[1]); if n==1 then redis.call('EXPIRE', KEYS[1], ARGV[1]); end; return n",
-            1, connection_key, CONNECTION_LEASE_SECONDS
-        )
-    except Exception:
-        client.close()
-        ws.close(reason="gateway unavailable")
-        return
-    if count > MAX_CONNECTIONS_PER_USER:
-        client.decr(connection_key)
-        client.close()
-        ws.close(reason="connection limit reached")
-        return
-    pubsub = client.pubsub(ignore_subscribe_messages=True)
-    channels = [f"rescueiq:network:conversation:{item}" for item in claims["conversations"]]
-    try:
+        if not consumed:
+            ws.close(reason="ticket already used")
+            return
+        claimed = _claim_connection(client, claims["sub"], connection_id)
+        if not claimed:
+            ws.close(reason="connection limit reached")
+            return
+        pubsub = client.pubsub(ignore_subscribe_messages=True)
+        channels = [f"rescueiq:network:conversation:{item}" for item in claims["conversations"]]
         pubsub.subscribe(*channels)
         ws.send(json.dumps({"type": "ready", "conversation_ids": claims["conversations"]}))
         deadline = min(claims["exp"], int(time.time()) + MAX_TICKET_LIFETIME_SECONDS)
         last_lease_refresh = time.monotonic()
         while int(time.time()) < deadline:
             if time.monotonic() - last_lease_refresh >= 30:
-                client.expire(connection_key, CONNECTION_LEASE_SECONDS)
+                if not _refresh_connection(client, claims["sub"], connection_id):
+                    ws.close(reason="connection lease lost")
+                    return
                 last_lease_refresh = time.monotonic()
             incoming = ws.receive(timeout=0.1)
             if incoming is not None:
-                # Client frames are deliberately not accepted as commands.
                 ws.close(reason="client messages are not supported")
                 return
             event = pubsub.get_message(timeout=0.5)
@@ -144,13 +167,11 @@ def notifications(ws):
         except Exception:
             pass
     finally:
-        try:
+        if pubsub is not None:
             pubsub.close()
-        finally:
-            try:
-                client.eval("local n=redis.call('DECR', KEYS[1]); if n<=0 then redis.call('DEL', KEYS[1]); end; return n", 1, connection_key)
-            finally:
-                client.close()
+        if claimed:
+            client.zrem(connection_key, connection_id)
+        client.close()
 
 
 @app.get("/health/live")
@@ -175,6 +196,5 @@ def ready():
 
 
 if __name__ == "__main__":
-    from simple_websocket.ws import Server
     from werkzeug.serving import run_simple
     run_simple("0.0.0.0", int(os.environ.get("PORT", "8080")), app, threaded=True, use_reloader=False)
