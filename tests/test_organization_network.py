@@ -180,7 +180,13 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
         json={"decision": "SUSPEND", "note": "Test suspension."},
     )
     assert suspended.status_code == 200
+    pending_staff_id = _create_user()
     with rescueiq.connect() as db:
+        db.execute("""
+            INSERT INTO organization_members(
+                organization_id, user_id, member_role, status, created_at
+            ) VALUES (?, ?, 'VIEWER', 'PENDING', ?)
+        """, (organization_id, pending_staff_id, rescueiq.utc_text()))
         db.execute(
             "UPDATE organization_evidence SET scan_status='QUARANTINED' WHERE id=?",
             (evidence_id,),
@@ -201,6 +207,12 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     )
     assert safe_reactivation.status_code == 200
     assert safe_reactivation.get_json()["status"] == "ACTIVE"
+    with rescueiq.connect() as db:
+        pending_member = db.execute("""
+            SELECT status FROM organization_members
+            WHERE organization_id=? AND user_id=?
+        """, (organization_id, pending_staff_id)).fetchone()
+    assert pending_member["status"] == "PENDING"
 
     staff_id = _create_user()
     with rescueiq.connect() as db:
