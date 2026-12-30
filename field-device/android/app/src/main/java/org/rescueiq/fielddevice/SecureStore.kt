@@ -37,9 +37,14 @@ class SecureStore(private val file: File) {
             "Encrypted device state is corrupt; operator recovery is required."
         }
         require(parts.size == 2) { "Encrypted device state is corrupt; operator recovery is required." }
+        val iv = Base64.decode(parts[0], Base64.NO_WRAP)
+        val ciphertext = Base64.decode(parts[1], Base64.NO_WRAP)
+        require(iv.size == GCM_IV_BYTES && ciphertext.size in GCM_TAG_BYTES..MAX_ENCRYPTED_STATE_BYTES.toInt()) {
+            "Encrypted device state has invalid cryptographic parameters; operator recovery is required."
+        }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, Base64.decode(parts[0], Base64.NO_WRAP)))
-        return JSONObject(String(cipher.doFinal(Base64.decode(parts[1], Base64.NO_WRAP)), Charsets.UTF_8))
+        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, iv))
+        return JSONObject(String(cipher.doFinal(ciphertext), Charsets.UTF_8))
     }
     fun write(state: JSONObject) = synchronized(PROCESS_LOCK) {
         val plaintext = state.toString().toByteArray(Charsets.UTF_8)
@@ -91,6 +96,8 @@ class SecureStore(private val file: File) {
 
     companion object {
         private const val MAX_ENCRYPTED_STATE_BYTES = 4L * 1024L * 1024L
+        private const val GCM_IV_BYTES = 12
+        private const val GCM_TAG_BYTES = 16
         private val PROCESS_LOCK = Any()
     }
 }
