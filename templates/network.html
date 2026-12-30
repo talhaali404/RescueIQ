@@ -224,12 +224,14 @@
   $('dispatchList').innerHTML='<div class="network-empty">Loading dispatch offers…</div>';
   await Promise.all([loadUnits(),loadDispatch()]);
  }
+ let unitLoadVersion=0;
  async function loadUnits(){
   const organizationId=selectedOrganizationId;
   if(!organizationId)return;
+  const loadVersion=++unitLoadVersion;
   try{
    const data=await api('/api/network/organizations/'+organizationId+'/units');
-   if(organizationId!==selectedOrganizationId)return;
+   if(loadVersion!==unitLoadVersion||organizationId!==selectedOrganizationId||$('unitPanel').hidden)return;
    $('unitList').innerHTML=data.units.length?data.units.map(unit=>{
     const canUpdate=['OWNER','ADMIN','DISPATCHER','DRIVER'].includes(selectedOrganizationRole)&&unit.availability!=='BUSY';
     const maintenanceOption=selectedOrganizationRole==='DRIVER'?'':'<option value="MAINTENANCE">Set maintenance</option>';
@@ -247,7 +249,7 @@
      $('unitFeedback').textContent='Unit availability updated.';await loadUnits();
     }catch(error){if(unitOrganizationId===selectedOrganizationId&&!$('unitPanel').hidden){$('unitFeedback').textContent=error.message;await loadUnits();}}
    }));
-  }catch(error){if(organizationId===selectedOrganizationId&&!$('unitPanel').hidden)$('unitList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
+  }catch(error){if(loadVersion===unitLoadVersion&&organizationId===selectedOrganizationId&&!$('unitPanel').hidden)$('unitList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
  }
  async function openUnitDevices(unitId,unitName){
   $('unitDevicePanel').hidden=false;
@@ -272,16 +274,18 @@
    }));
   }catch(error){if(Number($('unitDevicePanel').dataset.unitId)===unitId&&!$('unitDevicePanel').hidden)$('unitDeviceList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
  }
+ let dispatchLoadVersion=0;
  async function loadDispatch(){
   const organizationId=selectedOrganizationId;
   if(!organizationId)return;
+  const loadVersion=++dispatchLoadVersion;
   try{
    const data=await api('/api/network/dispatch-requests?organization_id='+organizationId);
-   if(organizationId!==selectedOrganizationId)return;
+   if(loadVersion!==dispatchLoadVersion||organizationId!==selectedOrganizationId||$('dispatchPanel').hidden)return;
    $('dispatchList').innerHTML=data.dispatch_requests.length?data.dispatch_requests.map(item=>'<article class="network-item"><div class="network-item-main"><strong>#'+item.incident_id+' · '+esc(item.title)+'</strong><small>'+esc(item.category)+' · '+esc(item.severity)+' · '+esc(item.location)+'</small><small>'+esc(item.message||'No additional instructions')+'</small></div>'+statusPill(item.status)+(item.status==='PENDING'?'<div class="network-actions"><button class="btn primary" type="button" data-accept="'+item.id+'">Accept</button><button class="btn secondary" type="button" data-reject="'+item.id+'">Decline</button></div>':'')+'</article>').join(''):'<div class="network-empty">No dispatch offers for this organization.</div>';
    $('dispatchList').querySelectorAll('[data-accept]').forEach(button=>button.addEventListener('click',()=>decideOffer(button.dataset.accept,'ACCEPT')));
    $('dispatchList').querySelectorAll('[data-reject]').forEach(button=>button.addEventListener('click',()=>decideOffer(button.dataset.reject,'REJECT')));
-  }catch(error){if(organizationId===selectedOrganizationId&&!$('dispatchPanel').hidden)$('dispatchList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
+  }catch(error){if(loadVersion===dispatchLoadVersion&&organizationId===selectedOrganizationId&&!$('dispatchPanel').hidden)$('dispatchList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
  }
  async function decideOffer(id,decision){
   const organizationId=selectedOrganizationId;
@@ -435,9 +439,13 @@
   }catch(error){if(memberOrganizationId===selectedOrganizationId&&!$('memberPanel').hidden)$('memberFeedback').textContent=error.message;}
  });
  $('networkMessageForm').addEventListener('submit',async event=>{
-  event.preventDefault();if(!selectedConversationId)return;
-  try{await api('/api/network/conversations/'+selectedConversationId+'/messages',{method:'POST',body:JSON.stringify({message:$('networkMessageText').value})});$('networkMessageText').value='';await pollMessages(false);}
-  catch(error){$('conversationFeedback').textContent=error.message;}
+  event.preventDefault();const conversationId=selectedConversationId;if(!conversationId)return;
+  const messageText=$('networkMessageText').value;
+  try{
+   await api('/api/network/conversations/'+conversationId+'/messages',{method:'POST',body:JSON.stringify({message:messageText})});
+   if(conversationId!==selectedConversationId||$('conversationPanel').hidden)return;
+   $('networkMessageText').value='';await pollMessages(false);
+  }catch(error){if(conversationId===selectedConversationId&&!$('conversationPanel').hidden)$('conversationFeedback').textContent=error.message;}
  });
  $('organizationForm').addEventListener('submit',async event=>{
   event.preventDefault();const form=new FormData(event.currentTarget);const data=Object.fromEntries(form.entries());
@@ -471,10 +479,13 @@
  });
  $('closeUnitDevices').addEventListener('click',()=>{$('unitDevicePanel').hidden=true;$('unitDeviceToken').textContent='';$('copyUnitDeviceToken').hidden=true;latestEnrolledDeviceToken='';});
  $('unitForm').addEventListener('submit',async event=>{
-  event.preventDefault();if(!selectedOrganizationId)return;
+  event.preventDefault();const unitOrganizationId=selectedOrganizationId;if(!unitOrganizationId)return;
   const form=new FormData(event.currentTarget);const data=Object.fromEntries(form.entries());
-  try{await api('/api/network/organizations/'+selectedOrganizationId+'/units',{method:'POST',body:JSON.stringify(data)});$('unitFeedback').textContent='Response unit registered. Submit GPS telemetry from an authorized organization device.';event.currentTarget.reset();await loadUnits();}
-  catch(error){$('unitFeedback').textContent=error.message;}
+  try{
+   await api('/api/network/organizations/'+unitOrganizationId+'/units',{method:'POST',body:JSON.stringify(data)});
+   if(unitOrganizationId!==selectedOrganizationId||$('unitPanel').hidden)return;
+   $('unitFeedback').textContent='Response unit registered. Submit GPS telemetry from an authorized organization device.';event.currentTarget.reset();await loadUnits();
+  }catch(error){if(unitOrganizationId===selectedOrganizationId&&!$('unitPanel').hidden)$('unitFeedback').textContent=error.message;}
  });
  $('refreshOrganizations').addEventListener('click',loadOrganizations);
  $('refreshDispatch').addEventListener('click',loadDispatch);
