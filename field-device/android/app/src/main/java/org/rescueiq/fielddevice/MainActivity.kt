@@ -53,7 +53,20 @@ class MainActivity : AppCompatActivity() {
         root.addView(Button(this).apply { text = "Stop GPS sharing"; setOnClickListener { stopTracking() } })
         root.addView(Button(this).apply { text = "Capture one location & queue"; setOnClickListener { capture() } })
         root.addView(Button(this).apply { text = "Sync queued locations"; setOnClickListener { scheduleSync() } })
-        root.addView(Button(this).apply { text = "Sign out & erase credentials"; setOnClickListener { store.clear(); stopService(Intent(this, LocationTrackingService::class.java)); WorkManager.getInstance(this).cancelUniqueWork("rescueiq-field-telemetry-sync"); token.text.clear(); device.text.clear(); status.text = "Local credentials erased and periodic sync cancelled. Re-enrol with an authorized operator." } })
+        root.addView(Button(this).apply { text = "Sign out & erase credentials"; setOnClickListener {
+            // Stop producers and cancel queued sync before removing the encrypted state.
+            stopService(Intent(this, LocationTrackingService::class.java))
+            WorkManager.getInstance(this).cancelUniqueWork("rescueiq-field-telemetry-sync")
+            WorkManager.getInstance(this).cancelUniqueWork("rescueiq-field-telemetry-sync-once")
+            val erased = store.clear()
+            token.text.clear()
+            device.text.clear()
+            status.text = if (erased) {
+                "Local credentials and queued telemetry erased; sync cancelled. Re-enrol with an authorized operator."
+            } else {
+                "Could not fully erase local encrypted state. Keep this device offline and contact an authorized operator."
+            }
+        } })
         setContentView(root)
         schedulePeriodicSync(state.optString("api_base"))
     }
