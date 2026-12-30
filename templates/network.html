@@ -203,6 +203,7 @@
  let lastMessageId = 0;
  let messagePollTimer = null;
  let messageEventStream = null;
+ let realtimeConnectTimer = null;
  let latestEnrolledDeviceToken = '';
  let unitDeviceCredentialRequestPending = false;
  const $ = id => document.getElementById(id);
@@ -420,6 +421,7 @@
   }catch(error){if(loadVersion===conversationListLoadVersion&&!$('conversationPanel').hidden&& (IS_ADMIN||organizationId===selectedOrganizationId))$('conversationList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
  }
  function closeMessageEventStream(){
+  if(realtimeConnectTimer){clearTimeout(realtimeConnectTimer);realtimeConnectTimer=null;}
   if(messageEventStream){messageEventStream.close();messageEventStream=null;}
  }
  function connectMessageEventStream(conversationId){
@@ -452,13 +454,23 @@
     if(conversationId!==selectedConversationId)return;
     const socket=new WebSocket(REALTIME_WS_URL);
     messageEventStream=socket;
-    socket.addEventListener('open',()=>{if(conversationId===selectedConversationId){socket.send(JSON.stringify({type:'auth',ticket:grant.ticket}));$('conversationFeedback').textContent='Authenticating secure live connection…';}});
+    let realtimeReady=false;
+    realtimeConnectTimer=setTimeout(()=>{
+     if(messageEventStream!==socket||realtimeReady)return;
+     realtimeConnectTimer=null;
+     messageEventStream=null;
+     try{socket.close();}catch(_){}
+     $('conversationFeedback').textContent='Secure live connection timed out; switching to event fallback.';
+     fallback();
+    },8000);
+    socket.addEventListener('open',()=>{if(conversationId===selectedConversationId&&messageEventStream===socket){socket.send(JSON.stringify({type:'auth',ticket:grant.ticket}));$('conversationFeedback').textContent='Authenticating secure live connection…';}});
     socket.addEventListener('message',event=>{
      if(conversationId!==selectedConversationId)return;
      try{const notice=JSON.parse(event.data);if(notice.type==='network.message.created'&&Number(notice.conversation_id)===conversationId)void pollMessages(false);}catch(_){}
     });
-    socket.addEventListener('message',event=>{try{const state=JSON.parse(event.data);if(state.type==='ready'&&conversationId===selectedConversationId)$('conversationFeedback').textContent='Secure live connection active.';}catch(_){}});
+    socket.addEventListener('message',event=>{try{const state=JSON.parse(event.data);if(state.type==='ready'&&conversationId===selectedConversationId&&messageEventStream===socket){realtimeReady=true;if(realtimeConnectTimer){clearTimeout(realtimeConnectTimer);realtimeConnectTimer=null;}$('conversationFeedback').textContent='Secure live connection active.';}}catch(_){}});
     socket.addEventListener('close',()=>{
+     if(realtimeConnectTimer){clearTimeout(realtimeConnectTimer);realtimeConnectTimer=null;}
      if(conversationId!==selectedConversationId)return;
      $('conversationFeedback').textContent='Live connection ended; switching to secure event fallback.';
      fallback();
