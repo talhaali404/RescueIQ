@@ -58,25 +58,26 @@ class LocationTrackingService : Service() {
                         return@forEach
                     }
                     runCatching {
-                        val state = store.read()
-                        if (state.optString("token").isBlank() || state.optString("device_id").isBlank()) {
-                            stopTracking()
-                            return
+                        var queueFull = false
+                        store.update { state ->
+                            if (state.optString("token").isBlank() || state.optString("device_id").isBlank()) {
+                                throw IllegalStateException("Device credentials are unavailable.")
+                            }
+                            val queue = state.optJSONArray("queue") ?: JSONArray()
+                            if (queue.length() >= 500) {
+                                queueFull = true
+                                state.put("sync_error", "Offline location queue is full. Connect to the internet and sync before tracking resumes.")
+                                state
+                            } else {
+                                val sequence = state.optLong("sequence", 0) + 1
+                                queue.put(JSONObject().put("sequence", sequence)
+                                    .put("latitude", location.latitude).put("longitude", location.longitude)
+                                    .put("accuracy", location.accuracy.toDouble())
+                                    .put("recorded_at", java.time.Instant.ofEpochMilli(location.time).toString()))
+                                state.put("sequence", sequence).put("queue", queue)
+                            }
                         }
-                        val queue = state.optJSONArray("queue") ?: JSONArray()
-                        if (queue.length() >= 500) {
-                            state.put("sync_error", "Offline location queue is full. Connect to the internet and sync before tracking resumes.")
-                            store.write(state)
-                            stopTracking()
-                            return
-                        }
-                        val sequence = state.optLong("sequence", 0) + 1
-                        queue.put(JSONObject().put("sequence", sequence)
-                            .put("latitude", location.latitude).put("longitude", location.longitude)
-                            .put("accuracy", location.accuracy.toDouble())
-                            .put("recorded_at", java.time.Instant.ofEpochMilli(location.time).toString()))
-                        state.put("sequence", sequence).put("queue", queue)
-                        store.write(state)
+                        if (queueFull) stopTracking()
                     }.onFailure { error ->
                         runCatching {
                             val state = store.read()
