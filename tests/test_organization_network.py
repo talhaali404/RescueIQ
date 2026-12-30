@@ -166,7 +166,7 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     object_key = evidence_store.last_put["Key"]
     stored_key = ("private-test-bucket", object_key)
     original_object = evidence_store.objects[stored_key]
-    evidence_store.objects[stored_key] = original_object + b"tampered"
+    evidence_store.objects[stored_key] = b"X" + original_object[1:]
     tampered_download = admin.get(f"/api/network/evidence/{evidence_id}/download")
     assert tampered_download.status_code == 423
     evidence_store.objects[stored_key] = original_object
