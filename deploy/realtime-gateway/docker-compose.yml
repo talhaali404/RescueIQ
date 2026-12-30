@@ -1,0 +1,26 @@
+services:
+  realtime-gateway:
+    build:
+      context: ../..
+      dockerfile: deploy/realtime-gateway/Dockerfile
+    restart: unless-stopped
+    environment:
+      PORT: "8080"
+      RESCUEIQ_REALTIME_TICKET_SECRET: ${RESCUEIQ_REALTIME_TICKET_SECRET:?set the shared server-only ticket secret}
+      RESCUEIQ_REALTIME_REDIS_URL: ${RESCUEIQ_REALTIME_REDIS_URL:?set the private shared Redis URL}
+      RESCUEIQ_REALTIME_ALLOWED_ORIGINS: ${RESCUEIQ_REALTIME_ALLOWED_ORIGINS:?set exact HTTPS origins}
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health/ready', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
