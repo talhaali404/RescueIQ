@@ -759,10 +759,10 @@ def install_organization_network(
             if decision == "APPROVE":
                 approved_evidence = db.execute("""
                     SELECT COUNT(*) FROM organization_evidence
-                    WHERE organization_id=? AND status='APPROVED'
+                    WHERE organization_id=? AND status='APPROVED' AND scan_status='CLEAN'
                 """, (organization_id,)).fetchone()[0]
                 if approved_evidence < 1:
-                    return json_error("Approve at least one private verification document before activating this organization.", 409)
+                    return json_error("Approve at least one private verification document with a CLEAN malware-scan status before activating this organization.", 409)
             updated = db.execute("""
                 UPDATE organizations SET status=?, reviewed_by=?, reviewed_at=?, review_note=?
                 WHERE id=? AND status=?
