@@ -302,8 +302,9 @@ def init_organization_schema(connect, use_postgres=False):
             )
         """)
         evidence_columns = {
-            "scan_status": "TEXT NOT NULL DEFAULT 'UNKNOWN',"
+            "scan_status": "TEXT NOT NULL DEFAULT 'UNKNOWN'",
             "scanned_at": "TEXT",
+            "scan_token": "TEXT",
         }
         if use_postgres:
             for column, definition in evidence_columns.items():
@@ -636,10 +637,14 @@ def install_organization_network(
             # Close the approval window before contacting object storage or
             # the malware scanner. A concurrent reviewer must not approve an
             # old CLEAN result while a rescan is in progress.
+            # A unique claim token prevents an older, slower rescan from
+            # overwriting the result of a newer concurrent rescan.
+            scan_token = uuid.uuid4().hex
             db.execute("""
-                UPDATE organization_evidence SET scan_status='UNKNOWN', scanned_at=NULL
+                UPDATE organization_evidence
+                SET scan_status='UNKNOWN', scanned_at=NULL, scan_token=?
                 WHERE id=?
-            """, (evidence_id,))
+            """, (scan_token, evidence_id))
         try:
             _, bucket, client = _evidence_store()
             response = client.get_object(Bucket=bucket, Key=evidence["object_key"])
@@ -668,9 +673,10 @@ def install_organization_network(
 
         with connect() as db:
             updated = db.execute("""
-                UPDATE organization_evidence SET scan_status=?, scanned_at=?
-                WHERE id=?
-            """, (scan_status, utc_text(), evidence_id))
+                UPDATE organization_evidence
+                SET scan_status=?, scanned_at=?, scan_token=NULL
+                WHERE id=? AND scan_token=?
+            """, (scan_status, utc_text(), evidence_id, scan_token))
             if updated.rowcount != 1:
                 return json_error("Evidence status changed during rescan. Refresh and retry.", 409)
             if record_audit_event:
