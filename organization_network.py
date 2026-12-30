@@ -1085,6 +1085,58 @@ def install_organization_network(
             """, (unit_id,)).fetchall()
         return jsonify({"devices": [dict(row) for row in rows]})
 
+    @bp.post("/api/network/devices/<int:device_id>/rotate-token")
+    @login_required
+    @network_limit("10 per hour")
+    def rotate_unit_device_token(device_id):
+        """Replace a device bearer token and disclose the replacement once."""
+        token = secrets.token_urlsafe(32)
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        stamp = utc_text()
+        with connect() as db:
+            lock_clause = " FOR UPDATE OF d, u, o" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
+            device = db.execute(f"""
+                SELECT d.id, d.unit_id, d.status, d.last_sequence,
+                       u.organization_id, o.status AS organization_status
+                FROM organization_unit_devices d
+                JOIN organization_units u ON u.id=d.unit_id
+                JOIN organizations o ON o.id=u.organization_id
+                WHERE d.id=?{lock_clause}
+            """, (device_id,)).fetchone()
+            if not device:
+                return json_error("Device not found.", 404)
+            if not organization_member(
+                device["organization_id"], {"OWNER", "ADMIN", "DISPATCHER"}, db=db
+            ):
+                return json_error("You cannot rotate this device credential.", 403)
+            if device["status"] != "ACTIVE":
+                return json_error("Only an active device credential can be rotated.", 409)
+            if device["organization_status"] != "ACTIVE":
+                return json_error("Device credentials cannot be rotated while the organization is inactive.", 409)
+            updated = db.execute("""
+                UPDATE organization_unit_devices
+                SET token_hash=?
+                WHERE id=? AND status='ACTIVE'
+            """, (token_hash, device_id))
+            if updated.rowcount != 1:
+                return json_error("Device credential changed during rotation; retry.", 409)
+            if record_audit_event:
+                record_audit_event(
+                    db, "organization.unit_device_token_rotated",
+                    "organization_unit_device", device_id,
+                    {"unit_id": device["unit_id"], "last_sequence_preserved": device["last_sequence"]},
+                )
+        response = jsonify({
+            "device_id": device_id,
+            "device_token": token,
+            "status": "ACTIVE",
+            "last_sequence": device["last_sequence"],
+            "warning": "Copy this replacement token now. The previous token is invalid and this token cannot be retrieved again.",
+        })
+        response.headers["Cache-Control"] = "no-store, private"
+        response.headers["Pragma"] = "no-cache"
+        return response
+
     @bp.delete("/api/network/devices/<int:device_id>")
     @login_required
     @network_limit("30 per minute")
