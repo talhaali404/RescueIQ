@@ -1092,8 +1092,11 @@ def install_organization_network(
                 recorded_at = utc_text(parsed)
             except (TypeError, ValueError):
                 return json_error("recorded_at must be a valid ISO-8601 timestamp.")
+        # Hash the client-supplied capture time, not the server receive time.
+        # This keeps retries idempotent when recorded_at is omitted.
+        hash_recorded_at = recorded_at if raw_recorded_at else ""
         payload_hash = hashlib.sha256(
-            f"{latitude:.8f}|{longitude:.8f}|{accuracy:.3f}|{recorded_at}".encode("utf-8")
+            f"{latitude:.8f}|{longitude:.8f}|{accuracy:.3f}|{hash_recorded_at}".encode("utf-8")
         ).hexdigest()
         with connect() as db:
             device = db.execute("""
@@ -1217,8 +1220,11 @@ def install_organization_network(
                     recorded_at = utc_text(parsed)
                 except (TypeError, ValueError):
                     return json_error("recorded_at must be a valid ISO-8601 timestamp.")
+            # Omitted capture times use a stable hash marker so a lost-response
+            # retry remains idempotent despite a different server receive time.
+            hash_recorded_at = recorded_at if raw_recorded_at else ""
             payload_hash = hashlib.sha256(
-                f"{latitude:.8f}|{longitude:.8f}|{accuracy:.3f}|{recorded_at}".encode("utf-8")
+                f"{latitude:.8f}|{longitude:.8f}|{accuracy:.3f}|{hash_recorded_at}".encode("utf-8")
             ).hexdigest()
             prepared.append((sequence, latitude, longitude, accuracy, recorded_at, payload_hash))
 
