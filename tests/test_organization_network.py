@@ -51,6 +51,16 @@ def test_organization_registration_requires_review_and_admin_can_approve(monkeyp
     assert review.status_code == 200
     assert review.get_json()["status"] == "ACTIVE"
 
+    staff_id = _create_user()
+    with rescueiq.connect() as db:
+        staff_email = db.execute("SELECT email FROM users WHERE id=?", (staff_id,)).fetchone()["email"]
+    member = client.post(
+        f"/api/network/organizations/{organization_id}/members",
+        json={"email": staff_email, "member_role": "DRIVER"},
+    )
+    assert member.status_code == 201
+    assert member.get_json()["member_role"] == "DRIVER"
+
     units = client.post(
         f"/api/network/organizations/{organization_id}/units",
         json={"unit_name": "Test Ambulance 01", "unit_type": "AMBULANCE"},
@@ -58,7 +68,9 @@ def test_organization_registration_requires_review_and_admin_can_approve(monkeyp
     assert units.status_code == 201
     unit_id = units.get_json()["unit_id"]
 
-    location = client.post(
+    driver = rescueiq.app.test_client()
+    _session(driver, staff_id, "user", "Network Test User")
+    location = driver.post(
         f"/api/network/units/{unit_id}/location",
         json={"latitude": 25.3960, "longitude": 68.3578, "accuracy": 12},
     )
@@ -133,3 +145,22 @@ def test_organization_network_rejects_invalid_gps_and_unverified_units(monkeypat
 def test_organization_network_requires_authentication():
     response = rescueiq.app.test_client().get("/api/network/organizations")
     assert response.status_code in (302, 401)
+
+
+def test_network_portal_template_compiles():
+    template = rescueiq.app.jinja_env.get_template("network.html")
+    assert template is not None
+
+
+def test_organization_network_schema_is_additive():
+    with rescueiq.connect() as db:
+        tables = {
+            row["name"] for row in db.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).fetchall()
+        }
+    assert {
+        "organizations", "organization_members", "organization_units",
+        "dispatch_requests", "vehicle_location_history",
+        "network_conversations", "network_messages",
+    }.issubset(tables)
