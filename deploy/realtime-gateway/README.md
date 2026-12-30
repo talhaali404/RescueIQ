@@ -1,6 +1,8 @@
 # RescueIQ persistent realtime gateway
 
-Build from the repository root:
+The hardened Compose definition is available at `deploy/realtime-gateway/docker-compose.yml`. Create a protected environment file in that directory with the three required variables, then run `docker compose -f deploy/realtime-gateway/docker-compose.yml up -d --build`. Do not commit the environment file.
+
+Build manually from the repository root:
 
 ```sh
 docker build -f deploy/realtime-gateway/Dockerfile -t rescueiq-realtime-gateway .
