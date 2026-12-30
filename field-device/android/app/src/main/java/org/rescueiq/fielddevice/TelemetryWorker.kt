@@ -93,8 +93,9 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                     var verifiedDuplicateCount = 0
                     for (index in 0 until acknowledged) {
                         val result = results.optJSONObject(index) ?: return Result.failure()
-                        if (result.optLong("sequence", -1) !=
-                            batch.getJSONObject(index).optLong("sequence", -2) ||
+                        val receiptSequence = exactLong(result.opt("sequence"))
+                        val sentSequence = exactLong(batch.getJSONObject(index).opt("sequence"))
+                        if (receiptSequence == null || receiptSequence != sentSequence ||
                             !result.has("duplicate") ||
                             result.opt("duplicate") !is Boolean ||
                             !result.has("updated_current_location") ||
@@ -102,7 +103,7 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                         if (result.getBoolean("duplicate")) verifiedDuplicateCount++
                         else verifiedStoredCount++
                     }
-                    if (verifiedStoredCount != storedCount || verifiedDuplicateCount != duplicateCount) {
+                    if (verifiedStoredCount.toLong() != storedCount || verifiedDuplicateCount.toLong() != duplicateCount) {
                         return Result.failure()
                     }
                     // The foreground GPS service may append points while this request is in flight.
