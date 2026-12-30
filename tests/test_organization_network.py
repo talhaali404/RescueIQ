@@ -58,6 +58,7 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
     evidence_store = _MemoryEvidenceStore()
     monkeypatch.setattr(network, "_evidence_store", lambda: ("s3", "private-test-bucket", evidence_store))
+    monkeypatch.setattr(network, "_scan_evidence", lambda stream: "CLEAN")
     user_id = _create_user()
     client = rescueiq.app.test_client()
     _session(client, user_id, "user", "Network Test User")
@@ -379,6 +380,51 @@ def test_evidence_upload_fails_closed_without_storage_and_rejects_unknown_file_t
     )
     assert unavailable.status_code == 503
     assert "key" not in unavailable.get_json()
+
+
+def test_evidence_upload_fails_closed_when_malware_scanner_is_unavailable(monkeypatch):
+    monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
+    monkeypatch.setattr(
+        network, "_scan_evidence",
+        lambda stream: (_ for _ in ()).throw(network.EvidenceMalwareScanUnavailable("offline")),
+    )
+    user_id = _create_user()
+    client = rescueiq.app.test_client()
+    _session(client, user_id, "user", "Network Test User")
+    created = client.post("/api/network/organizations", json={
+        "name": "Scanner unavailable test", "organization_type": "NGO",
+        "province": "Sindh", "district": "Hyderabad",
+        "contact_email": "scanner@example.test",
+    })
+    organization_id = created.get_json()["organization_id"]
+    response = client.post(
+        f"/api/network/organizations/{organization_id}/evidence",
+        data={"document": (io.BytesIO(b"%PDF-1.7\\nvalid test bytes"), "document.pdf")},
+        content_type="multipart/form-data",
+    )
+    assert response.status_code == 503
+    assert "not stored" in response.get_json()["error"]
+
+
+def test_evidence_upload_rejects_malware_scanner_findings(monkeypatch):
+    monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
+    monkeypatch.setattr(network, "_scan_evidence", lambda stream: "INFECTED")
+    user_id = _create_user()
+    client = rescueiq.app.test_client()
+    _session(client, user_id, "user", "Network Test User")
+    created = client.post("/api/network/organizations", json={
+        "name": "Scanner detection test", "organization_type": "NGO",
+        "province": "Sindh", "district": "Hyderabad",
+        "contact_email": "infected@example.test",
+    })
+    organization_id = created.get_json()["organization_id"]
+    response = client.post(
+        f"/api/network/organizations/{organization_id}/evidence",
+        data={"document": (io.BytesIO(b"%PDF-1.7\\nflagged test bytes"), "document.pdf")},
+        content_type="multipart/form-data",
+    )
+    assert response.status_code == 400
+    assert "flagged" in response.get_json()["error"]
 
 
 def test_unit_location_history_is_bounded_per_unit(monkeypatch):
