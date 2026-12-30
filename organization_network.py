@@ -1154,13 +1154,14 @@ def install_organization_network(
             f"{latitude:.8f}|{longitude:.8f}|{accuracy:.3f}|{hash_recorded_at}".encode("utf-8")
         ).hexdigest()
         with connect() as db:
-            device = db.execute("""
+            lock_clause = " FOR UPDATE OF d, u, o" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
+            device = db.execute(f"""
                 SELECT d.id, d.unit_id, d.status, d.last_sequence,
                        u.availability, u.last_seen_at, o.status AS organization_status
                 FROM organization_unit_devices d
                 JOIN organization_units u ON u.id=d.unit_id
                 JOIN organizations o ON o.id=u.organization_id
-                WHERE d.id=? AND d.token_hash=?
+                WHERE d.id=? AND d.token_hash=?{lock_clause}
             """, (device_id, token_hash)).fetchone()
             if not device or device["status"] != "ACTIVE":
                 return json_error("Device credential is invalid or revoked.", 401)
@@ -1292,13 +1293,14 @@ def install_organization_network(
             prepared.append((sequence, latitude, longitude, accuracy, recorded_at, payload_hash))
 
         with connect() as db:
-            device = db.execute("""
+            lock_clause = " FOR UPDATE OF d, u, o" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
+            device = db.execute(f"""
                 SELECT d.id, d.unit_id, d.status, d.last_sequence,
                        u.last_seen_at, o.status AS organization_status
                 FROM organization_unit_devices d
                 JOIN organization_units u ON u.id=d.unit_id
                 JOIN organizations o ON o.id=u.organization_id
-                WHERE d.id=? AND d.token_hash=?
+                WHERE d.id=? AND d.token_hash=?{lock_clause}
             """, (device_id, token_hash)).fetchone()
             if not device or device["status"] != "ACTIVE":
                 return json_error("Device credential is invalid or revoked.", 401)
