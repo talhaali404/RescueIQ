@@ -967,11 +967,18 @@ def install_organization_network(
             return json_error("A valid device bearer token is required.", 401)
         token_hash = hashlib.sha256(supplied_token.encode("utf-8")).hexdigest()
         data = payload()
+        raw_sequence = data.get("sequence")
+        # Sequence numbers must be exact integers. int(1.5) silently truncates,
+        # and bool is an int subclass in Python, so reject both explicitly.
+        if isinstance(raw_sequence, bool) or not (
+                isinstance(raw_sequence, int)
+                or (isinstance(raw_sequence, str) and raw_sequence.isdigit())):
+            return json_error("Valid coordinates, accuracy and integer sequence are required.")
         try:
             latitude = float(data.get("latitude"))
             longitude = float(data.get("longitude"))
             accuracy = float(data.get("accuracy", 0))
-            sequence = int(data.get("sequence"))
+            sequence = int(raw_sequence)
         except (TypeError, ValueError):
             return json_error("Valid coordinates, accuracy and integer sequence are required.")
         if not (math.isfinite(latitude) and math.isfinite(longitude)
