@@ -17,6 +17,8 @@ app = Flask(__name__)
 sock = Sock(app)
 MAX_TICKET_LIFETIME_SECONDS = 60
 MAX_CONVERSATIONS = 10
+MAX_CONNECTIONS_PER_USER = 5
+CONNECTION_LEASE_SECONDS = 120
 
 
 def _decode_part(value: str) -> bytes:
@@ -88,13 +90,32 @@ def notifications(ws):
         client.close()
         ws.close(reason="ticket already used")
         return
+    connection_key = "rescueiq:realtime:connections:" + str(claims["sub"])
+    try:
+        count = client.eval(
+            "local n=redis.call('INCR', KEYS[1]); if n==1 then redis.call('EXPIRE', KEYS[1], ARGV[1]); end; return n",
+            1, connection_key, CONNECTION_LEASE_SECONDS
+        )
+    except Exception:
+        client.close()
+        ws.close(reason="gateway unavailable")
+        return
+    if count > MAX_CONNECTIONS_PER_USER:
+        client.decr(connection_key)
+        client.close()
+        ws.close(reason="connection limit reached")
+        return
     pubsub = client.pubsub(ignore_subscribe_messages=True)
     channels = [f"rescueiq:network:conversation:{item}" for item in claims["conversations"]]
     try:
         pubsub.subscribe(*channels)
         ws.send(json.dumps({"type": "ready", "conversation_ids": claims["conversations"]}))
         deadline = min(claims["exp"], int(time.time()) + MAX_TICKET_LIFETIME_SECONDS)
+        last_lease_refresh = time.monotonic()
         while int(time.time()) < deadline:
+            if time.monotonic() - last_lease_refresh >= 30:
+                client.expire(connection_key, CONNECTION_LEASE_SECONDS)
+                last_lease_refresh = time.monotonic()
             incoming = ws.receive(timeout=0.1)
             if incoming is not None:
                 # Client frames are deliberately not accepted as commands.
@@ -126,7 +147,10 @@ def notifications(ws):
         try:
             pubsub.close()
         finally:
-            client.close()
+            try:
+                client.eval("local n=redis.call('DECR', KEYS[1]); if n<=0 then redis.call('DEL', KEYS[1]); end; return n", 1, connection_key)
+            finally:
+                client.close()
 
 
 @app.get("/health/live")
