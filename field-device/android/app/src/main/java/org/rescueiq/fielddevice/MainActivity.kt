@@ -89,6 +89,6 @@ class MainActivity : AppCompatActivity() {
             .setInputData(workDataOf("api_base" to state.optString("api_base")))
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS).build()
         WorkManager.getInstance(this).enqueue(work)
-        status.text = "Sync scheduled. Unacknowledged points remain encrypted until acknowledged."
+        status.text = "Sync scheduled. " + (state.optJSONArray("queue")?.length() ?: 0) + " queued point(s) remain encrypted until acknowledged."
     }
 }
