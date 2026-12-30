@@ -8,6 +8,8 @@ autonomous vehicle dispatch.
 from __future__ import annotations
 
 import math
+import logging
+from datetime import datetime, timedelta, timezone
 from functools import wraps
 
 from flask import Blueprint, jsonify, request, session
@@ -198,7 +200,7 @@ def install_organization_network(app, connect, login_required, admin_required, u
                     record_audit_event(db, "organization.submitted", "organization", organization_id,
                                        {"organization_type": kind, "province": province, "district": district})
         except Exception:
-            app.logger.exception("Organization registration failed")
+            logging.getLogger("rescueiq.network").exception("Organization registration failed")
             return json_error("Organization registration could not be completed.", 500)
         return jsonify({"organization_id": organization_id, "status": "PENDING",
                         "message": "Organization submitted for administrator verification."}), 201
@@ -346,8 +348,7 @@ def install_organization_network(app, connect, login_required, admin_required, u
                 WHERE o.status='ACTIVE' AND u.latitude IS NOT NULL AND u.longitude IS NOT NULL
                   AND u.last_seen_at >= ?
                 ORDER BY o.province, o.district, u.unit_name
-            """, (utc_text(__import__("datetime").datetime.now(__import__("datetime").timezone.utc)
-                           - __import__("datetime").timedelta(minutes=2)),)).fetchall()
+            """, (utc_text(datetime.now(timezone.utc) - timedelta(minutes=2)),)).fetchall()
         return jsonify({"units": [dict(row) for row in rows], "freshness_seconds": 120})
 
     @bp.post("/api/network/incidents/<int:incident_id>/dispatch-offers")
