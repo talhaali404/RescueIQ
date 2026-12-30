@@ -910,7 +910,8 @@ def install_organization_network(
     def download_organization_evidence(evidence_id):
         with connect() as db:
             evidence = db.execute("""
-                SELECT id, organization_id, object_key, original_filename, content_type, size_bytes, scan_status
+                SELECT id, organization_id, object_key, original_filename, content_type,
+                       size_bytes, sha256, scan_status
                 FROM organization_evidence WHERE id=?
             """, (evidence_id,)).fetchone()
             if not evidence or not evidence_organization(db, evidence["organization_id"]):
