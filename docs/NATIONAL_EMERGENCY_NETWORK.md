@@ -28,6 +28,7 @@ Status: Active development on `feature/national-emergency-network`. This is an a
 | `network_messages` | Messages exchanged in a conversation |
 | `organization_evidence` | Private object keys, hashes and administrator review status for verification documents |
 | `organization_unit_devices` | Revocable, unit-scoped device credentials; only token hashes are stored |
+| `organization_device_telemetry_receipts` | Idempotent device telemetry acknowledgements for safe retries |
 
 Tables are created additively during the existing application initialization. Existing tables and records are not dropped or rewritten.
 
@@ -57,7 +58,7 @@ Tables are created additively during the existing application initialization. Ex
 - `GET /api/network/units/<id>/devices` — list device names, status and timestamps for authorized organization operators; credential hashes and raw tokens are never returned.
 - `POST /api/network/units/<id>/devices` — enroll a named field device (OWNER/ADMIN/DISPATCHER); the random bearer token is returned once and only its SHA-256 hash is stored.
 - `DELETE /api/network/devices/<id>` — revoke a field-device credential immediately.
-- `POST /api/network/devices/<id>/location` — submit device-authenticated telemetry with a monotonically increasing sequence and optional ISO-8601 capture time. Offline clients can queue points locally and replay them in sequence; delayed points are retained in bounded history but cannot overwrite a newer current location.
+- `POST /api/network/devices/<id>/location` — submit device-authenticated telemetry with a monotonically increasing sequence and optional ISO-8601 capture time. Offline clients can queue points locally and replay them in sequence; delayed points are retained in bounded history but cannot overwrite a newer current location. Successful sequence/payload pairs are recorded as receipts, so an exact retry after a lost response returns an idempotent acknowledgement; reusing a sequence with different data is rejected.
 - `POST /api/network/units/<id>/availability` - set `AVAILABLE`, `OFFLINE` or `MAINTENANCE`; `BUSY` is reserved for confirmed assignments.
 - `GET /api/network/units/live` — administrator view of fresh, verified-organization unit telemetry.
 - `GET /api/network/admin/organizations/<id>/units/available` - administrator list used for human confirmation of a fresh response unit.
