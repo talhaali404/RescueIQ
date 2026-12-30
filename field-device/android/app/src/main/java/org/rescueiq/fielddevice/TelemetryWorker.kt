@@ -78,7 +78,9 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                     val duplicateCount = ack.optInt("duplicate_count", -1)
                     val expectedLastSequence = batch.getJSONObject(batch.length() - 1).optLong("sequence")
                     if (ack.optLong("device_id", -1) != parsedDeviceId ||
+                        ack.optLong("unit_id", -1) != heartbeatUnitId ||
                         acknowledged != batch.length() ||
+                        ackWatermark < watermark ||
                         ackWatermark < expectedLastSequence ||
                         ackWatermark > state.optLong("sequence", 0) ||
                         storedCount < 0 || duplicateCount < 0 ||
