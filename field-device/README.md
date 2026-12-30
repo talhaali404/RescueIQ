@@ -7,7 +7,7 @@ Initial native Android client for enrolled response-unit devices.
 - Encrypted local queue with bounded capacity of 500 points.
 - Operator-triggered one-shot GPS capture and an explicit, visible foreground-service mode for continuous GPS sharing. Continuous sharing displays an ongoing Android notification with its own Stop sharing action, and can also be stopped from the app; it is never started silently.
 - GPS capture rejects invalid coordinates, fixes with accuracy worse than 500 metres and fixes older than two minutes. Continuous tracking applies the same quality checks and stops if encrypted local storage fails, rather than silently continuing without durable queue writes. GPS callbacks, one-shot capture and sync acknowledgements use atomic read-transform-write transactions on the process-wide encrypted-state store, preventing a sync response from overwriting points queued while a network request was in flight.
-- WorkManager sync with exponential retry, heartbeat reconciliation and batches capped at 100.
+- WorkManager sync with exponential retry, heartbeat reconciliation and batches capped at 100. Acknowledgements must echo the exact ordered sequence list before any queue entry is removed; atomic queue transactions preserve points captured while an upload is in flight.
 - HTTPS-only API base URL; Android cloud backup disabled.
 
 ## Setup
