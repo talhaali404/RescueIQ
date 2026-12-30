@@ -130,3 +130,13 @@ def test_connection_claim_rejects_over_limit_without_leaking_lease(monkeypatch):
     assert not gateway._claim_connection(client, 9, "overflow")
     assert "overflow" not in client.members["rescueiq:realtime:connections:9"]
     assert len(client.members["rescueiq:realtime:connections:9"]) == gateway.MAX_CONNECTIONS_PER_USER
+
+
+def test_auth_frame_requires_exact_shape_and_bounded_ticket():
+    assert gateway._parse_auth_frame(json.dumps({"type": "auth", "ticket": "signed"})) == "signed"
+    for frame in (None, "not-json", "{}", json.dumps({"type": "subscribe", "ticket": "x"}),
+                  json.dumps({"type": "auth", "ticket": ""}),
+                  json.dumps({"type": "auth", "ticket": "x" * 4097}),
+                  " " * 8193):
+        with pytest.raises(ValueError):
+            gateway._parse_auth_frame(frame)
