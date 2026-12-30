@@ -50,16 +50,17 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                     val acknowledgedSequences = (0 until acknowledged).map {
                         batch.getJSONObject(it).optLong("sequence")
                     }.toSet()
-                    val latest = store.read()
-                    val latestQueue = latest.optJSONArray("queue") ?: JSONArray()
-                    val remaining = JSONArray()
-                    for (i in 0 until latestQueue.length()) {
-                        val point = latestQueue.getJSONObject(i)
-                        if (point.optLong("sequence") !in acknowledgedSequences) remaining.put(point)
-                    }
-                    latest.put("queue", remaining).put("sync_error", "").put("last_sync_at", java.time.Instant.now().toString())
-                    store.write(latest)
-                    return if (remaining.length() > 0) retry() else Result.success()
+                    val remainingCount = store.update { latest ->
+                        val latestQueue = latest.optJSONArray("queue") ?: JSONArray()
+                        val remaining = JSONArray()
+                        for (i in 0 until latestQueue.length()) {
+                            val point = latestQueue.getJSONObject(i)
+                            if (point.optLong("sequence") !in acknowledgedSequences) remaining.put(point)
+                        }
+                        latest.put("queue", remaining).put("sync_error", "").put("last_sync_at", java.time.Instant.now().toString())
+                        latest
+                    }.optJSONArray("queue")?.length() ?: 0
+                    return if (remainingCount > 0) retry() else Result.success()
                 }
             }
         } catch (_: Exception) { return retry() }
@@ -67,9 +68,10 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
     private fun blocked(store: SecureStore, state: JSONObject, message: String): Result {
         // Do not overwrite GPS points queued after the worker's initial read.
         runCatching {
-            val latest = store.read()
-            latest.put("sync_error", message).put("last_sync_at", java.time.Instant.now().toString())
-            store.write(latest)
+            store.update { latest ->
+                latest.put("sync_error", message).put("last_sync_at", java.time.Instant.now().toString())
+                latest
+            }
         }
         return Result.failure()
     }
