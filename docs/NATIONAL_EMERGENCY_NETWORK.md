@@ -46,7 +46,7 @@ Authenticated network read endpoints are rate limited as well as mutation endpoi
 - `POST /api/network/admin/organizations/<id>/review` — approve, reject, suspend or reactivate. Suspension moves active organization memberships to `SUSPENDED`; reactivation restores those memberships to `ACTIVE` after a fresh approved CLEAN verification document is confirmed.
 - `POST /api/network/organizations/<id>/evidence` - upload a bounded PDF, JPEG or PNG to configured private S3/R2 storage.
 - `GET /api/network/organizations/<id>/evidence` - list authorized evidence metadata, including current malware-scan status and scan timestamp (rate limited).
-- `GET /api/network/evidence/<id>/download` - stream a private document after access checks (rate limited to 30 requests per minute).
+- `GET /api/network/evidence/<id>/download` - return a private document only after access checks and verification of the actual bounded object bytes against the stored SHA-256 digest (rate limited to 30 requests per minute).
 - `POST /api/network/admin/evidence/<id>/review` - approve or reject a submitted document; approval is permitted only after a clean malware scan, while administrators may reject pending evidence regardless of scan status.
 - `POST /api/network/admin/evidence/<id>/rescan` - immediately marks the previous scan result `UNKNOWN` to close the approval window, then re-fetches a stored object, verifies object content length, stored SHA-256 metadata and the downloaded SHA-256 digest, and releases its scan claim if storage retrieval fails, and rescans it through ClamAV; a unique scan claim prevents an older concurrent rescan from overwriting a newer result, and infected or unverifiable objects are quarantined from downloads.
 - Approval is allowed only from `PENDING`; rejection is terminal, and reactivation is allowed only from `SUSPENDED`.
@@ -78,13 +78,13 @@ Authenticated network read endpoints are rate limited as well as mutation endpoi
 
 - `POST /api/network/incidents/<id>/dispatch-offers` — administrator sends offers to selected approved organizations.
 - `GET /api/network/dispatch-requests?organization_id=<id>` — organization reviews its offers.
-- `POST /api/network/dispatch-requests/<id>/decision` — organization accepts or rejects an offer.
+- `POST /api/network/dispatch-requests/<id>/decision` — organization accepts or rejects an offer only while its incident remains active; the conditional update also rejects an incident closed concurrently.
 - `POST /api/network/dispatch-requests/<id>/confirm` - administrator confirms an accepted offer against a fresh available unit. PostgreSQL confirmation locks the offer, incident and organization rows while validating/claiming the unit, serializing confirmation against concurrent cancellation, incident closure and organization suspension.
 - `POST /api/network/dispatch-requests/<id>/cancel` - administrator cancels an offer/assignment; assigned units return to `OFFLINE` for explicit operator review.
 - `POST /api/network/incidents/<id>/conversations` — administrator opens an incident conversation with an approved organization.
 - `GET|POST /api/network/conversations/<id>/messages` - read or send incident-scoped messages; `GET` accepts `after_id` and returns at most 100 messages. Message polling is rate limited to 120 requests per minute per configured limiter key; sending is limited to 60 per minute.
 - `GET|POST /api/network/conversations/<id>/read` - read the signed-in member's last-read message cursor or advance it monotonically; receipts are scoped to the conversation and user. GET polling is limited to 120 requests per minute and POST updates to 60 per minute per configured limiter key.
-- `GET /api/network/routes/estimate?incident_id=<id>&unit_id=<id>` - request a GraphHopper road-network distance/duration estimate for a fresh available unit. Provider redirects are disabled so the API key in the query string is not forwarded to another host, and the JSON response is capped at 1 MiB before parsing.
+- `GET /api/network/routes/estimate?incident_id=<id>&unit_id=<id>` - request a GraphHopper road-network distance/duration estimate for a fresh available unit. Provider redirects are disabled so the API key in the query string is not forwarded to another host; the endpoint requests identity-encoded JSON, checks the response content type and caps the body at 1 MiB before parsing.
 
 ## Live conversation notifications
 
