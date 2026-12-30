@@ -455,6 +455,39 @@ def install_organization_network(
             options["key_func"] = rate_limit_key
         return limiter.limit(limit, **options)
 
+    def lock_device_scope(db, device_id, token_hash=None):
+        """Lock organization, unit and device in one shared PostgreSQL order.
+
+        Availability and dispatch confirmation both acquire organization before
+        unit. Device mutations must follow that same order or a heartbeat can
+        hold the unit while waiting for the organization as availability holds
+        the organization while waiting for the unit.
+        """
+        token_clause = " AND d.token_hash=?" if token_hash is not None else ""
+        parameters = (device_id, token_hash) if token_hash is not None else (device_id,)
+        scope = db.execute(f"""
+            SELECT d.unit_id, u.organization_id
+            FROM organization_unit_devices d
+            JOIN organization_units u ON u.id=d.unit_id
+            WHERE d.id=?{token_clause}
+        """, parameters).fetchone()
+        if not scope:
+            return False
+        if app.config.get("RESCUEIQ_USE_POSTGRES"):
+            db.execute(
+                "SELECT id FROM organizations WHERE id=? FOR UPDATE",
+                (scope["organization_id"],),
+            ).fetchone()
+            db.execute(
+                "SELECT id FROM organization_units WHERE id=? FOR UPDATE",
+                (scope["unit_id"],),
+            ).fetchone()
+            db.execute(
+                "SELECT id FROM organization_unit_devices WHERE id=? FOR UPDATE",
+                (device_id,),
+            ).fetchone()
+        return True
+
     def organization_member(organization_id, allowed_roles=None, db=None, require_active_org=True):
         def lookup(connection):
             return connection.execute("""
@@ -1228,14 +1261,15 @@ def install_organization_network(
         if not device_name or len(device_name) > 100:
             return json_error("A device name between 1 and 100 characters is required.")
         with connect() as db:
-            lock_clause = " FOR UPDATE OF d, u, o" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
-            device = db.execute(f"""
+            if not lock_device_scope(db, device_id):
+                return json_error("Device not found.", 404)
+            device = db.execute("""
                 SELECT d.id, d.unit_id, d.status, u.organization_id,
                        o.status AS organization_status
                 FROM organization_unit_devices d
                 JOIN organization_units u ON u.id=d.unit_id
                 JOIN organizations o ON o.id=u.organization_id
-                WHERE d.id=?{lock_clause}
+                WHERE d.id=?
             """, (device_id,)).fetchone()
             if not device:
                 return json_error("Device not found.", 404)
@@ -1272,14 +1306,15 @@ def install_organization_network(
         token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
         stamp = utc_text()
         with connect() as db:
-            lock_clause = " FOR UPDATE OF d, u, o" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
-            device = db.execute(f"""
+            if not lock_device_scope(db, device_id):
+                return json_error("Device not found.", 404)
+            device = db.execute("""
                 SELECT d.id, d.unit_id, d.status, d.last_sequence,
                        u.organization_id, o.status AS organization_status
                 FROM organization_unit_devices d
                 JOIN organization_units u ON u.id=d.unit_id
                 JOIN organizations o ON o.id=u.organization_id
-                WHERE d.id=?{lock_clause}
+                WHERE d.id=?
             """, (device_id,)).fetchone()
             if not device:
                 return json_error("Device not found.", 404)
@@ -1322,14 +1357,15 @@ def install_organization_network(
     def revoke_unit_device(device_id):
         stamp = utc_text()
         with connect() as db:
-            lock_clause = " FOR UPDATE OF d, u, o" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
-            device = db.execute(f"""
+            if not lock_device_scope(db, device_id):
+                return json_error("Device not found.", 404)
+            device = db.execute("""
                 SELECT d.id, d.unit_id, u.organization_id, d.status,
                        o.status AS organization_status
                 FROM organization_unit_devices d
                 JOIN organization_units u ON u.id=d.unit_id
                 JOIN organizations o ON o.id=u.organization_id
-                WHERE d.id=?{lock_clause}
+                WHERE d.id=?
             """, (device_id,)).fetchone()
             if not device:
                 return json_error("Device not found.", 404)
@@ -1405,14 +1441,15 @@ def install_organization_network(
             f"{latitude:.8f}|{longitude:.8f}|{accuracy:.3f}|{hash_recorded_at}".encode("utf-8")
         ).hexdigest()
         with connect() as db:
-            lock_clause = " FOR UPDATE OF d, u, o" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
-            device = db.execute(f"""
+            if not lock_device_scope(db, device_id, token_hash):
+                return json_error("Device credential is invalid or revoked.", 401)
+            device = db.execute("""
                 SELECT d.id, d.unit_id, d.status, d.last_sequence,
                        u.availability, u.last_seen_at, o.status AS organization_status
                 FROM organization_unit_devices d
                 JOIN organization_units u ON u.id=d.unit_id
                 JOIN organizations o ON o.id=u.organization_id
-                WHERE d.id=? AND d.token_hash=?{lock_clause}
+                WHERE d.id=? AND d.token_hash=?
             """, (device_id, token_hash)).fetchone()
             if not device or device["status"] != "ACTIVE":
                 return json_error("Device credential is invalid or revoked.", 401)
@@ -1548,14 +1585,15 @@ def install_organization_network(
             prepared.append((sequence, latitude, longitude, accuracy, recorded_at, payload_hash))
 
         with connect() as db:
-            lock_clause = " FOR UPDATE OF d, u, o" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
-            device = db.execute(f"""
+            if not lock_device_scope(db, device_id, token_hash):
+                return json_error("Device credential is invalid or revoked.", 401)
+            device = db.execute("""
                 SELECT d.id, d.unit_id, d.status, d.last_sequence,
                        u.last_seen_at, o.status AS organization_status
                 FROM organization_unit_devices d
                 JOIN organization_units u ON u.id=d.unit_id
                 JOIN organizations o ON o.id=u.organization_id
-                WHERE d.id=? AND d.token_hash=?{lock_clause}
+                WHERE d.id=? AND d.token_hash=?
             """, (device_id, token_hash)).fetchone()
             if not device or device["status"] != "ACTIVE":
                 return json_error("Device credential is invalid or revoked.", 401)
@@ -1686,17 +1724,18 @@ def install_organization_network(
         token_hash = hashlib.sha256(supplied_token.encode("utf-8")).hexdigest()
         now = utc_text()
         with connect() as db:
+            if not lock_device_scope(db, device_id, token_hash):
+                return json_error("Device credential is invalid or revoked.", 401)
             # Match telemetry writes: serialize heartbeat with credential
             # revocation and organization suspension on PostgreSQL. SQLite's
             # write transaction already serializes the update.
-            lock_clause = " FOR UPDATE OF d, u, o" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
-            device = db.execute(f"""
+            device = db.execute("""
                 SELECT d.id, d.unit_id, d.status, d.last_sequence,
                        u.availability, o.status AS organization_status
                 FROM organization_unit_devices d
                 JOIN organization_units u ON u.id=d.unit_id
                 JOIN organizations o ON o.id=u.organization_id
-                WHERE d.id=? AND d.token_hash=?{lock_clause}
+                WHERE d.id=? AND d.token_hash=?
             """, (device_id, token_hash)).fetchone()
             if not device or device["status"] != "ACTIVE":
                 return json_error("Device credential is invalid or revoked.", 401)
