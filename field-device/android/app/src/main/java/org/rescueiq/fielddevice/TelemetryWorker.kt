@@ -69,16 +69,20 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                     val acknowledgedSequences = (0 until acknowledged).map {
                         batch.getJSONObject(it).optLong("sequence")
                     }.toSet()
-                    val remainingCount = store.update { latest ->
-                        val latestQueue = latest.optJSONArray("queue") ?: JSONArray()
-                        val remaining = JSONArray()
-                        for (i in 0 until latestQueue.length()) {
-                            val point = latestQueue.getJSONObject(i)
-                            if (point.optLong("sequence") !in acknowledgedSequences) remaining.put(point)
+                    val updatedState = store.updateIf(
+                        { latest -> latest.optString("token") == token && latest.optString("device_id") == deviceId },
+                        { latest ->
+                            val latestQueue = latest.optJSONArray("queue") ?: JSONArray()
+                            val remaining = JSONArray()
+                            for (i in 0 until latestQueue.length()) {
+                                val point = latestQueue.getJSONObject(i)
+                                if (point.optLong("sequence") !in acknowledgedSequences) remaining.put(point)
+                            }
+                            latest.put("queue", remaining).put("sync_error", "").put("last_sync_at", java.time.Instant.now().toString())
+                            latest
                         }
-                        latest.put("queue", remaining).put("sync_error", "").put("last_sync_at", java.time.Instant.now().toString())
-                        latest
-                    }.optJSONArray("queue")?.length() ?: 0
+                    ) ?: return Result.success()
+                    val remainingCount = updatedState.optJSONArray("queue")?.length() ?: 0
                     return if (remainingCount > 0) retry() else Result.success()
                 }
             }
@@ -104,10 +108,15 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
     private fun blocked(store: SecureStore, state: JSONObject, message: String): Result {
         // Do not overwrite GPS points queued after the worker's initial read.
         runCatching {
-            store.update { latest ->
-                latest.put("sync_error", message).put("last_sync_at", java.time.Instant.now().toString())
-                latest
-            }
+            store.updateIf(
+                { latest -> latest.optString("token") == state.optString("token") &&
+                    latest.optString("device_id") == state.optString("device_id") &&
+                    latest.optString("token").isNotBlank() },
+                { latest ->
+                    latest.put("sync_error", message).put("last_sync_at", java.time.Instant.now().toString())
+                    latest
+                }
+            )
         }
         return Result.failure()
     }
