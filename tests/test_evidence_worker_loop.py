@@ -20,3 +20,18 @@ def test_worker_positive_int_rejects_invalid_value(monkeypatch, raw):
     monkeypatch.setenv("RESCUEIQ_TEST_WORKER_VALUE", raw)
     with pytest.raises(ValueError):
         evidence_worker_loop.positive_int("RESCUEIQ_TEST_WORKER_VALUE", 12, 60)
+
+
+def test_worker_positive_int_accepts_zero_when_configured(monkeypatch):
+    monkeypatch.setenv("RESCUEIQ_TEST_WORKER_VALUE", "0")
+    assert evidence_worker_loop.positive_int(
+        "RESCUEIQ_TEST_WORKER_VALUE", 12, 60, minimum=0
+    ) == 0
+
+
+def test_worker_positive_int_rejects_below_configured_minimum(monkeypatch):
+    monkeypatch.setenv("RESCUEIQ_TEST_WORKER_VALUE", "-1")
+    with pytest.raises(ValueError):
+        evidence_worker_loop.positive_int(
+            "RESCUEIQ_TEST_WORKER_VALUE", 12, 60, minimum=0
+        )
