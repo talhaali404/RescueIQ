@@ -161,6 +161,16 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     assert downloaded.data.startswith(b"%PDF-1.7")
     assert downloaded.headers["X-Content-Type-Options"] == "nosniff"
 
+    # Object metadata can remain unchanged even if stored bytes are altered.
+    # Downloads must verify the actual content hash, not trust metadata alone.
+    object_key = evidence_store.last_put["Key"]
+    stored_key = ("private-test-bucket", object_key)
+    original_object = evidence_store.objects[stored_key]
+    evidence_store.objects[stored_key] = original_object + b"tampered"
+    tampered_download = admin.get(f"/api/network/evidence/{evidence_id}/download")
+    assert tampered_download.status_code == 423
+    evidence_store.objects[stored_key] = original_object
+
     def unavailable_storage():
         raise network.EvidenceStorageUnavailable("test storage unavailable")
 
