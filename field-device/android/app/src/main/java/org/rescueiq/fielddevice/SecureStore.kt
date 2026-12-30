@@ -27,7 +27,7 @@ class SecureStore(private val file: File) {
             .setRandomizedEncryptionRequired(true).build())
         return generator.generateKey()
     }
-    @Synchronized fun read(): JSONObject {
+    fun read(): JSONObject = synchronized(PROCESS_LOCK) {
         if (!file.exists()) return JSONObject().put("token", "").put("device_id", "").put("sequence", 0).put("queue", JSONArray())
         val parts = file.readText().split(":")
         require(parts.size == 2) { "Encrypted device state is corrupt; operator recovery is required." }
@@ -35,7 +35,7 @@ class SecureStore(private val file: File) {
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, Base64.decode(parts[0], Base64.NO_WRAP)))
         return JSONObject(String(cipher.doFinal(Base64.decode(parts[1], Base64.NO_WRAP)), Charsets.UTF_8))
     }
-    @Synchronized fun write(state: JSONObject) {
+    fun write(state: JSONObject) = synchronized(PROCESS_LOCK) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key())
         val data = Base64.encodeToString(cipher.iv, Base64.NO_WRAP) + ":" +
@@ -53,5 +53,7 @@ class SecureStore(private val file: File) {
             Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }
     }
-    @Synchronized fun clear() { file.delete() }
+    fun clear() = synchronized(PROCESS_LOCK) { file.delete() }
+
+    companion object { private val PROCESS_LOCK = Any() }
 }
