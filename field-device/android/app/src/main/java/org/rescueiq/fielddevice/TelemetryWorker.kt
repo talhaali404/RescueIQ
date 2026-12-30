@@ -77,6 +77,8 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                         storedCount < 0 || duplicateCount < 0 ||
                         storedCount + duplicateCount != acknowledged) return Result.failure()
                     // Never discard local points unless the server echoes each exact sequence in order.
+                    var verifiedStoredCount = 0
+                    var verifiedDuplicateCount = 0
                     for (index in 0 until acknowledged) {
                         val result = results.optJSONObject(index) ?: return Result.failure()
                         if (result.optLong("sequence", -1) !=
@@ -85,6 +87,11 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                             result.opt("duplicate") !is Boolean ||
                             !result.has("updated_current_location") ||
                             result.opt("updated_current_location") !is Boolean) return Result.failure()
+                        if (result.getBoolean("duplicate")) verifiedDuplicateCount++
+                        else verifiedStoredCount++
+                    }
+                    if (verifiedStoredCount != storedCount || verifiedDuplicateCount != duplicateCount) {
+                        return Result.failure()
                     }
                     // The foreground GPS service may append points while this request is in flight.
                     // Re-read the latest encrypted state and remove only the exact acknowledged sequences.
