@@ -142,7 +142,7 @@ class MainActivity : AppCompatActivity() {
             if (!location.latitude.isFinite() || !location.longitude.isFinite() ||
                 location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0 ||
                 !location.hasAccuracy() || !location.accuracy.isFinite() || location.accuracy !in 0f..500f ||
-                location.time <= 0L || System.currentTimeMillis() - location.time > 120_000L) {
+                location.time <= 0L || location.time > System.currentTimeMillis() + 120_000L || System.currentTimeMillis() - location.time > 120_000L) {
                 status.text = "GPS fix is invalid, too inaccurate or older than two minutes. Retry for a fresh fix."
                 return@addOnSuccessListener
             }
