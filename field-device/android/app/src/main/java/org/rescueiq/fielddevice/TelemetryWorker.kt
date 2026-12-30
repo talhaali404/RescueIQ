@@ -12,6 +12,7 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 import java.net.URI
 import java.io.ByteArrayOutputStream
+import java.math.BigDecimal
 import kotlin.math.min
 
 class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -47,10 +48,10 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 if (response.code == 401 || response.code == 403) return blocked(store, state, "Device credential or organization access is no longer valid. Ask an authorized operator to reconcile access.")
                 if (!response.isSuccessful) return retry()
                 val body = JSONObject(readBoundedBody(response))
-                val watermark = body.optLong("last_sequence", -1)
-                val maxBatchSize = body.optInt("max_batch_size", 100)
-                val heartbeatDeviceId = body.optLong("device_id", -1)
-                val heartbeatUnitId = body.optLong("unit_id", -1)
+                val watermark = exactLong(body.opt("last_sequence")) ?: -1L
+                val maxBatchSize = exactLong(body.opt("max_batch_size")) ?: -1L
+                val heartbeatDeviceId = exactLong(body.opt("device_id")) ?: -1L
+                val heartbeatUnitId = exactLong(body.opt("unit_id")) ?: -1L
                 val availability = body.optString("unit_availability")
                 val syncEndpoint = body.optString("sync_endpoint")
                 if (heartbeatDeviceId != parsedDeviceId || heartbeatUnitId <= 0 ||
@@ -73,12 +74,12 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                     val ack = JSONObject(readBoundedBody(sent))
                     val results = ack.optJSONArray("results") ?: return Result.failure()
                     val acknowledged = results.length()
-                    val ackWatermark = ack.optLong("last_sequence", -1)
-                    val storedCount = ack.optInt("stored_count", -1)
-                    val duplicateCount = ack.optInt("duplicate_count", -1)
-                    val expectedLastSequence = batch.getJSONObject(batch.length() - 1).optLong("sequence")
-                    if (ack.optLong("device_id", -1) != parsedDeviceId ||
-                        ack.optLong("unit_id", -1) != heartbeatUnitId ||
+                    val ackWatermark = exactLong(ack.opt("last_sequence")) ?: -1L
+                    val storedCount = exactLong(ack.opt("stored_count")) ?: -1L
+                    val duplicateCount = exactLong(ack.opt("duplicate_count")) ?: -1L
+                    val expectedLastSequence = exactLong(batch.getJSONObject(batch.length() - 1).opt("sequence")) ?: -1L
+                    if (exactLong(ack.opt("device_id")) != parsedDeviceId ||
+                        exactLong(ack.opt("unit_id")) != heartbeatUnitId ||
                         acknowledged != batch.length() ||
                         ackWatermark < watermark ||
                         ackWatermark < expectedLastSequence ||
@@ -126,6 +127,12 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
             }
         } catch (_: Exception) { return retry() }
     }
+    /** Parse protocol integers without JSONObject's truncating numeric coercions. */
+    private fun exactLong(value: Any?): Long? {
+        if (value !is Number) return null
+        return runCatching { BigDecimal(value.toString()).longValueExact() }.getOrNull()
+    }
+
     private fun readBoundedBody(response: okhttp3.Response): String {
         val stream = response.body?.byteStream() ?: return ""
         val output = ByteArrayOutputStream()
