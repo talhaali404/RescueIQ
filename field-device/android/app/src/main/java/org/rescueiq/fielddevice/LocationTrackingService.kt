@@ -83,17 +83,15 @@ class LocationTrackingService : Service() {
                     }.onFailure { error ->
                         // Sign-out invalidates credentials before stopping this service.
                         // Do not recreate encrypted state or write a stale error after logout.
-                        val stillEnrolled = runCatching {
-                            val current = store.read()
-                            current.optString("token").isNotBlank() && current.optString("device_id").isNotBlank()
-                        }.getOrDefault(false)
-                        if (stillEnrolled) {
-                            runCatching {
-                                store.update { state ->
+                        runCatching {
+                            store.updateIf(
+                                { state -> state.optString("token").isNotBlank() && state.optString("device_id").isNotBlank() },
+                                { state ->
                                     state.put("sync_error", "GPS tracking stopped because encrypted local storage failed: " +
                                         (error.message ?: "storage error"))
+                                    state
                                 }
-                            }
+                            )
                         }
                         stopTracking()
                     }
