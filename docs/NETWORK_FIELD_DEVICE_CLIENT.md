@@ -26,7 +26,7 @@ A field client must be designed for intermittent connectivity and must never tre
 3. Send one point with `POST /api/network/devices/<device_id>/location` or a strictly increasing batch with `POST /api/network/devices/<device_id>/locations/batch`.
 4. Persist the acknowledgement and delete only acknowledged queue entries.
 5. Reconcile again after long offline periods, app restoration or a sequence conflict. Treat heartbeat 401/403 responses as hard stops; do not continue queue replay.
-6. Revoke with `DELETE /api/network/devices/<device_id>` from an authorized operator session when the device is lost, replaced or retired.
+6. Rotate a credential with `POST /api/network/devices/<device_id>/rotate-token` from an authorized owner/admin/dispatcher session if the token may be exposed. The replacement is returned once, the old token stops authenticating immediately, and the sequence watermark is preserved so an existing encrypted queue can continue reconciliation with the new token. Revoke with `DELETE /api/network/devices/<device_id>` when the device is lost, retired or must be disabled; revoked credentials cannot be rotated and require a fresh enrollment.
 
 The client must not infer authorization from an organization or unit identifier supplied in a local configuration file. The server remains authoritative.
 
