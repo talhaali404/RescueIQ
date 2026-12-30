@@ -269,8 +269,28 @@
    if(Number($('unitDevicePanel').dataset.unitId)!==unitId||$('unitDevicePanel').hidden)return;
    $('unitDeviceList').innerHTML=data.devices.length?data.devices.map(device=>
     '<article class="network-item"><div class="network-item-main"><strong>'+esc(device.device_name)+'</strong><small>'+esc(device.status)+' · Enrolled '+esc(device.created_at)+' · Last seen '+esc(device.last_seen_at||'Never')+' · Last sequence '+Number(device.last_sequence||0)+'</small></div>'+
-    (device.status==='ACTIVE'?'<button class="btn secondary" type="button" data-revoke-device="'+device.id+'">Revoke access</button>':'')+'</article>'
+    (device.status==='ACTIVE'?'<div class="network-actions"><button class="btn secondary" type="button" data-rename-device="'+device.id+'" data-device-name="'+esc(device.device_name)+'">Rename</button><button class="btn secondary" type="button" data-rotate-device="'+device.id+'">Rotate token</button><button class="btn secondary" type="button" data-revoke-device="'+device.id+'">Revoke access</button></div>':'')+'</article>'
    ).join(''):'<div class="network-empty">No devices enrolled for this unit.</div>';
+   $('unitDeviceList').querySelectorAll('[data-rename-device]').forEach(button=>button.addEventListener('click',async()=>{
+    const currentName=button.dataset.deviceName||'';
+    const nextName=window.prompt('Enter a new device name (1–100 characters):',currentName);
+    if(nextName===null)return;
+    if(!nextName.trim()||nextName.trim().length>100){$('unitDeviceFeedback').textContent='Device name must contain 1–100 characters.';return;}
+    try{await api('/api/network/devices/'+button.dataset.renameDevice,{method:'PATCH',body:JSON.stringify({device_name:nextName.trim()})});if(Number($('unitDevicePanel').dataset.unitId)!==unitId)return;$('unitDeviceFeedback').textContent='Device renamed. Its credential and telemetry sequence were preserved.';await loadUnitDevices(unitId);}
+    catch(error){if(Number($('unitDevicePanel').dataset.unitId)===unitId)$('unitDeviceFeedback').textContent=error.message;}
+   }));
+   $('unitDeviceList').querySelectorAll('[data-rotate-device]').forEach(button=>button.addEventListener('click',async()=>{
+    if(!window.confirm('Rotate this device token? The old token will stop working immediately.'))return;
+    try{
+     const result=await api('/api/network/devices/'+button.dataset.rotateDevice+'/rotate-token',{method:'POST',body:JSON.stringify({})});
+     if(Number($('unitDevicePanel').dataset.unitId)!==unitId)return;
+     latestEnrolledDeviceToken=result.device_token||'';
+     $('unitDeviceToken').textContent='NEW DEVICE TOKEN — copy it now. It will not be shown again: '+latestEnrolledDeviceToken;
+     $('copyUnitDeviceToken').hidden=!latestEnrolledDeviceToken;
+     $('unitDeviceFeedback').textContent='Credential rotated. The previous token is invalid; the telemetry sequence was preserved.';
+     await loadUnitDevices(unitId);
+    }catch(error){if(Number($('unitDevicePanel').dataset.unitId)===unitId)$('unitDeviceFeedback').textContent=error.message;}
+   }));
    $('unitDeviceList').querySelectorAll('[data-revoke-device]').forEach(button=>button.addEventListener('click',async()=>{
     if(!window.confirm('Revoke this device credential? The device will immediately lose telemetry access.'))return;
     try{await api('/api/network/devices/'+button.dataset.revokeDevice,{method:'DELETE'});if(Number($('unitDevicePanel').dataset.unitId)!==unitId)return;$('unitDeviceFeedback').textContent='Device access revoked.';await loadUnitDevices(unitId);}
