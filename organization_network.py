@@ -1085,6 +1085,50 @@ def install_organization_network(
             """, (unit_id,)).fetchall()
         return jsonify({"devices": [dict(row) for row in rows]})
 
+    @bp.patch("/api/network/devices/<int:device_id>")
+    @login_required
+    @network_limit("30 per minute")
+    def update_unit_device(device_id):
+        """Update the operator-facing name of an enrolled field device."""
+        data = payload()
+        device_name = str(data.get("device_name", "")).strip()
+        if not device_name or len(device_name) > 100:
+            return json_error("A device name between 1 and 100 characters is required.")
+        with connect() as db:
+            lock_clause = " FOR UPDATE OF d, u, o" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
+            device = db.execute(f"""
+                SELECT d.id, d.unit_id, d.status, u.organization_id,
+                       o.status AS organization_status
+                FROM organization_unit_devices d
+                JOIN organization_units u ON u.id=d.unit_id
+                JOIN organizations o ON o.id=u.organization_id
+                WHERE d.id=?{lock_clause}
+            """, (device_id,)).fetchone()
+            if not device:
+                return json_error("Device not found.", 404)
+            if not organization_member(
+                device["organization_id"], {"OWNER", "ADMIN", "DISPATCHER"}, db=db
+            ):
+                return json_error("You cannot update this device.", 403)
+            if device["status"] != "ACTIVE":
+                return json_error("Only an active device can be updated.", 409)
+            if device["organization_status"] != "ACTIVE":
+                return json_error("Devices cannot be updated while the organization is inactive.", 409)
+            updated = db.execute("""
+                UPDATE organization_unit_devices
+                SET device_name=?
+                WHERE id=? AND status='ACTIVE'
+            """, (device_name, device_id))
+            if updated.rowcount != 1:
+                return json_error("Device changed during update; retry.", 409)
+            if record_audit_event:
+                record_audit_event(
+                    db, "organization.unit_device_renamed",
+                    "organization_unit_device", device_id,
+                    {"unit_id": device["unit_id"], "device_name": device_name},
+                )
+        return jsonify({"device_id": device_id, "device_name": device_name, "status": "ACTIVE"})
+
     @bp.post("/api/network/devices/<int:device_id>/rotate-token")
     @login_required
     @network_limit("10 per hour")
