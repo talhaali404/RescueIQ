@@ -49,6 +49,10 @@ def test_ticket_rejects_tampering_and_missing_secret(monkeypatch):
     ticket = make_ticket(secret, {"sub": 7, "conversations": [12], "exp": 1050})
     with pytest.raises(ValueError):
         gateway._verify_ticket(ticket + "x")
+    with pytest.raises(ValueError):
+        gateway._decode_part("%%%")
+    with pytest.raises(ValueError):
+        gateway._decode_part("A" * 9000)
     monkeypatch.setenv("RESCUEIQ_REALTIME_TICKET_SECRET", "short")
     with pytest.raises(ValueError):
         gateway._verify_ticket(ticket)
