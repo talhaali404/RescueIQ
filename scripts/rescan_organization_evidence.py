@@ -27,7 +27,7 @@ def rescan_one(evidence_id: int) -> str:
     with rescueiq.connect() as db:
         evidence = db.execute(
             """
-            SELECT id, organization_id, object_key, size_bytes, sha256
+            SELECT id, organization_id, object_key, size_bytes, sha256, status
             FROM organization_evidence
             WHERE id=? AND scan_status IN ('UNKNOWN', 'CLEAN') AND scan_token IS NULL
             """,
@@ -87,6 +87,26 @@ def rescan_one(evidence_id: int) -> str:
         if updated.rowcount != 1:
             logger.warning("Evidence rescan claim changed before completion: id=%s", evidence_id)
             return "CONFLICT"
+        if status == "QUARANTINED" and evidence["status"] == "APPROVED":
+            suspended = db.execute("""
+                UPDATE organizations SET status='SUSPENDED', reviewed_by=NULL,
+                    reviewed_at=?, review_note=?
+                WHERE id=? AND status='ACTIVE'
+            """, (rescueiq.utc_text(),
+                  "An approved verification document failed malware or integrity rescan.",
+                  evidence["organization_id"]))
+            if suspended.rowcount == 1:
+                db.execute("""
+                    UPDATE organization_members SET status='PENDING'
+                    WHERE organization_id=?
+                """, (evidence["organization_id"],))
+                with rescueiq.app.test_request_context():
+                    rescueiq.record_audit_event(
+                        db, "organization.suspended_evidence_quarantine",
+                        "organization", evidence["organization_id"],
+                        {"evidence_id": evidence_id, "scan_status": status,
+                         "source": "scheduled_worker"},
+                    )
         with rescueiq.app.test_request_context():
             rescueiq.record_audit_event(
                 db,
