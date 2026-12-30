@@ -55,7 +55,7 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 val availability = body.optString("unit_availability")
                 val syncEndpoint = body.optString("sync_endpoint")
                 if (heartbeatDeviceId != parsedDeviceId || heartbeatUnitId <= 0 ||
-                    watermark < 0 || maxBatchSize !in 1..100 ||
+                    watermark < 0 || maxBatchSize !in 1L..100L ||
                     availability !in setOf("AVAILABLE", "BUSY", "OFFLINE", "MAINTENANCE") ||
                     syncEndpoint != "/api/network/devices/$deviceId/locations/batch") {
                     return blocked(store, state, "Server heartbeat returned an invalid device identity, unit state, telemetry watermark, batch limit or sync endpoint.")
@@ -64,7 +64,7 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 if (watermark > state.optLong("sequence", 0)) return blocked(store, state, "Server sequence is ahead of this device. Stop sync and reconcile with an authorized operator.")
                 if (queue.length() == 0) return Result.success()
                 val batch = JSONArray()
-                for (i in 0 until min(queue.length(), maxBatchSize)) batch.put(queue.getJSONObject(i))
+                for (i in 0 until min(queue.length(), maxBatchSize.toInt())) batch.put(queue.getJSONObject(i))
                 val payload = JSONObject().put("locations", batch).toString().toRequestBody("application/json".toMediaType())
                 val upload = Request.Builder().url("$base/api/network/devices/$deviceId/locations/batch")
                     .header("Authorization", "Bearer $token").post(payload).build()
@@ -85,7 +85,7 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                         ackWatermark < expectedLastSequence ||
                         ackWatermark > state.optLong("sequence", 0) ||
                         storedCount < 0 || duplicateCount < 0 ||
-                        storedCount + duplicateCount != acknowledged) return Result.failure()
+                        storedCount + duplicateCount != acknowledged.toLong()) return Result.failure()
                     // Never discard local points unless the server echoes each exact sequence in order.
                     var verifiedStoredCount = 0
                     var verifiedDuplicateCount = 0
