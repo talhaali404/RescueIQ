@@ -79,7 +79,7 @@ Authenticated network read endpoints are rate limited as well as mutation endpoi
 - `POST /api/network/dispatch-requests/<id>/cancel` - administrator cancels an offer/assignment; assigned units return to `OFFLINE` for explicit operator review.
 - `POST /api/network/incidents/<id>/conversations` — administrator opens an incident conversation with an approved organization.
 - `GET|POST /api/network/conversations/<id>/messages` - read or send incident-scoped messages; `GET` accepts `after_id` and returns at most 100 messages. Message polling is rate limited to 120 requests per minute per configured limiter key; sending is limited to 60 per minute.
-- `GET|POST /api/network/conversations/<id>/read` - read the signed-in member's last-read message cursor or advance it monotonically; receipts are scoped to the conversation and user.
+- `GET|POST /api/network/conversations/<id>/read` - read the signed-in member's last-read message cursor or advance it monotonically; receipts are scoped to the conversation and user. GET polling is limited to 120 requests per minute and POST updates to 60 per minute per configured limiter key.
 - `GET /api/network/routes/estimate?incident_id=<id>&unit_id=<id>` - request a GraphHopper road-network distance/duration estimate for a fresh available unit.
 
 ## Current limitations and next integration work
@@ -90,7 +90,9 @@ Provider-backed features are unavailable until the operator configures credentia
 - `RESCUEIQ_CLAMAV_HOST`, `RESCUEIQ_CLAMAV_PORT` (default `3310`) and `RESCUEIQ_CLAMAV_TIMEOUT` (default `10`) are required for evidence uploads. ClamAV must be reachable only over a trusted private network; uploads fail closed if scanning cannot complete.
 - `RESCUEIQ_GRAPHHOPPER_API_KEY` and `RESCUEIQ_GRAPHHOPPER_PROFILE` are required for route estimates. GraphHopper time is a road-network estimate; traffic, closures and emergency access are not verified.
 
-Run `python scripts/check_network_readiness.py` after setting the provider environment variables to perform a read-only dependency preflight. It checks private bucket access, ClamAV PING/PONG reachability and GraphHopper key presence without printing credentials or changing data. A passing preflight is not a substitute for end-to-end upload, malware, routing, security or operational acceptance tests.\n\nThis branch still does not provide:
+Run `python scripts/check_network_readiness.py` after setting the provider environment variables to perform a read-only dependency preflight. It checks private bucket access, ClamAV PING/PONG reachability and GraphHopper key presence without printing credentials or changing data. A passing preflight is not a substitute for end-to-end upload, malware, routing, security or operational acceptance tests.
+
+This branch still does not provide:
 
 - A production field-device application still needs to implement encrypted local offline queues, secure token storage, retry/backoff, sequence persistence and delivery status. The API accepts replayed queued points with sequence protection; it does not itself provide a mobile app or durable client-side queue.
 - Automated scheduled malware rescanning and signature-update orchestration. Administrators can manually rescan stored evidence; infected or integrity-mismatched objects are quarantined, and downloads remain blocked until a clean rescan. Uploads are scanned before storage and fail closed if scanning is unavailable. Operators must keep ClamAV signatures updated and isolate its TCP port on a private network.
