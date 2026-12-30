@@ -663,7 +663,7 @@ def install_organization_network(
         return jsonify({"organization_id": organization_id, "status": "PENDING",
                         "message": "Organization submitted for administrator verification."}), 201
 
-    @bp.post("/api/network/organizations/<int:organization_id>/evidence")
+    @bp.post("/api/network/organizations/<int(min=1,max=9223372036854775807):organization_id>/evidence")
     @login_required
     @network_limit("5 per hour")
     def upload_organization_evidence(organization_id):
@@ -739,7 +739,7 @@ def install_organization_network(
         return jsonify({"evidence_id": row[0], "status": "PENDING",
                         "message": "Document uploaded to private storage for administrator review."}), 201
 
-    @bp.get("/api/network/organizations/<int:organization_id>/evidence")
+    @bp.get("/api/network/organizations/<int(min=1,max=9223372036854775807):organization_id>/evidence")
     @login_required
     @network_limit("60 per minute", methods=("GET",))
     def list_organization_evidence(organization_id):
@@ -753,7 +753,7 @@ def install_organization_network(
             """, (organization_id,)).fetchall()
         return jsonify({"evidence": [dict(row) for row in rows]})
 
-    @bp.post("/api/network/admin/evidence/<int:evidence_id>/review")
+    @bp.post("/api/network/admin/evidence/<int(min=1,max=9223372036854775807):evidence_id>/review")
     @login_required
     @admin_required
     @network_limit("60 per minute")
@@ -789,7 +789,7 @@ def install_organization_network(
                                     "status": status, "note": note})
         return jsonify({"evidence_id": evidence_id, "status": status})
 
-    @bp.post("/api/network/admin/evidence/<int:evidence_id>/rescan")
+    @bp.post("/api/network/admin/evidence/<int(min=1,max=9223372036854775807):evidence_id>/rescan")
     @login_required
     @admin_required
     @network_limit("30 per minute")
@@ -904,7 +904,7 @@ def install_organization_network(
         return jsonify({"evidence_id": evidence_id, "scan_status": scan_status,
                         "message": result if scan_status != "CLEAN" else "Evidence passed malware rescan."})
 
-    @bp.get("/api/network/evidence/<int:evidence_id>/download")
+    @bp.get("/api/network/evidence/<int(min=1,max=9223372036854775807):evidence_id>/download")
     @login_required
     @network_limit("30 per minute", methods=("GET",))
     def download_organization_evidence(evidence_id):
@@ -981,7 +981,7 @@ def install_organization_network(
             """, (status, status)).fetchall()
         return jsonify({"organizations": [dict(row) for row in rows]})
 
-    @bp.post("/api/network/admin/organizations/<int:organization_id>/review")
+    @bp.post("/api/network/admin/organizations/<int(min=1,max=9223372036854775807):organization_id>/review")
     @login_required
     @admin_required
     @network_limit("30 per minute")
@@ -1058,7 +1058,7 @@ def install_organization_network(
                                    {"before": current["status"], "after": status, "note": note})
         return jsonify({"organization_id": organization_id, "status": status})
 
-    @bp.get("/api/network/organizations/<int:organization_id>/members")
+    @bp.get("/api/network/organizations/<int(min=1,max=9223372036854775807):organization_id>/members")
     @login_required
     @member_required({"OWNER", "ADMIN"})
     @network_limit("60 per minute", methods=("GET",))
@@ -1071,7 +1071,7 @@ def install_organization_network(
             """, (organization_id,)).fetchall()
         return jsonify({"members": [dict(row) for row in rows]})
 
-    @bp.post("/api/network/organizations/<int:organization_id>/members")
+    @bp.post("/api/network/organizations/<int(min=1,max=9223372036854775807):organization_id>/members")
     @login_required
     @member_required({"OWNER", "ADMIN"})
     @network_limit("30 per hour")
@@ -1137,7 +1137,7 @@ def install_organization_network(
         return jsonify({"organization_id": organization_id, "user_id": user["id"],
                         "member_role": role, "status": "ACTIVE"}), 201
 
-    @bp.patch("/api/network/organizations/<int:organization_id>/members/<int:user_id>")
+    @bp.patch("/api/network/organizations/<int(min=1,max=9223372036854775807):organization_id>/members/<int(min=1,max=9223372036854775807):user_id>")
     @login_required
     @member_required({"OWNER", "ADMIN"})
     @network_limit("60 per hour")
@@ -1175,7 +1175,7 @@ def install_organization_network(
         return jsonify({"organization_id": organization_id, "user_id": user_id,
                         "member_role": role, "status": "ACTIVE"})
 
-    @bp.delete("/api/network/organizations/<int:organization_id>/members/<int:user_id>")
+    @bp.delete("/api/network/organizations/<int(min=1,max=9223372036854775807):organization_id>/members/<int(min=1,max=9223372036854775807):user_id>")
     @login_required
     @member_required({"OWNER", "ADMIN"})
     @network_limit("60 per hour")
@@ -1206,7 +1206,7 @@ def install_organization_network(
                                    {"user_id": user_id, "member_role": target["member_role"]})
         return jsonify({"organization_id": organization_id, "user_id": user_id, "status": "REVOKED"})
 
-    @bp.post("/api/network/organizations/<int:organization_id>/units")
+    @bp.post("/api/network/organizations/<int(min=1,max=9223372036854775807):organization_id>/units")
     @login_required
     @member_required({"OWNER", "ADMIN", "DISPATCHER"})
     @network_limit("30 per hour")
@@ -1237,7 +1237,7 @@ def install_organization_network(
             return json_error("Unit name already exists or could not be saved.", 409)
         return jsonify({"unit_id": row[0], "availability": "OFFLINE"}), 201
 
-    @bp.get("/api/network/organizations/<int:organization_id>/units")
+    @bp.get("/api/network/organizations/<int(min=1,max=9223372036854775807):organization_id>/units")
     @login_required
     @member_required()
     @network_limit("120 per minute", methods=("GET",))
@@ -1250,7 +1250,7 @@ def install_organization_network(
             """, (organization_id,)).fetchall()
         return jsonify({"units": [dict(row) for row in rows]})
 
-    @bp.post("/api/network/units/<int:unit_id>/location")
+    @bp.post("/api/network/units/<int(min=1,max=9223372036854775807):unit_id>/location")
     @login_required
     @network_limit("120 per minute")
     def update_unit_location(unit_id):
@@ -1300,7 +1300,7 @@ def install_organization_network(
             """, (unit_id, unit_id, MAX_LOCATION_HISTORY_PER_UNIT))
         return jsonify({"unit_id": unit_id, "availability": unit["availability"], "recorded_at": stamp})
 
-    @bp.post("/api/network/units/<int:unit_id>/devices")
+    @bp.post("/api/network/units/<int(min=1,max=9223372036854775807):unit_id>/devices")
     @login_required
     @network_limit("10 per hour")
     def enroll_unit_device(unit_id):
@@ -1337,7 +1337,7 @@ def install_organization_network(
         response.headers["Pragma"] = "no-cache"
         return response, 201
 
-    @bp.get("/api/network/units/<int:unit_id>/devices")
+    @bp.get("/api/network/units/<int(min=1,max=9223372036854775807):unit_id>/devices")
     @login_required
     @network_limit("60 per minute", methods=("GET",))
     def list_unit_devices(unit_id):
@@ -1357,7 +1357,7 @@ def install_organization_network(
             """, (unit_id,)).fetchall()
         return jsonify({"devices": [dict(row) for row in rows]})
 
-    @bp.patch("/api/network/devices/<int:device_id>")
+    @bp.patch("/api/network/devices/<int(min=1,max=9223372036854775807):device_id>")
     @login_required
     @network_limit("30 per minute")
     def update_unit_device(device_id):
@@ -1403,7 +1403,7 @@ def install_organization_network(
                 )
         return jsonify({"device_id": device_id, "device_name": device_name, "status": "ACTIVE"})
 
-    @bp.post("/api/network/devices/<int:device_id>/rotate-token")
+    @bp.post("/api/network/devices/<int(min=1,max=9223372036854775807):device_id>/rotate-token")
     @login_required
     @network_limit("10 per hour")
     def rotate_unit_device_token(device_id):
@@ -1457,7 +1457,7 @@ def install_organization_network(
         response.headers["Pragma"] = "no-cache"
         return response
 
-    @bp.delete("/api/network/devices/<int:device_id>")
+    @bp.delete("/api/network/devices/<int(min=1,max=9223372036854775807):device_id>")
     @login_required
     @network_limit("30 per minute")
     def revoke_unit_device(device_id):
@@ -1628,7 +1628,7 @@ def install_organization_network(
                         "sequence": sequence, "stored": True,
                         "updated_current_location": is_current, "recorded_at": recorded_at})
 
-    @bp.post("/api/network/devices/<int:device_id>/locations/batch")
+    @bp.post("/api/network/devices/<int(min=1,max=9223372036854775807):device_id>/locations/batch")
     @network_limit("30 per minute")
     def device_location_batch(device_id):
         """Accept an ordered, bounded offline telemetry batch atomically."""
@@ -1790,7 +1790,7 @@ def install_organization_network(
             "last_sequence": watermark, "results": results,
         })
 
-    @bp.get("/api/network/devices/<int:device_id>/status")
+    @bp.get("/api/network/devices/<int(min=1,max=9223372036854775807):device_id>/status")
     @network_limit("180 per minute")
     def device_telemetry_status(device_id):
         authorization = request.headers.get("Authorization", "")
@@ -1828,7 +1828,7 @@ def install_organization_network(
         response.headers["Pragma"] = "no-cache"
         return response
 
-    @bp.post("/api/network/devices/<int:device_id>/heartbeat")
+    @bp.post("/api/network/devices/<int(min=1,max=9223372036854775807):device_id>/heartbeat")
     @network_limit("180 per minute")
     def device_heartbeat(device_id):
         """Authenticate a field device and acknowledge its sync watermark."""
@@ -1877,7 +1877,7 @@ def install_organization_network(
         return response
 
     device_location_view = bp.post(
-        "/api/network/devices/<int:device_id>/location"
+        "/api/network/devices/<int(min=1,max=9223372036854775807):device_id>/location"
     )(network_limit("180 per minute")(device_location_update))
     device_heartbeat_view = device_heartbeat
     if csrf is not None:
@@ -1885,7 +1885,7 @@ def install_organization_network(
         csrf.exempt(device_location_batch)
         csrf.exempt(device_heartbeat_view)
 
-    @bp.post("/api/network/units/<int:unit_id>/availability")
+    @bp.post("/api/network/units/<int(min=1,max=9223372036854775807):unit_id>/availability")
     @login_required
     @network_limit("30 per minute")
     def update_unit_availability(unit_id):
@@ -1972,7 +1972,7 @@ def install_organization_network(
             """, (utc_text(datetime.now(timezone.utc) - timedelta(minutes=2)),)).fetchall()
         return jsonify({"units": [dict(row) for row in rows], "freshness_seconds": 120})
 
-    @bp.get("/api/network/admin/organizations/<int:organization_id>/units/available")
+    @bp.get("/api/network/admin/organizations/<int(min=1,max=9223372036854775807):organization_id>/units/available")
     @login_required
     @admin_required
     @network_limit("120 per minute", methods=("GET",))
@@ -2087,7 +2087,7 @@ def install_organization_network(
             "limitations": "Road-network estimate only; current traffic, closures and emergency access are not verified.",
         })
 
-    @bp.post("/api/network/incidents/<int:incident_id>/dispatch-offers")
+    @bp.post("/api/network/incidents/<int(min=1,max=9223372036854775807):incident_id>/dispatch-offers")
     @login_required
     @admin_required
     @network_limit("30 per minute")
@@ -2135,7 +2135,7 @@ def install_organization_network(
         return jsonify({"incident_id": incident_id, "created_request_ids": created,
                         "created_count": len(created)}), 201
 
-    @bp.post("/api/network/dispatch-requests/<int:request_id>/decision")
+    @bp.post("/api/network/dispatch-requests/<int(min=1,max=9223372036854775807):request_id>/decision")
     @login_required
     @network_limit("60 per minute")
     def decide_dispatch_offer(request_id):
@@ -2180,7 +2180,7 @@ def install_organization_network(
         return jsonify({"request_id": request_id, "status": status,
                         "message": "Acceptance records organization availability; a human dispatcher must still confirm unit assignment."})
 
-    @bp.post("/api/network/dispatch-requests/<int:request_id>/confirm")
+    @bp.post("/api/network/dispatch-requests/<int(min=1,max=9223372036854775807):request_id>/confirm")
     @login_required
     @admin_required
     @network_limit("30 per minute")
@@ -2242,7 +2242,7 @@ def install_organization_network(
         return jsonify({"request_id": request_id, "unit_id": unit_id, "status": "CONFIRMED",
                         "message": "Human dispatcher confirmation recorded. No external agency dispatch was sent."})
 
-    @bp.post("/api/network/dispatch-requests/<int:request_id>/cancel")
+    @bp.post("/api/network/dispatch-requests/<int(min=1,max=9223372036854775807):request_id>/cancel")
     @login_required
     @admin_required
     @network_limit("30 per minute")
@@ -2352,7 +2352,7 @@ def install_organization_network(
             """).fetchall()
         return jsonify({"conversations": [dict(row) for row in rows]})
 
-    @bp.get("/api/network/organizations/<int:organization_id>/conversations")
+    @bp.get("/api/network/organizations/<int(min=1,max=9223372036854775807):organization_id>/conversations")
     @login_required
     @member_required()
     @network_limit("120 per minute", methods=("GET",))
@@ -2369,7 +2369,7 @@ def install_organization_network(
             """, (organization_id,)).fetchall()
         return jsonify({"conversations": [dict(row) for row in rows]})
 
-    @bp.post("/api/network/incidents/<int:incident_id>/conversations")
+    @bp.post("/api/network/incidents/<int(min=1,max=9223372036854775807):incident_id>/conversations")
     @login_required
     @admin_required
     @network_limit("30 per minute")
@@ -2446,7 +2446,7 @@ def install_organization_network(
         response.headers["Cache-Control"] = "no-store, private"
         return response
 
-    @bp.get("/api/network/conversations/<int:conversation_id>/events")
+    @bp.get("/api/network/conversations/<int(min=1,max=9223372036854775807):conversation_id>/events")
     @login_required
     @network_limit("30 per minute", methods=("GET",))
     def conversation_events(conversation_id):
@@ -2516,7 +2516,7 @@ def install_organization_network(
         response.headers["Connection"] = "keep-alive"
         return response
 
-    @bp.route("/api/network/conversations/<int:conversation_id>/messages", methods=["GET", "POST"])
+    @bp.route("/api/network/conversations/<int(min=1,max=9223372036854775807):conversation_id>/messages", methods=["GET", "POST"])
     @login_required
     @network_limit("120 per minute", methods=("GET",))
     @network_limit("60 per minute", methods=("POST",))
@@ -2583,7 +2583,7 @@ def install_organization_network(
                         "next_after_id": messages[-1]["id"] if messages else after_id,
                         "has_more": raw_after_id is not None and len(messages) == 100})
 
-    @bp.route("/api/network/conversations/<int:conversation_id>/read", methods=["GET", "POST"])
+    @bp.route("/api/network/conversations/<int(min=1,max=9223372036854775807):conversation_id>/read", methods=["GET", "POST"])
     @login_required
     @network_limit("120 per minute", methods=("GET",))
     @network_limit("60 per minute", methods=("POST",))
