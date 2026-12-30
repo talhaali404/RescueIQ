@@ -252,16 +252,17 @@
  async function loadUnitDevices(unitId){
   try{
    const data=await api('/api/network/units/'+unitId+'/devices');
+   if(Number($('unitDevicePanel').dataset.unitId)!==unitId||$('unitDevicePanel').hidden)return;
    $('unitDeviceList').innerHTML=data.devices.length?data.devices.map(device=>
     '<article class="network-item"><div class="network-item-main"><strong>'+esc(device.device_name)+'</strong><small>'+esc(device.status)+' · Enrolled '+esc(device.created_at)+' · Last seen '+esc(device.last_seen_at||'Never')+' · Last sequence '+Number(device.last_sequence||0)+'</small></div>'+
     (device.status==='ACTIVE'?'<button class="btn secondary" type="button" data-revoke-device="'+device.id+'">Revoke access</button>':'')+'</article>'
    ).join(''):'<div class="network-empty">No devices enrolled for this unit.</div>';
    $('unitDeviceList').querySelectorAll('[data-revoke-device]').forEach(button=>button.addEventListener('click',async()=>{
     if(!window.confirm('Revoke this device credential? The device will immediately lose telemetry access.'))return;
-    try{await api('/api/network/devices/'+button.dataset.revokeDevice,{method:'DELETE'});$('unitDeviceFeedback').textContent='Device access revoked.';await loadUnitDevices(unitId);}
-    catch(error){$('unitDeviceFeedback').textContent=error.message;}
+    try{await api('/api/network/devices/'+button.dataset.revokeDevice,{method:'DELETE'});if(Number($('unitDevicePanel').dataset.unitId)!==unitId)return;$('unitDeviceFeedback').textContent='Device access revoked.';await loadUnitDevices(unitId);}
+    catch(error){if(Number($('unitDevicePanel').dataset.unitId)===unitId)$('unitDeviceFeedback').textContent=error.message;}
    }));
-  }catch(error){$('unitDeviceList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
+  }catch(error){if(Number($('unitDevicePanel').dataset.unitId)===unitId&&!$('unitDevicePanel').hidden)$('unitDeviceList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
  }
  async function loadDispatch(){
   if(!selectedOrganizationId)return;
