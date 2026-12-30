@@ -59,13 +59,18 @@ def _origin_allowed(origin: str | None) -> bool:
     allowed = {item.strip() for item in os.environ.get("RESCUEIQ_REALTIME_ALLOWED_ORIGINS", "").split(",") if item.strip()}
     if not origin or not allowed:
         return False
-    parsed = urlparse(origin)
-    normalized = f"{parsed.scheme}://{parsed.netloc}"
-    # Origin headers are scheme/host/port only; reject malformed values rather than
-    # silently normalizing paths, credentials, queries or fragments.
-    if parsed.scheme != "https" or not parsed.netloc or parsed.path not in ("", "/") or parsed.query or parsed.fragment or parsed.username or parsed.password:
+    try:
+        parsed = urlparse(origin)
+        # Accessing .port validates malformed/out-of-range port values.
+        _ = parsed.port
+        normalized = f"{parsed.scheme}://{parsed.netloc}"
+        # Origin headers are scheme/host/port only; reject malformed values rather than
+        # silently normalizing paths, credentials, queries or fragments.
+        if parsed.scheme != "https" or not parsed.hostname or parsed.path not in ("", "/") or parsed.query or parsed.fragment or parsed.username or parsed.password:
+            return False
+        return normalized in allowed
+    except ValueError:
         return False
-    return normalized in allowed
 
 
 def _claim_connection(client, user_id: int, connection_id: str) -> bool:
