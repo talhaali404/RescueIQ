@@ -580,3 +580,76 @@ def test_old_dispatch_schema_migrates_additively_and_repeatedly():
             }
         assert {"unit_id", "confirmed_by", "confirmed_at", "confirmation_note"}.issubset(columns)
         assert "idx_dispatch_confirmed_unit" in indexes
+
+
+def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(monkeypatch):
+    monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
+    owner_id = _create_user()
+    with rescueiq.connect() as db:
+        organization = db.execute("""
+            INSERT INTO organizations(name, organization_type, province, district,
+                contact_email, status, created_by, created_at)
+            VALUES ('Device test agency', 'RESCUE_SERVICE', 'Sindh', 'Hyderabad',
+                'device@example.test', 'ACTIVE', ?, ?) RETURNING id
+        """, (owner_id, rescueiq.utc_text())).fetchone()
+        organization_id = organization[0]
+        db.execute("""
+            INSERT INTO organization_members(organization_id, user_id, member_role, status, created_at)
+            VALUES (?, ?, 'OWNER', 'ACTIVE', ?)
+        """, (organization_id, owner_id, rescueiq.utc_text()))
+        unit = db.execute("""
+            INSERT INTO organization_units(organization_id, unit_name, unit_type, availability, created_at)
+            VALUES (?, 'Device Ambulance', 'AMBULANCE', 'OFFLINE', ?) RETURNING id
+        """, (organization_id, rescueiq.utc_text())).fetchone()
+        unit_id = unit[0]
+
+    owner = rescueiq.app.test_client()
+    _session(owner, owner_id, "user", "Network Test Owner")
+    enrolled = owner.post(
+        f"/api/network/units/{unit_id}/devices",
+        json={"device_name": "Ambulance tablet"},
+    )
+    assert enrolled.status_code == 201
+    body = enrolled.get_json()
+    device_id = body["device_id"]
+    token = body["device_token"]
+    assert token and len(token) >= 40
+    with rescueiq.connect() as db:
+        stored = db.execute(
+            "SELECT token_hash, status FROM organization_unit_devices WHERE id=?", (device_id,)
+        ).fetchone()
+    assert stored["token_hash"] == network.hashlib.sha256(token.encode()).hexdigest()
+    assert token not in stored["token_hash"]
+
+    endpoint = f"/api/network/devices/{device_id}/location"
+    missing = owner.post(endpoint, json={
+        "latitude": 25.396, "longitude": 68.357, "sequence": 1,
+    })
+    assert missing.status_code == 401
+    accepted = owner.post(endpoint, headers={"Authorization": f"Bearer {token}"}, json={
+        "latitude": 25.396, "longitude": 68.357, "accuracy": 10, "sequence": 1,
+    })
+    assert accepted.status_code == 200
+    assert accepted.get_json()["updated_current_location"] is True
+    replay = owner.post(endpoint, headers={"Authorization": f"Bearer {token}"}, json={
+        "latitude": 25.397, "longitude": 68.358, "sequence": 1,
+    })
+    assert replay.status_code == 409
+    next_point = owner.post(endpoint, headers={"Authorization": f"Bearer {token}"}, json={
+        "latitude": 25.397, "longitude": 68.358, "sequence": 2,
+    })
+    assert next_point.status_code == 200
+
+    revoked = owner.delete(f"/api/network/devices/{device_id}")
+    assert revoked.status_code == 200
+    after_revoke = owner.post(endpoint, headers={"Authorization": f"Bearer {token}"}, json={
+        "latitude": 25.398, "longitude": 68.359, "sequence": 3,
+    })
+    assert after_revoke.status_code == 401
+    with rescueiq.connect() as db:
+        stored = db.execute(
+            "SELECT status, revoked_at FROM organization_unit_devices WHERE id=?", (device_id,)
+        ).fetchone()
+    assert stored["status"] == "REVOKED"
+    assert stored["revoked_at"] is not None
+
