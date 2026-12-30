@@ -16,6 +16,7 @@ services:
   clamav:
     image: clamav/clamav:stable
     restart: unless-stopped
+    init: true
     expose:
       - "3310"
     volumes:
