@@ -12,7 +12,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 
-from flask import Blueprint, jsonify, request, session
+from flask import Blueprint, jsonify, render_template, request, session
 
 
 def init_organization_schema(connect, use_postgres=False):
@@ -128,6 +128,14 @@ def install_organization_network(app, connect, login_required, admin_required, u
         "AMBULANCE", "FIRE_ENGINE", "POLICE_VEHICLE", "RESCUE_VEHICLE",
         "MEDICAL_UNIT", "BOAT", "OTHER"
     }
+
+    @bp.get("/network")
+    @login_required
+    def network_portal():
+        return render_template(
+            "network.html",
+            network_is_admin=session.get("role") == "admin"
+        )
 
     def json_error(message, status=400):
         return jsonify({"error": message}), status
