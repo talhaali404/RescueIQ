@@ -120,6 +120,12 @@ def create_backup(output_root: Path) -> Path:
     # Include microseconds so two runs in the same second never target the same folder.
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     output_root = output_root.expanduser().resolve()
+    try:
+        output_root.relative_to(ROOT.resolve())
+    except ValueError:
+        pass
+    else:
+        raise ValueError("Backup output must be outside the RescueIQ repository.")
     output_root.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix=".rescueiq-backup-", dir=output_root))
     final = output_root / f"rescueiq-{stamp}"
@@ -182,7 +188,7 @@ def create_backup(output_root: Path) -> Path:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Create verified RescueIQ database backups.")
     parser.add_argument("--output-dir", default=os.environ.get(
-        "RESCUEIQ_BACKUP_DIR", ROOT / "backups"
+        "RESCUEIQ_BACKUP_DIR", Path.home() / "RescueIQBackups"
     ))
     args = parser.parse_args()
     destination = create_backup(Path(args.output_dir))
