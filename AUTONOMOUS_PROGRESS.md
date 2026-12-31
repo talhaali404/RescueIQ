@@ -1755,3 +1755,19 @@ Commits:
 - `b2bc3c00a88af0f2cc283c15372d9c333d697007` — document evidence cron variables.
 - `540b3a1bc4fddf27d400ba8d2c9ffb8a10c48415` — record cloud scheduler source status.
 - `d2859fd7b023a0efb4d718d8bbf15c04acf11394` — clarify shared worker execution model.
+
+
+## Cloud SLA escalation scheduling — 2026-12-31
+
+- [x] Added migration 008 to schedule the existing authenticated Vercel `/api/cron/escalations` endpoint every minute through Supabase Cron/pg_net.
+- [x] The route invokes the existing idempotent `process_escalations()` workflow, which includes critical incident escalation plus configured review/response SLA events and administrator notifications. It persists the escalation heartbeat only after successful processing.
+- [x] The migration reads the exact endpoint URL and dedicated cron secret from Supabase Vault at execution time; the secret is not embedded in SQL or the pg_cron command.
+- [x] Documented the Vault names and required matching Vercel secret in the AI/SLA and cloud environment documentation.
+- [ ] Migration 008 is not applied. Vault values are not provisioned; endpoint deployment and schedule execution remain pending. Existing DB-side critical escalation cron remains unchanged.
+- [ ] SLA notification delivery and real schedule cadence have not been verified. No tests/builds/lint/QA/security scans were run; no merge or deployment was performed.
+
+Commits:
+- `c50da689ff4eb607cfb4d4c7952571fff3ef6d45` — add Supabase Cron migration 008.
+- `2389e1906c8fa20a568b5fe711e5fa9ac8e7338b` — document cloud SLA scheduler in AI/SLA notes.
+- `9e4fe74519c0e6b55efe47d6d8eb5de927b262dd` — document Vault prerequisites.
+- `99e94dda7f80ce947632f214ddea9b74b48228a6` — record cloud SLA scheduler status.
