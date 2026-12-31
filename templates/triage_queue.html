@@ -19,6 +19,7 @@
     <select name="severity" aria-label="Filter severity"><option value="">All severities</option>{% for value in ['Critical','High','Medium','Low'] %}<option value="{{ value }}" {% if severity == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select>
     <select name="category" aria-label="Filter category"><option value="">All categories</option>{% for value in ['Fire','Medical','Road Accident','Security','Flood','Other'] %}<option value="{{ value }}" {% if category == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select>
     <select name="status" aria-label="Filter incident status"><option value="">All statuses</option>{% for value in ['Pending','Assigned','In Progress','Resolved'] %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select>
+    <select name="owner" aria-label="Filter triage owner"><option value="">All triage owners</option><option value="unassigned" {% if owner_filter == 'unassigned' %}selected{% endif %}>Unassigned</option>{% for owner in triage_owners %}<option value="{{ owner.id }}" {% if owner_filter == owner.id|string %}selected{% endif %}>{{ owner.name }}</option>{% endfor %}</select>
     <select name="review" aria-label="Filter human verification"><option value="">All verification states</option>{% for value in ['UNVERIFIED','SUSPECTED','CONFIRMED'] %}<option value="{{ value }}" {% if review == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select>
     <select name="confidence" aria-label="Filter AI confidence method"><option value="">All AI confidence</option><option value="uncertain" {% if confidence == 'uncertain' %}selected{% endif %}>Uncertain prediction</option><option value="model" {% if confidence == 'model' %}selected{% endif %}>Model probability (uncalibrated)</option><option value="heuristic" {% if confidence == 'heuristic' %}selected{% endif %}>Rule-based heuristic</option></select>
     <select name="sla" aria-label="Filter SLA status"><option value="">All SLA states</option><option value="review_approaching" {% if sla_filter == 'review_approaching' %}selected{% endif %}>Review approaching</option><option value="review_breached" {% if sla_filter == 'review_breached' %}selected{% endif %}>Review breached</option><option value="response_approaching" {% if sla_filter == 'response_approaching' %}selected{% endif %}>Response approaching</option><option value="response_breached" {% if sla_filter == 'response_breached' %}selected{% endif %}>Response breached</option></select>
@@ -51,9 +52,9 @@
     </table>
   </div>
   <nav class="dashboard-filters" aria-label="Triage queue pagination">
-    {% if page > 1 %}<a class="table-link" href="{{ url_for('triage_queue', page=page-1, q=query, severity=severity, category=category, status=status, review=review, confidence=confidence, sla=sla_filter, sort=sort) }}">← Previous</a>{% endif %}
+    {% if page > 1 %}<a class="table-link" href="{{ url_for('triage_queue', page=page-1, q=query, severity=severity, category=category, status=status, review=review, confidence=confidence, sla=sla_filter, owner=owner_filter, sort=sort) }}">← Previous</a>{% endif %}
     <span class="filter-count">Page {{ page }} of {{ pages }}</span>
-    {% if page < pages %}<a class="table-link" href="{{ url_for('triage_queue', page=page+1, q=query, severity=severity, category=category, status=status, review=review, confidence=confidence, sla=sla_filter, sort=sort) }}">Next →</a>{% endif %}
+    {% if page < pages %}<a class="table-link" href="{{ url_for('triage_queue', page=page+1, q=query, severity=severity, category=category, status=status, review=review, confidence=confidence, sla=sla_filter, owner=owner_filter, sort=sort) }}">Next →</a>{% endif %}
   </nav>
 </section>
 {% endblock %}
