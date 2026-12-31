@@ -321,3 +321,9 @@ No Vercel project settings, environment variables, domains, Git associations, or
 ### Scheduler endpoint URL validation hardening
 
 The Supabase Cron migrations 007 and 008 now validate the Vault endpoint URL against an HTTPS hostname-only pattern before scheduling. The previous broad authority match could also accept userinfo, query-like authority text or fragments before the expected path; the stricter pattern accepts only a hostname and the exact expected endpoint path. Standard Vercel HTTPS hostnames are supported. Vault values remain uninspected and unchanged; neither migration has been applied.
+
+
+## Escalation trigger method restriction — 2026-12-31
+
+- The authenticated `/api/cron/escalations` route now accepts POST only, matching the Supabase `pg_net` scheduler request and avoiding an unnecessary GET-trigger surface.
+- This is an application-source change only; no deployment, migration, schedule invocation or runtime acceptance was performed.
