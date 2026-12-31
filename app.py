@@ -3561,7 +3561,7 @@ def review_incident(incident_id):
                     "ai_confidence_method_snapshot": (
                         method_match.group(1).strip()
                         if (method_match := re.search(
-                            r"Confidence method: ([^\.]+)\\.",
+                            r"Confidence method: ([^\.]+)\.",
                             str(incident["ai_reason"] or ""),
                         ))
                         else "unspecified"
