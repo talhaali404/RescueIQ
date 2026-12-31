@@ -803,7 +803,7 @@ def install_organization_network(
         try:
             client.put_object(**upload_args)
             with connect() as db:
-            begin_network_write(db)
+                begin_network_write(db)
                 # Serialize the final authorization check with organization
                 # suspension and membership revocation before committing metadata.
                 if app.config.get("RESCUEIQ_USE_POSTGRES"):
@@ -1223,7 +1223,7 @@ def install_organization_network(
             return json_error("Select a valid organization member role.")
         try:
             with connect() as db:
-            begin_network_write(db)
+                begin_network_write(db)
                 actor = lock_organization_member(db, organization_id, {"OWNER", "ADMIN"})
                 if not actor:
                     return json_error("Active organization membership is required.", 403)
@@ -1373,7 +1373,7 @@ def install_organization_network(
             return json_error("Provide a valid unit name and unit type.")
         try:
             with connect() as db:
-            begin_network_write(db)
+                begin_network_write(db)
                 actor = lock_organization_member(
                     db, organization_id, {"OWNER", "ADMIN", "DISPATCHER"}
                 )
@@ -2442,7 +2442,7 @@ def install_organization_network(
         cutoff = utc_text(datetime.now(timezone.utc) - timedelta(minutes=2))
         try:
             with connect() as db:
-            begin_network_write(db)
+                begin_network_write(db)
                 lock_clause = " FOR UPDATE OF d, i, o" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
                 offer = db.execute(f"""
                     SELECT d.id, d.organization_id, d.status, i.status AS incident_status,
@@ -2512,7 +2512,7 @@ def install_organization_network(
         cutoff = utc_text(datetime.now(timezone.utc) - timedelta(minutes=2))
         try:
             with connect() as db:
-            begin_network_write(db)
+                begin_network_write(db)
                 # Match confirmation/cancellation by locking the dispatch row
                 # and lifecycle records before touching either response unit.
                 lock_clause = " FOR UPDATE OF d, i, o" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
@@ -2915,7 +2915,7 @@ def install_organization_network(
     def conversation_messages(conversation_id):
         if request.method == "POST":
             with connect() as db:
-            begin_network_write(db)
+                begin_network_write(db)
                 if not conversation_access(db, conversation_id):
                     return json_error("You do not have access to this incident conversation.", 403)
                 data = payload()
