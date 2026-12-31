@@ -304,3 +304,6 @@ Dispatch duplicate feedback: when an incident/organization offer already exists,
 
 
 Desktop dispatch form reliability: the form now sends incident/organization IDs as decimal strings rather than JavaScript numbers, preserving 64-bit identifiers. Feedback now separately reports new offers, existing offers and inactive/missing targets. The exact Jinja statement/expression sequence parsed successfully and remained unchanged; no manual UI checks were run.
+
+
+64-bit conversation identifier compatibility: Network conversation lists/messages now expose additive decimal-string ID fields alongside existing numeric fields; read-receipt writes accept decimal strings. The desktop portal uses these strings for conversation selection, message cursors and read receipts, avoiding JavaScript Number precision loss. The exact Jinja statement/expression sequence parsed and remained unchanged. No manual UI checks were run.
