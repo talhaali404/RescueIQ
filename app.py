@@ -2688,6 +2688,38 @@ def update_incident(incident_id):
             WHERE id=?
         """, (status, assigned or None, new_category, incident_id))
 
+        # A resolved incident must not leave Network offers or confirmed units
+        # active. Keep this cleanup in the same transaction as the incident
+        # status change so dispatch state and unit availability cannot diverge.
+        if status == "Resolved" and old_status != "Resolved":
+            dispatch_lock = " FOR UPDATE OF d" if USE_POSTGRES else ""
+            active_network_dispatches = db.execute(f"""
+                SELECT d.id, d.status, d.unit_id
+                FROM dispatch_requests d
+                WHERE d.incident_id=? AND d.status IN ('PENDING', 'ACCEPTED', 'CONFIRMED')
+                ORDER BY d.id{dispatch_lock}
+            """, (incident_id,)).fetchall()
+            for network_offer in active_network_dispatches:
+                cancelled = db.execute("""
+                    UPDATE dispatch_requests
+                    SET status='CANCELLED', confirmation_note=?
+                    WHERE id=? AND status IN ('PENDING', 'ACCEPTED', 'CONFIRMED')
+                """, ("Incident resolved by administrator.", network_offer["id"]))
+                if cancelled.rowcount != 1:
+                    continue
+                if network_offer["unit_id"] is not None:
+                    # Do not mark the unit available automatically. Offline
+                    # requires an operator to review its real-world condition.
+                    db.execute("""
+                        UPDATE organization_units SET availability='OFFLINE'
+                        WHERE id=? AND availability='BUSY'
+                    """, (network_offer["unit_id"],))
+                record_audit_event(
+                    db, "dispatch.offer_cancelled", "dispatch_request", network_offer["id"],
+                    {"incident_id": incident_id, "reason": "incident_resolved",
+                     "previous_status": network_offer["status"]},
+                )
+
         # Clear escalation timestamp when assigned or no longer Pending.
         if assigned or status != "Pending":
             if incident["escalated_at"]:
