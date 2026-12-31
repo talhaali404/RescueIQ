@@ -37,6 +37,9 @@ def distance_meters(lat1, lng1, lat2, lng2):
 
 
 def init_drone_db():
+    if USE_POSTGRES:
+        # PostgreSQL schema is migration-managed; serverless imports must not run DDL.
+        return
     with db_connect() as db:
         if USE_POSTGRES:
             db.executescript("""
