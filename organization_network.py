@@ -1246,7 +1246,10 @@ def install_organization_network(
     @network_limit("60 per hour")
     def update_organization_member(organization_id, user_id):
         data = payload()
-        role = str(data.get("member_role", "")).strip().upper()
+        raw_role = data.get("member_role", "")
+        if not isinstance(raw_role, str):
+            return json_error("Member role must be text.")
+        role = raw_role.strip().upper()
         if role not in {"ADMIN", "DISPATCHER", "DRIVER", "VIEWER"}:
             return json_error("Select a valid organization member role.")
         with connect() as db:
@@ -2436,7 +2439,12 @@ def install_organization_network(
     @network_limit("30 per minute")
     def cancel_dispatch_offer(request_id):
         data = payload()
-        note = str(data.get("note", "")).strip()[:1000]
+        raw_note = data.get("note", "")
+        if not isinstance(raw_note, str):
+            return json_error("Cancellation note must be text.")
+        note = raw_note.strip()
+        if len(note) > 1000:
+            return json_error("Cancellation note must not exceed 1000 characters.")
         with connect() as db:
             # Serialize cancellation with confirmation by locking the same
             # dispatch row first. Otherwise cancellation could race after a
