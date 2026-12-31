@@ -1781,3 +1781,11 @@ Commits:
 
 Commits:
 - `8cceae9b75e8dfd1ec0aaa2fcbd3380dd9acfd2d` — require high-entropy secret for cloud escalation trigger.
+
+
+- [x] Corrected secret selection so an empty `RESCUEIQ_CRON_SECRET` falls back to `CRON_SECRET`; a non-empty primary value remains authoritative and must meet the 32-character minimum.
+- [ ] No tests/builds/lint/QA/security scans or runtime checks were run; no migration, merge or deployment was performed.
+
+Commits:
+- `56a255df9fbc84267bb6f3c66595ba893f0afeb3` — honor fallback cron secret when primary is blank.
+- `c08ca5e3f65d2c1a4a06a0e0112dc9d766f44655` — clarify escalation cron secret fallback behavior.
