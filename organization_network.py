@@ -3611,9 +3611,11 @@ def install_organization_network(
                                 or not isinstance(payload_data.get("dispatch_id"), int)
                                 or isinstance(payload_data.get("dispatch_id"), bool)
                                 or not 0 < payload_data["dispatch_id"] <= 9223372036854775807
-                                or payload_data.get("status") not in {"PENDING", "ACCEPTED", "REJECTED", "CONFIRMED", "CANCELLED"}
+                                or not isinstance(payload_data.get("status"), str)
+                                or payload_data["status"] not in {"PENDING", "ACCEPTED", "REJECTED", "CONFIRMED", "CANCELLED"}
                                 or not isinstance(payload_data.get("event_id"), str)
                                 or len(payload_data["event_id"]) != 32
+                                or any(char not in "0123456789abcdef" for char in payload_data["event_id"])
                                 or not isinstance(payload_data.get("updated_at"), str)
                                 or len(payload_data["updated_at"]) > 64):
                             continue
