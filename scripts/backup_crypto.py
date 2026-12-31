@@ -161,7 +161,8 @@ def _read_header(stream) -> tuple[dict, bytes]:
         header = json.loads(header_bytes)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("Encrypted backup header is malformed.") from exc
-    if not isinstance(header, dict) or header.get("format") != "RIBK" or header.get("version") != FORMAT_VERSION:
+    if (not isinstance(header, dict) or header.get("format") != "RIBK"
+            or isinstance(header.get("version"), bool) or header.get("version") != FORMAT_VERSION):
         raise ValueError("Encrypted backup format version is unsupported.")
     if header.get("algorithm") != "AES-256-GCM" or header.get("archive_format") != "tar":
         raise ValueError("Encrypted backup algorithm or archive format is unsupported.")
@@ -224,6 +225,7 @@ def decrypt_backup(source: Path, destination: Path, key: bytes) -> Path:
         raise FileNotFoundError("Encrypted backup must be a regular non-symlink file.")
     if destination.exists() or destination.is_symlink():
         raise FileExistsError("Restore destination already exists; refusing overwrite.")
+    destination.parent.mkdir(parents=True, exist_ok=True)
     with source.open("rb") as stream:
         header, header_bytes = _read_header(stream)
         if header.get("key_id") != _key_id(key):
