@@ -171,9 +171,14 @@ def _restore_evidence_objects(archive_path: Path, manifest: dict, target_bucket:
             digest = entry["sha256"]
             content_type = entry.get("content_type") or "application/octet-stream"
             try:
-                existing = client.head_object(Bucket=target_bucket, Key=key)
-                existing_hash = (existing.get("Metadata") or {}).get("sha256")
-                if existing.get("ContentLength") == size and existing_hash == digest:
+                existing = client.get_object(Bucket=target_bucket, Key=key)
+                existing_digest = __import__("hashlib").sha256()
+                existing_size = 0
+                body = existing["Body"]
+                while chunk := body.read(1024 * 1024):
+                    existing_size += len(chunk)
+                    existing_digest.update(chunk)
+                if existing_size == size and existing_digest.hexdigest() == digest:
                     restored += 1
                     continue
                 raise BackupFailure("Target evidence object already exists with different content.")
@@ -193,9 +198,15 @@ def _restore_evidence_objects(archive_path: Path, manifest: dict, target_bucket:
                 CacheControl="private, no-store",
                 Metadata={"sha256": digest},
             )
-            uploaded = client.head_object(Bucket=target_bucket, Key=key)
-            if uploaded.get("ContentLength") != size or (uploaded.get("Metadata") or {}).get("sha256") != digest:
-                raise BackupFailure("Restored evidence object failed destination verification.")
+            uploaded = client.get_object(Bucket=target_bucket, Key=key)
+            uploaded_digest = __import__("hashlib").sha256()
+            uploaded_size = 0
+            body = uploaded["Body"]
+            while chunk := body.read(1024 * 1024):
+                uploaded_size += len(chunk)
+                uploaded_digest.update(chunk)
+            if uploaded_size != size or uploaded_digest.hexdigest() != digest:
+                raise BackupFailure("Restored evidence object failed destination byte verification.")
             restored += 1
     return restored
 
