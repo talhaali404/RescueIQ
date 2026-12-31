@@ -145,10 +145,10 @@ Not performed. Need WSS handshake, ticket expiry/replay, revoked membership, cro
 - scripts/restore_backup.py provides isolated SQLite restore into a new/empty directory; it does not overwrite live databases.
 
 ### Off-site replication preparation
-- scripts/replicate_offsite_backup.py verifies the newest local backup and its timestamp (default maximum age 48 hours), then invokes Restic to encrypt and upload the backup set.
+- scripts/replicate_offsite_backup.py verifies the newest local backup and its timestamp (default maximum age 24 hours), then invokes Restic to encrypt and upload the backup set.
 - It never initializes, forgets, prunes or deletes remote snapshots.
 - deploy/systemd/rescueiq-offsite-backup.service and .timer schedule daily replication; deploy/offsite-backup/README.md documents initialization, credentials, retention and isolated recovery.
-- Required: RESCUEIQ_BACKUP_DIR, RESTIC_REPOSITORY, RESTIC_PASSWORD_FILE, RESCUEIQ_BACKUP_MAX_AGE_SECONDS (3600–604800; default 172800), provider-specific credentials and alert destination.
+- Required: RESCUEIQ_BACKUP_DIR, RESTIC_REPOSITORY, RESTIC_PASSWORD_FILE, RESCUEIQ_BACKUP_MAX_AGE_SECONDS (3600–604800; default 86400), provider-specific credentials and alert destination.
 - Restic password file must be a regular non-symlink file with no group/other permissions. Keep a separate protected recovery copy of the password.
 - Remote repository must be in a separate provider account/bucket from application evidence storage. Use scoped credentials and provider versioning/immutability where approved.
 - Retention/prune is intentionally not automated until legal retention and recovery policy is approved.
