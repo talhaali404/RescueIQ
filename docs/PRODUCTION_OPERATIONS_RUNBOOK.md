@@ -4,7 +4,7 @@ This runbook is an operator checklist, not a deployment manifest or a claim that
 
 ## 1. Deployment boundary
 
-The repository currently provides a Flask WSGI entry point (`wsgi:application`) and a separate escalation worker (`python worker.py`). It does not include a Docker image, Compose stack, hosting-platform manifest, reverse-proxy configuration, managed database provisioning, or automated backup scheduler. Provision and review those infrastructure components separately before deployment.
+The repository provides a Flask WSGI entry point (`wsgi:application`), a separate escalation worker (`python worker.py`), a Render blueprint (`render.yaml`) for the web service and shared rate-limit Redis, and dedicated Dockerfiles/Compose definitions for the evidence worker and realtime gateway. The Render blueprint does not provision the private evidence store, ClamAV scanner, persistent WebSocket gateway, or evidence-worker scheduler. The repository does not provide a production reverse-proxy configuration, managed database provisioning, or an automated backup scheduler. The main Flask application does not currently have a repository-provided container image. Provision and review those infrastructure components separately before deployment.
 
 Run the web application under a maintained production WSGI server (for example Gunicorn on Linux or Waitress on Windows); never use Flask's development server in production. Run exactly one escalation worker with SQLite. With PostgreSQL, multiple workers are supported by row-level locking, but begin with one and scale only after operational testing. Manage both processes with a supervisor that restarts failures and forwards graceful shutdown signals.
 
