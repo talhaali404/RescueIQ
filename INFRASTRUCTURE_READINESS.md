@@ -431,3 +431,31 @@ The restore helper now treats a configured live database as the same target when
 ### Recovery audit JSONL delimiter correction — 2026-12-31
 
 A source review found over-escaped newline and lock-byte literals in the recovery audit writer. They are corrected so each audit event is a separate JSONL line and the Windows advisory-lock file is initialized with a NUL byte. This is not evidence that existing audit files are valid or that Windows locking works: no existing audit data was read, no audit event was generated, and no runtime check was performed. Any audit file created by an earlier version should be preserved and inspected by the staging operator before relying on it.
+
+
+## Cloud-only superseding audit — 2026-12-31
+
+The authoritative current provider inspection is recorded in [docs/CLOUD_NATIVE_INFRASTRUCTURE_AUDIT.md](docs/CLOUD_NATIVE_INFRASTRUCTURE_AUDIT.md). This section supersedes older statements in this file that require the developer PC, Windows Task Scheduler, local ClamAV, local backup paths, local key files, or local workers for production. Those are prohibited as production dependencies and may remain only as local development artifacts.
+
+### Confirmed provider state
+
+- Existing Vercel project `rescueiq-command-center` exists on the Hobby team and uses Flask in `bom1`; it is not linked to `talhaali404/RescueIQ`. No duplicate project was created.
+- The Vercel Git integration returned no GitHub namespace/repository, so attaching the existing unlinked project is blocked pending owner authorization of the GitHub integration in Vercel.
+- Existing Supabase RescueIQ project is active in Mumbai with populated application data and 9 migration records. No data/schema was changed.
+- Private bucket `rescueiq-organization-evidence` exists (10 MiB limit). The bucket/environment secret correspondence is not yet verified.
+- Supabase Vault, pg_cron, pg_net, and pgcrypto are installed. Existing escalation cron runs every 30 seconds; five most recent recorded runs succeeded.
+- No Supabase Edge Functions are deployed; Realtime publication has no tables; National Emergency Network tables are absent from the live public schema.
+- Existing source creates Network tables through runtime initialization rather than a complete versioned PostgreSQL migration. Convert this to reviewed additive migrations before enabling the Network in production.
+- Production/preview Vercel environment variable names are configured, but values were not decrypted. The per-instance ephemeral rate-limit exception is enabled in production and is not acceptable for real emergency operations.
+- Supabase Security Advisor reports mutable `search_path` on `public.rescueiq_process_escalations()`; remediate through a reviewed migration, then recheck.
+
+### Production cloud-only acceptance remains blocked
+
+- GitHub repository connection to existing Vercel project.
+- Confirmed preview/production DB separation and Transaction Pooler configuration.
+- Reviewed and applied Network PostgreSQL migrations to an approved staging target, then production only after acceptance approval.
+- Cloud malware scanner provider/runtime and privacy-approved credentials.
+- Cloud backup schedule, independent off-site destination, KMS/key escrow, retention, and isolated restore evidence.
+- Shared/global API rate limiting, Realtime auth/JWT/RLS bridge, and operational alert destinations.
+
+No provider resource, environment variable, database object, DNS record, deployment, or production data was changed during the audit. PR #53 remains open/draft; no merge or deployment.
