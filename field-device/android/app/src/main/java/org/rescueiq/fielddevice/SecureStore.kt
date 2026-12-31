@@ -73,10 +73,10 @@ class SecureStore(private val file: File) {
         val humanRole = state.optString("human_user_role")
         val humanCookieValid = humanCookie.matches(Regex("[A-Za-z0-9_-]{1,128}=[^;\\r\\n]{1,4096}"))
         val humanCsrfValid = humanCsrf.isNotBlank() && humanCsrf.length <= 512 &&
-            !humanCsrf.contains('\\r') && !humanCsrf.contains('\\n')
+            !humanCsrf.contains('\r') && !humanCsrf.contains('\n')
         require(humanCookie.length <= 8192 && humanName.length <= 160 && humanRole.length <= 32 &&
-            !humanName.contains('\\r') && !humanName.contains('\\n') &&
-            !humanRole.contains('\\r') && !humanRole.contains('\\n') &&
+            !humanName.contains('\r') && !humanName.contains('\n') &&
+            !humanRole.contains('\r') && !humanRole.contains('\n') &&
             ((humanCookie.isBlank() && humanCsrf.isBlank() && humanUserId.isBlank() &&
                 humanName.isBlank() && humanRole.isBlank()) ||
                 (humanCookieValid && humanCsrfValid &&
