@@ -1,0 +1,31 @@
+apiVersion: run.googleapis.com/v1
+kind: Job
+metadata:
+  name: rescueiq-cloud-backup-replication
+spec:
+  template:
+    spec:
+      taskCount: 1
+      parallelism: 1
+      template:
+        spec:
+          serviceAccountName: rescueiq-replication-runner@PROJECT_ID.iam.gserviceaccount.com
+          maxRetries: 2
+          timeoutSeconds: 7200s
+          containers:
+            - image: REGION-docker.pkg.dev/PROJECT_ID/ARTIFACT_REPOSITORY/rescueiq-cloud-backup:RELEASE_TAG
+              command:
+                - python
+                - -u
+                - replicate.py
+              resources:
+                limits:
+                  cpu: "2"
+                  memory: 8Gi
+              env:
+                - name: RESCUEIQ_BACKUP_SOURCE_PROJECT_REF
+                  value: SUPABASE_PROJECT_REF
+                - name: RESCUEIQ_BACKUP_GCS_BUCKET
+                  value: PRIMARY_BACKUP_BUCKET
+                - name: RESCUEIQ_BACKUP_REPLICA_GCS_BUCKET
+                  value: INDEPENDENT_REPLICA_BUCKET_IN_SEPARATE_PROJECT
