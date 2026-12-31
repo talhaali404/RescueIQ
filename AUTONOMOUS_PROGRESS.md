@@ -1567,3 +1567,15 @@ Commits:
 - `e249fd5f4edc2b805d4fa1b935b8a11642befc52` — add bounded human decision queue validation.
 - `75a7c6f58ccb2f37dbee7750b60218366a15b58c` — persist and retry offline human dispatch decisions.
 - `02a71c22949067e4bdddf74ac00571c5bb0791ce` — correct Kotlin decision-queue character checks.
+
+## Offline human decision account binding (2026-12-31)
+
+- [x] Each queued human decision now stores the originating account ID and the encrypted-state validator requires a valid positive user ID.
+- [x] Retry and submission paths verify the current signed-in account matches the decision's originating account.
+- [x] A different local account cannot overwrite or retry another user's pending decision.
+- [x] Documented the account-binding behavior.
+- [ ] Runtime and account-switch acceptance remain pending; no tests/builds/QA were run.
+
+Commits:
+- `bd9b8afddebec338c6e02c2bbb0d78918ff481f8` — bind offline decisions to account identity.
+- `2aab25df0319ea7bc70082026ede6735468e216f` — enforce original account on submit/retry.
