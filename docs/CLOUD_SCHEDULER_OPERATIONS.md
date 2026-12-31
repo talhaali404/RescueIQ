@@ -64,7 +64,7 @@ Migration `009_audit_cloud_scheduler_requests.sql` creates the request ledger an
 ## Escalation query indexes
 
 Migration `010_escalation_scheduler_indexes.sql` adds two supporting indexes:
-- A partial index on `incidents(escalation_started_at, id)` for Critical, Pending incidents that have not yet been escalated. This supports the due-critical scan without indexing resolved or already-escalated incidents.
+- A partial index on `incidents(escalation_started_at, id)` for Critical, Pending, unassigned incidents that have not yet been escalated. Its predicate matches both NULL and whitespace-only `assigned_to` values used by the worker query, avoiding entries for already-assigned incidents.
 - A composite index on `escalation_history(incident_id, event_type)` for the idempotency existence checks used by critical escalation, SLA approaching/breach and cleared-event processing.
 
 The indexes are additive and do not alter incident or audit rows. Migration 010 is source-only and has not been applied. Index build impact on the populated database must be considered during the separately approved migration window.
