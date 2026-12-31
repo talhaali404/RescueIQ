@@ -332,3 +332,10 @@ Desktop dispatch selector precision: the administrator's verified-organization d
 - Operations/security: production administrator MFA default, bounded trusted-proxy and password-hash concurrency settings, private external backup destinations and file modes, plus encryption/ACL requirements in the runbook.
 - Desktop portal: dispatch reassignment, exact 64-bit IDs across desktop-only controls, retry-safe message submission, and composer text preservation. No mobile layout or mobile-visible action behavior was changed.
 - Source implementation roadmap is complete. External infrastructure/provider provisioning and acceptance remain blocked; automated tests, QA, merge and deployment remain prohibited/pending.
+
+
+## Production infrastructure continuation — scheduled backup foundation
+- Added `deploy/systemd/rescueiq-backup.service` and `deploy/systemd/rescueiq-backup.timer` on `feature/national-emergency-network`. The oneshot service runs the existing backup utility as a dedicated unprivileged `rescueiq` account, uses a root-managed environment file, applies a restrictive umask, and grants write access only to the external backup directory. The persistent timer schedules a daily run at 02:17 UTC with up to 20 minutes of randomized delay.
+- Updated `docs/PRODUCTION_OPERATIONS_RUNBOOK.md` with the actual timer behavior, installation steps, environment-file and directory permissions, PostgreSQL client-tool prerequisite, first-run verification and explicit limitations.
+- This is source/configuration preparation only. The timer is not installed or enabled on any host. Off-host replication, encryption-provider configuration, retention, monitoring/alerts and a genuine isolated restore drill remain unverified and require operator infrastructure.
+- No tests, builds, lint, QA, security scans, live infrastructure changes, restore operations, merge or deployment were performed.
