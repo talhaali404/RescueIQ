@@ -53,17 +53,17 @@
   <select id="incidentStatusFilter" aria-label="Filter by status"><option value="">All statuses</option><option>Pending</option><option>Assigned</option><option>In Progress</option><option>Resolved</option></select>
   <select id="incidentSeverityFilter" aria-label="Filter by severity"><option value="">All priorities</option><option>Critical</option><option>High</option><option>Medium</option><option>Low</option></select>
   <select id="incidentCategoryFilter" aria-label="Filter by category"><option value="">All categories</option><option>Fire</option><option>Medical</option><option>Road Accident</option><option>Security</option><option>Flood</option><option>Other</option></select>
-  <select id="incidentReviewFilter" aria-label="Filter by human verification"><option value="">All verification states</option><option value="UNVERIFIED">Unverified</option><option value="SUSPECTED">Suspected</option><option value="CONFIRMED">Confirmed</option></select>
+  <select id="incidentReviewFilter" class="desktop-review-filter" aria-label="Filter by human verification"><option value="">All verification states</option><option value="UNVERIFIED">Unverified</option><option value="SUSPECTED">Suspected</option><option value="CONFIRMED">Confirmed</option></select>
   <span id="incidentFilterCount" class="filter-count" aria-live="polite"></span>
  </div>
- <div class="table-wrap"><table><thead><tr><th>INCIDENT</th><th>CATEGORY</th><th>PRIORITY</th><th>STATUS</th><th>HUMAN REVIEW</th><th>REPORTED</th><th>ACTIONS</th></tr></thead><tbody id="recentIncidentsBody">
+ <div class="table-wrap"><table><thead><tr><th>INCIDENT</th><th>CATEGORY</th><th>PRIORITY</th><th>STATUS</th><th>REPORTED</th><th>ACTIONS</th></tr></thead><tbody id="recentIncidentsBody">
  {% for i in incidents %}
  <tr data-review-state="{{ review_states.get(i.id, 'UNVERIFIED') }}">
-  <td><b>{{ i.title }}</b><small>#{{ i.id }} · {{ i.location }}</small></td>
+  <td><b>{{ i.title }}</b><small>#{{ i.id }} · {{ i.location }}</small><span class="desktop-review-state review-state-pill review-state-{{ review_states.get(i.id, "UNVERIFIED")|lower }}">{{ review_states.get(i.id, "UNVERIFIED") }}</span></td>
   <td>{{ i.category }}</td>
   <td><span class="severity {{ i.severity|lower }}">{{ i.severity }} · {{ i.priority }}</span></td>
   <td><span class="status">{{ i.status }}</span></td>
-  <td><span class="review-state-pill review-state-{{ review_states.get(i.id, 'UNVERIFIED')|lower }}">{{ review_states.get(i.id, 'UNVERIFIED') }}</span></td>
+  
   <td>{{ i.created_at }}</td>
   <td><button class="table-link locate-incident-btn" type="button" onclick="focusIncident({{ i.id }})">Locate ↗</button> <a class="table-link" href="{{ url_for('incident_detail', incident_id=i.id) }}">Open →</a>
    <form class="delete-incident-form" method="post" action="{{ url_for('delete_incident', incident_id=i.id) }}" onsubmit="return confirm('Permanently delete incident #{{ i.id }}? This cannot be undone.');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -71,7 +71,7 @@
    </form>
   </td>
  </tr>
- {% else %}<tr><td colspan="7" class="empty">No incidents yet. Submit the first report.</td></tr>{% endfor %}
+ {% else %}<tr><td colspan="6" class="empty">No incidents yet. Submit the first report.</td></tr>{% endfor %}
  </tbody></table></div>
 </section>
 {% endblock %}
