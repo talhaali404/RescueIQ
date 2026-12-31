@@ -3,6 +3,14 @@ package org.rescueiq.fielddevice
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.pm.PackageManager
+import android.os.Build
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -63,6 +71,9 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                     syncEndpoint != "/api/network/devices/$deviceId/locations/batch") {
                     return blocked(store, state, "Server heartbeat returned an invalid device identity, unit state, telemetry watermark, batch limit or sync endpoint.")
                 }
+                // Dispatch alerts are read-only notifications for a dispatch already
+                // confirmed by a human administrator; the device cannot accept offers.
+                pollConfirmedDispatches(store, state, token, deviceId, base)
                 val queue = state.optJSONArray("queue") ?: JSONArray()
                 if (watermark > state.optLong("sequence", 0)) return blocked(store, state, "Server sequence is ahead of this device. Stop sync and reconcile with an authorized operator.")
                 if (queue.length() == 0) return Result.success()
@@ -140,6 +151,69 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
             }
         } catch (_: Exception) { return retry() }
     }
+    private fun pollConfirmedDispatches(store: SecureStore, initialState: JSONObject, token: String, deviceId: String, base: String) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        if (!NotificationManagerCompat.from(applicationContext).areNotificationsEnabled()) return
+        try {
+            val cursor = initialState.optLong("last_dispatch_id", 0L)
+            if (cursor < 0) return
+            val request = Request.Builder()
+                .url("$base/api/network/devices/$deviceId/dispatches?after_id=$cursor")
+                .header("Authorization", "Bearer $token")
+                .header("Accept", "application/json")
+                .get().build()
+            client.newCall(request).execute().use { response ->
+                if (response.code == 401 || response.code == 403 || !response.isSuccessful) return
+                val body = JSONObject(readBoundedBody(response))
+                if (exactLong(body.opt("device_id")) != deviceId.toLongOrNull() ||
+                    exactLong(body.opt("unit_id")) == null ||
+                    body.opt("dispatch_acceptance_required") != "human_dispatcher_confirmation_already_recorded") return
+                val items = body.optJSONArray("dispatches") ?: return
+                if (items.length() > 20) return
+                var latestId = cursor
+                val notifications = NotificationManagerCompat.from(applicationContext)
+                val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    manager.createNotificationChannel(
+                        NotificationChannel(DISPATCH_CHANNEL, "RescueIQ dispatch alerts", NotificationManager.IMPORTANCE_HIGH)
+                    )
+                }
+                for (index in 0 until items.length()) {
+                    val item = items.optJSONObject(index) ?: return
+                    val dispatchId = exactLong(item.opt("dispatch_id")) ?: return
+                    val incidentId = exactLong(item.opt("incident_id")) ?: return
+                    if (dispatchId <= latestId || incidentId <= 0) return
+                    val title = item.optString("title").take(160)
+                    val location = item.optString("location").take(180)
+                    val category = item.optString("category").take(80)
+                    val severity = item.optString("severity").take(40)
+                    if (title.isBlank() || location.isBlank()) return
+                    val notification = NotificationCompat.Builder(applicationContext, DISPATCH_CHANNEL)
+                        .setSmallIcon(android.R.drawable.ic_dialog_alert)
+                        .setContentTitle("Confirmed RescueIQ dispatch · #$incidentId")
+                        .setContentText("$severity $category · $location")
+                        .setStyle(NotificationCompat.BigTextStyle().bigText("$title\n$severity $category\n$location\nThis assignment was confirmed by an authorized human dispatcher."))
+                        .setPriority(NotificationCompat.PRIORITY_HIGH)
+                        .setAutoCancel(true)
+                        .build()
+                    notifications.notify((dispatchId % Int.MAX_VALUE).toInt(), notification)
+                    latestId = dispatchId
+                }
+                if (latestId > cursor) {
+                    store.updateIf(
+                        { latest -> latest.optString("token") == token && latest.optString("device_id") == deviceId },
+                        { latest -> latest.put("last_dispatch_id", latestId); latest }
+                    )
+                }
+            }
+        } catch (_: SecurityException) {
+            // Notification permission can be revoked while the worker is active.
+        } catch (_: Exception) {
+            // Dispatch polling is supplemental; telemetry sync must remain available.
+        }
+    }
+
     /** Parse protocol integers without JSONObject's truncating numeric coercions. */
     private fun exactLong(value: Any?): Long? {
         if (value !is Number) return null
@@ -190,5 +264,8 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
         return Result.retry()
     }
 
-    companion object { private const val MAX_RESPONSE_BYTES = 256 * 1024 }
+    companion object {
+        private const val MAX_RESPONSE_BYTES = 256 * 1024
+        private const val DISPATCH_CHANNEL = "rescueiq-confirmed-dispatches"
+    }
 }
