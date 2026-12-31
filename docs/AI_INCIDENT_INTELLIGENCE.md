@@ -74,3 +74,6 @@ The review audit also stores the parsed category-confidence integer and confiden
 
 
 The calibration export query selects only the latest human-review audit event for each incident at the database level. Older review history is not fetched and then discarded in application memory; if the latest decision is no longer CONFIRMED or lacks a complete snapshot, that incident is excluded.
+
+
+The administrator-only calibration CSV response is marked no-store, served as an attachment, and includes nosniff, restrictive sandbox CSP and no-referrer headers to reduce browser handling and caching exposure of the labelled dataset.
