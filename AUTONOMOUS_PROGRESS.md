@@ -217,3 +217,6 @@ Roadmap refresh: updated the development constraints to reflect the explicitly p
 
 
 Desktop dispatch workflow integration: confirmed dispatch cards now show fresh available replacement units and an administrator-only reassignment action. The action sends the optional reason, refreshes dispatch/live-unit data, and keeps the prior unit OFFLINE for operator review. No mobile source changed. Jinja token sequence remained unchanged, the Jinja syntax skeleton parsed, and the new JS was checked for delimiter collisions before push. No manual UI checks or broader tests were run.
+
+
+Conversation authorization race hardening: message sends and read-receipt writes now recheck and lock active organization membership on PostgreSQL, and use SQLite's immediate write reservation. This serializes communication mutations with membership revocation and organization suspension; read-only access and the 15-second SSE reauthorization behavior remain unchanged. No tests, builds, lint, QA, security scans, or manual UI checks were run.
