@@ -38,14 +38,12 @@ Production and staging must not depend on the developer's PC. Do not use Windows
 
 ## Gate 3 — Private evidence storage and cloud malware scanning
 
-1. Verify that the Vercel server-side Storage endpoint, region, bucket, and S3 credentials refer to the existing private bucket. Do not decrypt or print secrets in logs.
+1. Verify that the Vercel server-side Supabase Storage endpoint, region, existing private bucket, and S3-compatible credentials refer to the approved existing project. Do not decrypt or print secrets in logs.
 2. Keep the bucket private; do not enable public access.
-3. Implement a privacy-approved cloud malware scanner endpoint or isolated cloud scanner service.
-4. Upload only to a private quarantine prefix; verify file structure, size, and SHA-256.
-5. Scan the exact stored bytes and verify signature freshness.
-6. Promote only CLEAN evidence; scanner errors, stale signatures, integrity mismatch, timeout, or provider failure must leave evidence blocked.
-7. Verify organization isolation for upload, review, signed download, and deletion.
-8. Local ClamAV and deferred_local are not production options. No cloud scanner/provider is currently configured, so evidence upload must remain fail-closed.
+3. Do not provision a scanner from another cloud provider or introduce a paid service. The current Vercel + Supabase-only scope has no approved production malware scanner.
+4. Keep evidence scan state UNKNOWN and fail closed until an in-boundary scanner capability is explicitly approved and implemented. Do not approve or download unscanned evidence.
+5. Verify organization isolation for upload, review, download, and deletion only in an approved non-production environment.
+6. Record scanner availability as an external acceptance blocker, not as a completed capability. Local ClamAV and deferred_local are development-only and are not production options.
 
 ## Gate 4 — Cloud scheduled jobs
 
@@ -99,6 +97,6 @@ Production and staging must not depend on the developer's PC. Do not use Windows
 | Production global rate limiting | Not configured |
 | Realtime JWT/RLS bridge | Not implemented |
 | Monitoring/alert delivery | Not verified |
-| Android physical-device acceptance | Not performed |
+| Android app | Removed from Phase 1 scope |
 
 No tests, builds, lint, security scans, migration execution, cloud provisioning, deployment, or merge was performed while preparing this runbook. PR #53 remains open and draft.
