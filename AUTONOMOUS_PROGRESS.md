@@ -341,3 +341,5 @@ Desktop dispatch selector precision: the administrator's verified-organization d
 - No tests, builds, lint, QA, security scans, live infrastructure changes, restore operations, merge or deployment were performed.
 
 - Follow-up hardening: added a 35-minute service execution ceiling, a two-minute stop timeout and bounded retry policy; the runbook now documents journal review and host-level alerting when retries are exhausted. No runtime validation was performed.
+
+- Backup publication integrity improvement: `scripts/backup_databases.py` now rechecks every final published database archive/file for regular-file status, exact byte length and SHA-256 after copying the manifest last. A mismatch aborts publication and cleans up the incomplete destination. The runbook describes this final-copy verification. No tests or backup/restore commands were run.
