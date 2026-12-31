@@ -43,7 +43,6 @@ PR: #53 — keep OPEN and DRAFT.
 
 ## Explicitly removed or deferred from Phase 1
 
-- [x] Native Android app, Android build workflow and Android-specific documentation removed. Platform-neutral server device APIs remain.
 - [x] Independent automated cloud backup, off-site replication, managed key escrow and disaster-recovery drills deferred to a separately approved future phase.
 - [x] No paid plan, new provider or additional cloud infrastructure is required or authorized for Phase 1.
 - [x] Voice calling, mobile push, autonomous external agency dispatch, live-traffic ETA and road-closure routing are not Phase 1 deliverables.
@@ -62,7 +61,6 @@ PR: #53 — keep OPEN and DRAFT.
 - SMTP invitation delivery was added using the existing `RESCUEIQ_SMTP_HOST`, `RESCUEIQ_SMTP_PORT`, `RESCUEIQ_SMTP_USERNAME`, `RESCUEIQ_SMTP_PASSWORD`, `RESCUEIQ_SMTP_FROM` and SSL settings. When delivery fails or SMTP is absent, the API retains the one-time private-token fallback.
 - The desktop portal hides the copy-token control after successful email delivery and displays the actual delivery result.
 - Network documentation now states that `deferred_local` is development-only and cannot be used for Vercel/production. Production requires the authenticated cloud scanner and fails closed without it.
-- Historical Android implementation notes were removed from this current progress tracker; the Android client is not part of the branch's Phase 1 scope.
 
 ## Release state
 
