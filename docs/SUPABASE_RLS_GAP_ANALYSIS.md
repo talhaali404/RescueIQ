@@ -50,8 +50,9 @@ Inspection date: 2026-12-31. Read-only inspection of the existing RescueIQ Supab
 
 - Supabase Security Advisor reports `function_search_path_mutable` for `public.rescueiq_process_escalations()`.
 - The live function's `pg_proc.proconfig` is NULL, despite migration 005 being present in the repository and its timestamp appearing in migration history. This is a source/live-state discrepancy.
-- The function body schema-qualifies its application tables. A follow-up migration should set its function search path to `pg_catalog` (or another explicitly reviewed immutable path), then verify `pg_proc.proconfig` and rerun Security Advisor.
-- Do not edit migration 005 after it has been recorded as applied. A new forward migration is required. It has not been created or applied because the local Supabase CLI migration generator is not available in this session and the existing production project must not be changed without an approved migration window.
+- The function body schema-qualifies its application tables. Forward migration 006 now reasserts `search_path = pg_catalog, public` and includes a catalog assertion that fails if PostgreSQL does not persist the setting.
+- Migration 006 is source-prepared only. The live Supabase project has not been changed; the mutable-search-path warning remains open until an authorized migration window applies 006 and a fresh catalog query plus Security Advisor confirms the result.
+- Do not edit migration 005 or 006 after they are recorded as applied. Any further correction must use a new forward migration.
 
 ### Informational
 
@@ -65,7 +66,7 @@ Inspection date: 2026-12-31. Read-only inspection of the existing RescueIQ Supab
 2. Design a dedicated non-BYPASSRLS application role and a transaction-safe identity context for the existing BIGINT Flask user IDs.
 3. Add organization-aware SELECT/INSERT/UPDATE/DELETE policies to the Network tables, using membership and role checks. Keep anon/authenticated direct access revoked unless a separate Supabase Auth client is intentionally introduced.
 4. Add matching defense-in-depth policies for sensitive existing tables (users, notifications, audit, admin presence, incidents, and reset/signup tokens) after mapping their actual access patterns.
-5. Create a new forward migration to fix the live escalation function search_path discrepancy.
+5. Apply the already-prepared forward migration 006 during an approved migration window, then verify `pg_proc.proconfig` and rerun Security Advisor. Do not apply it to the populated project without explicit approval and a verified recovery point.
 6. Apply migrations only to a separate non-production Supabase project first; verify policy behavior with multiple synthetic users and organizations before requesting production approval.
 7. Create a private Preview evidence bucket and separate Preview S3 credentials, or prove an equivalent prefix/policy isolation.
 8. Implement the Supabase Realtime JWT bridge, publication tables, private-channel RLS policies, and replay/reconnect acceptance.
