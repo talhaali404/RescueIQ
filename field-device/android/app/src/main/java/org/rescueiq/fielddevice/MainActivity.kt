@@ -70,6 +70,7 @@ class MainActivity : AppCompatActivity() {
         status = TextView(this).apply { text = state.optString("sync_error").ifBlank { "Device credentials and human sessions are stored encrypted." }; root.addView(this) }
         root.addView(Button(this).apply { text = "Sign in as organization dispatcher"; setOnClickListener { signInHuman() } })
         root.addView(Button(this).apply { text = "Review & respond to organization offers"; setOnClickListener { openHumanOffers() } })
+        root.addView(Button(this).apply { text = "Manage response-unit availability"; setOnClickListener { openUnitAvailability() } })
         root.addView(Button(this).apply { text = "Sign out human session"; setOnClickListener { signOutHuman() } })
         root.addView(Button(this).apply { text = "Save secure device credentials"; setOnClickListener { saveCredentials() } })
         root.addView(Button(this).apply { text = "Start continuous GPS sharing"; setOnClickListener { startTracking() } })
@@ -311,6 +312,128 @@ class MainActivity : AppCompatActivity() {
                             "Offer #" + offer.id + ": " + decision + " recorded. Human administrator confirmation is still required."
                         } else if (message.isNotBlank()) message
                         else "Decision failed (" + code + "). Sign in again if the session expired."
+                    }
+                }
+            }
+        })
+    }
+
+    private data class HumanUnit(val id: String, val name: String, val availability: String, val role: String, val organization: String)
+
+    private fun openUnitAvailability() {
+        val state = runCatching { store.read() }.getOrElse {
+            status.text = "Encrypted state unavailable."
+            return
+        }
+        val cookie = state.optString("human_session_cookie")
+        val base = api.text.toString().trim().trimEnd('/')
+        if (cookie.isBlank() || base.isBlank()) {
+            status.text = "Sign in as an organization member first."
+            return
+        }
+        status.text = "Loading response units…"
+        Thread {
+            try {
+                val request = Request.Builder().url(base + "/api/network/organizations?limit=500")
+                    .header("Cookie", cookie).header("Accept", "application/json").build()
+                val response = httpClient.newCall(request).execute()
+                val body = response.use {
+                    if (!it.isSuccessful) throw IOException("Organization access denied (" + it.code + ").")
+                    it.body?.string().orEmpty()
+                }
+                val orgs = JSONObject(body).optJSONArray("organizations") ?: JSONArray()
+                val units = mutableListOf<HumanUnit>()
+                for (index in 0 until orgs.length()) {
+                    val org = orgs.optJSONObject(index) ?: continue
+                    val role = org.optString("member_role").uppercase()
+                    if (org.optString("status") != "ACTIVE" ||
+                        org.optString("membership_status") != "ACTIVE" ||
+                        role !in setOf("OWNER", "ADMIN", "DISPATCHER", "DRIVER")) continue
+                    val orgId = org.optString("id_string").ifBlank { org.optString("id") }
+                    if (orgId.isBlank()) continue
+                    val unitsRequest = Request.Builder()
+                        .url(base + "/api/network/organizations/" + orgId + "/units?limit=500")
+                        .header("Cookie", cookie).header("Accept", "application/json").build()
+                    val unitsResponse = httpClient.newCall(unitsRequest).execute()
+                    val unitsBody = unitsResponse.use {
+                        if (!it.isSuccessful) throw IOException("Unit access denied (" + it.code + ").")
+                        it.body?.string().orEmpty()
+                    }
+                    val rows = JSONObject(unitsBody).optJSONArray("units") ?: JSONArray()
+                    for (unitIndex in 0 until rows.length()) {
+                        val unit = rows.optJSONObject(unitIndex) ?: continue
+                        val id = unit.optString("id_string").ifBlank { unit.optString("id") }
+                        if (id.isNotBlank()) units.add(HumanUnit(
+                            id, unit.optString("unit_name"), unit.optString("availability"),
+                            role, org.optString("name")
+                        ))
+                    }
+                }
+                runOnUiThread {
+                    if (units.isEmpty()) {
+                        status.text = "No response units are available to your active memberships."
+                    } else {
+                        val labels = units.map { unit ->
+                            unit.name + " · " + unit.availability + "\n" + unit.organization + " (" + unit.role + ")"
+                        }.toTypedArray()
+                        AlertDialog.Builder(this).setTitle("Response-unit availability")
+                            .setItems(labels) { _, which -> showUnitAvailabilityChoices(units[which]) }
+                            .setNegativeButton("Close", null).show()
+                        status.text = units.size.toString() + " response unit(s) loaded."
+                    }
+                }
+            } catch (error: Exception) {
+                val message = error.message ?: "Could not load response units."
+                runOnUiThread { status.text = message }
+            }
+        }.start()
+    }
+
+    private fun showUnitAvailabilityChoices(unit: HumanUnit) {
+        val choices = if (unit.role == "DRIVER") {
+            arrayOf("AVAILABLE", "OFFLINE")
+        } else {
+            arrayOf("AVAILABLE", "OFFLINE", "MAINTENANCE")
+        }
+        AlertDialog.Builder(this).setTitle(unit.name)
+            .setMessage("Current status: " + unit.availability + "\nSelect the new status. AVAILABLE requires a fresh GPS fix.")
+            .setItems(choices) { _, which -> updateHumanUnitAvailability(unit, choices[which]) }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun updateHumanUnitAvailability(unit: HumanUnit, availability: String) {
+        val state = runCatching { store.read() }.getOrElse {
+            status.text = "Encrypted state unavailable."
+            return
+        }
+        val cookie = state.optString("human_session_cookie")
+        val csrf = state.optString("human_csrf_token")
+        val base = api.text.toString().trim().trimEnd('/')
+        if (cookie.isBlank() || csrf.isBlank()) {
+            status.text = "Human session expired. Sign in again."
+            return
+        }
+        val body = JSONObject().put("availability", availability)
+            .toString().toRequestBody("application/json".toMediaType())
+        val request = Request.Builder().url(base + "/api/network/units/" + unit.id + "/availability")
+            .post(body).header("Cookie", cookie).header("X-CSRFToken", csrf)
+            .header("Accept", "application/json").build()
+        status.text = "Updating " + unit.name + "…"
+        httpClient.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, error: IOException) {
+                runOnUiThread { status.text = "Availability update failed due to a network error. Refresh and retry." }
+            }
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    val result = runCatching { JSONObject(it.body?.string().orEmpty()) }.getOrNull()
+                    val code = it.code
+                    val success = it.isSuccessful
+                    val errorText = result?.optString("error").orEmpty()
+                    runOnUiThread {
+                        status.text = if (success) {
+                            unit.name + " availability updated to " + availability + "."
+                        } else if (errorText.isNotBlank()) errorText
+                        else "Availability update failed (" + code + ")."
                     }
                 }
             }
