@@ -307,6 +307,22 @@ def init_organization_schema(connect, use_postgres=False):
                     )
 
         db.execute(f"""
+            CREATE TABLE IF NOT EXISTS organization_invitations (
+                id {pk},
+                organization_id {fk} NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+                invited_email TEXT NOT NULL,
+                member_role TEXT NOT NULL,
+                token_hash TEXT NOT NULL UNIQUE,
+                invited_by {fk} NOT NULL REFERENCES users(id),
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                revoked_at TEXT,
+                accepted_at TEXT,
+                accepted_by {fk} REFERENCES users(id)
+            )
+        """)
+        db.execute("CREATE INDEX IF NOT EXISTS idx_org_invitations_org_expiry ON organization_invitations(organization_id, expires_at, id)")
+        db.execute(f"""
             CREATE TABLE IF NOT EXISTS organization_units (
                 id {pk},
                 organization_id {fk} NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
