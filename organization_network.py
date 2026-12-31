@@ -4373,5 +4373,90 @@ def install_organization_network(
                         "last_read_message_id_string": str(last_read_message_id),
                         "updated_at": receipt["updated_at"] if receipt else None})
 
+
+    @bp.get("/api/network/admin/overview")
+    @login_required
+    @admin_required
+    @network_limit("60 per minute", methods=("GET",))
+    def network_admin_overview():
+        """Return live national-network KPIs for the administrator command dashboard."""
+        with connect() as db:
+            organizations = db.execute("""
+                SELECT
+                    COUNT(*) AS total,
+                    SUM(CASE WHEN status='ACTIVE' THEN 1 ELSE 0 END) AS active,
+                    SUM(CASE WHEN status='PENDING' THEN 1 ELSE 0 END) AS pending,
+                    SUM(CASE WHEN status='SUSPENDED' THEN 1 ELSE 0 END) AS suspended
+                FROM organizations
+            """).fetchone()
+            units = db.execute("""
+                SELECT
+                    COUNT(*) AS total,
+                    SUM(CASE WHEN availability='AVAILABLE' THEN 1 ELSE 0 END) AS available,
+                    SUM(CASE WHEN availability='BUSY' THEN 1 ELSE 0 END) AS busy,
+                    SUM(CASE WHEN availability='OFFLINE' THEN 1 ELSE 0 END) AS offline,
+                    SUM(CASE WHEN availability='MAINTENANCE' THEN 1 ELSE 0 END) AS maintenance
+                FROM organization_units u
+                JOIN organizations o ON o.id=u.organization_id
+                WHERE o.status='ACTIVE'
+            """).fetchone()
+            dispatches = db.execute("""
+                SELECT
+                    COUNT(*) AS total,
+                    SUM(CASE WHEN status='PENDING' THEN 1 ELSE 0 END) AS pending,
+                    SUM(CASE WHEN status='ACCEPTED' THEN 1 ELSE 0 END) AS accepted,
+                    SUM(CASE WHEN status='CONFIRMED' THEN 1 ELSE 0 END) AS confirmed,
+                    SUM(CASE WHEN status='REJECTED' THEN 1 ELSE 0 END) AS rejected,
+                    SUM(CASE WHEN status='CANCELLED' THEN 1 ELSE 0 END) AS cancelled
+                FROM dispatch_requests
+            """).fetchone()
+            conversations = db.execute("""
+                SELECT COUNT(*) AS total,
+                       (SELECT COUNT(*) FROM network_messages
+                        WHERE created_at >= ?) AS messages_24h
+                FROM network_conversations
+            """, (utc_text(datetime.now(timezone.utc) - timedelta(hours=24)),)).fetchone()
+            incident_rows = db.execute("""
+                SELECT status, COUNT(*) AS count
+                FROM incidents
+                GROUP BY status
+                ORDER BY status
+            """).fetchall()
+        def count_value(row, key):
+            value = row[key]
+            return int(value or 0)
+        return jsonify({
+            "organizations": {
+                "total": count_value(organizations, "total"),
+                "active": count_value(organizations, "active"),
+                "pending": count_value(organizations, "pending"),
+                "suspended": count_value(organizations, "suspended"),
+            },
+            "units": {
+                "total": count_value(units, "total"),
+                "available": count_value(units, "available"),
+                "busy": count_value(units, "busy"),
+                "offline": count_value(units, "offline"),
+                "maintenance": count_value(units, "maintenance"),
+            },
+            "dispatches": {
+                "total": count_value(dispatches, "total"),
+                "pending": count_value(dispatches, "pending"),
+                "accepted": count_value(dispatches, "accepted"),
+                "confirmed": count_value(dispatches, "confirmed"),
+                "rejected": count_value(dispatches, "rejected"),
+                "cancelled": count_value(dispatches, "cancelled"),
+            },
+            "coordination": {
+                "conversations": count_value(conversations, "total"),
+                "messages_24h": count_value(conversations, "messages_24h"),
+            },
+            "incidents_by_status": [
+                {"status": row["status"], "count": int(row["count"] or 0)}
+                for row in incident_rows
+            ],
+            "generated_at": utc_text(),
+        })
+
     app.register_blueprint(bp)
     return bp
