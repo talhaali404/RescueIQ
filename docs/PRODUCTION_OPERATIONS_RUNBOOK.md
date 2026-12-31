@@ -284,7 +284,7 @@ Default policy retains up to 7 recent daily-window backups, 4 weekly-window back
 The inventory file is `backup-inventory.json` in the encrypted backup root. A rebuild operation discovers RIBK envelopes but marks them UNVERIFIED because metadata parsing alone does not prove AES-GCM authentication. Recovery/job audit records are append-only JSONL under `RESCUEIQ_BACKUP_STATE_DIR`; protect that directory and ship records to independent controlled logging if tamper resistance is required. Local JSONL append protection is not immutable/WORM audit storage.
 
 Configuration variables:
-- `RESCUEIQ_BACKUP_ENCRYPTED_DIR` — encrypted output root (default: user home `RescueIQEncryptedBackups`).
+- `RESCUEIQ_ENCRYPTED_BACKUP_DIR` — encrypted output root (default: user home `RescueIQEncryptedBackups`).
 - `RESCUEIQ_BACKUP_KEY_FILE` — protected AES-256 key path.
 - `RESCUEIQ_BACKUP_RETRIES` — bounded retry attempts (default 3; maximum 5).
 - `RESCUEIQ_BACKUP_RETRY_DELAY_SECONDS` — delay between attempts (default 60; maximum 3600).
