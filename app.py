@@ -2681,6 +2681,8 @@ def triage_queue():
             params.append('%"assigned_user_id":' + str(owner_id) + ',%')
         else:
             owner_filter = ""
+    elif owner_filter != "unassigned":
+        owner_filter = ""
 
     if confidence == "uncertain":
         clauses.append("i.ai_reason LIKE ?")
