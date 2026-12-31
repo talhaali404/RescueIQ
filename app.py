@@ -1,4 +1,5 @@
 import os
+import atexit
 import csv
 import io
 import math
@@ -178,6 +179,14 @@ def _get_postgres_pool():
                 pool.open(wait=True, timeout=POSTGRES_POOL_TIMEOUT)
                 _postgres_pool = pool
     return _postgres_pool
+
+def _close_postgres_pool():
+    """Close this process's pool during graceful interpreter shutdown."""
+    if _postgres_pool is not None:
+        _postgres_pool.close()
+
+
+atexit.register(_close_postgres_pool)
 
 try:
     from sklearn.feature_extraction.text import TfidfVectorizer
