@@ -86,6 +86,12 @@ def main() -> None:
                     skipped += 1
                     continue
                 lock_blob, lock_generation = lock
+                replica_lock = _replication_operation_lock(replica_bucket, project_ref, backup_id)
+                if replica_lock is None:
+                    _release_lock(lock_blob, lock_generation)
+                    skipped += 1
+                    continue
+                replica_lock_blob, replica_lock_generation = replica_lock
                 try:
                     source_blob = source_bucket.blob(object_name)
                     source_blob.reload()
@@ -163,6 +169,7 @@ def main() -> None:
                     replicated += 1
                     LOG.info("Replicated verified backup_id=%s", backup_id)
                 finally:
+                    _release_lock(replica_lock_blob, replica_lock_generation)
                     _release_lock(lock_blob, lock_generation)
             except Exception:
                 LOG.exception("Backup replication failed; source backup preserved.")
