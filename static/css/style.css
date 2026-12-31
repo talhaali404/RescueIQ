@@ -1098,3 +1098,25 @@ footer nav[aria-label="Legal and info"] a{
 
 /* Desktop nav: keep a single divider before the account group. */
 @media(min-width:901px){.main-nav .nav-account{border-left:1px solid #294057;padding-left:16px}.main-nav .nav-account .nav-user{border-left:0;padding-left:0;margin-left:0}}
+
+/* Desktop incident verification panel: explicit operator decision and audit feedback. */
+.incident-review-card{margin-top:22px;padding:20px;border:1px solid #29445b;border-radius:13px;background:linear-gradient(145deg,rgba(17,34,52,.96),rgba(12,23,37,.96));box-shadow:0 12px 32px #0002}
+.incident-review-card .panel-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:12px}
+.incident-review-card .panel-heading h2{margin:0;font-size:19px}
+.incident-review-card .panel-kicker{margin-bottom:7px}
+.review-guidance{margin:0 0 16px;color:#a9b9ca;font-size:12px;line-height:1.65}
+.incident-review-card>label{display:block;margin:0 0 7px;color:#d9e5f2;font-size:12px;font-weight:700}
+.incident-review-card>label .muted{font-weight:400}
+.incident-review-card textarea{display:block;width:100%;min-height:76px;resize:vertical;padding:11px 12px;border:1px solid #2b4056;border-radius:9px;background:#091522;color:#edf4fc;font:12px/1.5 'DM Sans',sans-serif}
+.incident-review-card textarea:focus{outline:2px solid #54d9e8;outline-offset:2px;border-color:#54d9e8}
+.incident-review-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:13px}
+.incident-review-actions .btn{min-height:37px;padding:9px 13px;font-size:11px}
+.incident-review-actions .btn:disabled{opacity:.55;cursor:wait}
+.incident-review-actions .btn.danger{border:1px solid #874353;background:#3b1c2a;color:#ffb7c4}
+.incident-review-actions .btn.danger:hover{background:#522337;border-color:#bd6075}
+.review-state-pill{display:inline-flex;align-items:center;justify-content:center;padding:6px 10px;border:1px solid #52647a;border-radius:999px;background:#263447;color:#d5e0ed;font-size:10px;font-weight:800;letter-spacing:.7px;white-space:nowrap}
+.review-state-suspected{border-color:#a94e61;background:#431e2a;color:#ffb9c5}
+.review-state-confirmed{border-color:#348a70;background:#12372e;color:#a6f3d5}
+.review-state-unverified{border-color:#8c6c39;background:#382d1b;color:#f4d59a}
+.review-feedback{min-height:18px;margin:12px 0 0;color:#92a6bb;font-size:11px;line-height:1.5}
+.review-feedback.is-error{color:#ff9dad}.review-feedback.is-success{color:#8de8c7}
