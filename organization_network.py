@@ -536,6 +536,11 @@ def install_organization_network(
             result.update(extra)
         return jsonify(result)
 
+    def begin_network_write(db):
+        """Acquire SQLite's write reservation before read/authorize/write workflows."""
+        if not app.config.get("RESCUEIQ_USE_POSTGRES"):
+            db.execute("BEGIN IMMEDIATE")
+
     def lock_device_scope(db, device_id, token_hash=None):
         """Lock organization, unit and device in one shared PostgreSQL order.
 
@@ -780,6 +785,7 @@ def install_organization_network(
         try:
             client.put_object(**upload_args)
             with connect() as db:
+            begin_network_write(db)
                 # Serialize the final authorization check with organization
                 # suspension and membership revocation before committing metadata.
                 if app.config.get("RESCUEIQ_USE_POSTGRES"):
@@ -853,6 +859,7 @@ def install_organization_network(
             return json_error("Decision must be APPROVE or REJECT.")
         status = "APPROVED" if decision == "APPROVE" else "REJECTED"
         with connect() as db:
+            begin_network_write(db)
             lock_clause = " FOR UPDATE" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
             evidence = db.execute(f"""
                 SELECT id, organization_id, status, scan_status
@@ -1095,6 +1102,7 @@ def install_organization_network(
             return json_error("Decision must be APPROVE, REJECT, SUSPEND or REACTIVATE.")
         stamp = utc_text()
         with connect() as db:
+            begin_network_write(db)
             current = db.execute("SELECT id, status FROM organizations WHERE id=?",
                                  (organization_id,)).fetchone()
             if not current:
@@ -1196,6 +1204,7 @@ def install_organization_network(
             return json_error("Select a valid organization member role.")
         try:
             with connect() as db:
+            begin_network_write(db)
                 actor = lock_organization_member(db, organization_id, {"OWNER", "ADMIN"})
                 if not actor:
                     return json_error("Active organization membership is required.", 403)
@@ -1264,6 +1273,7 @@ def install_organization_network(
         if role not in {"ADMIN", "DISPATCHER", "DRIVER", "VIEWER"}:
             return json_error("Select a valid organization member role.")
         with connect() as db:
+            begin_network_write(db)
             actor = lock_organization_member(db, organization_id, {"OWNER", "ADMIN"})
             if not actor:
                 return json_error("Active organization membership is required.", 403)
@@ -1298,6 +1308,7 @@ def install_organization_network(
     @network_limit("60 per hour")
     def revoke_organization_member(organization_id, user_id):
         with connect() as db:
+            begin_network_write(db)
             actor = lock_organization_member(db, organization_id, {"OWNER", "ADMIN"})
             if not actor:
                 return json_error("Active organization membership is required.", 403)
@@ -1343,6 +1354,7 @@ def install_organization_network(
             return json_error("Provide a valid unit name and unit type.")
         try:
             with connect() as db:
+            begin_network_write(db)
                 actor = lock_organization_member(
                     db, organization_id, {"OWNER", "ADMIN", "DISPATCHER"}
                 )
@@ -1404,6 +1416,7 @@ def install_organization_network(
             return json_error("GPS coordinates or accuracy are outside valid bounds.")
         stamp = utc_text()
         with connect() as db:
+            begin_network_write(db)
             unit = lock_organization_unit(db, unit_id)
             if not unit or not lock_organization_member(
                 db, unit["organization_id"], {"OWNER", "ADMIN", "DISPATCHER", "DRIVER"}
@@ -1447,6 +1460,7 @@ def install_organization_network(
         token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
         stamp = utc_text()
         with connect() as db:
+            begin_network_write(db)
             unit = lock_organization_unit(db, unit_id)
             if not unit:
                 return json_error("Response unit not found.", 404)
@@ -1509,6 +1523,7 @@ def install_organization_network(
         if not device_name or len(device_name) > 100:
             return json_error("A device name between 1 and 100 characters is required.")
         with connect() as db:
+            begin_network_write(db)
             if not lock_device_scope(db, device_id):
                 return json_error("Device not found.", 404)
             device = db.execute("""
@@ -1554,6 +1569,7 @@ def install_organization_network(
         token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
         stamp = utc_text()
         with connect() as db:
+            begin_network_write(db)
             if not lock_device_scope(db, device_id):
                 return json_error("Device not found.", 404)
             device = db.execute("""
@@ -1605,6 +1621,7 @@ def install_organization_network(
     def revoke_unit_device(device_id):
         stamp = utc_text()
         with connect() as db:
+            begin_network_write(db)
             if not lock_device_scope(db, device_id):
                 return json_error("Device not found.", 404)
             device = db.execute("""
@@ -1710,6 +1727,7 @@ def install_organization_network(
         )
         payload_hash = hashlib.sha256(payload_fingerprint).hexdigest()
         with connect() as db:
+            begin_network_write(db)
             if not lock_device_scope(db, device_id, token_hash):
                 return json_error("Device credential is invalid or revoked.", 401)
             device = db.execute("""
@@ -1857,6 +1875,7 @@ def install_organization_network(
             prepared.append((sequence, latitude, longitude, accuracy, recorded_at, payload_hash))
 
         with connect() as db:
+            begin_network_write(db)
             if not lock_device_scope(db, device_id, token_hash):
                 return json_error("Device credential is invalid or revoked.", 401)
             device = db.execute("""
@@ -1996,6 +2015,7 @@ def install_organization_network(
         token_hash = hashlib.sha256(supplied_token.encode("utf-8")).hexdigest()
         now = utc_text()
         with connect() as db:
+            begin_network_write(db)
             if not lock_device_scope(db, device_id, token_hash):
                 return json_error("Device credential is invalid or revoked.", 401)
             # Match telemetry writes: serialize heartbeat with credential
@@ -2054,6 +2074,7 @@ def install_organization_network(
         if availability not in {"AVAILABLE", "OFFLINE", "MAINTENANCE"}:
             return json_error("Availability must be AVAILABLE, OFFLINE or MAINTENANCE.")
         with connect() as db:
+            begin_network_write(db)
             # Match dispatch confirmation's organization-before-unit lock order.
             # Taking both joined locks in one query can deadlock against a
             # confirmation transaction that already holds the organization row.
@@ -2286,6 +2307,7 @@ def install_organization_network(
         stamp = utc_text()
         created = []
         with connect() as db:
+            begin_network_write(db)
             # Serialize offer creation against incident closure. Organization
             # rows are then locked in stable ID order so suspension cannot race
             # the active-organization check or deadlock two multi-org requests.
@@ -2339,6 +2361,7 @@ def install_organization_network(
         if decision not in {"ACCEPT", "REJECT"}:
             return json_error("Decision must be ACCEPT or REJECT.")
         with connect() as db:
+            begin_network_write(db)
             offer = db.execute("""
                 SELECT d.id, d.organization_id, d.status, d.requested_by,
                        i.status AS incident_status
@@ -2400,6 +2423,7 @@ def install_organization_network(
         cutoff = utc_text(datetime.now(timezone.utc) - timedelta(minutes=2))
         try:
             with connect() as db:
+            begin_network_write(db)
                 lock_clause = " FOR UPDATE OF d, i, o" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
                 offer = db.execute(f"""
                     SELECT d.id, d.organization_id, d.status, i.status AS incident_status,
@@ -2469,6 +2493,7 @@ def install_organization_network(
         cutoff = utc_text(datetime.now(timezone.utc) - timedelta(minutes=2))
         try:
             with connect() as db:
+            begin_network_write(db)
                 # Match confirmation/cancellation by locking the dispatch row
                 # and lifecycle records before touching either response unit.
                 lock_clause = " FOR UPDATE OF d, i, o" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
@@ -2571,6 +2596,7 @@ def install_organization_network(
         if len(note) > 1000:
             return json_error("Cancellation note must not exceed 1000 characters.")
         with connect() as db:
+            begin_network_write(db)
             # Serialize cancellation with confirmation by locking the same
             # dispatch row first. Otherwise cancellation could race after a
             # confirmation has claimed a unit but before its offer is saved.
@@ -2723,6 +2749,7 @@ def install_organization_network(
         if organization_id <= 0 or organization_id > 9223372036854775807:
             return json_error("A valid positive 64-bit organization ID is required.")
         with connect() as db:
+            begin_network_write(db)
             # Lock both lifecycle records before creating the conversation so
             # incident closure or organization suspension cannot pass between
             # validation and insertion on PostgreSQL.
@@ -2869,6 +2896,7 @@ def install_organization_network(
     def conversation_messages(conversation_id):
         if request.method == "POST":
             with connect() as db:
+            begin_network_write(db)
                 if not conversation_access(db, conversation_id):
                     return json_error("You do not have access to this incident conversation.", 403)
                 data = payload()
@@ -2940,6 +2968,8 @@ def install_organization_network(
     @network_limit("60 per minute", methods=("POST",))
     def conversation_read_receipt(conversation_id):
         with connect() as db:
+            if request.method == "POST":
+                begin_network_write(db)
             if not conversation_access(db, conversation_id):
                 return json_error("You do not have access to this incident conversation.", 403)
             user_id = session["user_id"]
