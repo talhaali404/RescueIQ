@@ -508,3 +508,6 @@ The infrastructure preparation roadmap was started from the existing PR #53 stat
 
 
 - Private connectivity reconciliation: ClamAV, Redis and the WebSocket gateway now bind their host ports only to 127.0.0.1 for host-based Flask/Nginx staging, while trusted containers use private Docker service networking. This avoids an unusable host-to-container path without exposing scanner, Redis or gateway ports on public interfaces. Documentation and the readiness tracker were updated. No ports were opened and no containers were started.
+
+
+- Evidence recovery follow-up: added deploy/evidence-storage/aws-evidence-replication-config.json for approved cross-account/region replication of new private evidence object versions. Documented versioning prerequisites, dedicated replication role, existing-object Batch Replication as a separate controlled operation, disabled delete-marker replication and checksum-based restore acceptance. No bucket, replication role or live evidence was changed.
