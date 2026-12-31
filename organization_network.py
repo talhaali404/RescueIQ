@@ -2633,8 +2633,8 @@ def install_organization_network(
                     return json_error("The incident is no longer active.", 409)
                 if offer["status"] == "CONFIRMED" and offer["unit_id"] == unit_id:
                     if (offer["confirmation_note"] or "") == (note or ""):
-                        return jsonify({"request_id": request_id, "previous_unit_id": unit_id,
-                                        "unit_id": unit_id, "status": "CONFIRMED",
+                        return jsonify({"request_id": request_id, "unit_id": unit_id,
+                                        "status": "CONFIRMED",
                                         "message": "This dispatch assignment already uses the selected unit."}), 200
                     return json_error("This unit is already assigned with a different confirmation note.", 409)
                 if offer["status"] != "CONFIRMED" or offer["unit_id"] is None:
