@@ -773,7 +773,7 @@ def test_evidence_upload_fails_closed_without_storage_and_rejects_unknown_file_t
     assert invalid.status_code == 400
     unavailable = client.post(
         f"/api/network/organizations/{organization_id}/evidence",
-        data={"document": (io.BytesIO(b"%PDF-1.7\nvalid test bytes"), "document.pdf")},
+        data={"document": (io.BytesIO(_minimal_pdf_bytes("Storage unavailable test")), "document.pdf")},
         content_type="multipart/form-data",
     )
     assert unavailable.status_code == 503
