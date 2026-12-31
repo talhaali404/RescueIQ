@@ -176,3 +176,12 @@ Administrators can retry a previously CANCELLED or REJECTED dispatch offer throu
 ### Dispatch live synchronization
 
 The desktop Network portal listens to an organization-scoped SSE dispatch stream and refreshes the authoritative dispatch list when a dispatch lifecycle hint arrives. It also refreshes every 15 seconds to recover missed Pub/Sub notifications or Redis outages. Events are published after committed database writes and contain identifiers/status only, never incident narrative or private user data. Mobile UI behavior is unchanged.
+
+
+### Android confirmed-dispatch inbox
+
+The bearer-authenticated unit feed `GET /api/network/devices/{device_id}/dispatches?after_id={dispatch_id}` now includes the incident narrative and available coordinates alongside confirmed assignment metadata. It remains scoped to the active enrolled unit and active organization, returns only CONFIRMED assignments for non-resolved incidents, and is bounded to 20 records per response.
+
+The Android client persists new confirmed assignments into a bounded encrypted in-app inbox before advancing its monotonic cursor. Notifications and the inbox are informational delivery of a decision already made by an authorized human dispatcher. The endpoint cannot accept, reject, confirm or reassign offers.
+
+Organization-level PENDING offers are intentionally not actionable with a unit bearer token: offer decisions require a human OWNER, ADMIN or DISPATCHER membership. Mobile offer acceptance/rejection is pending a secure human mobile authentication/session and API authorization design; no device-credential bypass is permitted.
