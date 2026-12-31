@@ -95,3 +95,12 @@ container image, build arguments, command history, or GitHub Actions logs.
 - The current artifact contains the PostgreSQL public schema and evidence
   objects. Reconcile the manifest against all production data stores before
   declaring backup coverage complete.
+
+
+## Isolated restore job
+
+`restore.py` and `restore-job.yaml` provide a separate Cloud Run Job for an explicitly selected backup. The job requires different source and target Supabase project references and the exact `RESTORE_TO_ISOLATED_NON_PRODUCTION` confirmation value. It verifies the VALID marker and GCS object generation, downloads the encrypted artifact, verifies the ciphertext digest, unwraps the DEK through KMS, authenticates/decrypts AES-256-GCM, checks the database archive and every evidence object, refuses a target with existing public tables/routines/sequences/views/custom types, restores with `pg_restore --single-transaction`, compares every public table row count against the backup's shared-snapshot manifest, and checks for unvalidated constraints. A redacted restore audit record is written only after successful acceptance.
+
+The restore job has `maxRetries: 0` to avoid an automatic second attempt against a partially restored target. A failed restore target must be discarded and reprovisioned empty before a deliberate retry. The job must use a dedicated target-project secret and service account with read-only access to the backup bucket, KMS decrypt permission, and access only to the isolated target DB secret. Never configure the live RescueIQ database as the restore target.
+
+This is source-prepared only. No backup object exists yet, no isolated target project was selected, and no restore has been executed. The target must be a separately provisioned non-production project and its exact project reference must be checked before the operator starts the job.
