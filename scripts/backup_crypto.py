@@ -354,7 +354,22 @@ def main() -> int:
     if args.command == "generate-key":
         print(f"Created a new recovery key file: {generate_key(Path(args.output))}")
         return 0
-    key = _read_key(Path(args.key_file) if args.key_file else None)
+    key_path = Path(args.key_file).expanduser().resolve() if args.key_file else None
+    if key_path is not None:
+        if args.command == "encrypt":
+            source_dir = Path(args.backup_dir).expanduser().resolve()
+            encrypted_parent = Path(args.encrypted_file).expanduser().absolute().parent.resolve()
+            protected_locations = (source_dir, source_dir.parent.resolve(), encrypted_parent)
+        else:
+            encrypted_source = Path(args.encrypted_file).expanduser().resolve()
+            protected_locations = (encrypted_source.parent.resolve(),)
+        for protected in protected_locations:
+            try:
+                key_path.relative_to(protected)
+            except ValueError:
+                continue
+            raise ValueError("Recovery key file must be stored separately from backup and encrypted-output locations.")
+    key = _read_key(key_path)
     if args.command == "encrypt":
         result = encrypt_backup(Path(args.backup_dir), Path(args.encrypted_file), key)
         print(f"Encrypted backup created: {result}")
