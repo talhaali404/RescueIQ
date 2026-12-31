@@ -1319,3 +1319,16 @@ Commits:
 Commits:
 - `1c208aebcf6453b23e2f9f2c0761afee6ab85edc` — add verified response-resource analytics query.
 - `b6c307ad028006806cef319ee2418b4c29b6c946` — add district resource snapshot to analytics.
+
+
+## Backup/DR follow-up — enforce independent replica project ownership (2026-12-31)
+
+- [x] Hardened the cloud replication job to reload primary and replica GCS bucket metadata before copying.
+- [x] Refuse replication when either bucket's project number is missing or both buckets belong to the same GCP project; bucket-name difference alone no longer passes the independence check.
+- [x] Updated the cloud-backup runbook and infrastructure readiness record.
+- [ ] Source code only: no independent GCP project, bucket, service account, IAM grant, schedule, transfer or restore target has been provisioned. This remains BLOCKED BY EXTERNAL DEPENDENCY.
+- [ ] No tests, builds, lint, QA, security scans or runtime checks were run.
+- [x] No production infrastructure, merge or deployment was changed.
+
+Commit:
+- `3ddf402ccbd6fbaa9ac05e341a912a013e4bea89` — enforce cross-project ownership for backup replicas.
