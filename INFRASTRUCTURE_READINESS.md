@@ -662,3 +662,10 @@ No tests, builds, lint, runtime acceptance, database migration, provider provisi
 | Escalation function search_path | SECURITY FINDING OPEN; new forward migration required |
 
 No SQL was changed, no migration was applied, and no existing data was modified during this audit.
+
+
+## Shared rate limiting status correction — 2026-12-31
+
+The application already implements a global PostgreSQL-backed fixed-window rate limiter. In production with Supabase PostgreSQL configured, `app.py` automatically changes the default `memory://` URI to `rescueiq-postgres://`; `rescueiq_rate_limit_storage.py` stores SHA-256 hashes of limiter keys and uses atomic PostgreSQL UPSERTs. The existing Supabase project already contains `public.rate_limit_counters` and the required index. This removes the need for a separate Redis service for rate limiting.
+
+Status: IMPLEMENTED IN SOURCE / TABLE PROVISIONED / NOT OPERATIONALLY VERIFIED. The Vercel DB login role and cross-instance behavior have not been verified; no traffic/load test was run. Do not add `RESCUEIQ_RATE_LIMIT_STORAGE_URI` merely to activate this path—the production code selects it automatically when `RESCUEIQ_DATABASE_URL` is configured.
