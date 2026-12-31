@@ -216,7 +216,7 @@ To remove the plaintext backup directory only after encryption and authenticated
 The removal switch deletes the ordinary plaintext directory after verification; it is not guaranteed secure erasure on SSDs, snapshots, journals or synchronized folders. Store encrypted output on a separate already-owned drive. Do not upload plaintext DB dumps.
 
 ### Decryption and database recovery
-`.scriptsdecrypt_backup.ps1 -EncryptedFile "D:\RescueIQEncryptedBackups\rescueiq-YYYYMMDDTHHMMSSffffffZ.ribk" -KeyFile "D:\RescueIQ-KeyVault\rescueiq-backup-v1.key" -RestoreDirectory "D:\RescueIQRecovery\restore-01"`
+`.\scripts\decrypt_backup.ps1 -EncryptedFile "D:\RescueIQEncryptedBackups\rescueiq-YYYYMMDDTHHMMSSffffffZ.ribk" -KeyFile "D:\RescueIQ-KeyVault\rescueiq-backup-v1.key" -RestoreDirectory "D:\RescueIQRecovery\restore-01"`
 
 - Decryption only creates a new isolated verified backup directory; it never changes application DB paths.
 - SQLite: `python scripts/restore_backup.py "D:\RescueIQRecovery\restore-01" "D:\RescueIQRecovery\sqlite-files-01"` copies the verified three-file set into a new isolated directory and does not attach it to the running app.
@@ -316,3 +316,77 @@ Inventory reconciliation is available as `scripts/reconcile_backup_inventory.py 
 
 
 Windows ACL preparation is now included in `scripts/register_backup_task.ps1`: it disables inherited ACLs and grants full control to the registering Windows identity and SYSTEM on the key file, plaintext backup root, encrypted root and audit/state root. This is a configuration action performed only when an operator runs the registration script. It has not been run or inspected on the host; recovery operators who need access must be explicitly added by the owner after reviewing the access model.
+
+
+## 9. Operational acceptance checkpoint — 2026-12-31
+
+Inspection basis: PR #53 head `d1bd444b6f1cc0addce8679584875954d92a0106`, branch `feature/national-emergency-network`. The backup scripts, AES-GCM envelope, key reader/generator, inventory/retention, recovery audit, Windows Task Scheduler registration, systemd unit/timer, SQLite restore and PostgreSQL restore paths were inspected at this head. This was a source/document inspection only; no tests, runtime commands, ACL queries, scheduler changes, encryption/decryption, backup, database connection, restore, or failure simulation was run.
+
+### Evidence status (do not infer runtime success from source presence)
+
+| Acceptance item | Status | Evidence / blocker |
+|---|---|---|
+| Windows scheduled task | CONFIGURATION PREPARED | Registration script exists. It has not been run; no authorized staging Windows host/session was available to register or inspect a task. |
+| Server scheduler | CONFIGURATION PREPARED | systemd service/timer exist. They have not been installed or enabled; no authorized staging server was available. |
+| Execution identity | CONFIGURATION PREPARED | Windows script applies ACLs to the registering identity and SYSTEM. Actual account suitability, logon mode and task principal were not inspected on a host. systemd unit specifies `rescueiq:rescueiq`; account and paths must be provisioned on an owned server. |
+| Windows ACLs | BLOCKED | No access to the target Windows filesystem/ACL provider. Actual DACLs, inheritance on existing descendants, key access and recovery-operator access remain unknown. |
+| Interrupted-operation behavior | IMPLEMENTED / NOT VERIFIED | Source has exclusive job lock, partial-file naming, no-overwrite publication and signal handling. Process kill, restart, disk-full and Windows file-sharing behavior have not been exercised. |
+| Actual encrypted backup | BLOCKED | No authorized staging database connection, protected 32-byte key file or approved backup destination was available in this session. No backup was created. |
+| AES-GCM authentication | IMPLEMENTED / NOT VERIFIED | RIBK source uses AES-256-GCM, authenticated header and tag. No encryption/decryption/authentication operation was executed. |
+| Inventory and audit evidence | IMPLEMENTED / NOT VERIFIED | Inventory and JSONL audit writers exist. No real backup record or operation event was generated. |
+| Isolated database restoration | BLOCKED | No selected encrypted artifact/key pair, synthetic staging database, isolated empty target or operator-approved connection credentials were supplied. No restore was attempted. |
+| Recovery duration / RPO / RTO | NOT MEASURED | The 24-hour RPO and 4-hour RTO remain planning targets only. |
+| PR state | OPEN / DRAFT | PR #53 remains open and unmerged. No deployment was performed. |
+
+### Staging target and scheduling choice
+
+The current no-purchase architecture remains Vercel Hobby + the existing Supabase project. Do not install the systemd unit on a newly purchased server or create a paid backup destination. The practical Windows path is an operator-owned PC or staging Windows host with an already-authorized Supabase/PostgreSQL connection (or the complete local SQLite database set), a protected recovery key, and a separate already-owned backup volume. The systemd assets are for an already-owned, authorized Linux staging host only.
+
+Windows registration command (run only by the authorized staging operator after confirming the dedicated task identity, Python path, key path and backup volumes):
+
+```powershell
+.\scripts\register_backup_task.ps1 -KeyFile "D:\RescueIQ-KeyVault\rescueiq-backup-v1.key" -Frequency Daily -StartTime "02:17" -Python "C:\Path\To\Python\python.exe" -BackupRoot "D:\RescueIQBackups" -EncryptedRoot "E:\RescueIQEncryptedBackups" -StateRoot "D:\RescueIQBackupState"
+```
+
+The current script uses the identity running the registration command and grants that identity plus SYSTEM access to the key and configured roots. It does not prove that the chosen identity has database permissions, that existing child objects have the intended effective ACL, or that the task can run while the user is logged off. Confirm the approved service-account/logon model before registration; do not silently use a personal administrator account as a long-lived service identity. After registration, inspect the task's principal, trigger, settings, last-run result and effective ACLs. These are host operations and remain pending.
+
+For an already-owned Linux staging host only, install the existing service/timer after creating the `rescueiq` service account, provisioning the three protected paths, installing the virtual environment and creating the root-managed environment file. The unit has `ProtectHome=true`; keep the key under the documented `/etc/rescueiq/keys` path rather than a home directory. Example operator commands:
+
+```bash
+sudo install -d -o root -g rescueiq -m 0750 /etc/rescueiq
+sudo install -d -o root -g rescueiq -m 0750 /etc/rescueiq/keys
+sudo install -d -o rescueiq -g rescueiq -m 0700 /var/backups/rescueiq /var/backups/rescueiq-encrypted /var/lib/rescueiq-backup
+sudo chown root:rescueiq /etc/rescueiq/backup.env
+sudo chmod 0640 /etc/rescueiq/backup.env
+sudo install -m 0644 deploy/systemd/rescueiq-backup.service /etc/systemd/system/
+sudo install -m 0644 deploy/systemd/rescueiq-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now rescueiq-backup.timer
+systemctl list-timers rescueiq-backup.timer
+```
+
+These are preparation instructions, not commands executed in this session. Do not enable the Linux schedule unless the operator has explicitly selected that host and confirmed the account, paths, database access, key custody and backup destination.
+
+### Interruption and recovery acceptance sequence
+
+When the authorized staging operator supplies a non-production environment, execute the acceptance sequence there and attach redacted evidence:
+1. Inspect the task/service identity, schedule, retry settings, root ACLs and key ACL. Record effective permissions without copying key contents.
+2. Confirm the configured database topology and expected DB identity set from environment/configuration metadata, without printing connection secrets.
+3. Run one backup using the orchestrator, record start/end UTC, exit status, encrypted artifact name/size, manifest DB identities, key ID, inventory state and audit event.
+4. Confirm the plaintext policy and inspect only directory/file names and metadata for cleanup. Never log database records or key material.
+5. In a disposable staging copy, test graceful stop and process interruption, a controlled low-space condition, and file-lock/concurrent-run behavior. Inspect that partial artifacts remain unregistered and that the exclusive job lock prevents a second run. These failure tests are not authorized or performed here.
+6. Select a completed encrypted artifact and matching key ID. Decrypt to a new isolated directory, verify the manifest and database archive, then restore only to a newly provisioned empty isolated target. Compare schema and known synthetic record counts, capture restore start/end UTC and audit output, then clean up only the disposable recovery target and temporary plaintext according to the operator's approved procedure.
+7. Reconcile the inventory and confirm that the artifact is not marked restored/verified until the actual drill has completed. Preserve redacted command output and operator/time evidence.
+
+Do not use a production Supabase database as a restore target. For a safe drill, use synthetic data in a separately provisioned staging database and a distinct target name. A backup of a live application database is not itself a restoration drill.
+
+### Explicit blockers
+
+- Authorized staging Windows host/session and an approved non-admin task/service identity.
+- Confirmation of the actual DB backend and non-production connection details; no credentials should be pasted into chat.
+- A protected AES-256 key file generated and escrowed by the operator, with the matching key retained for the drill.
+- A separate, already-owned backup destination with sufficient free capacity.
+- A disposable isolated restore database/host and safe synthetic expected-record baseline.
+- Operator authorization to execute the backup, controlled interruption exercises and isolated restore.
+
+Until those dependencies exist, scheduler registration, ACL inspection, actual encryption, backup execution and restoration remain unconfigured/unverified/blocked as shown above. No successful operational acceptance is claimed.
