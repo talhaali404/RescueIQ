@@ -1,0 +1,42 @@
+apiVersion: run.googleapis.com/v1
+kind: Job
+metadata:
+  name: rescueiq-isolated-restore
+spec:
+  template:
+    spec:
+      taskCount: 1
+      parallelism: 1
+      template:
+        spec:
+          serviceAccountName: rescueiq-restore-runner@PROJECT_ID.iam.gserviceaccount.com
+          maxRetries: 0
+          timeoutSeconds: 7200s
+          containers:
+            - image: REGION-docker.pkg.dev/PROJECT_ID/ARTIFACT_REPOSITORY/rescueiq-cloud-backup:RELEASE_TAG
+              command:
+                - python
+                - -u
+                - restore.py
+              resources:
+                limits:
+                  cpu: "4"
+                  memory: 16Gi
+              env:
+                - name: RESCUEIQ_BACKUP_GCS_BUCKET
+                  value: INDEPENDENT_BACKUP_BUCKET
+                - name: RESCUEIQ_BACKUP_KMS_KEY_NAME
+                  value: projects/KEY_PROJECT/locations/KEY_REGION/keyRings/KEY_RING/cryptoKeys/RESCUEIQ_BACKUP
+                - name: RESCUEIQ_RESTORE_SOURCE_PROJECT_REF
+                  value: SOURCE_SUPABASE_PROJECT_REF
+                - name: RESCUEIQ_RESTORE_TARGET_PROJECT_REF
+                  value: SEPARATE_NON_PRODUCTION_SUPABASE_PROJECT_REF
+                - name: RESCUEIQ_RESTORE_BACKUP_ID
+                  value: SELECTED_VALID_BACKUP_ID
+                - name: RESCUEIQ_RESTORE_CONFIRMATION
+                  value: RESTORE_TO_ISOLATED_NON_PRODUCTION
+                - name: RESCUEIQ_RESTORE_DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: rescueiq-isolated-restore-database-url
+                      key: latest
