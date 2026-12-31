@@ -3490,10 +3490,10 @@ def review_incident(incident_id):
     note = str(data.get("note", "")).strip()
     if len(note) > 500:
         return jsonify({"success": False, "message": "Review note must be 500 characters or fewer."}), 400
-    if review_state == "SUSPECTED" and not note:
+    if review_state in {"SUSPECTED", "CONFIRMED"} and not note:
         return jsonify({
             "success": False,
-            "message": "A brief evidence-based reason is required for a suspected report.",
+            "message": "An evidence-based operator note is required when marking a report suspected or confirmed.",
         }), 400
 
     with connect() as db:
