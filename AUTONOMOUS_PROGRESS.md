@@ -787,3 +787,14 @@ PR #53 remains open and draft, unmerged and undeployed.
 - [blocked] Do not run tests, builds, lint, QA, security scans, or deployment checks under the current workflow constraint. Do not merge or deploy. Keep PR #53 open/draft.
 
 No cloud resources, credentials, DNS, database schema/data, or deployments were changed during this inspection. Only documentation commits were pushed to the authorized feature branch.
+
+
+## PostgreSQL migration boundary and Network schema — 2026-12-31
+
+- [x] Extracted the complete Network table/index inventory from `init_organization_schema()`: 12 tables and 13 indexes (including the message-idempotency and confirmed-unit uniqueness indexes).
+- [x] Added `migrations/postgresql/003_national_emergency_network.sql` as an additive PostgreSQL migration with foreign keys, compatibility columns, fail-closed evidence scan state, RLS enabled, direct `anon`/`authenticated` table privileges revoked, and backend `service_role` policy/grants.
+- [x] Changed `app.py:init_db()` so PostgreSQL/Vercel cold starts no longer execute schema DDL; local SQLite initialization remains unchanged.
+- [blocked] Migration is source-prepared only. Do not apply it to the existing populated Supabase project until an isolated, explicitly designated staging target and verified pre-migration backup exist.
+- [ ] Next: inspect cloud malware scanning worker/container assets and design a managed cloud execution path with private quarantine, idempotent scan claims, signature freshness, retry/fail-closed behavior, and no PC dependency.
+- [ ] Then: design independent cloud backup/export, encryption/key custody, off-site replication, and isolated restore. Confirm provider backup entitlement and an independent destination before implementation.
+- [blocked] No tests, builds, lint, security scans, or runtime migration verification were run. No database changes, cloud resource creation, deployment, or merge. PR #53 remains open/draft.
