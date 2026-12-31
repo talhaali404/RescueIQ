@@ -1310,7 +1310,8 @@ def install_organization_network(
             if not evidence_organization(db, organization_id):
                 return json_error("You cannot view evidence for this organization.", 403)
             rows = db.execute("""
-                SELECT id, original_filename, content_type, size_bytes, status,
+                SELECT id, CAST(id AS TEXT) AS id_string,
+                       original_filename, content_type, size_bytes, status,
                        scan_status, scanned_at, created_at, reviewed_at, review_note
                 FROM organization_evidence WHERE organization_id=?
                 ORDER BY id DESC LIMIT ? OFFSET ?
@@ -1610,7 +1611,8 @@ def install_organization_network(
         limit, offset = page
         with connect() as db:
             rows = db.execute("""
-                SELECT o.id, o.name, o.organization_type, o.province, o.district,
+                SELECT o.id, CAST(o.id AS TEXT) AS id_string,
+                       o.name, o.organization_type, o.province, o.district,
                        o.status, m.member_role, m.status AS membership_status
                 FROM organizations o
                 JOIN organization_members m ON m.organization_id=o.id
@@ -1633,7 +1635,8 @@ def install_organization_network(
         limit, offset = page
         with connect() as db:
             rows = db.execute("""
-                SELECT id, name, organization_type, registration_number, province,
+                SELECT id, CAST(id AS TEXT) AS id_string,
+                       name, organization_type, registration_number, province,
                        district, service_area, contact_email, contact_phone,
                        status, created_by, created_at, review_note
                 FROM organizations
@@ -1750,7 +1753,8 @@ def install_organization_network(
         limit, offset = page
         with connect() as db:
             rows = db.execute("""
-                SELECT m.user_id, u.name, u.email, m.member_role, m.status, m.created_at
+                SELECT m.user_id, CAST(m.user_id AS TEXT) AS user_id_string,
+                       u.name, u.email, m.member_role, m.status, m.created_at
                 FROM organization_members m JOIN users u ON u.id=m.user_id
                 WHERE m.organization_id=?
                 ORDER BY m.member_role, u.name, m.user_id LIMIT ? OFFSET ?
@@ -2340,7 +2344,8 @@ def install_organization_network(
             ):
                 return json_error("You cannot view device credentials for this response unit.", 403)
             rows = db.execute("""
-                SELECT id, device_name, status, created_at, last_seen_at, revoked_at, last_sequence
+                SELECT id, CAST(id AS TEXT) AS id_string,
+                       device_name, status, created_at, last_seen_at, revoked_at, last_sequence
                 FROM organization_unit_devices WHERE unit_id=? ORDER BY id DESC LIMIT ? OFFSET ?
             """, (unit_id, limit + 1, offset)).fetchall()
         return page_response("devices", rows, limit, offset)
