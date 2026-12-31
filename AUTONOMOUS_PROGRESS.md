@@ -617,3 +617,6 @@ The owner clarified that RescueIQ must run on the existing Vercel and Supabase a
 - Source-only inspection confirmed app.py, butterfly_engine.py, drone_rescue.py and rescueiq_db.py database selection. PostgreSQL mode is one shared DB; SQLite mode is three files. No source execution or test command was performed.
 - Current implementation commits on the feature branch include: 62731bb, 0bbebc6, 37522a2, 51c74a5, 1c094eb, a10018d, 201a93c, 45fca17, 80e635a, b290654, 45bf251, 02163b2, 4d8fd7f, 5f00cab, aa25c4f, f04d0b1, 2fd685e, b7c7581, 50ac874, 92e8a42 and b9d4d7a.
 - No tests, builds, lint, QA, security scans, encryption/decryption operations, database restore drills, live database changes, external provisioning, merge or deployment were performed.
+
+- Final hardening: recovery key paths are rejected when they overlap source/encrypted backup media, generated key ACL setup fails closed, and the PowerShell authenticated verification directory is isolated under the current user's temporary directory. Stale temp directories after a hard interruption still require operator cleanup.
+- Latest additional commits: 195cd7a and 557f72d. All commits were written directly to the authorized feature branch; no merge or deployment was triggered.
