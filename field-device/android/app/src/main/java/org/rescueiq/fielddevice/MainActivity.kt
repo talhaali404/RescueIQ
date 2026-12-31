@@ -212,19 +212,19 @@ class MainActivity : AppCompatActivity() {
         for (index in offers.length() - 1 downTo 0) {
             val offer = offers.optJSONObject(index) ?: continue
             details.append("INCOMING ORGANIZATION OFFER #")
-                .append(offer.optLong("offer_id", 0L)).append(" · PENDING\\n")
-                .append("Incident #").append(offer.optLong("incident_id", 0L)).append("\\n")
-                .append(offer.optString("title", "Emergency incident")).append("\\n")
+                .append(offer.optLong("offer_id", 0L)).append(" · PENDING\n")
+                .append("Incident #").append(offer.optLong("incident_id", 0L)).append("\n")
+                .append(offer.optString("title", "Emergency incident")).append("\n")
                 .append(offer.optString("severity")).append(" · ")
-                .append(offer.optString("category")).append("\\n")
-                .append(offer.optString("location")).append("\\n")
+                .append(offer.optString("category")).append("\n")
+                .append(offer.optString("location")).append("\n")
             val description = offer.optString("description").take(1200)
-            if (description.isNotBlank()) details.append(description).append("\\n")
+            if (description.isNotBlank()) details.append(description).append("\n")
             if (offer.optString("dispatch_message").isNotBlank()) {
-                details.append("Dispatcher: ").append(offer.optString("dispatch_message")).append("\\n")
+                details.append("Dispatcher: ").append(offer.optString("dispatch_message")).append("\n")
             }
-            details.append("Decision required from an authorized organization dispatcher in the Network portal.\\n")
-                .append("\\n────────────────────────\\n\\n")
+            details.append("Decision required from an authorized organization dispatcher in the Network portal.\n")
+                .append("\n────────────────────────\n\n")
         }
         for (index in inbox.length() - 1 downTo 0) {
             val item = inbox.optJSONObject(index) ?: continue
