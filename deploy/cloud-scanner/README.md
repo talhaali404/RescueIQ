@@ -1,3 +1,5 @@
+ > **NON-TARGET / DO NOT PROVISION:** This Cloud Run scanner is outside the approved Vercel + Supabase-only production boundary. It is retained as a historical/source experiment only. Do not create GCP resources, configure Vercel to depend on it, or treat it as the approved production scanner. Current status and fail-closed behavior: [Cloud-Native Production Architecture](../../docs/CLOUD_NATIVE_PRODUCTION_ARCHITECTURE.md).
+
 # RescueIQ Cloud Malware Scanner
 
 This container implements the authenticated HTTPS contract consumed by
