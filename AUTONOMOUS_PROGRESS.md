@@ -1683,3 +1683,25 @@ Commits:
 Commits:
 - `6e1de166366445d48501619e59b43abab4985255` — harden calibration CSV download response headers.
 - `f9b5031da31b948e3c5e59b24cfc4ecaec3d6542` — document calibration export response protections.
+
+
+## Android human MFA and dispatch authentication — 2026-12-31
+
+- [x] Extended the native human-session login contract so accounts with TOTP enabled receive a short-lived, signed MFA-pending session instead of a password-only authenticated session.
+- [x] Added a rate-limited mobile MFA challenge accepting either a six-digit TOTP or a one-time recovery code. TOTP use advances the stored counter conditionally to reject replay; recovery-code verification consumes the matching hashed code through the existing single-use recovery path.
+- [x] Kept administrator MFA enforcement intact: when administrator MFA is required, an admin without an enrolled factor is directed to the established web enrollment flow and cannot receive a password-only mobile session.
+- [x] Wired the existing TOTP decryption/verifier and recovery-code consumer into the Network blueprint without duplicating MFA cryptography.
+- [x] Added Android authenticator/recovery-code UI, encrypted pending-cookie storage, MFA completion and secure session replacement. Device bearer credentials remain separate from the human session.
+- [x] Hardened encrypted-state validation for pending MFA cookies and clear pending MFA state during full sign-out.
+- [x] Updated field-device and API documentation; human accept/reject decisions continue to use the existing authenticated membership and CSRF-protected server endpoints.
+- [ ] Android SDK build, backend runtime tests, TOTP/recovery integration tests, session expiry and physical-device acceptance remain pending. No tests, builds, lint, QA or security scans were run under the current instruction. No deployment or merge was performed.
+
+Commits:
+- `3b9b96b892f4bb1a5b2b846580414a1de233c82e` — add mobile TOTP and recovery-code challenge.
+- `357bc4e61e7de94df0f17db12dfef5e3e910c980` — wire the existing MFA verifier into the Network blueprint.
+- `28e2eb91f1685d1365d2e3be1e5494221fe0b615` — add Android MFA sign-in UI and challenge submission.
+- `9b397ff9198ccc8c3e3d2cc9da52034d0a136f5f` — validate encrypted pending MFA cookies.
+- `03999a3030dbabe6b1cc490f6376a010140a5a8b` — clear pending MFA state on full sign-out.
+- `fa7e734403ebc4c7d9fd2bd1b07f1c79d7cc3a6d` — document mobile MFA and recovery flow.
+- `3739b30ab192568b30b29f37f3c0cc1a004e817a` — update field-device README for MFA dispatch decisions.
+- `f375022f1ea7e988b91affe89f1a9059a8c667dd` — clarify Android MFA implementation status.
