@@ -90,3 +90,6 @@ indeterminate verdict.
 - Implemented in source; not built, deployed, provisioned, or runtime-verified.
 - No third-party cloud scanner credentials have been created.
 - No evidence upload has been scanned by this service yet.
+
+
+See [VERCEL_GCP_WIF.md](VERCEL_GCP_WIF.md) for the exact Vercel Function → Google Cloud Run IAM federation flow and required environment variables. The root `vercel.json` includes `*.py`, so the new `rescueiq_cloud_auth.py` module is included in the Flask function bundle.
