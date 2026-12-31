@@ -136,9 +136,13 @@ def _validate_document_structure(stream, content_type):
             if reader.is_encrypted:
                 return False
             root = reader.trailer.get("/Root")
+            if hasattr(root, "get_object"):
+                root = root.get_object()
             if root is None or root.get("/OpenAction") is not None or root.get("/AA") is not None:
                 return False
             names = root.get("/Names")
+            if hasattr(names, "get_object"):
+                names = names.get_object()
             if names is not None and (
                     names.get("/JavaScript") is not None
                     or names.get("/EmbeddedFiles") is not None):
