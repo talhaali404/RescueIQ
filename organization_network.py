@@ -500,6 +500,42 @@ def install_organization_network(
             or (isinstance(sqlstate, str) and sqlstate.startswith("23"))
         )
 
+    def page_window(default_limit=500, maximum_limit=500):
+        """Parse a bounded offset page without accepting ambiguous numeric forms."""
+        raw_limit = request.args.get("limit")
+        raw_offset = request.args.get("offset")
+        if raw_limit is None:
+            limit = default_limit
+        elif (not raw_limit.isascii() or not raw_limit.isdecimal()
+              or len(raw_limit) > 3 or str(int(raw_limit)) != raw_limit):
+            return None
+        else:
+            limit = int(raw_limit)
+        if raw_offset is None:
+            offset = 0
+        elif (not raw_offset.isascii() or not raw_offset.isdecimal()
+              or len(raw_offset) > 7 or str(int(raw_offset)) != raw_offset):
+            return None
+        else:
+            offset = int(raw_offset)
+        if not 1 <= limit <= maximum_limit or offset > 1_000_000:
+            return None
+        return limit, offset
+
+    def page_response(key, rows, limit, offset, extra=None):
+        has_more = len(rows) > limit
+        items = rows[:limit]
+        result = {key: [dict(row) for row in items],
+                  "pagination": {
+                      "limit": limit,
+                      "offset": offset,
+                      "has_more": has_more,
+                      "next_offset": offset + limit if has_more else None,
+                  }}
+        if extra:
+            result.update(extra)
+        return jsonify(result)
+
     def lock_device_scope(db, device_id, token_hash=None):
         """Lock organization, unit and device in one shared PostgreSQL order.
 
@@ -760,15 +796,20 @@ def install_organization_network(
     @login_required
     @network_limit("60 per minute", methods=("GET",))
     def list_organization_evidence(organization_id):
+        page = page_window(default_limit=200)
+        if page is None:
+            return json_error("limit must be 1–500 and offset must be between 0 and 1000000.")
+        limit, offset = page
         with connect() as db:
             if not evidence_organization(db, organization_id):
                 return json_error("You cannot view evidence for this organization.", 403)
             rows = db.execute("""
                 SELECT id, original_filename, content_type, size_bytes, status,
                        scan_status, scanned_at, created_at, reviewed_at, review_note
-                FROM organization_evidence WHERE organization_id=? ORDER BY id DESC LIMIT 100
-            """, (organization_id,)).fetchall()
-        return jsonify({"evidence": [dict(row) for row in rows]})
+                FROM organization_evidence WHERE organization_id=?
+                ORDER BY id DESC LIMIT ? OFFSET ?
+            """, (organization_id, limit + 1, offset)).fetchall()
+        return page_response("evidence", rows, limit, offset)
 
     @bp.post("/api/network/admin/evidence/<int(min=1,max=9223372036854775807):evidence_id>/review")
     @login_required
@@ -969,15 +1010,19 @@ def install_organization_network(
     @login_required
     @network_limit("60 per minute", methods=("GET",))
     def my_organizations():
+        page = page_window()
+        if page is None:
+            return json_error("limit must be 1–500 and offset must be between 0 and 1000000.")
+        limit, offset = page
         with connect() as db:
             rows = db.execute("""
                 SELECT o.id, o.name, o.organization_type, o.province, o.district,
                        o.status, m.member_role, m.status AS membership_status
                 FROM organizations o
                 JOIN organization_members m ON m.organization_id=o.id
-                WHERE m.user_id=? ORDER BY o.id DESC
-            """, (session["user_id"],)).fetchall()
-        return jsonify({"organizations": [dict(row) for row in rows]})
+                WHERE m.user_id=? ORDER BY o.id DESC LIMIT ? OFFSET ?
+            """, (session["user_id"], limit + 1, offset)).fetchall()
+        return page_response("organizations", rows, limit, offset)
 
     @bp.get("/api/network/admin/organizations")
     @login_required
@@ -1086,13 +1131,18 @@ def install_organization_network(
     @member_required({"OWNER", "ADMIN"})
     @network_limit("60 per minute", methods=("GET",))
     def list_organization_members(organization_id):
+        page = page_window()
+        if page is None:
+            return json_error("limit must be 1–500 and offset must be between 0 and 1000000.")
+        limit, offset = page
         with connect() as db:
             rows = db.execute("""
                 SELECT m.user_id, u.name, u.email, m.member_role, m.status, m.created_at
                 FROM organization_members m JOIN users u ON u.id=m.user_id
-                WHERE m.organization_id=? ORDER BY m.member_role, u.name
-            """, (organization_id,)).fetchall()
-        return jsonify({"members": [dict(row) for row in rows]})
+                WHERE m.organization_id=?
+                ORDER BY m.member_role, u.name, m.user_id LIMIT ? OFFSET ?
+            """, (organization_id, limit + 1, offset)).fetchall()
+        return page_response("members", rows, limit, offset)
 
     @bp.post("/api/network/organizations/<int(min=1,max=9223372036854775807):organization_id>/members")
     @login_required
@@ -1282,13 +1332,18 @@ def install_organization_network(
     @member_required()
     @network_limit("120 per minute", methods=("GET",))
     def list_units(organization_id):
+        page = page_window()
+        if page is None:
+            return json_error("limit must be 1–500 and offset must be between 0 and 1000000.")
+        limit, offset = page
         with connect() as db:
             rows = db.execute("""
                 SELECT id, unit_name, unit_type, registration_code, latitude,
                        longitude, availability, last_seen_at, created_at
-                FROM organization_units WHERE organization_id=? ORDER BY unit_name
-            """, (organization_id,)).fetchall()
-        return jsonify({"units": [dict(row) for row in rows]})
+                FROM organization_units WHERE organization_id=?
+                ORDER BY unit_name, id LIMIT ? OFFSET ?
+            """, (organization_id, limit + 1, offset)).fetchall()
+        return page_response("units", rows, limit, offset)
 
     @bp.post("/api/network/units/<int(min=1,max=9223372036854775807):unit_id>/location")
     @login_required
@@ -1384,6 +1439,10 @@ def install_organization_network(
     @login_required
     @network_limit("60 per minute", methods=("GET",))
     def list_unit_devices(unit_id):
+        page = page_window()
+        if page is None:
+            return json_error("limit must be 1–500 and offset must be between 0 and 1000000.")
+        limit, offset = page
         with connect() as db:
             unit = db.execute(
                 "SELECT id, organization_id FROM organization_units WHERE id=?", (unit_id,)
@@ -1396,9 +1455,9 @@ def install_organization_network(
                 return json_error("You cannot view device credentials for this response unit.", 403)
             rows = db.execute("""
                 SELECT id, device_name, status, created_at, last_seen_at, revoked_at, last_sequence
-                FROM organization_unit_devices WHERE unit_id=? ORDER BY id DESC
-            """, (unit_id,)).fetchall()
-        return jsonify({"devices": [dict(row) for row in rows]})
+                FROM organization_unit_devices WHERE unit_id=? ORDER BY id DESC LIMIT ? OFFSET ?
+            """, (unit_id, limit + 1, offset)).fetchall()
+        return page_response("devices", rows, limit, offset)
 
     @bp.patch("/api/network/devices/<int(min=1,max=9223372036854775807):device_id>")
     @login_required
@@ -2010,6 +2069,10 @@ def install_organization_network(
     @admin_required
     @network_limit("120 per minute", methods=("GET",))
     def live_units():
+        page = page_window()
+        if page is None:
+            return json_error("limit must be 1–500 and offset must be between 0 and 1000000.")
+        limit, offset = page
         with connect() as db:
             rows = db.execute("""
                 SELECT u.id, u.unit_name, u.unit_type, u.latitude, u.longitude,
@@ -2018,15 +2081,20 @@ def install_organization_network(
                 FROM organization_units u JOIN organizations o ON o.id=u.organization_id
                 WHERE o.status='ACTIVE' AND u.latitude IS NOT NULL AND u.longitude IS NOT NULL
                   AND u.last_seen_at >= ?
-                ORDER BY o.province, o.district, u.unit_name
-            """, (utc_text(datetime.now(timezone.utc) - timedelta(minutes=2)),)).fetchall()
-        return jsonify({"units": [dict(row) for row in rows], "freshness_seconds": 120})
+                ORDER BY o.province, o.district, u.unit_name, u.id LIMIT ? OFFSET ?
+            """, (utc_text(datetime.now(timezone.utc) - timedelta(minutes=2)),
+                  limit + 1, offset)).fetchall()
+        return page_response("units", rows, limit, offset, {"freshness_seconds": 120})
 
     @bp.get("/api/network/admin/organizations/<int(min=1,max=9223372036854775807):organization_id>/units/available")
     @login_required
     @admin_required
     @network_limit("120 per minute", methods=("GET",))
     def admin_available_units(organization_id):
+        page = page_window()
+        if page is None:
+            return json_error("limit must be 1–500 and offset must be between 0 and 1000000.")
+        limit, offset = page
         cutoff = utc_text(datetime.now(timezone.utc) - timedelta(minutes=2))
         with connect() as db:
             organization = db.execute(
@@ -2041,9 +2109,9 @@ def install_organization_network(
                 FROM organization_units
                 WHERE organization_id=? AND availability='AVAILABLE'
                   AND last_seen_at IS NOT NULL AND last_seen_at>=?
-                ORDER BY unit_name
-            """, (organization_id, cutoff)).fetchall()
-        return jsonify({"units": [dict(row) for row in rows], "freshness_seconds": 120})
+                ORDER BY unit_name, id LIMIT ? OFFSET ?
+            """, (organization_id, cutoff, limit + 1, offset)).fetchall()
+        return page_response("units", rows, limit, offset, {"freshness_seconds": 120})
 
     @bp.get("/api/network/routes/estimate")
     @login_required
