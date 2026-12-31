@@ -2914,6 +2914,16 @@ def install_organization_network(
     @network_limit("60 per minute", methods=("POST",))
     def conversation_messages(conversation_id):
         if request.method == "POST":
+            raw_idempotency_key = request.headers.get("Idempotency-Key", "").strip()
+            idempotency_key = None
+            if raw_idempotency_key:
+                try:
+                    parsed_key = uuid.UUID(raw_idempotency_key)
+                except (ValueError, AttributeError):
+                    return json_error("Idempotency-Key must be a canonical UUID.")
+                if str(parsed_key) != raw_idempotency_key.lower():
+                    return json_error("Idempotency-Key must be a canonical UUID.")
+                idempotency_key = str(parsed_key)
             with connect() as db:
                 begin_network_write(db)
                 if not conversation_access(db, conversation_id):
@@ -2925,19 +2935,42 @@ def install_organization_network(
                 message = raw_message.strip()
                 if not message or len(message) > 4000:
                     return json_error("Message must contain 1–4000 characters.")
-                row = db.execute("""
-                    INSERT INTO network_messages(conversation_id, sender_user_id, message_text, created_at)
-                    VALUES (?, ?, ?, ?) RETURNING id
-                """, (conversation_id, session["user_id"], message, utc_text())).fetchone()
-                message_id = row[0]
-                if record_audit_event:
+                if idempotency_key:
+                    row = db.execute("""
+                        INSERT INTO network_messages(
+                            conversation_id, sender_user_id, message_text, created_at, client_request_id
+                        ) VALUES (?, ?, ?, ?, ?)
+                        ON CONFLICT DO NOTHING
+                        RETURNING id
+                    """, (conversation_id, session["user_id"], message, utc_text(),
+                          idempotency_key)).fetchone()
+                    created = row is not None
+                    if row:
+                        message_id = row[0]
+                    else:
+                        existing = db.execute("""
+                            SELECT id, message_text FROM network_messages
+                            WHERE conversation_id=? AND sender_user_id=? AND client_request_id=?
+                        """, (conversation_id, session["user_id"], idempotency_key)).fetchone()
+                        if not existing or existing["message_text"] != message:
+                            return json_error("Idempotency-Key was already used for a different message.", 409)
+                        message_id = existing["id"]
+                else:
+                    row = db.execute("""
+                        INSERT INTO network_messages(
+                            conversation_id, sender_user_id, message_text, created_at
+                        ) VALUES (?, ?, ?, ?) RETURNING id
+                    """, (conversation_id, session["user_id"], message, utc_text())).fetchone()
+                    message_id = row[0]
+                    created = True
+                if created and record_audit_event:
                     record_audit_event(db, "network.message_sent", "network_conversation", conversation_id,
                                        {"message_id": message_id, "sender_user_id": session["user_id"]})
             redis_url = (
                 os.environ.get("RESCUEIQ_REALTIME_REDIS_URL", "").strip()
                 or os.environ.get("RESCUEIQ_RATE_LIMIT_STORAGE_URI", "").strip()
             )
-            if redis_url.startswith(("redis://", "rediss://")):
+            if created and redis_url.startswith(("redis://", "rediss://")):
                 try:
                     import redis
                     publisher = redis.Redis.from_url(redis_url, socket_connect_timeout=2, socket_timeout=2)
@@ -2950,7 +2983,7 @@ def install_organization_network(
                         publisher.close()
                 except Exception:
                     app.logger.exception("Network message saved but live notification publish failed")
-            return jsonify({"message_id": message_id, "conversation_id": conversation_id}), 201
+            return jsonify({"message_id": message_id, "conversation_id": conversation_id}), 201 if created else 200
 
         with connect() as db:
             if not conversation_access(db, conversation_id):
