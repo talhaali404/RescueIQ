@@ -1229,3 +1229,22 @@ This is a handoff checkpoint, not completion. Resume from the actual latest PR h
 Commits:
 - `5f52012308d388f2de726389192fc564170b3794` — add incident triage age metrics to admin analytics.
 - `2ece77505ef183e9b9e9534c63fbfa7167730e63` — show active incident review age metrics on desktop analytics.
+
+
+## Priority 1 follow-up — auditable triage ownership handoff (2026-12-31)
+
+- [x] Added an administrator-only, CSRF-protected incident triage assignment endpoint. An incident may be assigned to an active administrator or returned to the unassigned queue.
+- [x] Validate the incident is active and the target account currently has the administrator role; resolved incidents reject assignment changes.
+- [x] Record every ownership change and optional handoff note as an append-only incident audit event, including previous/new owner IDs and the assigning administrator ID.
+- [x] Added desktop-only incident-detail controls to assign, hand off or clear triage ownership. The UI states explicitly that triage ownership does not change dispatch or verification.
+- [x] Added audit-history labeling for triage ownership events and updated AI intelligence documentation.
+- [x] Parsed the complete modified incident template with Jinja: PASS. Scanned the added template fragment for accidental `{#` collisions: none found.
+- [ ] Dedicated triage queue filtering, workload balancing, configurable SLA policy and notifications remain incomplete.
+- [ ] No tests, builds, lint, QA, security scans or runtime checks were run.
+- [x] No production infrastructure, database, merge or deployment was changed.
+
+Commits:
+- `5d575018f8ecae2562c3c9447c4437f3e4053bcc` — add audited triage ownership API.
+- `94cfea29f395b3ce80446e62feaf27686abf8400` — add desktop assignment controls.
+- `7fccee405a695e00a20238e8b88b7b86f97cca76` — wire assignment interactions.
+- `a1ba6f7017d05dd5a1a99767abb3c028ed4283d0` — style desktop triage ownership controls.
