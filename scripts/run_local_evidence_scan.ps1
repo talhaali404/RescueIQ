@@ -8,8 +8,23 @@ $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Set-Location $repoRoot
 
-if (-not (Test-Path (Join-Path $repoRoot ".env"))) {
+$envFile = Join-Path $repoRoot ".env"
+if (-not (Test-Path $envFile)) {
     throw "Create the local .env from .env.example and add the Supabase PostgreSQL and private Storage settings first."
+}
+$requiredEnv = @(
+    "RESCUEIQ_DATABASE_URL",
+    "RESCUEIQ_EVIDENCE_STORAGE_PROVIDER",
+    "RESCUEIQ_EVIDENCE_S3_BUCKET",
+    "RESCUEIQ_EVIDENCE_S3_REGION",
+    "RESCUEIQ_EVIDENCE_S3_ENDPOINT_URL",
+    "RESCUEIQ_EVIDENCE_S3_ACCESS_KEY_ID",
+    "RESCUEIQ_EVIDENCE_S3_SECRET_ACCESS_KEY"
+)
+foreach ($name in $requiredEnv) {
+    if (-not (Select-String -Path $envFile -Pattern ("^" + [regex]::Escape($name) + "=.+$") -Quiet)) {
+        throw "Local .env is missing $name. Worker will not fall back to a local SQLite database or unconfigured storage."
+    }
 }
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     throw "Docker Desktop / Docker CLI is required for the local ClamAV scanner."
