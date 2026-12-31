@@ -58,7 +58,7 @@ The Android field-device client can establish a separate human session through t
 - Dispatch decisions still pass through the existing `OWNER`/`ADMIN`/`DISPATCHER` membership check, active-organization check, incident lifecycle check and audit path. A driver/viewer membership or device bearer token cannot accept or reject an offer.
 - Session expiry or CSRF rejection requires the human operator to sign in again. The device GPS credential and telemetry queue are independent and remain usable without a human session.
 
-This API is implemented in source and wired to the existing password verifier and CSRF service. Android UI integration and SDK/device acceptance are tracked separately; this API has not been runtime-verified.
+This API is implemented in source and wired to the existing password verifier, TOTP/recovery-code verifiers and CSRF service. Android sign-in and MFA UI integration is present; SDK/device acceptance and runtime verification remain pending.
 
 ### Android implementation status
 
