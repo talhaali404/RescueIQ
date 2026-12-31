@@ -126,14 +126,37 @@ def main():
         "--require-provenance", action="store_true",
         help="require unique incident_id, pseudonymous reviewer_id, timezone-aware reviewed_at and label_source columns",
     )
+    parser.add_argument("--min-samples", type=int, default=0,
+                        help="optional minimum total labelled records required for dataset acceptance")
+    parser.add_argument("--min-per-category", type=int, default=0,
+                        help="optional minimum true-label support for every observed category")
+    parser.add_argument("--require-categories", default="",
+                        help="optional comma-separated category names that must all appear")
     args = parser.parse_args()
     if not 2 <= args.bins <= 50:
         parser.error("--bins must be between 2 and 50")
+    if args.min_samples < 0 or args.min_per_category < 0:
+        parser.error("--min-samples and --min-per-category cannot be negative")
+    required_categories = {value.strip() for value in args.require_categories.split(",") if value.strip()}
+    if any(len(value) > 80 for value in required_categories):
+        parser.error("required category names must be at most 80 characters")
     try:
         result = evaluate(load_rows(args.csv_file, require_provenance=args.require_provenance), args.bins)
     except (OSError, UnicodeError, ValueError) as exc:
         print(f"Calibration evaluation failed: {exc}", file=sys.stderr)
         return 2
+
+    acceptance_issues = []
+    if args.min_samples and result["count"] < args.min_samples:
+        acceptance_issues.append(f"total sample count {result['count']} is below required minimum {args.min_samples}")
+    if args.min_per_category:
+        underrepresented = [f"{category}={count}" for category, count in sorted(result["class_counts"].items())
+                            if count < args.min_per_category]
+        if underrepresented:
+            acceptance_issues.append("category support below minimum " + str(args.min_per_category) + ": " + ", ".join(underrepresented))
+    missing_categories = sorted(required_categories - set(result["class_counts"]))
+    if missing_categories:
+        acceptance_issues.append("required categories missing: " + ", ".join(missing_categories))
 
     print("INCIDENT CATEGORY CONFIDENCE EVALUATION")
     print(f"Labelled records: {result['count']}")
@@ -159,10 +182,16 @@ def main():
     for truth in labels:
         values = [str(result["confusion"][truth][predicted]) for predicted in labels]
         print(truth + " | " + " | ".join(values))
+    if args.min_samples or args.min_per_category or required_categories:
+        print("\nDATASET ACCEPTANCE: " + ("NOT MET" if acceptance_issues else "CONFIGURED SAMPLE/CATEGORY GATES MET"))
+        for issue in acceptance_issues:
+            print(f"- {issue}")
+    else:
+        print("\nDATASET ACCEPTANCE: NOT ASSESSED (no sample/category gates supplied)")
     print("\nIMPORTANT: These metrics describe only this supplied dataset. They do not")
     print("prove representativeness, subgroup fairness, or operational suitability.")
     print("Do not use confidence for dispatch or report rejection.")
-    return 0
+    return 1 if acceptance_issues else 0
 
 
 if __name__ == "__main__":
