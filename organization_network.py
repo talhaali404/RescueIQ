@@ -93,7 +93,7 @@ def _evidence_storage_config():
 def _s3_client(provider, endpoint, region, access_key, secret_key):
     options = {
         "service_name": "s3",
-        "region_name": "auto" if provider == "r2" else (region or "us-east-1"),
+        "region_name": region or "us-east-1",
         "config": Config(
             connect_timeout=3,
             read_timeout=10,
