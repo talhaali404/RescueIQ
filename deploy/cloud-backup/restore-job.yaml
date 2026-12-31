@@ -35,6 +35,28 @@ spec:
                   value: SELECTED_VALID_BACKUP_ID
                 - name: RESCUEIQ_RESTORE_CONFIRMATION
                   value: RESTORE_TO_ISOLATED_NON_PRODUCTION
+                - name: RESCUEIQ_RESTORE_EVIDENCE_BUCKET
+                  value: ISOLATED_PRIVATE_EVIDENCE_BUCKET
+                - name: RESCUEIQ_RESTORE_STORAGE_ENDPOINT_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: rescueiq-restore-storage-endpoint
+                      key: latest
+                - name: RESCUEIQ_RESTORE_STORAGE_REGION
+                  valueFrom:
+                    secretKeyRef:
+                      name: rescueiq-restore-storage-region
+                      key: latest
+                - name: RESCUEIQ_RESTORE_STORAGE_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: rescueiq-restore-storage-access-key-id
+                      key: latest
+                - name: RESCUEIQ_RESTORE_STORAGE_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: rescueiq-restore-storage-secret-access-key
+                      key: latest
                 - name: RESCUEIQ_RESTORE_DATABASE_URL
                   valueFrom:
                     secretKeyRef:
