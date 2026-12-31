@@ -12,7 +12,7 @@
 <section class="panel table-panel">
   <div class="panel-heading">
     <div><div class="panel-kicker">FILTERED INCIDENT REGISTER</div><h2>{{ total }} matching incidents</h2></div>
-    <span class="mini-pill">PAGE {{ page }} / {{ pages }}</span>
+    <span class="mini-pill">PAGE {{ page }} / {{ pages }}</span><a class="table-link" href="{{ url_for('triage_sla_settings') }}">Configure SLA →</a>
   </div>
   <form method="get" action="{{ url_for('triage_queue') }}" class="dashboard-filters" role="search" aria-label="Triage queue filters">
     <input type="search" name="q" value="{{ query }}" maxlength="120" placeholder="Incident ID, category, location or title" aria-label="Search incidents">
@@ -27,7 +27,7 @@
   </form>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>INCIDENT</th><th>CATEGORY</th><th>SEVERITY / PRIORITY</th><th>HUMAN REVIEW</th><th>AI SIGNAL</th><th>OWNER</th><th>CREATED</th><th>ACTION</th></tr></thead>
+      <thead><tr><th>INCIDENT</th><th>CATEGORY</th><th>SEVERITY / PRIORITY</th><th>HUMAN REVIEW</th><th>AI SIGNAL</th><th>REVIEW SLA</th><th>RESPONSE SLA</th><th>OWNER</th><th>CREATED</th><th>ACTION</th></tr></thead>
       <tbody>
       {% for row in rows %}
         {% set incident = row.incident %}
@@ -37,12 +37,14 @@
           <td><span class="severity {{ incident.severity|lower }}">{{ incident.severity }} · {{ incident.priority }}</span></td>
           <td><span class="review-state-pill review-state-{{ row.review_state|lower }}">{{ row.review_state }}</span></td>
           <td>{% if 'Uncertain prediction:' in (incident.ai_reason or '') %}<span class="mini-pill">Uncertain</span>{% elif 'uncalibrated model probability' in (incident.ai_reason or '')|lower %}<span class="mini-pill">Uncalibrated model</span>{% else %}<span class="mini-pill">Heuristic / unavailable</span>{% endif %}</td>
+          <td><span class="mini-pill">{{ row.review_sla|upper }}</span><small>Due {{ row.review_deadline or 'Unavailable' }}</small></td>
+          <td><span class="mini-pill">{{ row.response_sla|upper }}</span><small>Due {{ row.response_deadline or 'Unavailable' }}</small></td>
           <td>{{ row.owner_name or 'Unassigned' }}</td>
           <td>{{ incident.created_at }}</td>
           <td><a class="table-link" href="{{ url_for('incident_detail', incident_id=incident.id) }}">Review →</a></td>
         </tr>
       {% else %}
-        <tr><td colspan="8" class="empty">No incidents match these filters.</td></tr>
+        <tr><td colspan="10" class="empty">No incidents match these filters.</td></tr>
       {% endfor %}
       </tbody>
     </table>
