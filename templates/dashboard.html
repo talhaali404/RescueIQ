@@ -34,7 +34,7 @@
 {% block content %}
 <div id="live-alerts" class="live-alerts" aria-live="polite" aria-atomic="false"></div>
 <div class="section-head">
- <div><div class="eyebrow"><i class="live-dot"></i> COMMAND CENTER / OVERVIEW</div><h1>Incident <span>overview.</span></h1><p class="dashboard-subtitle">Monitor incoming reports, review AI assessments and coordinate response.</p></div>
+ <div><div class="eyebrow"><i class="live-dot"></i> SHOWCASE COMMAND CENTER / OVERVIEW</div><h1>Incident <span>overview.</span></h1><p class="dashboard-subtitle">Monitor incoming reports, review AI assessments and coordinate response.</p></div>
  <div class="dashboard-head-actions"><a class="btn secondary" href="{{ url_for('analytics') }}">Analytics</a><a class="btn secondary" href="{{ url_for('export_incidents_csv') }}">Export CSV</a><a class="btn primary dashboard-new-incident" href="{{ url_for('report') }}">＋ New incident</a></div>
 </div>
 <section class="showcase-launchpad" aria-label="Showcase quick start">
@@ -52,10 +52,10 @@
  </div>
 </section>
 <div class="stat-grid">
- <div class="stat-card"><small>TOTAL INCIDENTS</small><strong id="liveTotal">{{ stats.total }}</strong><span>All submitted reports</span></div>
- <div class="stat-card"><small>CRITICAL CASES</small><strong class="red" id="liveCritical">{{ stats.critical }}</strong><span>Priority review required</span></div>
- <div class="stat-card"><small>PENDING REVIEW</small><strong id="livePending">{{ stats.pending }}</strong><span>Awaiting action</span></div>
- <div class="stat-card"><small>RESOLVED</small><strong class="green" id="liveResolved">{{ stats.resolved }}</strong><span>Marked complete</span></div>
+ <div class="stat-card"><small>TOTAL INCIDENTS</small><strong id="liveTotal">{{ stats.total }}</strong><span>Reports saved in this showcase</span></div>
+ <div class="stat-card"><small>CRITICAL-PRIORITY DEMO CASES</small><strong class="red" id="liveCritical">{{ stats.critical }}</strong><span>Priority review required</span></div>
+ <div class="stat-card"><small>PENDING REVIEW</small><strong id="livePending">{{ stats.pending }}</strong><span>Awaiting human review</span></div>
+ <div class="stat-card"><small>RESOLVED</small><strong class="green" id="liveResolved">{{ stats.resolved }}</strong><span>Marked resolved in the demo</span></div>
 </div>
 <div class="dashboard-grid">
  <section class="panel map-panel">
@@ -71,7 +71,7 @@
  <section class="panel chart-panel"><div class="panel-heading"><div><div class="panel-kicker">SITUATION SNAPSHOT</div><h2>Incident status</h2></div></div><div class="chart-visual"><canvas id="statusChart"></canvas><div id="statusChartEmpty" class="chart-empty-state" {% if incidents|length %}hidden{% endif %}><div class="chart-empty-icon">◎</div><h3>No incidents yet</h3><p>When emergency reports arrive, their status breakdown will appear here.</p></div></div><div class="chart-note" id="chartNote">{% if incidents|length %}Status distribution from the local incident database.{% else %}Waiting for the first emergency report.{% endif %}</div></section>
 </div>
 <section class="panel table-panel">
- <div class="panel-heading"><div><div class="panel-kicker">LIVE INCIDENT REGISTER</div><h2>Recent incidents</h2></div><a class="table-link" href="{{ url_for('triage_queue') }}">Open AI triage queue →</a><span class="mini-pill">{{ incidents|length }} RECORDS</span></div>
+ <div class="panel-heading"><div><div class="panel-kicker">SAVED SHOWCASE INCIDENTS</div><h2>Recent demo incidents</h2></div><a class="table-link" href="{{ url_for('triage_queue') }}">Open AI triage queue →</a><span class="mini-pill">{{ incidents|length }} RECORDS</span></div>
  <div class="dashboard-filters" role="search" aria-label="Filter incidents">
   <input id="incidentSearch" type="search" placeholder="Search title, location or ID" aria-label="Search incidents">
   <select id="incidentStatusFilter" aria-label="Filter by status"><option value="">All statuses</option><option>Pending</option><option>Assigned</option><option>In Progress</option><option>Resolved</option></select>
