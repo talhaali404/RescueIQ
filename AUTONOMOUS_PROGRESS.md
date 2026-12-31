@@ -90,7 +90,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Regression coverage was added for the above cases; tests have not been executed under the current instruction.
 
 ## Current active task
-Continue API workflow hardening after the latest source review. Organization review, membership invitation, unit/device naming, dispatch offer/decision/confirmation, and conversation message endpoints now reject non-string payload values and over-limit text instead of coercing arbitrary JSON values into strings. Dispatch-offer creation now serializes incident/organization lifecycle checks, and conversation creation locks its incident and organization records before insertion. Continue reviewing resource bounds, transaction/error handling, and desktop workflow integration. Membership and response-unit creation now distinguish database constraint conflicts from unexpected persistence/audit failures. Collection endpoints now use bounded limit/offset pagination with stable ordering and continuation metadata. The National Emergency Network API guide documents the pagination contract, strict text validation, and transaction locking behavior. Organization registration, evidence review and unit availability now also enforce strict payload types and explicit length bounds. No execution checks were run.
+Continue API workflow hardening after the latest source review. Organization review, membership invitation, unit/device naming, dispatch offer/decision/confirmation, and conversation message endpoints now reject non-string payload values and over-limit text instead of coercing arbitrary JSON values into strings. Dispatch-offer creation now serializes incident/organization lifecycle checks, and conversation creation locks its incident and organization records before insertion. Continue reviewing resource bounds, transaction/error handling, and desktop workflow integration. Membership and response-unit creation now distinguish database constraint conflicts from unexpected persistence/audit failures. Collection endpoints now use bounded limit/offset pagination with stable ordering and continuation metadata. The National Emergency Network API guide documents the pagination contract, strict text validation, and transaction locking behavior. Organization registration, evidence review and unit availability now also enforce strict payload types and explicit length bounds. Device revocation during organization suspension now distinguishes organization-suspended members from independently suspended memberships. No execution checks were run.
 
 ## Remaining implementation tasks
 1. Finish the source-level evidence-worker and realtime-gateway lifecycle review; make only justified narrow fixes.
@@ -107,7 +107,7 @@ Continue API workflow hardening after the latest source review. Organization rev
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`09bf3f2812652b56c9a3cd65f84c2b7ff49fd0f0`
+`9965ee2c208c2ef9e9a3f6fc665ae2648bbc5082`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -170,3 +170,6 @@ API documentation update: documented the collection pagination contract (includi
 
 
 Additional API schema hardening: organization registration now requires all textual profile fields to be JSON strings and rejects overlong registration number, service area and phone values instead of silently truncating them. Evidence review notes/decisions and unit availability enum values are type-checked before persistence. No tests, builds, lint, QA, security scans, or manual checks were run.
+
+
+Multi-tenant permission correction: the device-revocation exception for a suspended organization now requires the membership restoration marker that proves the operator was active when the organization was suspended. Independently suspended members (including those in an otherwise active organization) no longer inherit this emergency revocation privilege. The organization → unit → device lock order remains unchanged. No tests, builds, lint, QA, security scans, or manual checks were run.
