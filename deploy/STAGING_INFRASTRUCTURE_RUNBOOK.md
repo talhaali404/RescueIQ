@@ -33,7 +33,7 @@ Use synthetic data only until staging acceptance has been completed.
 
    docker compose -f deploy/evidence-worker/docker-compose.yml up -d --build
 
-5. Confirm the scanner is healthy, clamd responds to PING, FreshClam is running and signature database updates have completed.
+5. Confirm the scanner is healthy, clamd responds to PING, FreshClam is running and signature database updates have completed. The Compose profile binds TCP 3310 to host loopback only for a host-based Flask process; containerized services use the private network.
 6. Configure private network/DNS from the Flask application to the scanner. Do not publish TCP 3310.
 7. Run the read-only readiness preflight from the actual Flask runtime after network connectivity is configured.
 8. Do not mark the scanner operational until approved staging clean/EICAR/malformed/timeout/restart acceptance has been recorded.
@@ -63,7 +63,7 @@ See deploy/evidence-storage/README.md and the AWS policy template.
 
    docker compose -f deploy/realtime-infrastructure/docker-compose.yml up -d
 
-5. Confirm authentication, private network membership, AOF/RDB configuration and volume persistence.
+5. Confirm authentication, private network membership, AOF/RDB configuration and volume persistence. Redis binds to host loopback only for host-based Flask; containerized services use the internal Docker alias.
 
 This Compose Redis profile is same-host and internal-network only; it is not TLS-enabled. Never route its plaintext connection over a public or cross-host network.
 
@@ -84,7 +84,7 @@ See deploy/realtime-infrastructure/README.md.
 
    docker compose -f deploy/realtime-gateway/docker-compose.yml up -d --build
 
-7. Keep gateway port 8080 and Redis 6379 private. Expose only TLS/WSS ingress through the reverse proxy.
+7. Keep gateway 8080 and Redis 6379 bound only to host loopback/private Docker networks. Expose only TLS/WSS ingress through the reverse proxy.
 8. Keep SSE/REST fallback enabled until WSS acceptance is complete.
 
 See deploy/realtime-gateway/README.md.
