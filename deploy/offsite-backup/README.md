@@ -1,3 +1,5 @@
+> **No-purchase Vercel + Supabase profile:** Supabase Free does not include automatic database backups. The Restic workflow below is optional and only applies if the operator already has an approved remote repository and Restic installed. Do not create or purchase a backup destination for the current deployment. The zero-cost baseline is the existing local backup script plus manifest verification and an encrypted copy to an already-owned separate drive/cloud destination. The current database backup output is checksummed but not encrypted by itself.
+
 # RescueIQ encrypted off-site database backup
 
 The repository already creates timestamped local database backups with a manifest, SHA-256 checksums, SQLite integrity checks and PostgreSQL archive validation. This addition prepares a separate Restic replication step. Restic encrypts backup data before it leaves the host. The replication job verifies the latest local backup first and does not initialize, prune, forget or delete remote snapshots.
