@@ -61,7 +61,7 @@ def rescan_one(evidence_id: int) -> str:
     storage_client = None
     promoted_key = None
     try:
-        provider, bucket, storage_client = network._evidence_store()
+        _provider, bucket, storage_client = network._evidence_store()
         stored = storage_client.get_object(Bucket=bucket, Key=evidence["object_key"])
         body = stored["Body"]
         metadata = stored.get("Metadata") or {}
@@ -106,8 +106,6 @@ def rescan_one(evidence_id: int) -> str:
                         "CacheControl": "private, no-store",
                         "Metadata": {"sha256": evidence["sha256"]},
                     }
-                    if provider == "s3":
-                        promote_args["ServerSideEncryption"] = "AES256"
                     try:
                         storage_client.put_object(**promote_args)
                         promoted_key = candidate_key
