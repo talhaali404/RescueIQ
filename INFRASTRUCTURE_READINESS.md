@@ -585,3 +585,17 @@ Connect the existing Vercel project to the GitHub repository in the Vercel dashb
 - Existing application alerts support Telegram/Slack/Discord webhooks, but no alert webhook or Telegram recipient credentials are configured in Vercel.
 - No independent cloud monitoring/alert destination is provisioned. Vercel/Supabase dashboards are the current basic visibility only.
 - Configure an owner-approved alert destination and verify actual delivery before operational acceptance. No test alert was sent.
+
+
+## Cloud scanner source implementation — 2026-12-31
+
+| Item | Status | Remaining action |
+|---|---|---|
+| Production DB requirement | IMPLEMENTED | Configure and verify Vercel Supabase connection without exposing credentials |
+| Production local .env loading | DISABLED IN SOURCE | Verify in an authorized preview runtime |
+| Production local ClamAV fallback | DISABLED IN SOURCE | Configure approved cloud scanner endpoint and token |
+| Cloud scanner service | IMPLEMENTED IN SOURCE | Build in cloud CI, provision Cloud Run/Secret Manager/Artifact Registry after cost approval, then EICAR/clean acceptance |
+| Signature refresh | CONFIGURATION PREPARED | Cloud Run min instance + always-allocated CPU in template; verify FreshClam health after deployment |
+| Scanner endpoint ingress | BLOCKED | Approve public bearer-token ingress vs Vercel OIDC/Cloud Run IAM; do not expose scanner before auth design is accepted |
+
+No scanner image was built or deployed. No cloud resource or secret was created.
