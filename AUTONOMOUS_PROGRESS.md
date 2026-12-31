@@ -83,12 +83,13 @@ PR: #53 — keep OPEN and DRAFT.
 
 - Dispatch portal incident labels and accessible unit selectors now use exact decimal-string IDs; Redis dispatch event payloads expose string aliases for organization and dispatch IDs, and the desktop client uses the exact organization alias when filtering events. No checks, merge or deployment were run.
 
-## Phase 1 handoff decision — showcase development
+## Phase sequencing — strict completion order
 
-- The Phase 1 foundation and organization/network source baseline is sufficiently established to begin the remaining showcase phases in parallel with the outstanding operational acceptance items. Do not hold Phase 2+ feature development for production-only configuration such as approved malware-scanner credentials, SMTP delivery, or provider-backed storage acceptance.
-- Continue the agreed showcase roadmap in order: Phase 2 AI Intelligence (Gemini-assisted classification, severity and recommendations); Phase 3 Emergency Network (organizations, teams, dispatch and simulated live tracking); Phase 4 Analytics & Security (charts, reports and demo-appropriate access controls).
-- Existing source features should be reused rather than reimplemented. The current Network branch already contains substantial organization, dispatch, communication and telemetry source; later phase work should close real showcase gaps, not create duplicate systems.
-- This handoff means development can proceed; it does not mean production readiness, operational acceptance, Phase 1 verification, merge approval or deployment approval. Keep the PR OPEN and DRAFT and preserve all existing no-tests/no-deployment controls.
+- Phase 1 remains the only active development phase. Do not begin Phase 2 implementation until all in-scope Phase 1 source features and integration work are complete.
+- Work quickly through concrete implementation gaps and integration mismatches; avoid cosmetic churn, repeated ID-only commits, and documentation-only work unless documentation corrects an operational contradiction.
+- Once Phase 1 source implementation is complete, report remaining external configuration and acceptance blockers separately. Do not misrepresent blocked provider setup as completed.
+- Start Phase 2 only after Phase 1 completion has been established. Then complete Phase 2 before starting Phase 3, and Phase 3 before Phase 4.
+- Keep PR #53 OPEN and DRAFT. No tests/builds/QA unless requested, and no merge/deployment without explicit approval.
 
 ## Phase 1 cloud-scope consistency fixes
 
