@@ -327,3 +327,10 @@ The Supabase Cron migrations 007 and 008 now validate the Vault endpoint URL aga
 
 - The authenticated `/api/cron/escalations` route now accepts POST only, matching the Supabase `pg_net` scheduler request and avoiding an unnecessary GET-trigger surface.
 - This is an application-source change only; no deployment, migration, schedule invocation or runtime acceptance was performed.
+
+
+## Cloud scheduler heartbeat monitoring — 2026-12-31
+
+- Added unauthenticated, minimal `GET /health/schedulers` status reporting for the evidence-rescan and SLA-escalation cloud schedules. It returns only per-scheduler healthy/degraded booleans and never exposes heartbeat timestamps or secrets.
+- The endpoint checks persisted successful-workflow heartbeats against `RESCUEIQ_SCHEDULER_STALE_SECONDS` (default 180 seconds; accepted range 60–86400) and returns HTTP 503 when either heartbeat is missing/stale or configuration/database access fails.
+- This is a monitoring endpoint only; it does not provision schedules, prove external alert delivery, or establish operational acceptance. Migrations 007/008 and Vault provisioning remain pending.
