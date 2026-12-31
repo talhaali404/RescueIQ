@@ -89,9 +89,20 @@ def encrypt_backup(source: Path, destination: Path, key: bytes) -> Path:
     destination = destination.expanduser().absolute()
     if destination.exists() or destination.is_symlink():
         raise FileExistsError("Encrypted backup output already exists; refusing replacement.")
-    if destination.parent.resolve() == source:
-        raise ValueError("Encrypted backup must be outside the plaintext backup directory.")
     destination.parent.mkdir(parents=True, exist_ok=True)
+    output_parent = destination.parent.resolve()
+    try:
+        output_parent.relative_to(source)
+    except ValueError:
+        pass
+    else:
+        raise ValueError("Encrypted backup must be outside the plaintext backup directory.")
+    try:
+        output_parent.relative_to(Path(__file__).resolve().parents[1])
+    except ValueError:
+        pass
+    else:
+        raise ValueError("Encrypted backup output must be outside the RescueIQ repository.")
     temp_archive = None
     temp_output = None
     try:
