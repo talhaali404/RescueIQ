@@ -1560,9 +1560,11 @@ def install_organization_network(
         # Hash the client-supplied capture time, not the server receive time.
         # This keeps retries idempotent when recorded_at is omitted.
         hash_recorded_at = recorded_at if raw_recorded_at is not None else ""
-        payload_hash = hashlib.sha256(
-            f"{latitude:.8f}|{longitude:.8f}|{accuracy:.3f}|{hash_recorded_at}".encode("utf-8")
-        ).hexdigest()
+        payload_fingerprint = (
+            struct.pack("!ddd", latitude, longitude, accuracy)
+            + b"\\0" + hash_recorded_at.encode("utf-8")
+        )
+        payload_hash = hashlib.sha256(payload_fingerprint).hexdigest()
         with connect() as db:
             if not lock_device_scope(db, device_id, token_hash):
                 return json_error("Device credential is invalid or revoked.", 401)
@@ -1703,9 +1705,11 @@ def install_organization_network(
             # Omitted capture times use a stable hash marker so a lost-response
             # retry remains idempotent despite a different server receive time.
             hash_recorded_at = recorded_at if raw_recorded_at is not None else ""
-            payload_hash = hashlib.sha256(
-                f"{latitude:.8f}|{longitude:.8f}|{accuracy:.3f}|{hash_recorded_at}".encode("utf-8")
-            ).hexdigest()
+            payload_fingerprint = (
+                struct.pack("!ddd", latitude, longitude, accuracy)
+                + b"\\0" + hash_recorded_at.encode("utf-8")
+            )
+            payload_hash = hashlib.sha256(payload_fingerprint).hexdigest()
             prepared.append((sequence, latitude, longitude, accuracy, recorded_at, payload_hash))
 
         with connect() as db:
