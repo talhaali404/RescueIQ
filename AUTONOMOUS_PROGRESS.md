@@ -1876,3 +1876,9 @@ Commits:
 - A recorded request ID proves enqueue only, not HTTP delivery or workflow completion. Application heartbeats remain the completion signal.
 - Migration source and audit documentation pushed. Migration not applied; no provider resources or live schedules changed.
 - Commits: `15579193a0e774ea45247e92f6384cde9ad1f2b1`, `6d9b8c21435a50b4fa87e160283273b99390114f`.
+
+## Scheduler audit migration hardening — 2026-12-31
+
+Migration 009 now resolves the identity sequence for `cloud_scheduler_requests.id` with PostgreSQL's `pg_get_serial_sequence` and grants the service role access to that exact sequence dynamically. This avoids relying on a generated sequence name and fails migration execution clearly if the identity sequence is absent. The change is source-only; migration 009 was not applied. No tests, builds, lint, QA, security scans, merge, or deployment were performed.
+
+Latest source commit: `bc67229757bf534c569943aa0fe93716dcba8fbd`.
