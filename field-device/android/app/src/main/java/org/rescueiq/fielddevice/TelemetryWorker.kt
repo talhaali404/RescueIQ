@@ -8,6 +8,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import android.Manifest
 import android.app.NotificationChannel
+import android.app.PendingIntent
+import android.content.Intent
 import android.app.NotificationManager
 import android.content.pm.PackageManager
 import android.os.Build
@@ -189,7 +191,16 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                     val category = item.optString("category").take(80)
                     val severity = item.optString("severity").take(40)
                     if (title.isBlank() || location.isBlank()) return
+                    val inboxIntent = Intent(applicationContext, MainActivity::class.java)
+                        .putExtra(MainActivity.EXTRA_OPEN_DISPATCH_INBOX, true)
+                    val inboxPendingIntent = PendingIntent.getActivity(
+                        applicationContext,
+                        (dispatchId % Int.MAX_VALUE).toInt(),
+                        inboxIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
                     val notification = NotificationCompat.Builder(applicationContext, DISPATCH_CHANNEL)
+                        .setContentIntent(inboxPendingIntent)
                         .setSmallIcon(android.R.drawable.ic_dialog_alert)
                         .setContentTitle("Confirmed RescueIQ dispatch · #$incidentId")
                         .setContentText("$severity $category · $location")
