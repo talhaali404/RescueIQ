@@ -2557,6 +2557,8 @@ def report():
                 priority=score,
                 classifier=classifier,
                 use_model=not cloud_ai_consent,
+                latitude=latitude,
+                longitude=longitude,
             )
             reason = format_assessment_reason(reason, intelligence)
             team = (
