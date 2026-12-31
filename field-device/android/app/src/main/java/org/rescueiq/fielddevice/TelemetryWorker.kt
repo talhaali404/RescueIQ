@@ -203,7 +203,39 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 if (latestId > cursor) {
                     store.updateIf(
                         { latest -> latest.optString("token") == token && latest.optString("device_id") == deviceId },
-                        { latest -> latest.put("last_dispatch_id", latestId); latest }
+                        { latest ->
+                            val inbox = latest.optJSONArray("dispatch_inbox") ?: JSONArray()
+                            val knownIds = mutableSetOf<Long>()
+                            for (savedIndex in 0 until inbox.length()) {
+                                inbox.optJSONObject(savedIndex)?.let { saved ->
+                                    exactLong(saved.opt("dispatch_id"))?.let { knownIds.add(it) }
+                                }
+                            }
+                            for (itemIndex in 0 until items.length()) {
+                                val item = items.getJSONObject(itemIndex)
+                                val id = exactLong(item.opt("dispatch_id")) ?: continue
+                                if (!knownIds.add(id)) continue
+                                val saved = JSONObject()
+                                    .put("dispatch_id", id)
+                                    .put("incident_id", exactLong(item.opt("incident_id")) ?: continue)
+                                    .put("title", item.optString("title").take(160))
+                                    .put("description", item.optString("description").take(4000))
+                                    .put("category", item.optString("category").take(80))
+                                    .put("severity", item.optString("severity").take(40))
+                                    .put("location", item.optString("location").take(180))
+                                    .put("latitude", item.opt("latitude"))
+                                    .put("longitude", item.opt("longitude"))
+                                    .put("created_at", item.optString("created_at").take(40))
+                                    .put("confirmed_at", item.optString("confirmed_at").take(40))
+                                    .put("confirmation_note", item.optString("confirmation_note").take(500))
+                                    .put("dispatch_message", item.optString("dispatch_message").take(500))
+                                    .put("status", "CONFIRMED")
+                                inbox.put(saved)
+                                while (inbox.length() > 100) inbox.remove(0)
+                            }
+                            latest.put("dispatch_inbox", inbox).put("last_dispatch_id", latestId)
+                            latest
+                        }
                     )
                 }
             }
