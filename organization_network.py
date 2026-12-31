@@ -3789,7 +3789,10 @@ def install_organization_network(
         limit, offset = page
         with connect() as db:
             rows = db.execute("""
-                SELECT c.id, CAST(c.id AS TEXT) AS id_string, c.incident_id, c.organization_id, c.created_by, c.created_at,
+                SELECT c.id, CAST(c.id AS TEXT) AS id_string,
+                        c.incident_id, CAST(c.incident_id AS TEXT) AS incident_id_string,
+                        c.organization_id, CAST(c.organization_id AS TEXT) AS organization_id_string,
+                        c.created_by, c.created_at,
                        i.title AS incident_title, o.name AS organization_name,
                        (SELECT MAX(m.id) FROM network_messages m WHERE m.conversation_id=c.id) AS last_message_id,
                        (SELECT MAX(m.created_at) FROM network_messages m WHERE m.conversation_id=c.id) AS last_message_at
@@ -3811,7 +3814,10 @@ def install_organization_network(
         limit, offset = page
         with connect() as db:
             rows = db.execute("""
-                SELECT c.id, CAST(c.id AS TEXT) AS id_string, c.incident_id, c.organization_id, c.created_by, c.created_at,
+                SELECT c.id, CAST(c.id AS TEXT) AS id_string,
+                        c.incident_id, CAST(c.incident_id AS TEXT) AS incident_id_string,
+                        c.organization_id, CAST(c.organization_id AS TEXT) AS organization_id_string,
+                        c.created_by, c.created_at,
                        i.title AS incident_title,
                        (SELECT MAX(m.id) FROM network_messages m WHERE m.conversation_id=c.id) AS last_message_id,
                        (SELECT MAX(m.created_at) FROM network_messages m WHERE m.conversation_id=c.id) AS last_message_at
