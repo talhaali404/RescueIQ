@@ -1850,3 +1850,12 @@ Commit:
 Commits:
 - `890e2e81852a36a63b35494827c763c7e55d2725` — make evidence scheduler migration remove duplicate jobs.
 - `9e1ac8726ac6d125781c7c33d92c45af3ac06f30` — make escalation scheduler migration remove duplicate jobs.
+
+## 2026-12-31 — Scheduler readiness gate
+
+- Extended `GET /health/schedulers` so healthy status requires both recent persisted workflow heartbeats and valid runtime configuration.
+- The endpoint now checks the evidence cron secret, the effective escalation cron secret (primary with documented fallback), and cloud-scanner readiness. Only booleans are exposed.
+- A stale heartbeat alone is no longer the only degraded condition: missing cron authentication or missing cloud scanner configuration also returns HTTP 503.
+- Added the corresponding infrastructure audit entry.
+- Commits: `95f42374bf5bcde4ffd36e779a7cd98d8d1b11bc`, `b5fd18edfa5212c782811eb5ae9aed3ad6360262`.
+- Not tested or deployed. No migration, secret, provider resource, merge, or production setting was changed.
