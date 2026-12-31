@@ -430,3 +430,6 @@ Desktop dispatch selector precision: the administrator's verified-organization d
 
 
 - Dispatch event transport follow-up: batched multi-organization offer notifications through one bounded Redis publisher connection, and hardened SSE payload parsing against non-string/unhashable status values and malformed event IDs. REST dispatch reads remain authoritative, with the desktop 15-second refresh covering lost Pub/Sub notifications. The read-only ClamAV preflight now uses separate TCP connections for PING and VERSION commands to remain compatible with daemons/proxies that close after each command. No checks or live services were run.
+
+
+- Invitation revocation parity: removing an organization member now revokes all outstanding invitations for that account/email. Manual suspension, download-integrity quarantine and scheduled-worker malware/integrity quarantine also revoke all pending invitations, preventing old tokens from becoming usable again if an organization is later reactivated. Suspension/member-removal paths record invitation revocation counts where available. No tests were run.
