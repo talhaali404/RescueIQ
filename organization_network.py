@@ -136,7 +136,7 @@ def _evidence_store():
 def cloud_evidence_storage_ready():
     """Verify the configured private cloud bucket is reachable with server credentials."""
     try:
-        _provider, bucket, client = _evidence_store()
+        __provider, bucket, client = _evidence_store()
         client.head_bucket(Bucket=bucket)
     except Exception as exc:
         raise EvidenceStorageUnavailable("Private cloud evidence storage is not ready.") from exc
@@ -1266,10 +1266,8 @@ def install_organization_network(
             "CacheControl": "private, no-store",
             "Metadata": {"sha256": digest},
         }
-        # R2 encrypts all stored objects automatically. For AWS S3, request
-        # SSE-S3 explicitly; neither provider receives public ACLs.
-        if provider == "s3":
-            upload_args["ServerSideEncryption"] = "AES256"
+        # Supabase Storage encrypts objects at rest. Keep evidence private;
+        # the application never assigns public ACLs or returns public URLs.
         try:
             client.put_object(**upload_args)
             with connect() as db:
