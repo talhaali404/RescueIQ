@@ -180,3 +180,14 @@ Connect the existing Vercel project to the GitHub repository in the Vercel dashb
 - The Vercel environment inventory contains no RESCUEIQ_ALERT_WEBHOOK_URL, Telegram token/chat ID, or monitoring webhook destination. No alert recipient is configured.
 - Vercel and Supabase dashboards provide basic platform visibility, but no independent 24/7 cloud monitor or verified alert delivery is configured.
 - Do not claim alert delivery or create a webhook without an owner-approved destination. Cloud job, scanner, backup, and recovery alerts remain blocked until a destination is configured and delivery is verified.
+
+
+## Production runtime and cloud malware-scanner source hardening — 2026-12-31
+
+- [x] Hardened `app.py`: hosted production no longer loads a developer `.env` file and now fails fast unless `RESCUEIQ_DATABASE_URL` selects Supabase PostgreSQL. SQLite remains a development/demo backend only, regardless of production host.
+- [x] Hardened `organization_network.py`: production and Vercel must use the configured authenticated HTTPS cloud scanner; local ClamAV fallback is explicitly disabled in production. Missing cloud scanner configuration fails closed.
+- [x] Added `deploy/cloud-scanner/` container source implementing the existing RescueIQ cloud scanner HTTP contract using ClamAV, FreshClam signature refresh, private Unix socket, non-root container, authenticated requests, SHA-256 verification, 3 MiB request cap, bounded concurrency, signature-age checks, and fail-closed responses.
+- [x] Added a Google Cloud Run service template with startup/liveness probes, 4 GiB memory, bounded scale/concurrency, Secret Manager token reference, and always-allocated CPU for signature refresh. This is a template only; no cloud project/resource, secret, image, service, or IAM binding was created.
+- [blocked] Cloud Run scanner deployment requires an approved cloud project, Artifact Registry, Secret Manager secret, runtime identity/IAM, endpoint ingress/auth decision, and explicit approval for ongoing billable min-instance/CPU/memory usage. Vercel scanner URL/token are not configured.
+- [ ] Next: continue Vercel configuration/environment matrix and Supabase least-privilege DB role review; then prepare cloud backup/export runner and KMS envelope workflow.
+- [blocked] No tests/builds/lint/security scans or container build were run in this coding increment. No database migration, cloud provisioning, deployment, or merge. PR #53 remains open/draft.
