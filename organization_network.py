@@ -209,7 +209,11 @@ def _clamav_signature_freshness(host, port, timeout):
     age_seconds = (datetime.now(timezone.utc) - built_at).total_seconds()
     if age_seconds < -300 or age_seconds > max_age:
         raise EvidenceMalwareScanUnavailable("Evidence malware signatures are stale or have an invalid build date.")
-    return {"database_version": parts[1], "signature_age_seconds": int(max(0, age_seconds))}
+    return {
+        "database_version": parts[1],
+        "signature_age_seconds": int(max(0, age_seconds)),
+        "signature_updated_at": built_at.isoformat(),
+    }
 
 
 def _cloud_scanner_config():
@@ -279,7 +283,7 @@ def _cloud_scanner_health():
     return True
 
 
-def _scan_evidence_cloud(stream):
+def _scan_evidence_cloud(stream, expected_sha256=None):
     """Scan exact evidence bytes through the authenticated cloud scanner contract."""
     base_url, token, timeout, max_age = _cloud_scanner_config()
     stream.seek(0)
@@ -288,6 +292,8 @@ def _scan_evidence_cloud(stream):
         if not raw or len(raw) > MAX_EVIDENCE_BYTES:
             raise EvidenceMalwareScanUnavailable("Evidence exceeds the cloud scanner size limit.")
         digest = hashlib.sha256(raw).hexdigest()
+        if expected_sha256 and not hmac.compare_digest(digest, expected_sha256):
+            raise EvidenceMalwareScanUnavailable("Evidence bytes changed before cloud scanning.")
         response = requests.post(
             f"{base_url}/v1/scan",
             data=raw,
@@ -313,19 +319,30 @@ def _scan_evidence_cloud(stream):
         data = response.json()
     except ValueError as exc:
         raise EvidenceMalwareScanUnavailable("Cloud malware scanner response is invalid.") from exc
-    _cloud_scanner_signature(data, max_age)
+    signature_version, signature_updated_at = _cloud_scanner_signature(data, max_age)
     verdict = data.get("verdict") if isinstance(data, dict) else None
     if verdict not in {"CLEAN", "INFECTED"}:
         raise EvidenceMalwareScanUnavailable("Cloud malware scanner returned an unknown verdict.")
     if data.get("sha256") != digest:
         raise EvidenceMalwareScanUnavailable("Cloud malware scanner verdict does not match the uploaded bytes.")
-    return verdict
+    scanner = data.get("scanner", "cloud-scanner")
+    if not isinstance(scanner, str) or not scanner.strip() or len(scanner) > 128:
+        raise EvidenceMalwareScanUnavailable("Cloud malware scanner identity is invalid.")
+    return {
+        "verdict": verdict,
+        "provider": "cloud_http",
+        "scanner": scanner.strip(),
+        "signature_version": signature_version,
+        "signature_updated_at": signature_updated_at.isoformat(),
+        "sha256": digest,
+        "scanned_at": datetime.now(timezone.utc).isoformat(),
+    }
 
 
-def _scan_evidence(stream):
+def _scan_evidence(stream, expected_sha256=None):
     """Scan through the configured cloud scanner, or local ClamAV in development."""
     if os.environ.get("RESCUEIQ_CLOUD_SCANNER_URL", "").strip():
-        return _scan_evidence_cloud(stream)
+        return _scan_evidence_cloud(stream, expected_sha256)
     host = os.environ.get("RESCUEIQ_CLAMAV_HOST", "").strip()
     if not host:
         raise EvidenceMalwareScanUnavailable("Evidence malware scanning is not configured.")
@@ -339,7 +356,7 @@ def _scan_evidence(stream):
 
     # Never accept a clean verdict from a scanner whose signature database
     # cannot be dated or is older than the configured maximum age.
-    _clamav_signature_freshness(host, port, timeout)
+    signature = _clamav_signature_freshness(host, port, timeout)
     stream.seek(0)
     try:
         with socket.create_connection((host, port), timeout=timeout) as connection:
@@ -362,10 +379,19 @@ def _scan_evidence(stream):
 
     result = bytes(response).split(b"\0", 1)[0].decode("utf-8", "replace")
     if result.endswith(": OK"):
-        return "CLEAN"
-    if result.endswith(" FOUND"):
-        return "INFECTED"
-    raise EvidenceMalwareScanUnavailable("Evidence malware scanner returned an invalid response.")
+        verdict = "CLEAN"
+    elif result.endswith(" FOUND"):
+        verdict = "INFECTED"
+    else:
+        raise EvidenceMalwareScanUnavailable("Evidence malware scanner returned an invalid response.")
+    return {
+        "verdict": verdict,
+        "provider": "clamav",
+        "scanner": "clamd",
+        "signature_version": signature["database_version"],
+        "signature_updated_at": signature["signature_updated_at"],
+        "scanned_at": datetime.now(timezone.utc).isoformat(),
+    }
 
 
 def _sse_event_frame(event_name, payload):
