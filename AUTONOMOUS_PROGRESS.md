@@ -53,6 +53,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - [x] Worker retry behavior, graceful shutdown, and failed-scan fail-closed behavior.
 - [x] Review worker configuration and stale-claim handling; allow the documented zero-day stale-scan disable setting and fall back safely for invalid log-level configuration.
 - [x] Close per-record object-storage clients after scheduled evidence scans and stream backup checksum verification in bounded chunks; reject symlinked backup entries.
+- [x] Correct PostgreSQL backup TLS option handling so pg_dump receives certificate settings through supported libpq environment variables rather than unsupported command-line switches.
 - [blocked] Scheduler provisioning, ClamAV signature operations, private scanner connectivity, and provider-backed end-to-end acceptance require operator infrastructure and credentials.
 
 ### F. Realtime gateway and deployment configuration
@@ -87,7 +88,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Regression coverage was added for the above cases; tests have not been executed under the current instruction.
 
 ## Current active task
-Continue production-hardening reviews of worker and recovery lifecycle paths. The latest pass bounded backup verification memory and closed per-record evidence storage clients; no execution checks were run.
+Continue production-hardening reviews of worker and recovery lifecycle paths. Backup hashing, PostgreSQL TLS option handling, and evidence storage client cleanup have been hardened; no execution checks were run.
 
 ## Remaining implementation tasks
 1. Finish source-level worker lifecycle review and implement any justified narrow fixes.
@@ -133,3 +134,5 @@ No tests, builds, lint, QA, security scans, or manual checks have been run.
 No merge or deployment has been performed.
 
 Production-hardening continuation: backup verification now hashes files incrementally in 1 MiB chunks rather than loading complete database archives into memory, and rejects symlinked manifest entries. The scheduled evidence rescan worker now closes each per-record S3-compatible storage client in a finally block after the object body is consumed. Changes were committed without running tests, builds, lint, QA, security scans, or manual checks.
+
+PostgreSQL backup hardening: TLS certificate and key settings parsed from the database URL are now passed only through the supported PGSSLROOTCERT/PGSSLCERT/PGSSLKEY environment variables. The previous code also emitted unsupported pg_dump command-line switches, which could make certificate-configured backups fail before connecting. No commands or validation checks were run.
