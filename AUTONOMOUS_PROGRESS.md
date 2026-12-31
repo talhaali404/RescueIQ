@@ -1022,3 +1022,11 @@ No Vercel project settings, environment variables, domains, Git associations, or
 - [x] Updated scanner deployment runbook to require rendering/review of an immutable digest before any future Cloud Run service replacement.
 - [blocked] No Artifact Registry repository, Secret Manager secret, Cloud Run service, WIF provider, service account, or IAM binding was provisioned. Owner must approve provider/cost and supply exact GCP project/region/identities.
 - [pending] Latest CI runs were repeatedly cancelled by subsequent feature-branch commits. No successful CI result is claimed for the newly added renderer tests yet.
+
+
+## Evidence access isolation coverage — 2026-12-31
+
+- [x] Reviewed evidence upload/download flow: private object storage, server-side credentials, membership/organization authorization before upload and download, scan-state gate, object size/hash verification, and authorization/scan-state recheck after storage I/O.
+- [x] Added a regression test proving a user with no membership in the owning organization receives 404 when attempting to download its evidence by ID.
+- [ ] Signed URL endpoint is not yet implemented. Current downloads are streamed through the authenticated Flask API after integrity verification; this is a safer current access path than exposing direct object URLs, but it does not satisfy the requested expiring signed-URL feature.
+- [ ] Supabase Storage RLS remains unconfigured for app tables; server-side S3 credentials bypass Supabase Storage RLS. Keep credentials server-only and require a future bucket-specific policy/JWT integration before direct browser access.
