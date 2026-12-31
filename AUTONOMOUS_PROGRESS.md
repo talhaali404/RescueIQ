@@ -1182,3 +1182,17 @@ Commits:
 
 Commit:
 - `cc3cd8598f2e67038b96c38dcbd69756f279c4e7` — reconcile incident intelligence documentation.
+
+## Priority 1 follow-up — citizen/AI category disagreement signal (2026-12-31)
+
+- [x] Pass the citizen-selected category into the incident assessment without changing the AI classification or existing category selection behavior.
+- [x] Add a non-blocking audit/explanation indicator when the citizen-selected category differs from the AI suggestion.
+- [x] Explicitly frame disagreement as a human review prompt, not misuse, fraud or grounds for rejection.
+- [x] Reconcile the AI incident-intelligence documentation with the implemented GPS mismatch signal, desktop review controls/filter, and the remaining lack of a dedicated SLA-based triage queue.
+- [ ] No tests, builds, lint, QA, security scans or runtime checks were run, per the standing instruction.
+- [ ] Priority 1 remains in progress; calibration and local geospatial heuristics still require representative data and acceptance.
+
+Commits:
+- `a51ac6700083fe073610b0487531ef8a638905f9` — add citizen/AI category disagreement indicator.
+- `d8a303a229c0b573173baaf9d92c848cb78b290e` — pass citizen category into assessment.
+- `089de704f7c6373cde94633a603bd1c2deaba2ba` — reconcile incident intelligence documentation.
