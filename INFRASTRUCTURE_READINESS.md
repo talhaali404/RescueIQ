@@ -786,3 +786,10 @@ See docs/CLOUD_BACKUP_VERCEL_SUPABASE_LIMITS.md for the verified platform bounda
 ## Live Supabase security advisor follow-up — 2026-12-31
 
 A fresh Supabase Security Issues check reports one warning on public.rescueiq_process_escalations: mutable search_path. Read-only catalog inspection confirms pg_proc.proconfig is NULL. The migration history records 005_harden_escalation_search_path as applied, but the intended catalog setting is absent. Added forward migration migrations/postgresql/006_reassert_escalation_search_path.sql with a post-ALTER catalog assertion. State: CONFIGURATION PREPARED / NOT APPLIED. Do not apply to the populated production project; first designate an isolated staging database, apply the migration there, verify proconfig and rerun the Security Issues check. The live warning remains OPEN.
+
+
+## Backup replica isolation source hardening — 2026-12-31
+
+- [x] The cloud replication job now reloads actual GCS bucket metadata and refuses to run unless primary and replica buckets expose distinct, non-empty GCP project numbers.
+- [x] A different bucket name in the same GCP project is no longer accepted as independent off-site replication.
+- [ ] This is source-level enforcement only. No buckets, service accounts, IAM bindings, schedules or transfers were provisioned; operational replication remains BLOCKED pending independently administered projects and owner authorization.
