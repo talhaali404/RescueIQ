@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import socket
 import sys
+from datetime import datetime, timezone
 from urllib.parse import urlparse
 
 import boto3
@@ -25,17 +26,32 @@ def check_clamav() -> tuple[bool, str]:
     try:
         port = int(os.environ.get("RESCUEIQ_CLAMAV_PORT", "3310"))
         timeout = float(os.environ.get("RESCUEIQ_CLAMAV_TIMEOUT", "10"))
-        if not 1 <= port <= 65535 or not 1 <= timeout <= 60:
+        max_age = int(os.environ.get("RESCUEIQ_CLAMAV_MAX_SIGNATURE_AGE_SECONDS", "604800"))
+        if not 1 <= port <= 65535 or not 1 <= timeout <= 60 or not 3600 <= max_age <= 2592000:
             raise ValueError
         with socket.create_connection((host, port), timeout=timeout) as conn:
             conn.settimeout(timeout)
             conn.sendall(b"zPING\0")
             response = conn.recv(64).split(b"\0", 1)[0]
-        if response != b"PONG":
-            return False, "ClamAV did not return PONG"
-        return True, "reachable; PING/PONG passed"
+            if response != b"PONG":
+                return False, "ClamAV did not return PONG"
+            conn.sendall(b"zVERSION\0")
+            version = bytearray()
+            while len(version) < 1024 and b"\0" not in version:
+                part = conn.recv(512)
+                if not part:
+                    break
+                version.extend(part)
+        parts = bytes(version).split(b"\0", 1)[0].decode("utf-8", "replace").strip().split("/", 2)
+        if len(parts) != 3 or not parts[0].startswith("ClamAV ") or not parts[1].isdecimal():
+            return False, "ClamAV signature database build date is unavailable"
+        built_at = datetime.strptime(parts[2].strip(), "%a %b %d %H:%M:%S %Y").replace(tzinfo=timezone.utc)
+        age = (datetime.now(timezone.utc) - built_at).total_seconds()
+        if age < -300 or age > max_age:
+            return False, "ClamAV signature database is stale or future-dated"
+        return True, f"reachable; PING/PONG passed; signature database age {int(max(0, age))} seconds"
     except (OSError, ValueError, socket.timeout):
-        return False, "unreachable or invalid host/port/timeout"
+        return False, "unreachable or invalid scanner/signature freshness settings"
 
 
 def check_storage() -> tuple[bool, str]:
