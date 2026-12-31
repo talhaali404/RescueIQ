@@ -494,3 +494,11 @@ No provider resource, environment variable, database object, DNS record, deploym
 - Added docs/CLOUD_BACKUP_AND_DISASTER_RECOVERY_DESIGN.md describing cloud-scheduled pg_dump, AES-256-GCM envelope encryption, KMS-wrapped DEKs, independent object storage, integrity-aware retention, replication, and isolated cloud restore.
 - The design is architecture-only. Supabase Free has no automatic backup/PITR entitlement; no cloud job platform, independent destination, KMS, or isolated restore target is provisioned.
 - No backup was created or restored. Any billable cloud runner, destination, KMS, or isolated project/branch requires explicit owner approval before provisioning.
+
+
+## Shared PostgreSQL rate limiting — 2026-12-31
+
+- Added a custom Flask-Limiter storage backend using the existing Supabase PostgreSQL connection pool and atomic fixed-window UPSERTs. Limiter keys are SHA-256 hashed before storage.
+- Production with PostgreSQL now selects rescueiq-postgres:// by default; in-memory fallback is accepted only when demo mode is enabled. Existing Vercel flag alone no longer enables in-memory production limits.
+- Added migrations/postgresql/004_rate_limit_storage.sql with RLS, service_role access, expiry index, and a Supabase Cron cleanup job.
+- Migration not applied; backend not operationally verified. Apply only after the approved migration/backup staging gate.
