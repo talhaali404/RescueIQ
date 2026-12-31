@@ -6,11 +6,11 @@ Status: Redis-backed SSE and an initial WebSocket gateway are implemented as opt
 
 The current deployment target is Vercel Hobby + the existing Supabase project, with no additional purchases. For that profile, keep Flask REST APIs and PostgreSQL as the source of truth; leave Redis and the separate gateway disabled; and keep bounded REST polling active. Supabase Realtime Broadcast can replace some polling later, but private channels require a verified JWT bridge from Flask custom session auth and RLS policies mapping application users and organization memberships. This integration is not implemented; do not use public topics for organization/incident events. The earlier persistent gateway + Redis topology below remains an optional self-hosted architecture, not the primary free-tier deployment plan.
 
-The recommended topology is therefore:
+Optional self-hosted alternative topology (not used by the Vercel + Supabase free-tier profile):
 
 - Keep the existing Flask application and REST APIs as the source of truth.
-- Host a separate persistent real-time gateway on a long-running service (the existing Render service family is the first deployment candidate).
-- Use the already provisioned shared Redis service for cross-worker event fan-out and short-lived presence metadata. Do not use process-local dictionaries as shared state.
+- Host a separate persistent real-time gateway on an already-owned long-running service.
+- Use an already-owned private Redis service for cross-worker event fan-out and short-lived presence metadata. Do not use process-local dictionaries as shared state.
 - Keep REST polling available as a fallback; the current SSE stream carries message-created notifications only, and the browser re-fetches authoritative message content through REST.
 - Keep voice/group calling as a separate media subsystem. Do not tunnel audio through the application event gateway.
 
