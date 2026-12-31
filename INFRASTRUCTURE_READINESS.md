@@ -1,3 +1,5 @@
+> **CURRENT PRODUCTION RULE:** All production operations must be cloud-native. Historical Windows Task Scheduler, systemd, local ClamAV, local backup, and local restore instructions later in this file are superseded and must not be used for production. See [docs/CLOUD_NATIVE_PRODUCTION_ARCHITECTURE.md](docs/CLOUD_NATIVE_PRODUCTION_ARCHITECTURE.md).
+
 > **LATEST STATUS (2026-12-31):** This cloud-native readiness tracker supersedes historical PC-hosted instructions below. See the current provider audit appended at the end. Production must not depend on the developer PC.\n\n# RescueIQ Infrastructure Readiness — Vercel + Supabase Free Tier
 
 Repository: talhaali404/RescueIQ  
@@ -735,3 +737,28 @@ No Vercel project settings, environment variables, domains, Git associations, or
 - [x] Added unit tests for pooled connection leasing, SQL placeholder translation and Vercel pool sizing; added them to Cloud Infrastructure CI and its PR path filters.
 - [ ] The exact Vercel PostgreSQL login role, Supabase pooler endpoint and production connection behavior remain unverified because the database URL secret was not decrypted and no live DB connection test was authorized in this turn.
 - [ ] The main Flask app pool and auxiliary module pool are separate bounded pools; total connection budget must account for both per warm Vercel instance.
+
+
+## Cloud-only architecture and live provider inspection — 2026-12-31
+
+- [x] Confirmed Vercel team plan is Hobby and the existing project has no GitHub repository link. No linking was performed because it may trigger a deployment.
+- [x] Confirmed Supabase RescueIQ organization plan is Free; project is ACTIVE_HEALTHY in Mumbai, PostgreSQL 17.12.0.012.
+- [x] Confirmed existing private evidence bucket `rescueiq-organization-evidence` is provisioned (10 MiB, PDF/JPEG/PNG). Preview/Production isolation remains pending.
+- [x] Confirmed Supabase Cron job `rescueiq-escalation-db` is active every 30 seconds and its 10 latest inspected executions succeeded. Escalation processing is cloud-scheduled; no developer-PC scheduler is required.
+- [ ] Fix the live mutable-search-path finding on `public.rescueiq_process_escalations()`; live `proconfig` remains NULL despite migration 005 history. A new forward migration and staging verification are required.
+- [ ] Create an approved non-production Supabase project. The only other project is inactive and not designated for RescueIQ staging; do not use it without approval.
+- [ ] Implement dedicated non-BYPASSRLS application role and BIGINT Flask-session identity bridge; current public RLS policies are service_role-only and are not organization-aware.
+- [ ] Apply and verify Network schema in staging; it is not present in the live project.
+- [ ] Implement Supabase Realtime private JWT bridge, publication tables and channel policies; no application publication tables or realtime policies exist yet.
+- [ ] Provision GCP Cloud Run scanner, WIF, KMS, GCS primary/replica buckets, Secret Manager, Cloud Scheduler and Cloud Monitoring only after an approved GCP project and cost authorization are available.
+- [ ] Verify the Vercel database role and runtime behavior without exposing/decrypting secret values.
+- [ ] Isolate Preview/Production secrets and evidence storage after owner-approved secret provisioning.
+- [ ] Complete Android cloud build and physical-device acceptance when a device is available.
+- [ ] Run security, failure, backup, encryption and isolated restore acceptance in a non-production environment.
+- [x] Added `docs/CLOUD_NATIVE_PRODUCTION_ARCHITECTURE.md` as the current source of truth. Old local-host instructions are explicitly marked historical/superseded.
+
+### CI status
+
+The previous Production Hardening run found 27 failures, 168 passes and 5 skips. Source/test fixes have been pushed for the identified issues, including the AES-GCM InvalidTag handling, production startup checks, Postgres-backed rate-limit expectations, SSE JSON import, realtime handler registration, valid PDF test fixtures, ClamAV signature-version preflight, backup manifest size assertions, and dependency audit upgrade to `pypdf>=7.4.2,<8`. Latest GitHub Actions runs are queued/pending; no new passing result is claimed yet. The Android workflow's legacy SDK `tools` package issue was fixed; the new build is pending.
+
+No production migration, cloud resource provisioning, secret replacement, merge, or deployment was performed.
