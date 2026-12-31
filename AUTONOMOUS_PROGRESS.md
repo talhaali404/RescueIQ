@@ -238,3 +238,6 @@ Dispatch idempotency completion: exact retries of organization ACCEPT/REJECT dec
 
 
 Audit idempotency refinement: repeated dispatch-offer submissions that create no new offers no longer emit empty duplicate `dispatch.offers_created` audit events. No checks were run.
+
+
+Desktop message retry state refinement: successful message submissions now clear the pending idempotency key even when the user has switched conversations before the response arrives. Failed/uncertain submissions retain the key for retry. This prevents both duplicate delivery and accidental suppression of a later intentional identical message. Jinja tokens remained unchanged and the syntax skeleton parsed; no UI tests were run.
