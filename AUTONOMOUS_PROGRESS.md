@@ -1705,3 +1705,16 @@ Commits:
 - `fa7e734403ebc4c7d9fd2bd1b07f1c79d7cc3a6d` — document mobile MFA and recovery flow.
 - `3739b30ab192568b30b29f37f3c0cc1a004e817a` — update field-device README for MFA dispatch decisions.
 - `f375022f1ea7e988b91affe89f1a9059a8c667dd` — clarify Android MFA implementation status.
+
+
+## AI evaluation diagnostics and mobile MFA integration refinement — 2026-12-31
+
+- [x] The offline incident-confidence evaluator now reports per-category support, predicted count, precision and recall, plus a true-vs-predicted confusion matrix. This complements accuracy, Brier score and ECE without changing runtime model confidence.
+- [x] Updated the evaluation methodology document to explain the new class-level diagnostics and zero-denominator interpretation.
+- [x] The Android MFA challenge response now includes the configured Flask session-cookie name so deployments with a non-default cookie name can complete the challenge.
+- [ ] No tests, builds, lint, QA, security scans or runtime checks were run. No merge or deployment was performed.
+
+Commits:
+- `4367693b97128f6d5c21bacb6973c48b0f9959b6` — add per-category precision, recall and confusion matrix.
+- `17f5185e7467fe45ea8e45b9fa266e11d17167ed` — document expanded AI evaluation metrics.
+- `733689ce2a264ad53176fe35e4136eba1fbf5a89` — return configured cookie name for Android MFA.
