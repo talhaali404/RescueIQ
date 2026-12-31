@@ -10,7 +10,7 @@ SPEC.loader.exec_module(readiness)
 
 
 class _FakeClamAV:
-    def __init__(self, response=b"PONG\0"):
+    def __init__(self, response):
         self.response = response
         self.sent = b""
 
@@ -31,14 +31,18 @@ class _FakeClamAV:
 
 
 def test_clamav_preflight_uses_ping_and_requires_pong(monkeypatch):
-    fake = _FakeClamAV()
+    ping = _FakeClamAV(b"PONG\\0")
+    built = datetime.now(timezone.utc).strftime("%a %b %d %H:%M:%S %Y")
+    version = _FakeClamAV(f"ClamAV 1.4.0/12345/{built}\\0".encode())
+    connections = iter([ping, version])
     monkeypatch.setenv("RESCUEIQ_CLAMAV_HOST", "clamav.internal")
     monkeypatch.setenv("RESCUEIQ_CLAMAV_PORT", "3310")
-    monkeypatch.setattr(readiness.socket, "create_connection", lambda *_a, **_k: fake)
+    monkeypatch.setattr(readiness.socket, "create_connection", lambda *_a, **_k: next(connections))
     ok, detail = readiness.check_clamav()
     assert ok
     assert "PING/PONG" in detail
-    assert fake.sent == b"zPING\0"
+    assert ping.sent == b"zPING\\0"
+    assert version.sent == b"zVERSION\\0"
 
 
 def test_clamav_preflight_fails_closed_when_unconfigured(monkeypatch):
