@@ -66,6 +66,24 @@ class SecureStore(private val file: File) {
             (token.isNotBlank() && token.length <= 200 && deviceId.toLongOrNull()?.let { it > 0 } == true)) {
             "Encrypted device enrollment is inconsistent; operator recovery is required."
         }
+        val humanCookie = state.optString("human_session_cookie")
+        val humanCsrf = state.optString("human_csrf_token")
+        val humanUserId = state.optString("human_user_id")
+        val humanName = state.optString("human_user_name")
+        val humanRole = state.optString("human_user_role")
+        val humanCookieValid = humanCookie.matches(Regex("[A-Za-z0-9_-]{1,128}=[^;\\r\\n]{1,4096}"))
+        val humanCsrfValid = humanCsrf.isNotBlank() && humanCsrf.length <= 512 &&
+            !humanCsrf.contains('\\r') && !humanCsrf.contains('\\n')
+        require(humanCookie.length <= 8192 && humanName.length <= 160 && humanRole.length <= 32 &&
+            !humanName.contains('\\r') && !humanName.contains('\\n') &&
+            !humanRole.contains('\\r') && !humanRole.contains('\\n') &&
+            ((humanCookie.isBlank() && humanCsrf.isBlank() && humanUserId.isBlank() &&
+                humanName.isBlank() && humanRole.isBlank()) ||
+                (humanCookieValid && humanCsrfValid &&
+                    humanUserId.toLongOrNull()?.let { it > 0 } == true &&
+                    humanName.isNotBlank() && humanRole.isNotBlank()))) {
+            "Encrypted human session fields are invalid or inconsistent; sign in again."
+        }
         val apiBase = state.getString("api_base")
         if (token.isBlank()) {
             require((state.optJSONArray("queue")?.length() ?: 0) == 0) {
