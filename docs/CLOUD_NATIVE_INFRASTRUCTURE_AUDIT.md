@@ -230,3 +230,28 @@ See `docs/VERCEL_ENVIRONMENT_MATRIX.md`. The existing project has 32 entries. `R
 4. Provision a separate non-production Supabase project and private evidence bucket for migration, restore, RLS, and Realtime acceptance.
 
 No tests, builds, lint, runtime acceptance, database migration, provider provisioning, deployment, or merge was performed in this source implementation increment. PR #53 remains open/draft.
+
+
+## Supabase live RLS/Storage/Realtime audit — 2026-12-31
+
+- Existing Supabase RescueIQ project is ACTIVE_HEALTHY in Mumbai on PostgreSQL 17.12.0.012. Existing application data is present; it is not an isolated staging target.
+- All 16 current public tables have RLS enabled. Their only policy is a permissive `FOR ALL` policy for `service_role`; anon/authenticated have no SELECT privileges. The `postgres` and `service_role` roles have BYPASSRLS. The exact Vercel database login role was not inspected because its secret value was not decrypted.
+- The Flask app uses custom BIGINT user IDs and a direct Psycopg database pool, not Supabase Auth JWTs. Therefore current RLS is backend-only and does not yet provide organization-aware tenant isolation. Network migration 003 also grants service_role access without tenant policies.
+- Existing private Storage bucket `rescueiq-organization-evidence` is already provisioned, with a 10 MiB limit and PDF/JPEG/PNG MIME allowlist. No custom storage.objects policies were found; S3 credentials bypass Storage RLS and must remain server-only. Preview and Production currently share bucket configuration.
+- Realtime has no custom policies and no application tables in `pg_publication_tables`; secure Supabase Realtime is not configured.
+- Security Advisor reports mutable search_path for `public.rescueiq_process_escalations()`; live `pg_proc.proconfig` is NULL even though repository migration 005 exists and its version is in migration history. A new forward migration is required; no live change was made.
+- Performance Advisor reports two unused indexes (informational only); Health Advisor has no findings.
+- Full findings and safe next steps: `docs/SUPABASE_RLS_GAP_ANALYSIS.md`.
+
+### Updated status corrections
+
+| Component | Correct state |
+|---|---|
+| Supabase PostgreSQL | PROVISIONED; connection role and Vercel values not verified |
+| Network schema | NOT APPLIED to live project; separate staging target required |
+| Evidence bucket | PROVISIONED private; access/preview isolation acceptance pending |
+| RLS | ENABLED but tenant-specific policy model NOT IMPLEMENTED |
+| Realtime | NOT CONFIGURED; no publication tables or private-channel policies |
+| Escalation function search_path | SECURITY FINDING OPEN; new forward migration required |
+
+No SQL was changed, no migration was applied, and no existing data was modified during this audit.
