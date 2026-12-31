@@ -5,7 +5,7 @@
     "app.py": {
       "maxDuration": 60,
       "regions": ["bom1"],
-      "includeFiles": "{templates/**,static/**,migrations/**,*.py}"
+      "includeFiles": "{templates/**,static/**,migrations/**,scripts/**,*.py}"
     }
   }
 }
