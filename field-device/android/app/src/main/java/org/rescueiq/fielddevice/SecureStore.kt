@@ -97,7 +97,7 @@ class SecureStore(private val file: File) {
             val note = item.optString("note")
             require(offerId.toLongOrNull()?.let { it > 0 } == true &&
                 decision in setOf("ACCEPT", "REJECT") && note.length <= 1000 &&
-                !note.contains('\\r') && !note.contains('\\n') &&
+                !note.contains('\r') && !note.contains('\n') &&
                 seenHumanOfferIds.add(offerId)) {
                 "Encrypted human decision queue contains invalid or duplicate offer decisions."
             }
