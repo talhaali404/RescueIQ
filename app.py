@@ -3871,7 +3871,9 @@ init_db()
 
 # Gunicorn imports this module as WSGI (not as __main__). Start the
 # escalation poller in the single configured production worker as well.
-if IS_PRODUCTION and __name__ != "__main__" and os.environ.get("VERCEL", "").strip() != "1":
+if (IS_PRODUCTION and __name__ != "__main__"
+        and os.environ.get("VERCEL", "").strip() != "1"
+        and os.environ.get("RESCUEIQ_DISABLE_EMBEDDED_ESCALATION_WORKER", "").strip() != "1"):
     start_escalation_worker()
 
 if __name__ == "__main__" and IS_PRODUCTION:
