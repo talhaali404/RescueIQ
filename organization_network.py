@@ -135,6 +135,14 @@ def _validate_document_structure(stream, content_type):
             reader = PdfReader(stream, strict=True)
             if reader.is_encrypted:
                 return False
+            root = reader.trailer.get("/Root")
+            if root is None or root.get("/OpenAction") is not None or root.get("/AA") is not None:
+                return False
+            names = root.get("/Names")
+            if names is not None and (
+                    names.get("/JavaScript") is not None
+                    or names.get("/EmbeddedFiles") is not None):
+                return False
             page_count = len(reader.pages)
             return 1 <= page_count <= 500
         if content_type in {"image/jpeg", "image/png"}:
