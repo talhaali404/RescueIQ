@@ -1,0 +1,12 @@
+[Unit]
+Description=Run RescueIQ health checks every minute
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=60s
+Persistent=true
+RandomizedDelaySec=10s
+Unit=rescueiq-health-monitor.service
+
+[Install]
+WantedBy=timers.target
