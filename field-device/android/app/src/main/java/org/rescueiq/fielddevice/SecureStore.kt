@@ -93,9 +93,11 @@ class SecureStore(private val file: File) {
             val item = pendingHumanDecisions.optJSONObject(index)
                 ?: throw IllegalArgumentException("Encrypted human decision queue contains an invalid item.")
             val offerId = item.optString("offer_id")
+            val actorUserId = item.optString("actor_user_id")
             val decision = item.optString("decision")
             val note = item.optString("note")
             require(offerId.toLongOrNull()?.let { it > 0 } == true &&
+                actorUserId.toLongOrNull()?.let { it > 0 } == true &&
                 decision in setOf("ACCEPT", "REJECT") && note.length <= 1000 &&
                 !note.contains('\r') && !note.contains('\n') &&
                 seenHumanOfferIds.add(offerId)) {
