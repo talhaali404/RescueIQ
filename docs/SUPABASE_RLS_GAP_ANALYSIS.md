@@ -98,3 +98,9 @@ Migration 003 now grants `USAGE`/`SELECT` on identity sequences only for the twe
 
 The Network sequence-grant DO block uses an explicit PL/pgSQL `END;` terminator. This was corrected during source review before any migration execution; no SQL was executed against Supabase.
 The two reviewed pooled PostgreSQL adapters now call the same `rescueiq_db.apply_request_identity(connection)` helper on lease and after explicit commit. This centralizes validation of the Flask-session BIGINT user ID and the transaction-local `set_config` call, reducing drift between the primary and auxiliary pools. This is still only context transport: it does not authenticate the runtime database role or enable tenant isolation. Repository-wide direct/background connection review and isolated multi-tenant acceptance remain required.
+
+## Automated tenant-isolation release gate
+
+The read-only `scripts/audit_supabase_rls.sql` preflight now includes an explicit Network release-gate report. It checks the inspected login role and inherited roles for superuser/BYPASSRLS attributes, confirms all twelve expected Network tables exist with RLS and FORCE RLS enabled, and checks for policies targeting the dedicated `rescueiq_app_runtime` role. It also prints a per-table gap list so a missing table or policy cannot be hidden by an aggregate result.
+
+The gate is intentionally expected to report **BLOCKED** until the dedicated runtime role, its least-privilege grants, and reviewed tenant policies are actually provisioned and verified. This source-only audit enhancement does not create the role, change live policies, or establish tenant isolation. Do not interpret a passing source review as a passing live database check. No tests or live database queries were run as part of this repository change.
