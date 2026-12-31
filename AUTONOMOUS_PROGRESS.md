@@ -86,7 +86,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Regression coverage was added for the above cases; tests have not been executed under the current instruction.
 
 ## Current active task
-Continue source-level review of organization lifecycle, dispatch and telemetry concurrency boundaries. Do not run checks.
+Review deployment configuration and operational documentation consistency. Do not run checks.
 
 ## Remaining implementation tasks
 1. Finish source-level worker lifecycle review and implement any justified narrow fixes.
@@ -104,7 +104,7 @@ Continue source-level review of organization lifecycle, dispatch and telemetry c
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed commit
-`9cf6c246a21032b4ead30ef9fbb10c0152201eda`
+`7f4bfc80c4f747c7bf44c76123a45817a1d27bf0`
 
 ## Current session notes
 Worker configuration now matches the documented CLI behavior: zero disables stale CLEAN rescans, and an invalid log-level environment value falls back to INFO. Regression coverage was added but not executed.
@@ -116,6 +116,8 @@ Organization/dispatch/conversation review identified malformed SSE framing cause
 The `.env.example` now documents the evidence worker's interval, batch limit, stale-scan age (including the zero-day disable option), and log-level settings. The Network portal was reviewed without changing Jinja templates.
 
 Evidence quarantine now sets the membership restoration marker in both manual-rescan and scheduled-worker paths. Regression coverage now checks that clean reactivation restores those previously active members while preserving the marker reset; tests were added but not executed.
+
+Telemetry idempotency fingerprints now use the exact binary float values and capture-time string instead of rounded decimal formatting, preventing distinct high-precision coordinates/accuracy values from colliding as an identical retry. Regression cases were added for both single-point and batch APIs; tests were not executed.
 
 No tests, builds, lint, QA, security scans, or manual checks have been run.
 No merge or deployment has been performed.
