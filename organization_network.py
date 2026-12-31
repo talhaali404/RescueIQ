@@ -1139,12 +1139,13 @@ def install_organization_network(
             )
         content_type, extension, size, digest = detected
         scan_mode = os.environ.get("RESCUEIQ_EVIDENCE_SCAN_MODE", "inline").strip().lower()
+        scan_result = None
         if scan_mode == "inline":
             try:
-                scan_result = _scan_evidence(uploaded.stream)
+                scan_result = _scan_evidence(uploaded.stream, expected_sha256=digest)
             except EvidenceMalwareScanUnavailable:
                 return json_error("Evidence malware scanning is unavailable; upload was not stored.", 503)
-            if scan_result != "CLEAN":
+            if scan_result.get("verdict") != "CLEAN":
                 return json_error("The uploaded document was flagged by malware scanning and was not stored.", 400)
             initial_scan_status = "CLEAN"
             initial_scanned_at = utc_text()
@@ -1205,17 +1206,24 @@ def install_organization_network(
                 row = db.execute("""
                     INSERT INTO organization_evidence(
                         organization_id, uploaded_by, object_key, original_filename,
-                        content_type, size_bytes, sha256, status, created_at, scan_status, scanned_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?) RETURNING id
+                        content_type, size_bytes, sha256, status, created_at, scan_status, scanned_at,
+                        scan_provider, scan_signature_version, scan_signature_updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?, ?, ?, ?) RETURNING id
                 """, (organization_id, session["user_id"], object_key, original,
                       content_type, size, digest, utc_text(),
-                      initial_scan_status, initial_scanned_at)).fetchone()
+                      initial_scan_status, initial_scanned_at,
+                      scan_result.get("provider") if scan_result else None,
+                      scan_result.get("signature_version") if scan_result else None,
+                      scan_result.get("signature_updated_at") if scan_result else None)).fetchone()
                 if record_audit_event:
                     record_audit_event(db, "organization.evidence_uploaded", "organization_evidence", row[0],
                                        {"organization_id": organization_id, "size_bytes": size,
                                         "content_type": content_type, "sha256": digest,
                                         "scan_status": initial_scan_status,
-                                        "scan_mode": scan_mode})
+                                        "scan_mode": scan_mode,
+                                        "scan_provider": scan_result.get("provider") if scan_result else None,
+                                        "scan_signature_version": scan_result.get("signature_version") if scan_result else None,
+                                        "scan_signature_updated_at": scan_result.get("signature_updated_at") if scan_result else None})
         except PermissionError:
             try:
                 client.delete_object(Bucket=bucket, Key=object_key)
@@ -1363,14 +1371,16 @@ def install_organization_network(
             return json_error("Evidence could not be retrieved for rescanning.", 503)
 
         digest = hashlib.sha256(raw).hexdigest()
+        scan_result = None
         if (storage_metadata_mismatch or len(raw) != evidence["size_bytes"]
                 or len(raw) > MAX_EVIDENCE_BYTES or digest != evidence["sha256"]):
             scan_status = "QUARANTINED"
             result = "Stored evidence integrity check failed."
         else:
             try:
-                result = _scan_evidence(io.BytesIO(raw))
-                scan_status = "CLEAN" if result == "CLEAN" else "QUARANTINED"
+                scan_result = _scan_evidence(io.BytesIO(raw), expected_sha256=evidence["sha256"])
+                scan_status = "CLEAN" if scan_result.get("verdict") == "CLEAN" else "QUARANTINED"
+                result = "Evidence passed malware and integrity rescan." if scan_status == "CLEAN" else "Malware was detected."
             except EvidenceMalwareScanUnavailable:
                 scan_status = "UNKNOWN"
                 result = "Malware scanner unavailable; evidence remains blocked."
@@ -1382,9 +1392,17 @@ def install_organization_network(
         with connect() as db:
             updated = db.execute("""
                 UPDATE organization_evidence
-                SET scan_status=?, scanned_at=?, scan_token=NULL, scan_claimed_at=NULL
+                SET scan_status=?, scanned_at=?,
+                    scan_provider=COALESCE(?, scan_provider),
+                    scan_signature_version=COALESCE(?, scan_signature_version),
+                    scan_signature_updated_at=COALESCE(?, scan_signature_updated_at),
+                    scan_token=NULL, scan_claimed_at=NULL
                 WHERE id=? AND scan_token=?
-            """, (scan_status, utc_text(), evidence_id, scan_token))
+            """, (scan_status, utc_text(),
+                  scan_result.get("provider") if scan_result else None,
+                  scan_result.get("signature_version") if scan_result else None,
+                  scan_result.get("signature_updated_at") if scan_result else None,
+                  evidence_id, scan_token))
             if updated.rowcount != 1:
                 return json_error("Evidence status changed during rescan. Refresh and retry.", 409)
             if scan_status == "QUARANTINED" and evidence["status"] == "APPROVED":
