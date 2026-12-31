@@ -578,3 +578,10 @@ Connect the existing Vercel project to the GitHub repository in the Vercel dashb
 - Added a cloud scanner readiness check requiring an authenticated HTTPS endpoint with fresh signatures.
 - Production /health/ready now requires the Network migration tables, shared rate-limit table (when using PostgreSQL storage), private evidence storage connectivity, and a ready cloud scanner. Missing cloud services keep readiness at 503 rather than falsely reporting ready.
 - These checks are source-only; no live health endpoint or provider service was called. The scanner endpoint is not configured and readiness is expected to remain blocked until provisioning.
+
+
+## Monitoring and alerting — 2026-12-31
+
+- Existing application alerts support Telegram/Slack/Discord webhooks, but no alert webhook or Telegram recipient credentials are configured in Vercel.
+- No independent cloud monitoring/alert destination is provisioned. Vercel/Supabase dashboards are the current basic visibility only.
+- Configure an owner-approved alert destination and verify actual delivery before operational acceptance. No test alert was sent.
