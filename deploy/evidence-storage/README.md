@@ -27,7 +27,8 @@ For AWS S3:
 3. Enable default encryption (SSE-S3 or SSE-KMS). The current application explicitly sends SSE-S3 for AWS uploads; if using a customer-managed KMS key, add a reviewed application setting and grant only the app role kms:Encrypt/kms:Decrypt before selecting it.
 4. Apply the companion bucket policy template in aws-evidence-bucket-policy.json after replacing the bucket placeholder and reviewing the account's policy requirements.
 5. Grant the application role only the object operations required by the deployed workflows, scoped to the evidence prefix. The companion aws-evidence-app-iam-policy.json is a starting object-only policy for GetObject, PutObject and rollback DeleteObject under private/organization-evidence/*. Avoid bucket administration and public ACL permissions.
-6. Enable CloudTrail data events or equivalent object access audit logging, and configure lifecycle/retention only after the evidence retention policy is approved.
+6. For a separate-account/region recovery copy, enable versioning on both buckets and review aws-evidence-replication-config.json. Replace all placeholders, create the dedicated replication role/policies, and apply only after the destination owner approves. This configuration covers new object versions; existing evidence requires a separately planned S3 Batch Replication/copy with inventory and checksum reconciliation. Delete-marker replication is disabled so accidental source deletes do not silently erase recovery copies; destination retention/orphan reconciliation must be handled under the approved retention policy.
+7. Enable CloudTrail data events or equivalent object access audit logging, and configure lifecycle/retention only after the evidence retention policy is approved.
 
 For R2:
 1. Keep public bucket access and public custom domains disabled.
@@ -54,7 +55,7 @@ No live data migration is included or authorized. For a new staging bucket, crea
 
 ## Resource and recovery notes
 
-Object storage has no fixed local disk requirement. Budget for the expected evidence volume, provider request charges, versioning/retention overhead, lifecycle retention and off-site backup/replication. Enable provider-side versioning/retention only after legal retention requirements are defined. Test restore/copy using synthetic staging evidence; do not restore or migrate production evidence without explicit authorization.
+Object storage has no fixed local disk requirement. Budget for the expected evidence volume, provider request charges, versioning/retention overhead, lifecycle retention and off-site backup/replication. Enable provider-side versioning/retention only after legal retention requirements are defined. For AWS, use the cross-account replication template for new objects; for R2/Supabase, confirm provider-supported backup/replication capabilities and do not assume S3 replication semantics. Test restore/copy using synthetic staging evidence and compare the restored object's length/SHA-256 with its application metadata; do not restore or migrate production evidence without explicit authorization.
 
 ## Staging acceptance
 
