@@ -103,3 +103,11 @@ Production must not depend on the developer's PC, Windows Task Scheduler, local 
 - Added a provider-neutral HTTPS scanner adapter in the Flask Network module. It authenticates with a server-side bearer token, rejects redirects and non-HTTPS URLs, binds the verdict to the submitted SHA-256, validates the scanner signature version/timestamp, and fails closed on invalid or stale responses.
 - The evidence health endpoint now checks the cloud scanner contract when configured. The Network migration and local SQLite compatibility schema include scanner provider/version/signature timestamp fields; upload/rescan paths persist this metadata.
 - The endpoint and token are not configured; no scanner service is deployed. The adapter is implemented in source only and is not operationally verified.
+
+
+## Shared PostgreSQL rate limiter source implementation — 2026-12-31
+
+- Added a custom Flask-Limiter storage backend using the existing Supabase PostgreSQL connection pool and atomic fixed-window UPSERTs. Limiter keys are SHA-256 hashed before storage.
+- Production with PostgreSQL now selects rescueiq-postgres:// by default; in-memory fallback requires both Vercel and DEMO_MODE.
+- Added migrations/postgresql/004_rate_limit_storage.sql with RLS, service_role access, expiry index, and a pg_cron cleanup job.
+- The migration has not been applied; backend is source-prepared and not operationally verified. The provider's existing RESCUEIQ_ALLOW_EPHEMERAL_RATE_LIMIT flag alone no longer enables in-memory production limits.
