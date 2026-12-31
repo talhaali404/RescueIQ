@@ -177,7 +177,8 @@ def build_incident_assessment(
         **confidence,
         "priority_score": int(priority),
         "risk_indicators": risks,
-        "review_state": "needs_human_review" if risks or confidence["uncertain"] else "operator_verification_required",
+        # Only an authorized human can promote a report to SUSPECTED or CONFIRMED.
+        "review_state": "UNVERIFIED",
     }
 
 
