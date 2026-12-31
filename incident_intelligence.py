@@ -205,6 +205,38 @@ def build_incident_assessment(
                 "the appropriate category; this difference is not evidence of misuse."
             ),
         })
+
+    # Flag potentially understated severity for human review without silently
+    # changing the model's category, severity, priority, or dispatch decision.
+    normalized_description = _normalise(description)
+    critical_terms = {_normalise(term) for term in CRITICAL_SIGNALS}
+    high_terms = {_normalise(term) for term in HIGH_SIGNALS}
+    description_terms = set(normalized_description.split())
+    critical_match = any(
+        term in normalized_description
+        for term in critical_terms if " " in term
+    ) or bool(description_terms.intersection(
+        term for term in critical_terms if " " not in term
+    ))
+    high_match = any(
+        term in normalized_description
+        for term in high_terms if " " in term
+    ) or bool(description_terms.intersection(
+        term for term in high_terms if " " not in term
+    ))
+    if (critical_match and severity != "Critical") or (
+        high_match and severity in {"Low", "Medium"}
+    ):
+        risks.append({
+            "code": "possible_severity_understatement",
+            "label": "Emergency wording may indicate higher severity",
+            "detail": (
+                "The description contains emergency terms that may be more severe "
+                "than the current AI severity. A human operator should reassess "
+                "urgency; this signal does not automatically change severity."
+            ),
+        })
+
     return {
         **confidence,
         "priority_score": int(priority),
