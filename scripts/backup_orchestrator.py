@@ -8,7 +8,7 @@ if str(ROOT) not in sys.path: sys.path.insert(0,str(ROOT))
 from scripts.backup_databases import create_backup
 from scripts.backup_crypto import _read_key,encrypt_backup,decrypt_backup
 from scripts.verify_backups import verify_backup
-from scripts.backup_inventory import register_backup,append_recovery_audit
+from scripts.backup_inventory import register_backup,append_recovery_audit,apply_retention
 def utc(): return datetime.now(timezone.utc).isoformat()
 def acquire(path,job):
     path.parent.mkdir(parents=True,exist_ok=True); payload={"job_id":job,"pid":os.getpid(),"host":socket.gethostname(),"started_at_utc":utc()}
@@ -23,7 +23,7 @@ def run_job(backup_root,encrypted_root,key_file,attempts=3,retry_delay=60):
     if key_file.is_symlink() or not key_file.is_file(): raise FileNotFoundError("Protected encryption key unavailable")
     backup_root.mkdir(parents=True,exist_ok=True); encrypted_root.mkdir(parents=True,exist_ok=True)
     state=Path(os.environ.get("RESCUEIQ_BACKUP_STATE_DIR",str(backup_root/".rescueiq-state"))).expanduser().absolute()
-    lock=state/"backup-job.lock"; job=str(uuid.uuid4()); acquire(lock,job); started=utc(); key=_read_key(key_file); last=None
+    lock=encrypted_root/".backup-job.lock"; job=str(uuid.uuid4()); key=_read_key(key_file); acquire(lock,job); started=utc(); last=None
     try:
         for attempt in range(1,attempts+1):
             try:
@@ -36,7 +36,8 @@ def run_job(backup_root,encrypted_root,key_file,attempts=3,retry_delay=60):
                     if set(verify_backup(restored))!=set(names): raise RuntimeError("Authenticated backup coverage mismatch")
                 finally: shutil.rmtree(temp,ignore_errors=True)
                 register_backup(encrypted,plain,"AUTHENTICATED")
-                append_recovery_audit({"event":"backup_job_completed","operation_id":job,"backup_id":plain.name,"started_at_utc":started,"completed_at_utc":utc(),"outcome":"SUCCESS","integrity_verification":"AUTHENTICATED","decryption_outcome":"SUCCESS","restoration_outcome":"NOT_PERFORMED","operator":os.environ.get("USERNAME") or os.environ.get("USER") or "service-account","encrypted_file":encrypted.name},state)
+                retention=apply_retention(encrypted_root,key_file,int(os.environ.get("RESCUEIQ_RETENTION_DAILY_KEEP","7")),int(os.environ.get("RESCUEIQ_RETENTION_WEEKLY_KEEP","4")),int(os.environ.get("RESCUEIQ_RETENTION_MONTHLY_KEEP","3")),int(os.environ.get("RESCUEIQ_RETENTION_MAX_AGE_DAYS","180")),int(os.environ.get("RESCUEIQ_RETENTION_MAX_STORAGE_BYTES","0")))
+                append_recovery_audit({"event":"backup_job_completed","operation_id":job,"backup_id":plain.name,"started_at_utc":started,"completed_at_utc":utc(),"outcome":"SUCCESS","integrity_verification":"AUTHENTICATED","decryption_outcome":"SUCCESS","restoration_outcome":"NOT_PERFORMED","operator":os.environ.get("USERNAME") or os.environ.get("USER") or "service-account","encrypted_file":encrypted.name,"retention_deleted_ids":retention.get("deleted",[]),"retention_skipped":retention.get("skipped",[])},state)
                 return encrypted
             except Exception as exc:
                 last=f"{type(exc).__name__}: {exc}"
