@@ -229,3 +229,6 @@ Dispatch lock-order correction: confirmation and reassignment now acquire Postgr
 
 
 Organization suspension dispatch synchronization: administrator suspension and evidence-quarantine suspension now cancel all pending, accepted and confirmed Network offers in the same transaction, move any assigned BUSY units to OFFLINE for operator review, and record per-offer audit events. This prevents suspended organizations from retaining live dispatch assignments. The API guide documents both suspension paths. No tests, builds, lint, QA, security scans, or manual checks were run.
+
+
+Incident resolution cleanup idempotency: the core incident update workflow now repeats Network dispatch cleanup whenever an incident is saved as Resolved, even if it was already Resolved. This repairs any legacy/stale active offers on a subsequent save without affecting already-cancelled records. No checks were run.
