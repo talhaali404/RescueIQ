@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import atexit
+import hashlib
 import json
 import logging
 import os
@@ -172,12 +173,17 @@ def _restore_evidence_objects(archive_path: Path, manifest: dict, target_bucket:
             content_type = entry.get("content_type") or "application/octet-stream"
             try:
                 existing = client.get_object(Bucket=target_bucket, Key=key)
-                existing_digest = __import__("hashlib").sha256()
+                if existing.get("ContentLength") != size:
+                    raise BackupFailure("Target evidence object already exists with different size.")
+                existing_digest = hashlib.sha256()
                 existing_size = 0
                 body = existing["Body"]
-                while chunk := body.read(1024 * 1024):
-                    existing_size += len(chunk)
-                    existing_digest.update(chunk)
+                try:
+                    while chunk := body.read(1024 * 1024):
+                        existing_size += len(chunk)
+                        existing_digest.update(chunk)
+                finally:
+                    body.close()
                 if existing_size == size and existing_digest.hexdigest() == digest:
                     restored += 1
                     continue
@@ -199,12 +205,17 @@ def _restore_evidence_objects(archive_path: Path, manifest: dict, target_bucket:
                 Metadata={"sha256": digest},
             )
             uploaded = client.get_object(Bucket=target_bucket, Key=key)
-            uploaded_digest = __import__("hashlib").sha256()
+            if uploaded.get("ContentLength") != size:
+                raise BackupFailure("Restored evidence object failed destination size verification.")
+            uploaded_digest = hashlib.sha256()
             uploaded_size = 0
             body = uploaded["Body"]
-            while chunk := body.read(1024 * 1024):
-                uploaded_size += len(chunk)
-                uploaded_digest.update(chunk)
+            try:
+                while chunk := body.read(1024 * 1024):
+                    uploaded_size += len(chunk)
+                    uploaded_digest.update(chunk)
+            finally:
+                body.close()
             if uploaded_size != size or uploaded_digest.hexdigest() != digest:
                 raise BackupFailure("Restored evidence object failed destination byte verification.")
             restored += 1
