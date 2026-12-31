@@ -1,0 +1,35 @@
+[Unit]
+Description=RescueIQ critical-incident escalation worker
+Documentation=file:/opt/rescueiq/docs/PRODUCTION_OPERATIONS_RUNBOOK.md
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=5m
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=rescueiq
+Group=rescueiq
+WorkingDirectory=/opt/rescueiq
+EnvironmentFile=/etc/rescueiq/rescueiq.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+UMask=0077
+ExecStart=/opt/rescueiq/.venv/bin/python /opt/rescueiq/worker.py
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=45s
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/var/lib/rescueiq
