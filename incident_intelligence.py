@@ -151,9 +151,11 @@ def detect_report_risks(db, title, description, location, reporter_id, created_a
             and description_similarity >= 0.88
             and (same_location or same_reporter)
         )
-        if exact_content or near_duplicate:
+        if duplicate_match is None and (exact_content or near_duplicate):
+            # Keep scanning the bounded candidate set: later rows may still
+            # establish repeated-submission volume or a GPS/text mismatch.
+            # A duplicate match must not suppress independent review signals.
             duplicate_match = row["id"]
-            break
 
     if duplicate_match is not None:
         indicators.append({
