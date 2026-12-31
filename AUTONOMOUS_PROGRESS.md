@@ -203,3 +203,6 @@ SQLite concurrency hardening: introduced a Network write-transaction helper that
 
 
 Transaction strategy documentation: the Network API guide now explains that SQLite uses an immediate write reservation before critical read/authorize/write workflows, while PostgreSQL uses targeted row locks and stable lock ordering. No tests, builds, lint, QA, security scans, or manual checks were run.
+
+
+Conversation delivery idempotency: added an optional canonical UUID `Idempotency-Key` to message POSTs, backed by an additive nullable column and scoped unique index. Exact retries return the original message (HTTP 200); key reuse with different text returns 409; duplicate attempts do not emit duplicate audit or Redis events. The desktop composer now retains and reuses the key after uncertain network responses. The template's Jinja token sequence was unchanged, new JavaScript introduced no Jinja delimiter collisions, and the corresponding Jinja syntax skeleton parsed successfully. No tests, builds, lint, QA, security scans, or manual UI checks were run.
