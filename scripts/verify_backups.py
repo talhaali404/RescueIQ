@@ -11,6 +11,10 @@ from pathlib import Path
 import sqlite3
 
 
+MAX_MANIFEST_BYTES = 1024 * 1024
+MAX_BACKUP_FILES = 16
+
+
 def sha256_file(path: Path) -> str:
     """Hash large backup archives incrementally without loading them into memory."""
     digest = hashlib.sha256()
@@ -25,12 +29,21 @@ def verify_backup(backup_dir: Path) -> list[str]:
     manifest_path = backup_dir / "manifest.json"
     if manifest_path.is_symlink() or not manifest_path.is_file():
         raise FileNotFoundError("Backup manifest is missing or is not a regular file.")
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if not isinstance(manifest, dict) or manifest.get("format_version") != 1:
+    if manifest_path.stat().st_size > MAX_MANIFEST_BYTES:
+        raise ValueError("Backup manifest exceeds the supported size limit.")
+    with manifest_path.open("rb") as stream:
+        raw_manifest = stream.read(MAX_MANIFEST_BYTES + 1)
+    if len(raw_manifest) > MAX_MANIFEST_BYTES:
+        raise ValueError("Backup manifest exceeds the supported size limit.")
+    manifest = json.loads(raw_manifest)
+    version = manifest.get("format_version") if isinstance(manifest, dict) else None
+    if isinstance(version, bool) or not isinstance(version, int) or version != 1:
         raise ValueError("Backup manifest format is invalid or unsupported.")
     entries = manifest.get("files")
     if not isinstance(entries, list) or not entries:
         raise ValueError("Backup manifest contains no database files.")
+    if len(entries) > MAX_BACKUP_FILES:
+        raise ValueError("Backup manifest contains more files than the supported limit.")
 
     verified = []
     seen_filenames = set()
@@ -38,10 +51,18 @@ def verify_backup(backup_dir: Path) -> list[str]:
         if not isinstance(entry, dict):
             raise ValueError("Backup manifest contains an invalid file entry.")
         filename = entry.get("file")
-        if (not isinstance(filename, str) or not filename or Path(filename).name != filename
+        if (not isinstance(filename, str) or not filename or len(filename) > 255
+                or filename.lower() == "manifest.json" or not filename[0].isascii()
+                or not filename[0].isalnum()
+                or any(not char.isascii() or not (char.isalnum() or char in "._-")
+                       for char in filename)
+                or Path(filename).name != filename or filename in {".", ".."}
                 or filename in seen_filenames):
             raise ValueError("Manifest contains an invalid or duplicate backup filename.")
         seen_filenames.add(filename)
+        backend = entry.get("backend")
+        if backend not in {"sqlite", "postgresql"}:
+            raise ValueError(f"Unsupported backup backend for {filename}.")
         path = backup_dir / filename
         if path.is_symlink() or not path.is_file():
             raise FileNotFoundError(f"Backup file is missing or is not a regular file: {filename}")
@@ -57,7 +78,6 @@ def verify_backup(backup_dir: Path) -> list[str]:
         if digest != expected_digest.lower():
             raise ValueError(f"Checksum mismatch: {filename}")
 
-        backend = entry.get("backend")
         if backend == "sqlite":
             with sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True) as db:
                 result = db.execute("PRAGMA integrity_check").fetchone()
