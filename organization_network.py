@@ -2423,7 +2423,7 @@ def install_organization_network(
             begin_network_write(db)
             offer = db.execute("""
                 SELECT d.id, d.organization_id, d.status, d.requested_by,
-                       i.status AS incident_status
+                       d.response_note, i.status AS incident_status
                 FROM dispatch_requests d
                 JOIN incidents i ON i.id=d.incident_id
                 WHERE d.id=?
@@ -2437,11 +2437,23 @@ def install_organization_network(
                 db, offer["organization_id"], {"OWNER", "ADMIN", "DISPATCHER"}
             ):
                 return json_error("You cannot respond to this organization's offer.", 403)
+            dispatch_lock = " FOR UPDATE" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
+            current_offer = db.execute(
+                f"SELECT status, response_note FROM dispatch_requests WHERE id=?{dispatch_lock}",
+                (request_id,),
+            ).fetchone()
+            if not current_offer:
+                return json_error("Dispatch offer not found.", 404)
             if str(offer["incident_status"]).casefold() in {"resolved", "closed", "cancelled"}:
                 return json_error("The incident is no longer active; this offer cannot be answered.", 409)
-            if offer["status"] != "PENDING":
-                return json_error("This dispatch offer has already been answered.", 409)
             status = "ACCEPTED" if decision == "ACCEPT" else "REJECTED"
+            if current_offer["status"] == status:
+                if (current_offer["response_note"] or "") == (note or ""):
+                    return jsonify({"request_id": request_id, "status": status,
+                                    "message": "Acceptance records organization availability; a human dispatcher must still confirm unit assignment."}), 200
+                return json_error("This dispatch offer was already answered with a different note.", 409)
+            if current_offer["status"] != "PENDING":
+                return json_error("This dispatch offer has already been answered.", 409)
             updated = db.execute("""
                 UPDATE dispatch_requests SET status=?, response_note=?, responded_at=?
                 WHERE id=? AND status='PENDING'
@@ -2502,19 +2514,24 @@ def install_organization_network(
                 ).fetchone()
                 dispatch_lock = " FOR UPDATE" if postgres else ""
                 offer = db.execute(
-                    f"""SELECT id, incident_id, organization_id, status
+                    f"""SELECT id, incident_id, organization_id, status, unit_id, confirmation_note
                         FROM dispatch_requests
                         WHERE id=? AND incident_id=? AND organization_id=?{dispatch_lock}""",
                     (request_id, dispatch_ref["incident_id"], dispatch_ref["organization_id"]),
                 ).fetchone()
                 if not incident or not organization or not offer:
                     return json_error("Dispatch offer or its lifecycle records no longer exist.", 404)
-                if offer["status"] != "ACCEPTED":
-                    return json_error("Only an accepted organization offer can be confirmed.", 409)
                 if organization["status"] != "ACTIVE":
                     return json_error("The responding organization is not active and verified.", 409)
                 if str(incident["status"]).casefold() in {"resolved", "closed", "cancelled"}:
                     return json_error("The incident is no longer active.", 409)
+                if offer["status"] == "CONFIRMED":
+                    if offer["unit_id"] == unit_id and (offer["confirmation_note"] or "") == (note or ""):
+                        return jsonify({"request_id": request_id, "unit_id": unit_id, "status": "CONFIRMED",
+                                        "message": "Human dispatcher confirmation already exists. No external agency dispatch was sent."}), 200
+                    return json_error("This dispatch offer already has a different confirmed assignment.", 409)
+                if offer["status"] != "ACCEPTED":
+                    return json_error("Only an accepted organization offer can be confirmed.", 409)
                 claimed = db.execute("""
                     UPDATE organization_units SET availability='BUSY'
                     WHERE id=? AND organization_id=? AND availability='AVAILABLE'
@@ -2590,19 +2607,25 @@ def install_organization_network(
                 ).fetchone()
                 dispatch_lock = " FOR UPDATE" if postgres else ""
                 offer = db.execute(
-                    f"""SELECT id, incident_id, organization_id, status, unit_id
+                    f"""SELECT id, incident_id, organization_id, status, unit_id, confirmation_note
                         FROM dispatch_requests
                         WHERE id=? AND incident_id=? AND organization_id=?{dispatch_lock}""",
                     (request_id, dispatch_ref["incident_id"], dispatch_ref["organization_id"]),
                 ).fetchone()
                 if not incident or not organization or not offer:
                     return json_error("Dispatch offer or its lifecycle records no longer exist.", 404)
-                if offer["status"] != "CONFIRMED" or offer["unit_id"] is None:
-                    return json_error("Only a confirmed assignment can be reassigned.", 409)
                 if organization["status"] != "ACTIVE":
                     return json_error("The responding organization is not active and verified.", 409)
                 if str(incident["status"]).casefold() in {"resolved", "closed", "cancelled"}:
                     return json_error("The incident is no longer active.", 409)
+                if offer["status"] == "CONFIRMED" and offer["unit_id"] == unit_id:
+                    if (offer["confirmation_note"] or "") == (note or ""):
+                        return jsonify({"request_id": request_id, "previous_unit_id": unit_id,
+                                        "unit_id": unit_id, "status": "CONFIRMED",
+                                        "message": "This dispatch assignment already uses the selected unit."}), 200
+                    return json_error("This unit is already assigned with a different confirmation note.", 409)
+                if offer["status"] != "CONFIRMED" or offer["unit_id"] is None:
+                    return json_error("Only a confirmed assignment can be reassigned.", 409)
                 if unit_id == offer["unit_id"]:
                     return json_error("Choose a different replacement unit.", 409)
 
@@ -2692,11 +2715,15 @@ def install_organization_network(
             # confirmation has claimed a unit but before its offer is saved.
             lock_clause = " FOR UPDATE OF d" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
             offer = db.execute(f"""
-                SELECT d.id, d.organization_id, d.status, d.unit_id
+                SELECT d.id, d.organization_id, d.status, d.unit_id, d.confirmation_note
                 FROM dispatch_requests d WHERE d.id=?{lock_clause}
             """, (request_id,)).fetchone()
             if not offer:
                 return json_error("Dispatch offer not found.", 404)
+            if offer["status"] == "CANCELLED":
+                if (offer["confirmation_note"] or "") == (note or ""):
+                    return jsonify({"request_id": request_id, "status": "CANCELLED"}), 200
+                return json_error("This dispatch offer was already cancelled with a different note.", 409)
             if offer["status"] not in {"PENDING", "ACCEPTED", "CONFIRMED"}:
                 return json_error("This dispatch offer cannot be cancelled from its current status.", 409)
             cancelled = db.execute("""
