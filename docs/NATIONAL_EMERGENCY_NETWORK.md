@@ -115,17 +115,17 @@ The event-gateway topology, authorization contract, voice-provider decision boun
 
 Provider-backed features are unavailable until the operator configures credentials. No demo or fallback data is returned when a provider is missing.
 
-The primary no-purchase deployment profile is Vercel Hobby + the existing Supabase project; see docs/VERCEL_SUPABASE_FREE_TIER_ARCHITECTURE.md. For this profile, leave Redis and the separate WebSocket URL unset, use REST polling, configure Supabase private Storage server-side credentials, and set RESCUEIQ_EVIDENCE_SCAN_MODE=deferred_local. The Render blueprint remains an optional alternative deployment template and is not required.
+The primary no-purchase deployment profile is Vercel Hobby + the existing Supabase project; see docs/VERCEL_SUPABASE_FREE_TIER_ARCHITECTURE.md. For this profile, leave Redis and the separate WebSocket URL unset, use REST polling, and configure Supabase private Storage server-side credentials. Production evidence uploads require the authenticated cloud-scanner adapter; because no scanner is approved or provisioned within the Vercel + Supabase-only footprint, uploads fail closed until one is available. The Render blueprint and external scanner templates are not part of the approved deployment profile.
 
 - `RESCUEIQ_EVIDENCE_STORAGE_PROVIDER=s3|r2|supabase` and `RESCUEIQ_EVIDENCE_S3_BUCKET` configure private evidence storage. R2 and Supabase require `RESCUEIQ_EVIDENCE_S3_ENDPOINT_URL`. Supabase also requires the exact project region in `RESCUEIQ_EVIDENCE_S3_REGION` and its S3-compatible endpoint (`https://PROJECT_REF.storage.supabase.co/storage/v1/s3`). Generate a server-side S3 access-key pair under Supabase Storage > S3 Configuration and supply it only through the deployment secret manager. Supabase S3 access keys bypass Storage RLS and grant broad Storage access; do not use them in browser code or expose them to clients. Create the evidence bucket as private before enabling uploads. The application uses path-style S3 addressing for Supabase Storage.
-- `RESCUEIQ_EVIDENCE_SCAN_MODE` selects `inline` (default, requires a private reachable ClamAV daemon) or `deferred_local` for Vercel + Supabase. In deferred mode uploads are stored only under a private pending prefix with `scan_status=UNKNOWN`; approval and download remain blocked until the local ClamAV worker scans the actual bytes and promotes a CLEAN object. Set `RESCUEIQ_CLAMAV_HOST=127.0.0.1` only on the local Windows scanning worker. Vercel must not be configured with a public ClamAV endpoint.
+- Production uses the authenticated cloud-scanner adapter configured with `RESCUEIQ_CLOUD_SCANNER_URL` and `RESCUEIQ_CLOUD_SCANNER_TOKEN`; it validates scanner identity, signature freshness and the SHA-256 of the exact uploaded bytes. If the cloud scanner is absent or unreachable, upload fails closed. `deferred_local` is local-development compatibility only and is explicitly rejected in production/Vercel. Never expose a ClamAV daemon publicly.
 - `RESCUEIQ_GRAPHHOPPER_API_KEY` and `RESCUEIQ_GRAPHHOPPER_PROFILE` are required for route estimates. GraphHopper time is a road-network estimate; traffic, closures and emergency access are not verified.
 
 The application `/health/ready` endpoint also verifies that the primary, simulation and National Emergency Network database tables exist (and checks shared Redis when configured). It does not contact the evidence-storage, ClamAV or GraphHopper providers. Run `python scripts/check_network_readiness.py` after setting provider environment variables to perform a separate read-only dependency preflight. It checks private bucket access, ClamAV PING/PONG reachability, GraphHopper key presence, realtime Redis connectivity, ticket-secret length, exact HTTPS-origin configuration and the optional secure WebSocket gateway URL without printing credentials or changing data. A passing preflight is not a substitute for end-to-end upload, malware, routing, security or operational acceptance tests.
 
 This branch still does not provide:
 
-- For Vercel + Supabase, ClamAV scanning is deferred to the local Windows worker because Vercel cannot reach a laptop-bound private daemon. Set `RESCUEIQ_EVIDENCE_SCAN_MODE=deferred_local`; uploads stay UNKNOWN in a private pending prefix until `scripts/run_local_evidence_scan.ps1` runs the existing bounded worker and promotes only CLEAN objects. ClamAV/FreshClam signatures update in the local scanner container. If the operator PC is offline, evidence remains blocked. The original scheduled worker and private-host Compose stack remain optional self-hosted alternatives.
+- A production cloud scanner is not currently provisioned within the approved Vercel + Supabase-only footprint. Evidence uploads therefore remain fail-closed until an approved scanner endpoint and credentials are supplied. The local ClamAV worker is for local development only and is not a production dependency.
 - Mobile push notifications and voice calling are not implemented. Browser conversation updates support Redis-backed SSE and the optional WebSocket gateway, with REST polling retained as fallback. Both realtime transports carry message-created notification IDs only; clients re-fetch message content through the authorized REST endpoint. The gateway must be deployed separately before WebSocket delivery is available in production.
 - Automatic agency-system dispatch, traffic-aware validated ETA, road closures or emergency-vehicle routing profiles.
 - Agency identity verification, legal onboarding or operational agreements.
@@ -133,9 +133,9 @@ This branch still does not provide:
 
 Do not represent a registered organization or unit as a real emergency-service partner until independently verified. Do not use this development branch for real emergency dispatch. Production requires agency authorization, security review, data governance, monitoring, resilience and operational acceptance testing.
 
-## Private evidence-scanner and scheduled-worker deployment
+## Optional local evidence-scanner development
 
-For the Vercel + Supabase free-tier profile, use `deploy/evidence-worker/docker-compose.vercel-local.yml` and `scripts/run_local_evidence_scan.ps1`. This runs ClamAV only on the operator's Windows PC, bound to 127.0.0.1, and scans pending objects from the private Supabase bucket. See `deploy/evidence-worker/README.md`.
+The local ClamAV worker is a development-only option. It must not be used as a production dependency and is not part of the Vercel + Supabase cloud runtime. Production evidence remains fail-closed until an approved authenticated cloud scanner is configured. See `deploy/evidence-worker/README.md` for local development details.
 
 The original private-host container stack is an optional self-hosted alternative at `deploy/evidence-worker/`:
 
@@ -143,20 +143,6 @@ The original private-host container stack is an optional self-hosted alternative
 - `docker-compose.yml` runs ClamAV with a persistent signature database and the scheduled evidence-rescan worker. ClamAV has no published host port; only containers on the Compose network can reach it. Both services use a minimal init process, bounded resources and rotated logs; the worker is read-only, non-root, drops capabilities and disables privilege escalation.
 - `scripts/evidence_worker_loop.py` runs the bounded rescan command on a configurable interval. A failed batch is logged and retried on the next cycle; the worker does not change UNKNOWN evidence to CLEAN when scanning fails. SIGTERM/SIGINT stop future batches and interrupt the idle wait, while an active batch is allowed to finish and release its scan claims. Compose allows up to 30 minutes for graceful worker shutdown.
 - `tests/test_evidence_worker_loop.py` covers worker configuration validation.
-
-Operator setup:
-
-1. Provision a maintained Linux host with Docker Engine and the Compose plugin.
-2. Place an operator-managed `.env` file at the repository root. Configure the PostgreSQL connection using the application's supported database variables and the private S3/R2/Supabase storage settings. Do not commit the file.
-3. Start the stack from `deploy/evidence-worker/` with `docker compose up -d --build`.
-4. Check `docker compose ps` and `docker compose logs -f clamav evidence-worker`. Initial ClamAV signature download can take several minutes.
-5. Run `python scripts/check_network_readiness.py` in the application's runtime to check scanner and storage reachability.
-
-**Important network boundary:** Vercel does not reach the local ClamAV daemon. Set `RESCUEIQ_EVIDENCE_SCAN_MODE=deferred_local`; the upload route stores files privately as UNKNOWN and blocks approval/download until the local Windows worker scans and promotes a CLEAN object. Never publish raw ClamAV port 3310. The local worker is manual and not always-on.
-
-The Compose stack is an operational deployment template, not proof that ClamAV or S3 works in the live project. Provider-backed upload/download, scanner reachability, scheduled execution, and deletion/retention behavior must be exercised in the final end-to-end acceptance test.
-
-
 
 ## Organization invitations
 
