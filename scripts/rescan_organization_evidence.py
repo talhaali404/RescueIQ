@@ -85,12 +85,10 @@ def rescan_one(evidence_id: int) -> str:
     except Exception:
         logger.exception("Evidence rescan failed for evidence_id=%s", evidence_id)
         detail = "Evidence retrieval or scanning failed; evidence remains blocked."
-    finally:
-        if storage_client is not None:
-            try:
-                storage_client.close()
-            except Exception:
-                logger.warning("Evidence storage client cleanup failed for evidence_id=%s", evidence_id)
+    # network._evidence_store() returns a process-cached boto3 client.
+    # Closing it here would invalidate the shared client for later records in
+    # this same batch. The worker runs each batch in a short-lived subprocess,
+    # so the process releases the client and its connection pool on exit.
 
     with rescueiq.connect() as db:
         updated = db.execute(
