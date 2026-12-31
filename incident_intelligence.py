@@ -183,7 +183,7 @@ def detect_report_risks(db, title, description, location, reporter_id, created_a
 def build_incident_assessment(
     db, title, description, location, reporter_id, created_at,
     category, severity, priority, classifier=None, use_model=False,
-    latitude=None, longitude=None,
+    latitude=None, longitude=None, reported_category=None,
 ):
     confidence = _confidence(
         description, category, severity,
@@ -193,6 +193,16 @@ def build_incident_assessment(
         db, title, description, location, reporter_id, created_at,
         latitude=latitude, longitude=longitude,
     )
+    if reported_category and _normalise(reported_category) != _normalise(category):
+        risks.append({
+            "code": "citizen_ai_category_mismatch",
+            "label": "Citizen and AI categories differ",
+            "detail": (
+                f"The citizen selected {reported_category}, while the AI suggested "
+                f"{category}. An operator should review the description and choose "
+                "the appropriate category; this difference is not evidence of misuse."
+            ),
+        })
     return {
         **confidence,
         "priority_score": int(priority),
