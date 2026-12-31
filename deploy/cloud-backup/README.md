@@ -113,3 +113,12 @@ This is source-prepared only. No backup object exists yet, no isolated target pr
 Restore and retention share the same per-backup operation-lock namespace with generation-guarded leases. A running restore blocks deletion; a hard-interrupted operation leaves a three-hour lease that can be safely reclaimed after expiry. Unmarked partial artifacts are never considered for deletion.
 
 Schedule this job from Cloud Scheduler in the cloud (for example, once daily after the backup window) using OIDC to invoke the Cloud Run Jobs API. The job template and code are source-only; no Cloud Scheduler job, Cloud Run Job, GCS bucket, KMS key, IAM binding or paid resource has been created. Configure bucket versioning/retention and audit access controls before enabling automated deletion.
+
+
+## Off-site replication
+
+`replicate.py` and `replication-job.yaml` copy only encrypted artifacts that have a source VALID marker into a second GCS bucket. The destination must be in a separately administered GCP project (preferably a separate organization/account). Replication checks the source object generation and encrypted SHA-256, uses create-only object publication, verifies an existing destination object or reads back a new one, and only then publishes a destination VALID marker with the destination generation. A per-backup destination lock prevents duplicate concurrent copies. The replica remains AES-256-GCM encrypted; it does not need access to the KMS key.
+
+Give the replication service account read-only access to the primary backup bucket and create/read access only to the replica bucket. Configure object versioning and retention on the replica bucket independently. Schedule replication after the backup job using Cloud Scheduler. The replica bucket must not share the primary bucket's project-level administrator credentials.
+
+This is source-prepared only. No replica bucket, service account, IAM grant, scheduler, or transfer has been created or executed.
