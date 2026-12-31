@@ -103,9 +103,9 @@ Authenticated network read endpoints are rate limited as well as mutation endpoi
 
 The primary Vercel + Supabase free-tier profile leaves Redis and the separate WebSocket gateway unset. The browser uses authorized REST polling for conversation and dispatch updates; PostgreSQL remains authoritative. Redis-backed SSE and the HMAC-ticket WebSocket gateway remain optional self-hosted transports. Supabase Realtime Broadcast may replace polling later, but private channels must not be enabled until a secure JWT bridge for the Flask session model and organization-scoped RLS policies are implemented. Neither polling nor the current gateway provides mobile push.
 
-## Field-device client contract
+## Field-device APIs
 
-The Android field-device client starter is included under `field-device/android/`. It uses Android Keystore-backed AES-GCM storage, a bounded encrypted offline queue, explicit foreground GPS sharing, WorkManager synchronization, HTTPS-only requests, bounded response parsing, disabled redirects, and server acknowledgement reconciliation. See [field-device/README.md](../field-device/README.md) and [NETWORK_FIELD_DEVICE_CLIENT.md](NETWORK_FIELD_DEVICE_CLIENT.md). It remains an initial client implementation and has not been built or hardware-tested in this development workflow. One-time QR enrollment is implemented in the web portal and Android scanner; device attestation, production distribution/update support and fleet operations remain outstanding.
+The server retains unit-scoped device enrollment, credential rotation/revocation, heartbeat, telemetry batch, status and confirmed-dispatch feed endpoints for future authorized integrations. No native Android client or Android-specific build pipeline is included. The desktop Network portal remains the operator interface for managing enrolled device credentials.
 
 ## Real-time architecture
 
@@ -125,7 +125,6 @@ The application `/health/ready` endpoint also verifies that the primary, simulat
 
 This branch still does not provide:
 
-- The Android field-device starter requires Android SDK build verification and physical-device testing, device attestation, production distribution/update support, battery/performance review and fleet operations. QR enrollment code is implemented but remains unverified on a physical device. Do not treat the starter as a production-certified emergency-services client.
 - For Vercel + Supabase, ClamAV scanning is deferred to the local Windows worker because Vercel cannot reach a laptop-bound private daemon. Set `RESCUEIQ_EVIDENCE_SCAN_MODE=deferred_local`; uploads stay UNKNOWN in a private pending prefix until `scripts/run_local_evidence_scan.ps1` runs the existing bounded worker and promotes only CLEAN objects. ClamAV/FreshClam signatures update in the local scanner container. If the operator PC is offline, evidence remains blocked. The original scheduled worker and private-host Compose stack remain optional self-hosted alternatives.
 - Mobile push notifications and voice calling are not implemented. Browser conversation updates support Redis-backed SSE and the optional WebSocket gateway, with REST polling retained as fallback. Both realtime transports carry message-created notification IDs only; clients re-fetch message content through the authorized REST endpoint. The gateway must be deployed separately before WebSocket delivery is available in production.
 - Automatic agency-system dispatch, traffic-aware validated ETA, road closures or emergency-vehicle routing profiles.
@@ -178,16 +177,3 @@ Administrators can retry a previously CANCELLED or REJECTED dispatch offer throu
 The desktop Network portal listens to an organization-scoped SSE dispatch stream and refreshes the authoritative dispatch list when a dispatch lifecycle hint arrives. It also refreshes every 15 seconds to recover missed Pub/Sub notifications or Redis outages. Events are published after committed database writes and contain identifiers/status only, never incident narrative or private user data. Mobile UI behavior is unchanged.
 
 
-### Android confirmed-dispatch inbox
-
-The bearer-authenticated unit feed `GET /api/network/devices/{device_id}/dispatches?after_id={dispatch_id}` now includes the incident narrative and available coordinates alongside confirmed assignment metadata. It remains scoped to the active enrolled unit and active organization, returns only CONFIRMED assignments for non-resolved incidents, and is bounded to 20 records per response.
-
-The Android client persists new confirmed assignments into a bounded encrypted in-app inbox before advancing its monotonic cursor. Notifications and the inbox are informational delivery of a decision already made by an authorized human dispatcher. The endpoint cannot accept, reject, confirm or reassign offers.
-
-Organization-level PENDING offers are intentionally not actionable with a unit bearer token: offer decisions require a human OWNER, ADMIN or DISPATCHER membership. Mobile offer acceptance/rejection is pending a secure human mobile authentication/session and API authorization design; no device-credential bypass is permitted.
-
-
-The same device feed now also returns a bounded page of PENDING dispatch offers scoped to the enrolled device's active organization, using an independent `after_offer_id` cursor. The Android client stores these offers separately in encrypted state and displays them as incoming organization offers. The response explicitly states that a human organization membership decision is required. This read-only device feed does not add a device-token accept/reject capability; organization decisions remain protected by OWNER/ADMIN/DISPATCHER membership authorization.
-
-
-For reconciliation, the device feed includes `offer_statuses`, a bounded latest-100 status snapshot with offer status, response metadata, confirmation time and assigned unit. The Android client updates matching locally cached offer records from this snapshot, including after a human dispatcher accepts, rejects, confirms or retries an offer. The snapshot does not grant decision authority to the device.
