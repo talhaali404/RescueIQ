@@ -1718,3 +1718,19 @@ Commits:
 - `4367693b97128f6d5c21bacb6973c48b0f9959b6` — add per-category precision, recall and confusion matrix.
 - `17f5185e7467fe45ea8e45b9fa266e11d17167ed` — document expanded AI evaluation metrics.
 - `733689ce2a264ad53176fe35e4136eba1fbf5a89` — return configured cookie name for Android MFA.
+
+
+## Supabase RLS access preflight — 2026-12-31
+
+- [x] Re-inspected PR #53, current feature-branch head, RLS gap analysis and migrations 003/005/006. PR remains OPEN, DRAFT and UNMERGED.
+- [x] Added `scripts/audit_supabase_rls.sql`, a read-only PostgreSQL preflight that inventories the actual login/effective role, superuser/BYPASSRLS flags, transitive inherited roles, transaction-local identity context, search_path, public-table RLS/FORCE RLS state, effective table/sequence privileges, policies and application-function search_path settings.
+- [x] Updated the RLS gap analysis with the exact read-only invocation and evidence-handling boundaries.
+- [x] Expanded the inherited-role inventory to include transitive memberships, not only direct grants.
+- [ ] The preflight has not been executed. The exact Vercel login role remains unverified because the secret must not be exposed and no approved production read-only session was supplied.
+- [ ] Organization-aware tenant policies, a dedicated NOBYPASSRLS runtime role, role-to-login membership and isolated multi-tenant acceptance remain pending. No migration was applied and no live grants/policies/roles/data were changed.
+- [ ] No tests, builds, lint, QA or security scans were run. No merge or deployment was performed.
+
+Commits:
+- `363e1fc348bf4ec86ff18fb046cd15bf05760895` — add read-only Supabase RLS preflight.
+- `6afbaf603a1b9af1e348a52ee633247e94598f54` — document RLS preflight.
+- `9737626789739ad8fdc9bae31b8a99a6ff38c4dc` — include transitive role memberships.
