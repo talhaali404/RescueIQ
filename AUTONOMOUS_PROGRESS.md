@@ -1132,3 +1132,14 @@ Commits in this increment:
 - [x] Kept changes desktop-only; no mobile-specific CSS or behavior was changed.
 - [ ] No application tests, build, lint, QA, security scan or runtime check was run, per the standing instruction.
 - [ ] Priority 1 remains in progress; model calibration, stronger location/time consistency evidence and operator queue filters remain.
+
+
+## Priority 1 follow-up — GPS/location consistency evidence (2026-12-31)
+
+- [x] Compare recent incidents with the same normalized location label and available GPS coordinates.
+- [x] Flag a review indicator when matching labels have GPS points more than 3 km apart, with the prior incident reference and approximate distance.
+- [x] Pass the current report coordinates into the intelligence assessment; missing coordinates simply skip this signal.
+- [x] Keep the signal non-blocking and explicitly require operator confirmation of address/map pin.
+- [ ] The 3 km threshold is a heuristic and needs evaluation against representative Pakistan address/location data.
+- [ ] Priority 1 remains in progress; confidence calibration and dashboard review queue/filtering remain.
+- [ ] No tests/build/lint/QA/security scan/runtime verification was run.
