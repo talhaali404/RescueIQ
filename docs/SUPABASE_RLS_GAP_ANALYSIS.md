@@ -1,0 +1,73 @@
+# Supabase RLS and Production Security Gap Analysis
+
+Inspection date: 2026-12-31. Read-only inspection of the existing RescueIQ Supabase project. No SQL, schema, bucket, policy, role, secret, or data was changed.
+
+## Project state
+
+- Project: RescueIQ (`gacxujtqebnqhdrrmorm`)
+- Region: `ap-south-1` (Mumbai)
+- Status: `ACTIVE_HEALTHY`
+- PostgreSQL: 17.12.0.012
+- The project contains existing RescueIQ application data. Treat it as production data; do not reset, recreate, seed over, or use it as an isolated restore target.
+- The Network schema is not present in the live `public` schema. PR #53 migration 003 has not been applied.
+
+## Current public-schema access model
+
+- All 16 existing `public` tables inspected have RLS enabled.
+- Each existing public table has one policy: `rescueiq_service_role_access`, `FOR ALL TO service_role USING (true) WITH CHECK (true)`.
+- `anon` and `authenticated` currently have no SELECT table privileges on those public tables. Direct browser/Data API access is therefore not granted.
+- The `service_role` and `postgres` roles have `BYPASSRLS`. The Vercel application uses a direct Psycopg/PostgreSQL pool from `RESCUEIQ_DATABASE_URL`; the secret value was not decrypted, so the exact login role used by Vercel remains unverified.
+- This is a backend-only access model, not organization-aware database RLS. If Vercel connects as `postgres` or another BYPASSRLS role, RLS is bypassed for application queries. Flask authorization remains the effective access-control boundary.
+- Network migration 003 currently enables RLS, revokes `anon`/`authenticated`, and grants `service_role` access. It does not define tenant-specific policies. This is insufficient to claim organization isolation at the database layer.
+
+## Identity mismatch that affects RLS design
+
+- Existing `public.users.id` is `BIGINT`.
+- The Flask application uses its own server-side session identity, not Supabase Auth JWTs.
+- A direct `auth.uid()` policy returns a UUID and cannot be compared directly to the existing BIGINT user IDs.
+- The RLS design must therefore include a reviewed identity bridge. Options include a server-issued, short-lived Supabase-compatible JWT with a secure BIGINT-to-sub claim mapping, or a dedicated non-BYPASSRLS database role with transaction-local identity context set only by trusted backend code. Do not implement an unverified shortcut or grant direct browser roles.
+
+## Storage
+
+- Existing bucket `rescueiq-organization-evidence` is already provisioned and private (`public=false`).
+- Current bucket size limit: 10 MiB.
+- Allowed MIME types: PDF, JPEG, PNG.
+- No custom `storage.objects` RLS policies were found in the read-only policy inventory. The application uses server-side S3 credentials, which bypass Storage RLS; those credentials must remain server-only and must not be exposed to browsers/Android.
+- Vercel Preview and Production currently share the same evidence bucket/endpoint/region environment entries. This must be split or isolated before Preview can handle real evidence.
+- The current Vercel function upload limit is lower (3 MiB), so the application cap is intentionally stricter than the bucket cap.
+
+## Realtime
+
+- No custom RLS policies were found for `realtime.messages`.
+- `pg_publication_tables` returned no publication tables; the existing `supabase_realtime` publication is not configured for RescueIQ application tables.
+- The current PR uses its own Redis/SSE/WebSocket design and REST polling fallback. A secure Supabase Realtime integration is not yet implemented.
+- Realtime Replay became generally available on 2026-12-11. It may help recover missed event notifications, but it does not replace private-channel authorization or a verified custom-session/JWT bridge.
+- Do not add tables to public channels. Use private channels and RLS policies after the identity bridge is implemented.
+
+## Security advisor findings
+
+### Action required
+
+- Supabase Security Advisor reports `function_search_path_mutable` for `public.rescueiq_process_escalations()`.
+- The live function's `pg_proc.proconfig` is NULL, despite migration 005 being present in the repository and its timestamp appearing in migration history. This is a source/live-state discrepancy.
+- The function body schema-qualifies its application tables. A follow-up migration should set its function search path to `pg_catalog` (or another explicitly reviewed immutable path), then verify `pg_proc.proconfig` and rerun Security Advisor.
+- Do not edit migration 005 after it has been recorded as applied. A new forward migration is required. It has not been created or applied because the local Supabase CLI migration generator is not available in this session and the existing production project must not be changed without an approved migration window.
+
+### Informational
+
+- Performance Advisor reports two unused indexes: `idx_password_reset_user` and `idx_audit_events_created`. Do not drop them based only on this snapshot; usage may be low because the project is new.
+- Health Advisor returned no findings.
+- The Supabase 2026-12-31 changelog was reviewed. Relevant changes: Storage signed URL tokens now require an expiration claim (2026-12-02); Realtime Replay is GA (2026-12-11); pg_net RLS defaults changed (2026-11-30); the `http` extension now installs only in `extensions` for new installs (2026-12-21). RescueIQ's current cloud plan does not rely on pg_net or the http extension.
+
+## Required next work
+
+1. Confirm the Vercel database connection role without disclosing its password. Production must not use a superuser/BYPASSRLS role for normal request handling.
+2. Design a dedicated non-BYPASSRLS application role and a transaction-safe identity context for the existing BIGINT Flask user IDs.
+3. Add organization-aware SELECT/INSERT/UPDATE/DELETE policies to the Network tables, using membership and role checks. Keep anon/authenticated direct access revoked unless a separate Supabase Auth client is intentionally introduced.
+4. Add matching defense-in-depth policies for sensitive existing tables (users, notifications, audit, admin presence, incidents, and reset/signup tokens) after mapping their actual access patterns.
+5. Create a new forward migration to fix the live escalation function search_path discrepancy.
+6. Apply migrations only to a separate non-production Supabase project first; verify policy behavior with multiple synthetic users and organizations before requesting production approval.
+7. Create a private Preview evidence bucket and separate Preview S3 credentials, or prove an equivalent prefix/policy isolation.
+8. Implement the Supabase Realtime JWT bridge, publication tables, private-channel RLS policies, and replay/reconnect acceptance.
+
+No live changes were made. The existing RescueIQ project remains the only populated project and is not an acceptable isolated migration/restore target.
