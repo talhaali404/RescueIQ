@@ -869,6 +869,75 @@ def process_escalations():
                 stamp, item["id"]
             ))
 
+        # Severity-based review and response SLA notifications share the
+        # existing scheduler and escalation_history idempotency ledger.
+        sla_rows = db.execute("""
+            SELECT i.id, i.title, i.severity, i.status, i.created_at,
+                   (SELECT rv.details_json FROM audit_events rv
+                    WHERE rv.entity_type='incident' AND rv.entity_id=i.id
+                      AND rv.action='incident.review_state_changed'
+                    ORDER BY rv.id DESC LIMIT 1) AS review_details
+            FROM incidents i
+            WHERE i.status <> 'Resolved'
+            ${lock_clause}
+        """.replace("${lock_clause}", lock_clause)).fetchall()
+        policies = load_triage_sla_policies(db)
+        administrators = db.execute(
+            "SELECT id FROM users WHERE role='admin'"
+        ).fetchall()
+        for item in sla_rows:
+            try:
+                created = datetime.fromisoformat(str(item["created_at"]).replace("Z", "+00:00"))
+                if created.tzinfo is None:
+                    created = created.replace(tzinfo=timezone.utc)
+                created = created.astimezone(timezone.utc)
+                policy = policies.get(item["severity"], DEFAULT_TRIAGE_SLA_MINUTES["Low"])
+                review_due = created + timedelta(minutes=policy["review"])
+                response_due = created + timedelta(minutes=policy["response"])
+                review_state = "UNVERIFIED"
+                if item["review_details"]:
+                    try:
+                        candidate = json.loads(item["review_details"] or "{}").get("review_state")
+                        if candidate in {"UNVERIFIED", "SUSPECTED", "CONFIRMED"}:
+                            review_state = candidate
+                    except (TypeError, ValueError, AttributeError):
+                        pass
+            except (TypeError, ValueError, OverflowError):
+                continue
+
+            due_events = []
+            if review_state != "CONFIRMED":
+                if now >= review_due:
+                    due_events.append(("SLA_REVIEW_BREACHED", "Review deadline breached"))
+                elif now >= created + (review_due - created) * 0.8:
+                    due_events.append(("SLA_REVIEW_APPROACHING", "Review deadline approaching"))
+            if now >= response_due:
+                due_events.append(("SLA_RESPONSE_BREACHED", "Response deadline breached"))
+            elif now >= created + (response_due - created) * 0.8:
+                due_events.append(("SLA_RESPONSE_APPROACHING", "Response deadline approaching"))
+
+            for event_type, label in due_events:
+                inserted = db.execute("""
+                    INSERT INTO escalation_history(incident_id, event_type, message, created_at)
+                    SELECT ?, ?, ?, ?
+                    WHERE NOT EXISTS (
+                        SELECT 1 FROM escalation_history
+                        WHERE incident_id=? AND event_type=?
+                    )
+                """, (
+                    item["id"], event_type,
+                    f"{label} for incident #{item['id']} ({item['severity']}).",
+                    utc_text(now), item["id"], event_type,
+                ))
+                if inserted.rowcount:
+                    for administrator in administrators:
+                        create_notification(
+                            db, administrator["id"], item["id"],
+                            "incident." + event_type.lower(),
+                            f"{label}: incident #{item['id']}",
+                            f"{item['title']} · {item['severity']} · {label.lower()}. Open the triage queue to review.",
+                        )
+
         db.commit()
 
 
