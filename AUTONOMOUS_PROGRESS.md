@@ -1154,3 +1154,18 @@ Commits in this increment:
 - [x] Narrow exact duplicate matching to reports sharing the same reporter or normalized location, reducing false duplicate flags across unrelated places.
 - [ ] Priority 1 remains in progress; model confidence calibration, better geospatial evidence and broader operator workflow remain.
 - [ ] No tests/build/lint/QA/security scan/runtime checks were run.
+
+
+## Priority 1 follow-up — confidence evaluation tooling (2026-12-31)
+
+- [x] Added an offline CSV-based confidence evaluation utility using only the Python standard library.
+- [x] Added accuracy, Brier score for predicted-category correctness, expected calibration error, confidence-bin summaries and true-category counts.
+- [x] Added strict input validation and documented that the metrics are only meaningful for representative, independently human-labelled data.
+- [x] Documented dataset governance, leakage avoidance, held-out evaluation and limitations; no synthetic labels or dataset were fabricated.
+- [ ] Runtime confidence remains explicitly uncalibrated until an approved representative labelled dataset is supplied and evaluated. This utility does not fit or apply a calibration transform.
+- [ ] No tests, build, lint, QA, security scan or runtime execution was performed, per the standing instruction.
+- [ ] Priority 1 remains in progress.
+
+Commits:
+- `de4b39ae676bf83ee0793619ef1cd2dab0f60938` — add offline confidence evaluation utility.
+- `4ac8c73d93800fb63a138d1f34ffff1a0e641d8b` — document confidence evaluation workflow.
