@@ -295,3 +295,12 @@ Configuration variables:
 - `RESCUEIQ_RETENTION_MAX_STORAGE_BYTES` — optional storage pressure threshold; 0 disables it.
 
 The job uses an exclusive lock to prevent concurrent backup runs. A stale lock after power loss is intentionally not removed automatically; inspect its PID/host/time and confirm no job or restore is active before removing it manually. Recovery operators should create a sibling `.use` marker for the encrypted file while reading/restoring it so retention skips that file. Partial or failed artifacts are retained for inspection and are not registered COMPLETE.
+
+
+Reconcile inventory after an interrupted host, moved backup drive or suspected file/index mismatch:
+
+```powershell
+python scripts/reconcile_backup_inventory.py --encrypted-dir "D:\RescueIQEncryptedBackups"
+```
+
+The command is read-only with respect to backup artifacts and updates only the inventory: missing files are marked MISSING, duplicate IDs become ineligible, and orphaned envelopes are recorded UNVERIFIED. It never deletes files or treats an envelope header as authenticated backup proof. Review the reconciliation output before any manual repair.
