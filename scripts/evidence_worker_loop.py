@@ -42,6 +42,7 @@ def main() -> int:
     interval = positive_int("RESCUEIQ_EVIDENCE_WORKER_INTERVAL_SECONDS", 86400, 604800)
     limit = positive_int("RESCUEIQ_EVIDENCE_WORKER_BATCH_LIMIT", 50, 500)
     stale_days = positive_int("RESCUEIQ_EVIDENCE_WORKER_STALE_DAYS", 30, 3650, minimum=0)
+    retry_interval = positive_int("RESCUEIQ_EVIDENCE_WORKER_RETRY_SECONDS", 300, 3600, minimum=30)
     stopping = threading.Event()
 
     def request_stop(signum, _frame):
@@ -58,16 +59,21 @@ def main() -> int:
         "--stale-days", str(stale_days),
     ]
     while not stopping.is_set():
+        wait_seconds = interval
         try:
             result = subprocess.run(command, check=False)
             if result.returncode:
-                logger.error("Evidence rescan batch failed with exit code %s", result.returncode)
+                logger.error("Evidence rescan batch failed with exit code %s; retrying in %s seconds",
+                             result.returncode, retry_interval)
+                wait_seconds = retry_interval
             else:
                 logger.info("Evidence rescan batch completed successfully")
         except OSError:
-            logger.exception("Could not start evidence rescan batch")
+            logger.exception("Could not start evidence rescan batch; retrying in %s seconds",
+                             retry_interval)
+            wait_seconds = retry_interval
         if not stopping.is_set():
-            stopping.wait(interval)
+            stopping.wait(wait_seconds)
 
     logger.info("Evidence worker stopped cleanly")
     return 0
