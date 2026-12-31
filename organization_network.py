@@ -1194,6 +1194,17 @@ def install_organization_network(
             app.logger.exception("Organization evidence download failed")
             return json_error("Evidence document could not be retrieved.", 503)
 
+        # Recheck authorization and scan state after the bounded object read.
+        # A concurrent rescan/revocation that began during storage I/O must
+        # prevent this response from releasing the bytes.
+        with connect() as db:
+            current = db.execute("""
+                SELECT scan_status FROM organization_evidence WHERE id=?
+            """, (evidence_id,)).fetchone()
+            if (not current or current["scan_status"] != "CLEAN"
+                    or not evidence_organization(db, evidence["organization_id"])):
+                return json_error("Evidence authorization or scan status changed; download is blocked.", 423)
+
         filename = secure_filename(evidence["original_filename"]) or "organization-evidence"
         response = Response(raw, content_type=evidence["content_type"])
         response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
