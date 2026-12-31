@@ -5,13 +5,17 @@ import json
 import logging
 import os
 import subprocess
+import tarfile
 import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
+import boto3
 import psycopg
+from botocore.config import Config
+from botocore.exceptions import ClientError
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict
 from google.cloud import kms, storage
@@ -99,6 +103,63 @@ def _verify_counts(database_url: str, row_counts: dict[str, int]) -> None:
             raise BackupFailure("Restore target contains unvalidated constraints.")
 
 
+
+
+def _target_evidence_client():
+    endpoint = required("RESCUEIQ_RESTORE_STORAGE_ENDPOINT_URL")
+    region = required("RESCUEIQ_RESTORE_STORAGE_REGION")
+    if not endpoint.startswith("https://"):
+        raise BackupFailure("Restore evidence storage must use HTTPS.")
+    return boto3.client(
+        "s3",
+        endpoint_url=endpoint,
+        region_name=region,
+        aws_access_key_id=required("RESCUEIQ_RESTORE_STORAGE_ACCESS_KEY_ID"),
+        aws_secret_access_key=required("RESCUEIQ_RESTORE_STORAGE_SECRET_ACCESS_KEY"),
+        config=Config(connect_timeout=10, read_timeout=60,
+                      retries={"max_attempts": 4, "mode": "standard"}),
+    )
+
+
+def _restore_evidence_objects(archive_path: Path, manifest: dict, target_bucket: str) -> int:
+    client = _target_evidence_client()
+    restored = 0
+    with tarfile.open(name=str(archive_path), mode="r:gz") as archive:
+        for entry in manifest.get("evidence", []):
+            key = entry["key"]
+            size = int(entry["size"])
+            digest = entry["sha256"]
+            content_type = entry.get("content_type") or "application/octet-stream"
+            try:
+                existing = client.head_object(Bucket=target_bucket, Key=key)
+                existing_hash = (existing.get("Metadata") or {}).get("sha256")
+                if existing.get("ContentLength") == size and existing_hash == digest:
+                    restored += 1
+                    continue
+                raise BackupFailure("Target evidence object already exists with different content.")
+            except ClientError as exc:
+                code = str(exc.response.get("Error", {}).get("Code", ""))
+                if code not in {"404", "NoSuchKey", "NotFound"}:
+                    raise BackupFailure("Could not inspect target evidence storage.") from exc
+            member = archive.extractfile(f"evidence/{key}")
+            if member is None:
+                raise BackupFailure("Verified archive is missing an evidence object.")
+            client.put_object(
+                Bucket=target_bucket,
+                Key=key,
+                Body=member,
+                ContentLength=size,
+                ContentType=content_type,
+                CacheControl="private, no-store",
+                Metadata={"sha256": digest},
+            )
+            uploaded = client.head_object(Bucket=target_bucket, Key=key)
+            if uploaded.get("ContentLength") != size or (uploaded.get("Metadata") or {}).get("sha256") != digest:
+                raise BackupFailure("Restored evidence object failed destination verification.")
+            restored += 1
+    return restored
+
+
 def main() -> None:
     source_ref = required("RESCUEIQ_RESTORE_SOURCE_PROJECT_REF")
     target_ref = required("RESCUEIQ_RESTORE_TARGET_PROJECT_REF")
@@ -144,6 +205,9 @@ def main() -> None:
         if not dump_path.is_file():
             raise BackupFailure("Authenticated PostgreSQL dump is missing.")
         _target_empty(database_url)
+        evidence_bucket = required("RESCUEIQ_RESTORE_EVIDENCE_BUCKET")
+        archive_path = work / f"{backup_id}.verified.tar.gz"
+        evidence_restored = _restore_evidence_objects(archive_path, manifest, evidence_bucket)
         args, env = _restore_args(database_url, dump_path)
         result = subprocess.run(args, env=env, capture_output=True, text=True, timeout=7200)
         if result.returncode != 0:
@@ -162,6 +226,7 @@ def main() -> None:
             "database_tables_verified": len(manifest["database"]["row_counts"]),
             "database_schema": "public",
             "evidence_objects_verified": manifest["evidence_count"],
+            "evidence_objects_restored": evidence_restored,
             "evidence_bytes_verified": manifest["evidence_total_bytes"],
         }
         audit_blob = bucket.blob(
