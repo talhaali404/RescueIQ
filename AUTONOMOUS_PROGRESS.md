@@ -418,3 +418,6 @@ Desktop dispatch selector precision: the administrator's verified-organization d
 
 
 - Evidence content validation: evidence uploads now perform structural parsing before scanning/storage. PDFs are parsed strictly and encrypted, malformed, empty and over-500-page documents are rejected. JPEG/PNG files must match their detected format, stay at or below 16 megapixels and fully decode. Added the bounded `pypdf` dependency; Pillow is already present through the existing image dependency. The existing 10 MiB cap, ClamAV signature freshness gate and SHA-256 verification remain in force. No tests or file uploads were run.
+
+
+- Invitation transaction consistency follow-up: invitation acceptance now raises a dedicated conflict to roll back the complete database transaction if the final single-use invitation claim unexpectedly loses its conditional update. This prevents an organization membership from being committed without consuming the matching invitation token. No tests were run.
