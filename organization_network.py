@@ -30,7 +30,13 @@ from flask import Blueprint, Response, jsonify, render_template, request, sessio
 from werkzeug.utils import secure_filename
 
 
-MAX_EVIDENCE_BYTES = 10 * 1024 * 1024
+# Vercel Functions reject request bodies above 4.5 MiB. Keep multipart evidence
+# uploads below that platform ceiling; local/self-hosted runtimes retain 10 MiB.
+MAX_EVIDENCE_BYTES = (
+    3 * 1024 * 1024
+    if os.environ.get("VERCEL", "").strip() == "1"
+    else 10 * 1024 * 1024
+)
 MAX_LOCATION_HISTORY_PER_UNIT = 1000
 MAX_TELEMETRY_RECEIPTS_PER_DEVICE = 2000
 EVIDENCE_CONTENT_TYPES = {
@@ -987,16 +993,30 @@ def install_organization_network(
         if not detected:
             return json_error("Document must be a valid PDF, JPEG or PNG no larger than 10 MiB.")
         content_type, extension, size, digest = detected
-        try:
-            scan_result = _scan_evidence(uploaded.stream)
-        except EvidenceMalwareScanUnavailable:
-            return json_error("Evidence malware scanning is unavailable; upload was not stored.", 503)
-        if scan_result != "CLEAN":
-            return json_error("The uploaded document was flagged by malware scanning and was not stored.", 400)
+        scan_mode = os.environ.get("RESCUEIQ_EVIDENCE_SCAN_MODE", "inline").strip().lower()
+        if scan_mode == "inline":
+            try:
+                scan_result = _scan_evidence(uploaded.stream)
+            except EvidenceMalwareScanUnavailable:
+                return json_error("Evidence malware scanning is unavailable; upload was not stored.", 503)
+            if scan_result != "CLEAN":
+                return json_error("The uploaded document was flagged by malware scanning and was not stored.", 400)
+            initial_scan_status = "CLEAN"
+            initial_scanned_at = utc_text()
+            object_prefix = "private/organization-evidence"
+        elif scan_mode == "deferred_local":
+            # Vercel cannot reach a private clamd daemon without separately
+            # purchased private compute/networking. Store only in the private
+            # pending prefix; the download and approval paths reject UNKNOWN.
+            initial_scan_status = "UNKNOWN"
+            initial_scanned_at = None
+            object_prefix = "private/organization-evidence-pending"
+        else:
+            return json_error("Evidence scanning mode is invalid; upload was not stored.", 503)
         original = secure_filename(uploaded.filename) or "organization-evidence"
         stem = os.path.splitext(original)[0][:120] or "organization-evidence"
         original = f"{stem}.{extension}"
-        object_key = f"private/organization-evidence/{organization_id}/{uuid.uuid4().hex}.{extension}"
+        object_key = f"{object_prefix}/{organization_id}/{uuid.uuid4().hex}.{extension}"
         try:
             provider, bucket, client = _evidence_store()
         except EvidenceStorageUnavailable:
@@ -1031,13 +1051,16 @@ def install_organization_network(
                     INSERT INTO organization_evidence(
                         organization_id, uploaded_by, object_key, original_filename,
                         content_type, size_bytes, sha256, status, created_at, scan_status, scanned_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, 'CLEAN', ?) RETURNING id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?) RETURNING id
                 """, (organization_id, session["user_id"], object_key, original,
-                      content_type, size, digest, utc_text(), utc_text())).fetchone()
+                      content_type, size, digest, utc_text(),
+                      initial_scan_status, initial_scanned_at)).fetchone()
                 if record_audit_event:
                     record_audit_event(db, "organization.evidence_uploaded", "organization_evidence", row[0],
                                        {"organization_id": organization_id, "size_bytes": size,
-                                        "content_type": content_type, "sha256": digest})
+                                        "content_type": content_type, "sha256": digest,
+                                        "scan_status": initial_scan_status,
+                                        "scan_mode": scan_mode})
         except PermissionError:
             try:
                 client.delete_object(Bucket=bucket, Key=object_key)
@@ -1051,8 +1074,13 @@ def install_organization_network(
                 app.logger.exception("Could not remove an uncommitted organization evidence object")
             app.logger.exception("Organization evidence upload failed")
             return json_error("Evidence upload could not be completed.", 503)
+        message = (
+            "Document is stored privately and awaiting the local malware-scanning worker."
+            if initial_scan_status == "UNKNOWN"
+            else "Document passed malware scanning and is awaiting administrator review."
+        )
         return jsonify({"evidence_id": row[0], "status": "PENDING",
-                        "message": "Document uploaded to private storage for administrator review."}), 201
+                        "scan_status": initial_scan_status, "message": message}), 201
 
     @bp.get("/api/network/organizations/<int(min=1,max=9223372036854775807):organization_id>/evidence")
     @login_required
