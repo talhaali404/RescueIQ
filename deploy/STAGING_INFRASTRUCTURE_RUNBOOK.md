@@ -100,7 +100,8 @@ See deploy/realtime-gateway/README.md.
 7. Create /var/lib/rescueiq-restic/cache with service-account ownership.
 8. Enable deploy/systemd/rescueiq-offsite-backup.timer. The timer runs after the local daily backup window.
 9. Configure an alert destination in the service environment. The replication job verifies the local manifest and database files before Restic encrypts and uploads; it does not prune or delete remote snapshots.
-10. Test recovery only into a new isolated restore directory/database.
+10. Enable the weekly repository-check timer. It runs restic check and verifies that a recent RescueIQ snapshot exists; schedule a full restic check --read-data during an approved off-peak window.
+11. Test recovery only into a new isolated restore directory/database.
 
 See deploy/offsite-backup/README.md.
 
