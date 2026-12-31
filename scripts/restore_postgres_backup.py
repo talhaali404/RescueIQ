@@ -53,8 +53,13 @@ def restore_postgres_backup(backup_dir: Path, target_url: str, confirmed_name: s
     if target[3] == source_name:
         raise PermissionError("Refusing to restore into the source database name.")
     configured_live = os.environ.get("RESCUEIQ_DATABASE_URL", "").strip()
-    if configured_live and target == _database_identity(configured_live):
-        raise PermissionError("Refusing to restore into the configured live RescueIQ database.")
+    if configured_live:
+        live = _database_identity(configured_live)
+        # Username is not database identity: the same database can be reached
+        # with multiple roles. Refuse matching host/port/database even when the
+        # restore URL uses a different PostgreSQL username.
+        if target[0] == live[0] and target[2] == live[2] and target[3] == live[3]:
+            raise PermissionError("Refusing to restore into the configured live RescueIQ database.")
 
     pg_restore = shutil.which("pg_restore")
     if not pg_restore:
@@ -70,14 +75,33 @@ def restore_postgres_backup(backup_dir: Path, target_url: str, confirmed_name: s
     # Verify the destination is empty before starting. This is a read-only check.
     with psycopg.connect(target_url, connect_timeout=5, autocommit=True) as db:
         rows = db.execute("""
-            SELECT count(*)
-            FROM pg_class c
-            JOIN pg_namespace n ON n.oid = c.relnamespace
-            WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
-              AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')
+            SELECT EXISTS (
+                SELECT 1
+                FROM pg_class c
+                JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+                  AND n.nspname NOT LIKE 'pg_toast%'
+                UNION ALL
+                SELECT 1
+                FROM pg_proc p
+                JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+                  AND n.nspname NOT LIKE 'pg_toast%'
+                UNION ALL
+                SELECT 1
+                FROM pg_type t
+                JOIN pg_namespace n ON n.oid = t.typnamespace
+                WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+                  AND n.nspname NOT LIKE 'pg_toast%'
+                UNION ALL
+                SELECT 1
+                FROM pg_namespace
+                WHERE nspname NOT IN ('pg_catalog', 'information_schema', 'public')
+                  AND nspname NOT LIKE 'pg_toast%'
+            )
         """).fetchone()
-        if not rows or rows[0] != 0:
-            raise RuntimeError("Target database is not empty; restore was refused.")
+        if not rows or rows[0]:
+            raise RuntimeError("Target database contains user objects; restore was refused.")
 
     # No --clean/--create is used. A single transaction ensures a failed
     # restore rolls back instead of leaving a partially populated target.
