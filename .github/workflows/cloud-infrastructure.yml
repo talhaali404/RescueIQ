@@ -10,7 +10,9 @@ on:
       - "app.py"
       - "organization_network.py"
       - "rescueiq_cloud_auth.py"
+      - "rescueiq_db.py"
       - "tests/test_cloud_auth.py"
+      - "tests/test_rescueiq_db_pool.py"
       - "deploy/cloud-scanner/VERCEL_GCP_WIF.md"
       - ".github/workflows/cloud-infrastructure.yml"
   pull_request:
@@ -140,7 +142,7 @@ jobs:
       - name: Test Vercel OIDC authentication helper
         run: |
           pip install Flask requests pytest
-          python -m pytest -q tests/test_cloud_auth.py
+          python -m pytest -q tests/test_cloud_auth.py tests/test_rescueiq_db_pool.py
 
       - name: Test Cloud Run manifest rendering
         run: python deploy/cloud-scanner/test_render_service.py
