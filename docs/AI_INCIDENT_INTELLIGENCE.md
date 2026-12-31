@@ -53,3 +53,6 @@ This is the first development increment for Priority 1 of the National Emergency
 - New incident notifications continue through the existing administrator notification function. SLA notifications reuse the existing notifications table and scheduler; no separate notification service or provider was introduced.
 - All verification decisions remain human-controlled. SLA notifications do not mark incidents fake, verify incidents, or autonomously dispatch responders.
 - No tests, builds, lint, QA, security scans or runtime checks were run. Jinja parsing and delimiter checks are the only validation performed for template changes.
+
+
+The dedicated queue additionally supports server-side triage-owner filtering, including the unassigned state, based on the latest append-only ownership audit event. Only currently active administrator accounts are selectable as owners. The existing administrator handoff control remains the mechanism to change ownership; the queue filter does not assign incidents automatically.
