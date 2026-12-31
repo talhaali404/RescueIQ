@@ -44,6 +44,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var api: EditText
     private lateinit var device: EditText
     private lateinit var token: EditText
+    private lateinit var setupBundle: EditText
     private lateinit var humanEmail: EditText
     private lateinit var humanPassword: EditText
     private lateinit var humanMfaCode: EditText
@@ -65,6 +66,8 @@ class MainActivity : AppCompatActivity() {
         api = field("HTTPS API base URL", state.optString("api_base"))
         device = field("Enrolled device ID", state.optString("device_id"))
         token = field("One-time device token (shown only during entry)", "", true)
+        setupBundle = field("Paste Android setup details copied from Network portal", "")
+        root.addView(Button(this).apply { text = "Import setup details"; setOnClickListener { importSetupBundle() } })
         root.addView(TextView(this).apply { text = "HUMAN DISPATCHER SIGN-IN"; textSize = 18f })
         humanEmail = field("Organization member email", "")
         humanPassword = field("Account password", "", true)
@@ -616,6 +619,30 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         })
+    }
+
+    private fun importSetupBundle() {
+        val raw = setupBundle.text.toString().trim()
+        if (raw.isBlank() || raw.length > 8192) {
+            status.text = "Paste the complete setup details JSON copied from the Network portal."
+            return
+        }
+        val data = runCatching { JSONObject(raw) }.getOrNull()
+        val base = data?.optString("api_base").orEmpty()
+        val id = data?.optString("device_id").orEmpty()
+        val bearer = data?.optString("token").orEmpty()
+        val parsedBase = runCatching { URI(base) }.getOrNull()
+        if (parsedBase?.scheme != "https" || parsedBase.host.isNullOrBlank() ||
+            parsedBase.userInfo != null || parsedBase.query != null || parsedBase.fragment != null ||
+            id.toLongOrNull()?.let { it > 0 } != true || bearer.isBlank() || bearer.length > 512) {
+            status.text = "Setup details are invalid. Re-copy them from the authorized Network enrollment panel."
+            return
+        }
+        api.setText(base)
+        device.setText(id)
+        token.setText(bearer)
+        setupBundle.text.clear()
+        saveCredentials()
     }
 
     private fun saveCredentials() {
