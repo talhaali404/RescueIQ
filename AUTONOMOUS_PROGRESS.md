@@ -822,3 +822,12 @@ No cloud resources, credentials, DNS, database schema/data, or deployments were 
 - [blocked] No privacy-approved cloud scanner provider/service endpoint or token is available. The adapter is source-ready but not operationally provisioned.
 - [ ] Next: design and implement the cloud backup job/export/encryption interface; independent destination and KMS selection remain external blockers.
 - [blocked] No tests/builds/lint/security scans/runtime acceptance were run. No migration was applied, no cloud resources were provisioned, and no deployment/merge occurred. PR #53 remains open/draft.
+
+
+## Cloud backup and disaster recovery design — 2026-12-31
+
+- [x] Added docs/CLOUD_BACKUP_AND_DISASTER_RECOVERY_DESIGN.md with a cloud-only backup/export, AES-256-GCM envelope encryption, KMS key wrapping, independent object storage, retention, replication, failure-state, and isolated restore design.
+- [blocked] Supabase Free has no automatic backups/PITR; no independent cloud destination, managed KMS, cloud job platform, or isolated restore target is configured.
+- [blocked] External provider selection, budget approval, and service credentials are required before provisioning any billable resource.
+- [ ] Next: inspect Supabase Auth and RLS model for a secure Realtime authorization bridge; maintain REST polling fallback until verified.
+- [blocked] No tests/builds/lint/security scans/runtime acceptance were run. No migration applied, no backup created, no cloud resource provisioned, no merge/deployment.
