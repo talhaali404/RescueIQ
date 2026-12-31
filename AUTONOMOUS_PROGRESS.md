@@ -437,3 +437,6 @@ Desktop dispatch selector precision: the administrator's verified-organization d
 
 
 - Invitation revocation parity: removing an organization member now revokes all outstanding invitations for that account/email. Manual suspension, download-integrity quarantine and scheduled-worker malware/integrity quarantine also revoke all pending invitations, preventing old tokens from becoming usable again if an organization is later reactivated. Suspension/member-removal paths record invitation revocation counts where available. No tests were run.
+
+
+- PDF active-content hardening: strict PDF validation now rejects catalog-level automatic actions, additional actions, JavaScript name trees and embedded-file name trees, in addition to encrypted/malformed/empty/over-500-page documents. PDF catalog indirect objects are dereferenced before inspection. This is a conservative acceptance policy; no sample files or runtime scanner were exercised.
