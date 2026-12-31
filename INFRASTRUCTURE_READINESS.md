@@ -599,3 +599,41 @@ Connect the existing Vercel project to the GitHub repository in the Vercel dashb
 | Scanner endpoint ingress | BLOCKED | Approve public bearer-token ingress vs Vercel OIDC/Cloud Run IAM; do not expose scanner before auth design is accepted |
 
 No scanner image was built or deployed. No cloud resource or secret was created.
+
+## Cloud scanner and backup lifecycle source implementation — 2026-12-31
+
+| Workstream | Source status | Provider/runtime status |
+|---|---|---|
+| Production database enforcement | IMPLEMENTED: production requires Supabase PostgreSQL; hosted production skips local .env | Vercel connection values still unverified |
+| Malware scanner | IMPLEMENTED: non-root ClamAV/FreshClam HTTP scanner container, authenticated scan contract, SHA-256, 3 MiB cap, bounded concurrency, signature freshness, fail-closed | Cloud Run service, Secret Manager token, ingress/IAM, and Vercel URL/token not provisioned |
+| Database backup | IMPLEMENTED: Cloud Run Job source; PostgreSQL 17 public-schema dump with exported consistent snapshot and per-table row counts | Cloud Run Job, independent GCS bucket, KMS key, Secret Manager values, and Scheduler not provisioned |
+| Encryption | IMPLEMENTED: streaming AES-256-GCM, unique 12-byte nonce, wrapped random 256-bit DEK, AAD, ciphertext/plaintext hashes, KMS key version metadata | KMS key and IAM not provisioned; old key versions must remain enabled for retained artifacts |
+| Backup publication | IMPLEMENTED: GCS create-only object, read-back decrypt/authentication, manifest/evidence integrity and pg_restore list before VALID marker | No backup has been executed; no VALID artifact exists |
+| Retention | IMPLEMENTED: daily/weekly/monthly policy, latest recovery point protection, operation locks, audit intent/confirmation | Cloud Run Job/Scheduler and bucket retention/versioning not provisioned |
+| Off-site replication | IMPLEMENTED: encrypted object copy to independent GCS bucket, destination read-back SHA, replica VALID marker, shared operation locks | Replica bucket in separate project and IAM not provisioned |
+| Isolated restore | IMPLEMENTED: separate Cloud Run Job, explicit non-production target identity, empty-target guard, AES-GCM/KMS verification, evidence object restore, row-count/constraint checks and audit | No isolated target project, bucket, credentials, backup artifact or restore execution |
+| Environment separation | AUDITED: 32 Vercel variables; DB/Gemini/admin entries have separate Preview/Production entries; SECRET_KEY/cron/base URL and evidence bucket config are shared | Secret rotation/splitting needs explicit approval; values were not decrypted |
+| CI acceptance | PREPARED | Container build, cloud-service imports and scanner EICAR/clean smoke test still need a dedicated CI workflow and run |
+
+### Cloud backup security boundaries
+
+- Cloud backup includes only the application `public` schema plus the configured private evidence prefix. It deliberately does not dump Supabase-managed internal schemas.
+- Backup uses an exported PostgreSQL snapshot for row counts and pg_dump consistency; use a direct or Session Pooler connection, never the transaction pooler.
+- The backup DB identity must be read-only and able to see all rows under RLS (approved BYPASSRLS capability). It is separate from the application runtime DB identity.
+- GCS primary and replica buckets must be in separately administered projects; KMS key administration must be separate from bucket administration. The wrapped DEK/key-version metadata stays in the encrypted envelope.
+- Retention trusts only VALID markers written after successful read-back verification; it re-authenticates the newest recovery point and protects it before deletion. Restore, retention, and replication share generation-guarded per-backup operation locks.
+- Restore requires an explicitly selected separate Supabase project, matching target project ref in the connection identity, and an empty public schema. It restores evidence objects into a separate private target bucket before restoring the database.
+- All cloud artifacts are source templates only. No Cloud Run, GCS, KMS, Secret Manager, Cloud Scheduler, IAM, scanner, backup, replication, or restore resource was provisioned or executed.
+
+### Vercel environment audit
+
+See `docs/VERCEL_ENVIRONMENT_MATRIX.md`. The existing project has 32 entries. `RESCUEIQ_DATABASE_URL` has separate Preview/Production entries, but secret values were not read. `SECRET_KEY`, `CRON_SECRET`, `RESCUEIQ_CRON_SECRET`, `RESCUEIQ_PUBLIC_BASE_URL`, and evidence bucket/endpoint/region are shared across environments. Scanner and shared rate-limit variables are absent. Do not rotate or replace existing secrets without owner approval.
+
+### Remaining owner blockers
+
+1. Connect existing Vercel project `rescueiq-command-center` to `talhaali404/RescueIQ` through Vercel Settings → Git. No duplicate project was created.
+2. Approve a Google Cloud project/provider and ongoing cost for Cloud Run, GCS, KMS, Secret Manager, Cloud Scheduler, and separate replica project.
+3. Provide approved provider-side secrets through Secret Manager/Vercel UI; no credentials should be pasted into chat.
+4. Provision a separate non-production Supabase project and private evidence bucket for migration, restore, RLS, and Realtime acceptance.
+
+No tests, builds, lint, runtime acceptance, database migration, provider provisioning, deployment, or merge was performed in this source implementation increment. PR #53 remains open/draft.
