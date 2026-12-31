@@ -84,7 +84,7 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
     evidence_store = _MemoryEvidenceStore()
     monkeypatch.setattr(network, "_evidence_store", lambda: ("supabase", "private-test-bucket", evidence_store))
-    monkeypatch.setattr(network, "_scan_evidence", lambda stream, expected_sha256=None: "CLEAN")
+    monkeypatch.setattr(network, "_scan_evidence", lambda stream, expected_sha256=None: {"verdict": "CLEAN", "provider": "test"})
     user_id = _create_user()
     client = rescueiq.app.test_client()
     _session(client, user_id, "user", "Network Test User")
@@ -146,7 +146,7 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
                 (evidence_id,),
             ).fetchone()
         observed_rescan_state.append((current_scan["scan_status"], current_scan["scanned_at"]))
-        return "CLEAN"
+        return {"verdict": "CLEAN", "provider": "test"}
 
     monkeypatch.setattr(network, "_scan_evidence", inspect_rescan_state)
     rescanned = admin.post(f"/api/network/admin/evidence/{evidence_id}/rescan", json={})
@@ -158,7 +158,7 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
             "SELECT scan_token FROM organization_evidence WHERE id=?", (evidence_id,)
         ).fetchone()
     assert scan_claim["scan_token"] is None
-    monkeypatch.setattr(network, "_scan_evidence", lambda stream, expected_sha256=None: "CLEAN")
+    monkeypatch.setattr(network, "_scan_evidence", lambda stream, expected_sha256=None: {"verdict": "CLEAN", "provider": "test"})
 
     pending = client.get("/api/network/organizations")
     assert pending.status_code == 200
@@ -751,7 +751,7 @@ def test_evidence_upload_fails_closed_without_storage_and_rejects_unknown_file_t
         "RESCUEIQ_EVIDENCE_S3_ACCESS_KEY_ID", "RESCUEIQ_EVIDENCE_S3_SECRET_ACCESS_KEY",
     ):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr(network, "_scan_evidence", lambda stream, expected_sha256=None: "CLEAN")
+    monkeypatch.setattr(network, "_scan_evidence", lambda stream, expected_sha256=None: {"verdict": "CLEAN", "provider": "test"})
     user_id = _create_user()
     client = rescueiq.app.test_client()
     _session(client, user_id, "user", "Network Test User")
@@ -1855,7 +1855,7 @@ def test_scheduled_evidence_worker_keeps_scanner_failures_blocked_and_recovers(m
     assert blocked["scan_status"] == "UNKNOWN"
     assert blocked["scan_token"] is None
 
-    monkeypatch.setattr(network, "_scan_evidence", lambda stream, expected_sha256=None: "CLEAN")
+    monkeypatch.setattr(network, "_scan_evidence", lambda stream, expected_sha256=None: {"verdict": "CLEAN", "provider": "test"})
     assert evidence_worker.rescan_one(evidence_id) == "CLEAN"
     with rescueiq.connect() as db:
         recovered = db.execute("""
@@ -1894,7 +1894,7 @@ def test_scheduled_evidence_worker_keeps_scanner_failures_blocked_and_recovers(m
 
     # A clean follow-up rescan permits reactivation and restores only members
     # that were active when the organization was suspended.
-    monkeypatch.setattr(network, "_scan_evidence", lambda stream, expected_sha256=None: "CLEAN")
+    monkeypatch.setattr(network, "_scan_evidence", lambda stream, expected_sha256=None: {"verdict": "CLEAN", "provider": "test"})
     assert evidence_worker.rescan_one(evidence_id) == "CLEAN"
     admin = rescueiq.app.test_client()
     _session(admin, 1, "admin", "Test Admin")
