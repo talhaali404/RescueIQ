@@ -91,17 +91,32 @@ def evaluate(rows, bins):
         accuracy = sum(bool(hit) for hit, _ in values) / len(values)
         ece += len(values) / count * abs(accuracy - mean_confidence)
         report.append((index, len(values), mean_confidence, accuracy))
-    labels = Counter(truth for truth, _, _ in rows)
+
+    labels = sorted({truth for truth, _, _ in rows} | {predicted for _, predicted, _ in rows})
+    class_counts = Counter(truth for truth, _, _ in rows)
+    per_category = []
+    confusion = {truth: {predicted: 0 for predicted in labels} for truth in labels}
+    for truth, predicted, _ in rows:
+        confusion[truth][predicted] += 1
+    for label in labels:
+        true_positive = confusion[label][label]
+        predicted_count = sum(confusion[truth][label] for truth in labels)
+        support = class_counts[label]
+        precision = true_positive / predicted_count if predicted_count else 0.0
+        recall = true_positive / support if support else 0.0
+        per_category.append((label, support, predicted_count, precision, recall))
     return {
         "count": count,
         "accuracy": sum(correct) / count,
         "brier": brier,
         "ece": ece,
         "bins": report,
-        "classes": len(labels),
-        "class_counts": labels,
+        "classes": len(class_counts),
+        "class_counts": class_counts,
+        "per_category": per_category,
+        "confusion_labels": labels,
+        "confusion": confusion,
     }
-
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -134,6 +149,16 @@ def main():
     print("\nTrue-category counts:")
     for category, size in sorted(result["class_counts"].items()):
         print(f"- {category}: {size}")
+    print("\nPer-category classification metrics:")
+    print("Category | Support | Predicted | Precision | Recall")
+    for category, support, predicted_count, precision, recall in result["per_category"]:
+        print(f"{category} | {support} | {predicted_count} | {precision:.4f} | {recall:.4f}")
+    print("\nConfusion matrix (rows=true category, columns=predicted category):")
+    labels = result["confusion_labels"]
+    print("True \\ Pred | " + " | ".join(labels))
+    for truth in labels:
+        values = [str(result["confusion"][truth][predicted]) for predicted in labels]
+        print(truth + " | " + " | ".join(values))
     print("\nIMPORTANT: These metrics describe only this supplied dataset. They do not")
     print("prove representativeness, subgroup fairness, or operational suitability.")
     print("Do not use confidence for dispatch or report rejection.")
