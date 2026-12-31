@@ -1801,3 +1801,10 @@ Commits:
 Commits:
 - `692f2ab0953e781df1994beb3cd989eb3a77707b` — scope Network migration sequence grants.
 - `36eb47bb35ecbf7cae2ebf5b7181402c9f81b9fd` — document least-privilege Network sequence grants.
+
+- [x] Corrected the new PL/pgSQL sequence-grant block terminator during source inspection before any execution.
+- [ ] SQL syntax has not been executed or tested; migration remains unapplied and no live database changes were made.
+
+Commits:
+- `d7ac75d25b9af1c4a654ff108676494738779166` — fix Network sequence grant block terminator.
+- `d40953b19f774d9d0ca8098f192d17a98055c16b` — record migration SQL source correction.
