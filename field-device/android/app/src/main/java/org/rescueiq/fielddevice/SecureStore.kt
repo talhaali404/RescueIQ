@@ -84,6 +84,24 @@ class SecureStore(private val file: File) {
                     humanName.isNotBlank() && humanRole.isNotBlank()))) {
             "Encrypted human session fields are invalid or inconsistent; sign in again."
         }
+        val pendingHumanDecisions = state.optJSONArray("human_decision_queue") ?: JSONArray()
+        require(pendingHumanDecisions.length() <= 50) {
+            "Encrypted human decision retry queue exceeds its safe limit."
+        }
+        val seenHumanOfferIds = mutableSetOf<String>()
+        for (index in 0 until pendingHumanDecisions.length()) {
+            val item = pendingHumanDecisions.optJSONObject(index)
+                ?: throw IllegalArgumentException("Encrypted human decision queue contains an invalid item.")
+            val offerId = item.optString("offer_id")
+            val decision = item.optString("decision")
+            val note = item.optString("note")
+            require(offerId.toLongOrNull()?.let { it > 0 } == true &&
+                decision in setOf("ACCEPT", "REJECT") && note.length <= 1000 &&
+                !note.contains('\\r') && !note.contains('\\n') &&
+                seenHumanOfferIds.add(offerId)) {
+                "Encrypted human decision queue contains invalid or duplicate offer decisions."
+            }
+        }
         val apiBase = state.getString("api_base")
         if (token.isBlank()) {
             require((state.optJSONArray("queue")?.length() ?: 0) == 0) {
