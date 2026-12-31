@@ -20,6 +20,7 @@ def _backup_set(tmp_path: Path) -> Path:
         "files": [{
             "backend": "sqlite",
             "file": database.name,
+            "size_bytes": database.stat().st_size,
             "sha256": hashlib.sha256(database.read_bytes()).hexdigest(),
         }],
     }
@@ -36,6 +37,10 @@ def test_verify_backup_rejects_checksum_mismatch(tmp_path):
     backup = _backup_set(tmp_path)
     database = backup / "primary.sqlite3"
     database.write_bytes(database.read_bytes() + b"tampered")
+    manifest_path = backup / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["files"][0]["size_bytes"] = database.stat().st_size
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     with pytest.raises(ValueError, match="Checksum mismatch"):
         verify_backup(backup)
 
@@ -46,5 +51,5 @@ def test_verify_backup_rejects_path_traversal_in_manifest(tmp_path):
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     manifest["files"][0]["file"] = "../outside.db"
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-    with pytest.raises(ValueError, match="invalid backup filename"):
+    with pytest.raises(ValueError, match="invalid or duplicate backup filename"):
         verify_backup(backup)
