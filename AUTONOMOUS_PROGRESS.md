@@ -313,3 +313,6 @@ Network identifier precision across collections: the shared paginated response b
 
 
 Mobile-scope guard: the shared mobile-visible organization Manage control was restored to its prior numeric-ID behavior. 64-bit string-ID handling remains limited to desktop-only Network panels/workflows; the API's additive string fields do not alter mobile rendering. No mobile layout or behavior change is retained.
+
+
+Read-receipt identifier validation: decimal-string message IDs are now required to be canonical (no leading zeros), ASCII-only, and within signed 64-bit range before they are converted to database integers. No tests were run.
