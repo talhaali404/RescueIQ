@@ -706,3 +706,14 @@ Status: IMPLEMENTED IN SOURCE / TABLE PROVISIONED / NOT OPERATIONALLY VERIFIED. 
 | PR #53 | OPEN; NOT MERGED |
 
 No Vercel project settings, environment variables, domains, Git associations, or deployments were changed in this review.
+
+
+## Cloud scanner release-manifest hardening — 2026-12-31
+
+- [x] Added `deploy/cloud-scanner/render_service.py`, a no-provision/no-deploy manifest renderer for approved cloud release runners.
+- [x] Renderer validates project ID, region, Artifact Registry repository, runtime service-account project ownership, and immutable SHA-256 image digest; it refuses unresolved placeholders and refuses to overwrite an existing output manifest.
+- [x] Added four unit cases covering successful digest rendering, mutable-tag rejection, cross-project service-account rejection and invalid region rejection.
+- [x] Added the manifest tests to Cloud Infrastructure CI and expanded the pull-request path filter to include Vercel OIDC source and tests.
+- [x] Updated scanner deployment runbook to require rendering/review of an immutable digest before any future Cloud Run service replacement.
+- [blocked] No Artifact Registry repository, Secret Manager secret, Cloud Run service, WIF provider, service account, or IAM binding was provisioned. Owner must approve provider/cost and supply exact GCP project/region/identities.
+- [pending] Latest CI runs were repeatedly cancelled by subsequent feature-branch commits. No successful CI result is claimed for the newly added renderer tests yet.
