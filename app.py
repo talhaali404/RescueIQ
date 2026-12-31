@@ -52,12 +52,14 @@ if USE_POSTGRES and not DATABASE_URL.startswith(("postgresql://", "postgres://")
 
 try:
     import psycopg
+    from psycopg_pool import ConnectionPool
 except ImportError:
     psycopg = None
+    ConnectionPool = None
 
-if USE_POSTGRES and psycopg is None:
+if USE_POSTGRES and (psycopg is None or ConnectionPool is None):
     raise RuntimeError(
-        "PostgreSQL runtime selected but psycopg is not installed. "
+        "PostgreSQL runtime selected but psycopg and psycopg-pool are not installed. "
         "Install requirements-postgres.txt."
     )
 
@@ -85,24 +87,18 @@ def postgres_row_factory(cursor):
 
 
 class PostgresConnection:
-    """Small connection adapter for the app's existing execute/fetch API."""
-    def __init__(self, database_url):
-        self.connection = psycopg.connect(
-            database_url, row_factory=postgres_row_factory, connect_timeout=5
-        )
+    """Pooled connection adapter for the app's existing execute/fetch API."""
+    def __init__(self, pool):
+        self._pool_context = pool.connection(timeout=POSTGRES_POOL_TIMEOUT)
+        self.connection = self._pool_context.__enter__()
 
     def __enter__(self):
         return self
 
     def __exit__(self, exc_type, exc_value, traceback):
-        try:
-            if exc_type is None:
-                self.connection.commit()
-            else:
-                self.connection.rollback()
-        finally:
-            self.connection.close()
-        return False
+        # The pool context commits or rolls back the transaction and returns
+        # the connection to the pool, including when application code raises.
+        return self._pool_context.__exit__(exc_type, exc_value, traceback)
 
     @staticmethod
     def _sql(statement):
@@ -132,6 +128,56 @@ class PostgresConnection:
 DB_INTEGRITY_ERRORS = (sqlite3.IntegrityError,) + (
     (psycopg.IntegrityError,) if psycopg is not None else ()
 )
+
+# A pool is created lazily inside each WSGI/worker process, after process
+# forking. Size the per-process maximum against the database's global
+# connection budget (process_count * max_size).
+def _bounded_database_pool_setting(name, default, minimum, maximum):
+    raw = os.environ.get(name, str(default)).strip() or str(default)
+    if not raw.isascii() or not raw.isdecimal():
+        raise RuntimeError(f"{name} must be an integer from {minimum} to {maximum}.")
+    value = int(raw)
+    if not minimum <= value <= maximum:
+        raise RuntimeError(f"{name} must be between {minimum} and {maximum}.")
+    return value
+
+
+POSTGRES_POOL_MIN_SIZE = _bounded_database_pool_setting(
+    "RESCUEIQ_DB_POOL_MIN_SIZE", 1, 1, 16
+) if USE_POSTGRES else 1
+POSTGRES_POOL_MAX_SIZE = _bounded_database_pool_setting(
+    "RESCUEIQ_DB_POOL_MAX_SIZE", 8, 1, 32
+) if USE_POSTGRES else 8
+POSTGRES_POOL_TIMEOUT = _bounded_database_pool_setting(
+    "RESCUEIQ_DB_POOL_TIMEOUT_SECONDS", 5, 1, 30
+) if USE_POSTGRES else 5
+if USE_POSTGRES and POSTGRES_POOL_MIN_SIZE > POSTGRES_POOL_MAX_SIZE:
+    raise RuntimeError("RESCUEIQ_DB_POOL_MIN_SIZE cannot exceed RESCUEIQ_DB_POOL_MAX_SIZE.")
+
+_postgres_pool = None
+_postgres_pool_lock = threading.Lock()
+
+
+def _get_postgres_pool():
+    global _postgres_pool
+    if _postgres_pool is None:
+        with _postgres_pool_lock:
+            if _postgres_pool is None:
+                pool = ConnectionPool(
+                    conninfo=DATABASE_URL,
+                    min_size=POSTGRES_POOL_MIN_SIZE,
+                    max_size=POSTGRES_POOL_MAX_SIZE,
+                    timeout=POSTGRES_POOL_TIMEOUT,
+                    kwargs={
+                        "row_factory": postgres_row_factory,
+                        "connect_timeout": 5,
+                    },
+                    open=False,
+                    name="rescueiq-web",
+                )
+                pool.open(wait=True, timeout=POSTGRES_POOL_TIMEOUT)
+                _postgres_pool = pool
+    return _postgres_pool
 
 try:
     from sklearn.feature_extraction.text import TfidfVectorizer
@@ -424,7 +470,7 @@ if ML_AVAILABLE:
 
 def connect():
     if USE_POSTGRES:
-        return PostgresConnection(DATABASE_URL)
+        return PostgresConnection(_get_postgres_pool())
     conn = sqlite3.connect(DB_PATH, timeout=15)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA busy_timeout = 15000")
