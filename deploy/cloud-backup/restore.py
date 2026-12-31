@@ -1,6 +1,7 @@
 """Cloud Run Job: authenticate and restore one backup into an isolated target."""
 from __future__ import annotations
 
+import atexit
 import json
 import logging
 import os
@@ -8,7 +9,7 @@ import subprocess
 import tarfile
 import tempfile
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
@@ -19,12 +20,51 @@ from botocore.exceptions import ClientError
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict
 from google.cloud import kms, storage
+from google.api_core.exceptions import PreconditionFailed
 
 from main import BackupFailure, required, sha256_file, verify_artifact
 
 LOG = logging.getLogger("rescueiq.cloud_restore")
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO").upper(),
                     format="%(asctime)s %(levelname)s %(name)s %(message)s")
+
+
+
+
+def _acquire_restore_lock(bucket, source_ref: str, backup_id: str):
+    lock = bucket.blob(f"operation-locks/{source_ref}/{backup_id}.json")
+    payload = json.dumps({
+        "operation": "restore",
+        "backup_id": backup_id,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "lease_expires_at": (datetime.now(timezone.utc) + timedelta(hours=3)).isoformat(),
+    }).encode("utf-8")
+    try:
+        lock.upload_from_string(payload, content_type="application/json", if_generation_match=0)
+        lock.reload()
+        return lock, lock.generation
+    except PreconditionFailed:
+        lock.reload()
+        try:
+            record = json.loads(lock.download_as_bytes().decode("utf-8"))
+            expiry = datetime.fromisoformat(record["lease_expires_at"])
+            if expiry.tzinfo is None or expiry > datetime.now(timezone.utc):
+                raise BackupFailure("This backup is currently being restored or retained.")
+        except BackupFailure:
+            raise
+        except Exception as exc:
+            raise BackupFailure("An existing backup operation lock is malformed.") from exc
+        lock.delete(if_generation_match=lock.generation)
+        lock.upload_from_string(payload, content_type="application/json", if_generation_match=0)
+        lock.reload()
+        return lock, lock.generation
+
+
+def _release_restore_lock(lock, generation) -> None:
+    try:
+        lock.delete(if_generation_match=generation)
+    except Exception:
+        LOG.exception("Could not release restore operation lock; its lease will expire.")
 
 
 def _target_empty(database_url: str) -> None:
@@ -178,6 +218,8 @@ def main() -> None:
     backup_id = required("RESCUEIQ_RESTORE_BACKUP_ID")
     gcs = storage.Client()
     bucket = gcs.bucket(bucket_name)
+    operation_lock, operation_generation = _acquire_restore_lock(bucket, source_ref, backup_id)
+    atexit.register(_release_restore_lock, operation_lock, operation_generation)
     marker_blob = bucket.blob(f"valid/{source_ref}/{backup_id}.json")
     if not marker_blob.exists():
         raise BackupFailure("Selected backup has no VALID verification marker.")
