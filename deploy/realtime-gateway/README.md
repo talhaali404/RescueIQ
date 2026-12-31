@@ -1,3 +1,5 @@
+> **Vercel + Supabase free-tier note:** This separate gateway is optional and is not part of the no-purchase deployment. Leave RESCUEIQ_REALTIME_WS_URL unset and use the existing REST polling fallback. Supabase Realtime may replace polling later after the custom Flask session/JWT and RLS authorization bridge is designed and accepted. Do not purchase or provision a gateway host for the current target.
+
 # RescueIQ persistent realtime gateway
 
 The hardened Compose definition is available at `deploy/realtime-gateway/docker-compose.yml`. Create a protected environment file in that directory with the three required variables, then run `docker compose -f deploy/realtime-gateway/docker-compose.yml up -d --build`. Do not commit the environment file.
