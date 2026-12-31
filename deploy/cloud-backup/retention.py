@@ -239,7 +239,8 @@ def main() -> None:
     keep.add(protected_id)
     candidates = [item for item in markers if item["backup_id"] not in keep]
     if not candidates:
-        LOG.info("Retention complete; no verified backup is eligible for deletion.")
+        orphaned = _cleanup_unmarked_artifacts(bucket, project_ref, orphan_max_age_days)
+        LOG.info("Retention complete; no verified backup eligible for deletion; unmarked_removed=%s", orphaned)
         return
 
     deleted = 0
