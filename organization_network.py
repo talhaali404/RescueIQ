@@ -798,6 +798,17 @@ def install_organization_network(
         data = request.get_json(silent=True)
         return data if isinstance(data, dict) else {}
 
+    @bp.before_request
+    def enforce_mobile_session_expiry():
+        expires_at = session.get("mobile_session_expires_at")
+        if expires_at is None:
+            return None
+        if (isinstance(expires_at, bool) or not isinstance(expires_at, int)
+                or expires_at <= int(time.time())):
+            session.clear()
+            return jsonify({"error": "Mobile human session expired. Sign in again."}), 401
+        return None
+
     def device_rate_limit_key():
         authorization = request.headers.get("Authorization", "")
         token = authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
@@ -850,10 +861,12 @@ def install_organization_network(
         session.update(
             user_id=user["id"], name=user["name"], role=user["role"],
             session_version=user["session_version"],
+            mobile_session_expires_at=int(time.time()) + 3600,
         )
         session.permanent = True
         response = jsonify({
             "authenticated": True,
+            "expires_in_seconds": 3600,
             "user": {"id": str(user["id"]), "name": user["name"], "role": user["role"]},
             "csrf_token": generate_csrf(),
             "session_cookie_name": app.config.get("SESSION_COOKIE_NAME", "session"),
