@@ -13,6 +13,7 @@ import os
 import threading
 import time
 import urllib.request
+from urllib.parse import urlsplit
 
 COOLDOWN_SECONDS = 300
 _last_sent = {}
@@ -27,8 +28,29 @@ def _target(text):
                 {"chat_id": chat, "text": text})
     url = os.environ.get("RESCUEIQ_ALERT_WEBHOOK_URL", "").strip()
     if url:
+        try:
+            parsed = urlsplit(url)
+            _ = parsed.port
+            if (parsed.scheme != "https" or not parsed.hostname
+                    or parsed.username or parsed.password or parsed.fragment):
+                logging.getLogger("rescueiq.alerts").error(
+                    "Alert webhook must be an HTTPS URL without credentials or fragment")
+                return None
+        except ValueError:
+            logging.getLogger("rescueiq.alerts").error(
+                "Alert webhook URL is invalid")
+            return None
         return url, {"text": text, "content": text}
     return None
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request, fp, code, message, headers, new_url):
+        # Do not forward webhook payloads or signed Telegram URLs to redirect targets.
+        return None
+
+
+_ALERT_OPENER = urllib.request.build_opener(_NoRedirect)
 
 
 def _post(url, payload):
@@ -37,8 +59,8 @@ def _post(url, payload):
             url, data=json.dumps(payload).encode(),
             headers={"Content-Type": "application/json",
                      "User-Agent": "RescueIQ-alerts"})
-        urllib.request.urlopen(req, timeout=5).close()
-        return True
+        with _ALERT_OPENER.open(req, timeout=5):
+            return True
     except Exception as exc:  # never log the URL: it contains a secret
         logging.getLogger("rescueiq.alerts").warning(
             "Alert delivery failed: %s", type(exc).__name__)
