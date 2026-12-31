@@ -1,3 +1,5 @@
+ > **NON-TARGET / DO NOT PROVISION:** These Cloud Run, GCS and Cloud KMS backup/restore jobs are outside the approved Vercel + Supabase-only production boundary. They are retained as historical/source experiments only. Do not create GCP resources or treat these templates as an approved production backup/DR system. Current platform limitations: [Cloud-Native Production Architecture](../../docs/CLOUD_NATIVE_PRODUCTION_ARCHITECTURE.md).
+
 # RescueIQ Managed Cloud Backup Job
 
 This Cloud Run Job is a cloud-only backup/export path. It does not use the
