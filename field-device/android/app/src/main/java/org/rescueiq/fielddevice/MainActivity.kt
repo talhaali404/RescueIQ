@@ -29,6 +29,9 @@ import java.util.concurrent.TimeUnit
 import java.net.URI
 
 class MainActivity : AppCompatActivity() {
+    companion object {
+        const val EXTRA_OPEN_DISPATCH_INBOX = "org.rescueiq.fielddevice.OPEN_DISPATCH_INBOX"
+    }
     private lateinit var store: SecureStore
     private lateinit var api: EditText
     private lateinit var device: EditText
@@ -83,6 +86,9 @@ class MainActivity : AppCompatActivity() {
         } })
         setContentView(root)
         schedulePeriodicSync(state.optString("api_base"), state.optString("token").isNotBlank())
+        if (intent.getBooleanExtra(EXTRA_OPEN_DISPATCH_INBOX, false)) {
+            root.post { showDispatchInbox() }
+        }
     }
     private fun saveCredentials() {
         val base = api.text.toString().trim().trimEnd('/')
