@@ -1520,3 +1520,14 @@ Commits:
 Commits:
 - `90631454c5f38a18d29f3b72806755a561374484` — add encrypted native human sign-in.
 - `8bafe2e266538c5c811137af275dcfddea9f60f1` — add native offer accept/reject controls.
+
+## Android responder availability controls (2026-12-31)
+
+- [x] Added human-session-based response-unit listing across active organization memberships.
+- [x] Added native availability controls for AVAILABLE and OFFLINE; MAINTENANCE is only offered to OWNER/ADMIN/DISPATCHER.
+- [x] Availability mutations use the existing CSRF-protected human API and preserve server-side membership, organization, BUSY-state and fresh-GPS enforcement.
+- [x] Updated the field-device client contract.
+- [ ] Android SDK build and physical-device acceptance remain pending. No build/tests/QA were run.
+
+Commits:
+- `6d61c051d5e2f481b41172d0caff148476be7332` — add human-authorized response-unit availability controls.
