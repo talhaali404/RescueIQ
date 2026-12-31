@@ -1888,3 +1888,13 @@ Latest source commit: `bc67229757bf534c569943aa0fe93716dcba8fbd`.
 Added `docs/CLOUD_SCHEDULER_OPERATIONS.md` with a read-only join between the scheduler enqueue ledger and Supabase's documented pg_net response store. The query intentionally excludes URLs, headers, response bodies and secrets. It distinguishes enqueue acknowledgement, retained HTTP response, application heartbeat and downstream delivery evidence, and documents the six-hour pg_net response-retention/unlogged-table limitation. Migration 009 remains unapplied; no provider operations or runtime checks were performed.
 
 Latest documentation commit: `06303cc09b31254baabd714fcf08444c120b1df6`.
+
+## Approved cloud boundary reconciliation — 2026-12-31
+
+Reconciled the production architecture documents with the approved Vercel + Supabase-only runtime boundary. Cloud Run, GCS, Cloud KMS and other external-provider templates are explicitly non-target historical assets and must not be provisioned. The architecture now honestly records that a managed scanner and complete independent backup/DR pipeline are blocked within the current platform/plan; evidence remains fail-closed and no backup/DR readiness is claimed. No provider resources, secrets, database state, deployment or merge were changed.
+
+Latest architecture/documentation commits:
+- `9d84e4b5991760d791226cd3ac5bce447b04a05d`
+- `d39191373b88e6ab70387bd1b669e35cf3c12b8b`
+
+No tests, builds, lint, QA, security scans, or runtime checks were run.
