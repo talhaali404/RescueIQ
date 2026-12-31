@@ -1553,3 +1553,17 @@ Commits:
 - `99f0fadf4a6b4f4be0ba283c8d455a05cf925f78` — add encrypted human session validation.
 - `e7777e1371e2633f91851806a4fc5c853d46c88d` — correct validation character checks.
 - `0ee5f6c8cb89f04ebbcc153b0dc80e948695c732` — correct Kotlin character literals.
+
+## Android offline human decision retry (2026-12-31)
+
+- [x] Human ACCEPT/REJECT decisions are persisted in a bounded encrypted queue before network submission.
+- [x] Network failure and expired-session responses preserve the exact decision and note for later retry.
+- [x] Added an operator-triggered retry action; exact retries rely on the existing server idempotency behavior.
+- [x] Conflicting queued decisions for the same offer are rejected locally; server 409 conflicts remain queued for operator reconciliation.
+- [x] Added encrypted queue validation, 50-item bound and documentation.
+- [ ] Offline retry, server idempotency and Android lifecycle still require runtime/device acceptance. No build/tests/QA were run.
+
+Commits:
+- `e249fd5f4edc2b805d4fa1b935b8a11642befc52` — add bounded human decision queue validation.
+- `75a7c6f58ccb2f37dbee7750b60218366a15b58c` — persist and retry offline human dispatch decisions.
+- `02a71c22949067e4bdddf74ac00571c5bb0791ce` — correct Kotlin decision-queue character checks.
