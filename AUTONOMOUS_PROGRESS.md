@@ -100,3 +100,4 @@ PR: #53 — keep OPEN and DRAFT.
 
 - Evidence storage now requires both dedicated server-side Supabase S3 access-key values in the application configuration; ambient/default AWS credential-chain fallback is no longer accepted for the Supabase bucket.
 - The readiness preflight enforces the same explicit credential requirement, and the obsolete Cloudflare R2 region-selection branch was removed from the Supabase-only storage client.
+- Reworked the Network dependency preflight to check authenticated HTTPS cloud-scanner configuration rather than requiring a local ClamAV daemon on the developer PC. It reports configuration presence only and explicitly does not claim scanner runtime health; no scanner provider was provisioned.
