@@ -381,3 +381,9 @@ Desktop dispatch selector precision: the administrator's verified-organization d
 
 
 - Evidence worker recovery improvement: successful batches retain the configured daily interval, while failed batches and subprocess-start failures now retry on a separately bounded interval (default five minutes, configurable from 30 to 3600 seconds). The dedicated Compose template explicitly configures the five-minute retry. Evidence remains fail-closed during scanner/storage outages; retrying never marks UNKNOWN evidence clean.
+
+
+## Evidence signature freshness enforcement
+- Added an application-side ClamAV signature freshness gate before every evidence scan. The scanner must return a parseable `VERSION` response containing the signature database build date; unrecognized/missing dates, stale databases, materially future-dated databases, invalid settings and scanner timeouts fail closed.
+- Added `RESCUEIQ_CLAMAV_MAX_SIGNATURE_AGE_SECONDS` (default seven days; bounded to one hour–30 days) and configured the dedicated evidence-worker Compose environment with the same seven-day policy. The web application must receive the same setting and private ClamAV endpoint through its own protected environment configuration.
+- Updated the production runbook to explain the freshness gate and its limitations. ClamAV remains an external dependency: no scanner, signature updater, private storage or monitoring host was provisioned or verified. No tests, builds, lint, QA, scans, merge or deployment were performed.
