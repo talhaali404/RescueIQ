@@ -89,7 +89,7 @@ class MainActivity : AppCompatActivity() {
                 store.update { state ->
                     state.put("token", "").put("device_id", "").put("queue", JSONArray())
                         .put("sync_error", "Signed out; local telemetry was intentionally erased.")
-                        .put("human_session_cookie", "").put("human_csrf_token", "")
+                        .put("human_session_cookie", "").put("human_mfa_pending_cookie", "").put("human_csrf_token", "")
                         .put("human_user_id", "").put("human_user_name", "").put("human_user_role", "")
                 }
                 true
