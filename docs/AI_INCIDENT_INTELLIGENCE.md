@@ -77,3 +77,8 @@ The calibration export query selects only the latest human-review audit event fo
 
 
 The administrator-only calibration CSV response is marked no-store, served as an attachment, and includes nosniff, restrictive sandbox CSP and no-referrer headers to reduce browser handling and caching exposure of the labelled dataset.
+
+
+## Cloud escalation trigger authentication hardening
+
+The Vercel `/api/cron/escalations` endpoint now rejects scheduler configuration unless the selected `RESCUEIQ_CRON_SECRET` (or fallback `CRON_SECRET`) contains at least 32 characters, matching migration 008's Vault preflight. Missing or undersized configuration returns 503 before request authentication; the endpoint continues to use constant-time comparison for supplied credentials. Existing Vercel and Vault values were not read or changed, and the migration was not applied. No tests, builds, lint, QA, security scans or runtime checks were run.
