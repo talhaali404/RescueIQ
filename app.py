@@ -176,7 +176,10 @@ def _get_postgres_pool():
                     open=False,
                     name="rescueiq-web",
                 )
-                pool.open(wait=True, timeout=POSTGRES_POOL_TIMEOUT)
+                # Start the pool's connection manager without blocking the
+                # request/import path; connection acquisition below has its
+                # own bounded timeout and the pool can recover after outages.
+                pool.open(wait=False)
                 _postgres_pool = pool
     return _postgres_pool
 
