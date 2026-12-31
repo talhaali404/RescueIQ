@@ -152,6 +152,10 @@ The Compose stack is an operational deployment template, not proof that ClamAV o
 
 
 
+## Organization invitations
+
+Owners and administrators can create seven-day, role-scoped invitations for an email address, list invitation metadata, revoke an unused invitation, and accept an invitation while signed in to the matching account. The database stores only a SHA-256 token hash; the raw random token is returned once with no-store caching and must be shared through an approved private channel. Acceptance checks expiry, revocation, single use, matching account email, active organization status and existing membership state inside a serialized transaction. A suspended membership cannot be silently reactivated by an invitation; a previously revoked membership can be reinstated only through a fresh owner/admin invitation. Administrators cannot invite other administrators. Invitation email delivery is not included and must be supplied through an approved provider/workflow before this can be treated as a turnkey invitation system.
+
 ## Organization membership recovery
 
 Organization owners and authorized administrators can reinstate a membership previously marked `REVOKED` by adding the account again. Reinstatement updates the existing membership row rather than creating a duplicate, records a distinct audit event, and applies the requested role under the same organization-first lock. An administrator cannot reinstate an administrator membership; that remains an owner-only action. Memberships in `SUSPENDED` or other non-revoked states are not silently reactivated by this path, preserving organization-level and independent suspension decisions.
