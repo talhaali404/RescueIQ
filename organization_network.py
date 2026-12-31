@@ -120,6 +120,43 @@ def _detected_document(stream):
     return content_type, extension, size, digest.hexdigest()
 
 
+def _clamav_signature_freshness(host, port, timeout):
+    """Fail closed unless clamd reports a parseable, sufficiently fresh database."""
+    raw_max_age = os.environ.get("RESCUEIQ_CLAMAV_MAX_SIGNATURE_AGE_SECONDS", "604800").strip()
+    if not raw_max_age.isascii() or not raw_max_age.isdecimal():
+        raise EvidenceMalwareScanUnavailable("Evidence malware signature freshness setting is invalid.")
+    max_age = int(raw_max_age)
+    if not 3600 <= max_age <= 2592000:
+        raise EvidenceMalwareScanUnavailable("Evidence malware signature freshness setting is invalid.")
+    try:
+        with socket.create_connection((host, port), timeout=timeout) as connection:
+            connection.settimeout(timeout)
+            connection.sendall(b"zVERSION\0")
+            response = bytearray()
+            while len(response) < 1024 and b"\0" not in response:
+                part = connection.recv(512)
+                if not part:
+                    break
+                response.extend(part)
+    except (OSError, socket.timeout) as exc:
+        raise EvidenceMalwareScanUnavailable("Evidence malware scanner is unreachable.") from exc
+
+    version = bytes(response).split(b"\0", 1)[0].decode("utf-8", "replace").strip()
+    # clamd VERSION is: ClamAV <engine>/<database-version>/<database-build-date>.
+    # A missing or unrecognized build date is not evidence of fresh signatures.
+    try:
+        parts = version.split("/", 2)
+        if len(parts) != 3 or not parts[0].startswith("ClamAV ") or not parts[1].isdecimal():
+            raise ValueError("unrecognized ClamAV VERSION response")
+        built_at = datetime.strptime(parts[2].strip(), "%a %b %d %H:%M:%S %Y").replace(tzinfo=timezone.utc)
+    except (ValueError, TypeError) as exc:
+        raise EvidenceMalwareScanUnavailable("Evidence malware signature freshness could not be established.") from exc
+    age_seconds = (datetime.now(timezone.utc) - built_at).total_seconds()
+    if age_seconds < -300 or age_seconds > max_age:
+        raise EvidenceMalwareScanUnavailable("Evidence malware signatures are stale or have an invalid build date.")
+    return {"database_version": parts[1], "signature_age_seconds": int(max(0, age_seconds))}
+
+
 def _scan_evidence(stream):
     """Scan an evidence stream through a private ClamAV daemon (INSTREAM)."""
     host = os.environ.get("RESCUEIQ_CLAMAV_HOST", "").strip()
@@ -133,6 +170,9 @@ def _scan_evidence(stream):
     if not 1 <= port <= 65535 or not 1 <= timeout <= 60:
         raise EvidenceMalwareScanUnavailable("Evidence malware scanner settings are invalid.")
 
+    # Never accept a clean verdict from a scanner whose signature database
+    # cannot be dated or is older than the configured maximum age.
+    _clamav_signature_freshness(host, port, timeout)
     stream.seek(0)
     try:
         with socket.create_connection((host, port), timeout=timeout) as connection:
