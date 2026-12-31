@@ -36,9 +36,23 @@ if ($ManagedServiceAccount) {
 }
 New-Item -ItemType Directory -Force -Path $BackupRoot,$EncryptedRoot,$StateRoot | Out-Null
 function Set-RestrictedAcl([string]$Path,[bool]$Directory) {
-    if ($Directory) { $accountGrant=("{0}:(OI)(CI)F" -f $RunAsUser); $systemGrant="SYSTEM:(OI)(CI)F" }
-    else { $accountGrant=("{0}:F" -f $RunAsUser); $systemGrant="SYSTEM:F" }
-    & icacls.exe $Path /inheritance:r /grant:r $accountGrant $systemGrant | Out-Null
+    if ($Directory) {
+        $item=Get-Item -LiteralPath $Path -Force
+        if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "Sensitive directory must not be a reparse point: $Path"
+        }
+        $linked=Get-ChildItem -LiteralPath $Path -Force -Recurse -ErrorAction Stop |
+            Where-Object { ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 } |
+            Select-Object -First 1
+        if ($null -ne $linked) { throw "Sensitive directory contains a reparse point; inspect it before ACL changes: $($linked.FullName)" }
+        $accountGrant=("{0}:(OI)(CI)F" -f $RunAsUser)
+        $systemGrant="SYSTEM:(OI)(CI)F"
+        & icacls.exe $Path /inheritance:r /grant:r $accountGrant $systemGrant /T /C | Out-Null
+    } else {
+        $accountGrant=("{0}:F" -f $RunAsUser)
+        $systemGrant="SYSTEM:F"
+        & icacls.exe $Path /inheritance:r /grant:r $accountGrant $systemGrant | Out-Null
+    }
     if ($LASTEXITCODE -ne 0) { throw "Failed to restrict ACL on $Path" }
 }
 Set-RestrictedAcl $key $false
