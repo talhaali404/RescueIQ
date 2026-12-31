@@ -70,6 +70,7 @@ class MainActivity : AppCompatActivity() {
         status = TextView(this).apply { text = state.optString("sync_error").ifBlank { "Device credentials and human sessions are stored encrypted." }; root.addView(this) }
         root.addView(Button(this).apply { text = "Sign in as organization dispatcher"; setOnClickListener { signInHuman() } })
         root.addView(Button(this).apply { text = "Review & respond to organization offers"; setOnClickListener { openHumanOffers() } })
+        root.addView(Button(this).apply { text = "Retry pending human decisions"; setOnClickListener { retryPendingHumanDecisions() } })
         root.addView(Button(this).apply { text = "Manage response-unit availability"; setOnClickListener { openUnitAvailability() } })
         root.addView(Button(this).apply { text = "Sign out human session"; setOnClickListener { signOutHuman() } })
         root.addView(Button(this).apply { text = "Save secure device credentials"; setOnClickListener { saveCredentials() } })
@@ -278,6 +279,56 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun submitHumanOfferDecision(offer: HumanOffer, decision: String, note: String) {
+        val offerId = offer.id
+        val boundedNote = note.take(1000)
+        try {
+            store.update { state ->
+                val queue = state.optJSONArray("human_decision_queue") ?: JSONArray()
+                var existing = false
+                for (index in 0 until queue.length()) {
+                    val item = queue.optJSONObject(index) ?: continue
+                    if (item.optString("offer_id") == offerId) {
+                        require(item.optString("decision") == decision && item.optString("note") == boundedNote) {
+                            "A different response for this offer is already waiting for synchronization. Retry or reconcile it first."
+                        }
+                        existing = true
+                    }
+                }
+                if (!existing) {
+                    require(queue.length() < 50) { "Offline decision queue is full. Retry pending decisions before adding another." }
+                    queue.put(JSONObject().put("offer_id", offerId).put("decision", decision).put("note", boundedNote))
+                }
+                state.put("human_decision_queue", queue)
+            }
+        } catch (error: Exception) {
+            status.text = error.message ?: "Could not securely queue the human decision."
+            return
+        }
+        sendHumanDecision(offerId, decision, boundedNote)
+    }
+
+    private fun retryPendingHumanDecisions() {
+        val state = runCatching { store.read() }.getOrElse {
+            status.text = "Encrypted state unavailable."
+            return
+        }
+        val queue = state.optJSONArray("human_decision_queue") ?: JSONArray()
+        if (queue.length() == 0) {
+            status.text = "No pending human decisions need synchronization."
+            return
+        }
+        if (state.optString("human_session_cookie").isBlank()) {
+            status.text = "Sign in again before retrying queued human decisions."
+            return
+        }
+        status.text = "Retrying " + queue.length() + " pending decision(s)…"
+        for (index in 0 until queue.length()) {
+            val item = queue.optJSONObject(index) ?: continue
+            sendHumanDecision(item.optString("offer_id"), item.optString("decision"), item.optString("note"))
+        }
+    }
+
+    private fun sendHumanDecision(offerId: String, decision: String, note: String) {
         val state = runCatching { store.read() }.getOrElse {
             status.text = "Encrypted state unavailable."
             return
@@ -286,19 +337,20 @@ class MainActivity : AppCompatActivity() {
         val csrf = state.optString("human_csrf_token")
         val base = api.text.toString().trim().trimEnd('/')
         if (cookie.isBlank() || csrf.isBlank()) {
-            status.text = "Human session expired. Sign in again."
+            status.text = "Human session expired. Sign in again; the queued decision is preserved."
             return
         }
-        val body = JSONObject().put("decision", decision).put("note", note.take(1000))
+        val body = JSONObject().put("decision", decision).put("note", note)
             .toString().toRequestBody("application/json".toMediaType())
         val request = Request.Builder()
-            .url(base + "/api/network/dispatch-requests/" + offer.id + "/decision")
+            .url(base + "/api/network/dispatch-requests/" + offerId + "/decision")
             .post(body).header("Cookie", cookie).header("X-CSRFToken", csrf)
             .header("Accept", "application/json").build()
-        status.text = "Submitting " + decision + " for offer #" + offer.id + "…"
         httpClient.newCall(request).enqueue(object : Callback {
             override fun onFailure(call: Call, error: IOException) {
-                runOnUiThread { status.text = "Decision network error. Refresh offers before retrying." }
+                runOnUiThread {
+                    status.text = "Decision for offer #" + offerId + " is safely queued. Use Retry pending human decisions when online."
+                }
             }
             override fun onResponse(call: Call, response: Response) {
                 response.use {
@@ -307,11 +359,27 @@ class MainActivity : AppCompatActivity() {
                     val code = it.code
                     val success = it.isSuccessful
                     val message = result?.optString("error").orEmpty()
+                    if (success) {
+                        runCatching {
+                            store.update { current ->
+                                val currentQueue = current.optJSONArray("human_decision_queue") ?: JSONArray()
+                                val remaining = JSONArray()
+                                for (index in 0 until currentQueue.length()) {
+                                    val item = currentQueue.optJSONObject(index) ?: continue
+                                    if (item.optString("offer_id") != offerId) remaining.put(item)
+                                }
+                                current.put("human_decision_queue", remaining)
+                            }
+                        }
+                    }
                     runOnUiThread {
                         status.text = if (success) {
-                            "Offer #" + offer.id + ": " + decision + " recorded. Human administrator confirmation is still required."
-                        } else if (message.isNotBlank()) message
-                        else "Decision failed (" + code + "). Sign in again if the session expired."
+                            "Offer #" + offerId + ": " + decision + " recorded. Human administrator confirmation is still required."
+                        } else if (message.isNotBlank()) {
+                            "Offer #" + offerId + " remains queued: " + message
+                        } else {
+                            "Offer #" + offerId + " remains queued after response " + code + ". Retry when online."
+                        }
                     }
                 }
             }
