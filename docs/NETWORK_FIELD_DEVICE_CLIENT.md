@@ -45,3 +45,17 @@ Before field use, test at minimum:
 - No duplicate or backwards movement of the server's current live location after replay.
 
 Do not claim end-to-end encryption for location telemetry unless transport, device storage, server processing and key management have been independently reviewed. HTTPS protects data in transit; the current API necessarily processes coordinates on the server.
+
+## Native human dispatcher session API
+
+The Android field-device client can establish a separate human session through the existing Flask signed-session mechanism:
+
+- `POST /api/network/mobile/session` accepts an email/password JSON body and returns the signed session cookie through the normal secure `Set-Cookie` response, plus a CSRF token for subsequent state-changing requests. The response is `no-store`.
+- `GET /api/network/mobile/session` reports the current signed-in human identity.
+- `POST /api/network/mobile/session/logout` clears the signed session.
+- Store the session cookie and CSRF token only in the Android Keystore-protected encrypted state. Send the cookie on human API calls and `X-CSRFToken` on POST decisions. Never send the human cookie as a device bearer credential or vice versa.
+- Mobile sign-in rejects administrator accounts because the current administrator sign-in requires the existing TOTP/recovery MFA flow. It does not provide a password-only administrator bypass.
+- Dispatch decisions still pass through the existing `OWNER`/`ADMIN`/`DISPATCHER` membership check, active-organization check, incident lifecycle check and audit path. A driver/viewer membership or device bearer token cannot accept or reject an offer.
+- Session expiry or CSRF rejection requires the human operator to sign in again. The device GPS credential and telemetry queue are independent and remain usable without a human session.
+
+This API is implemented in source and wired to the existing password verifier and CSRF service. Android UI integration and SDK/device acceptance are tracked separately; this API has not been runtime-verified.
