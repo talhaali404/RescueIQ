@@ -142,6 +142,7 @@ def main() -> None:
                     }
                     replica_marker = replica_bucket.blob(f"valid/{project_ref}/{backup_id}.json")
                     try:
+                        replica_marker.reload()
                         existing = json.loads(replica_marker.download_as_bytes().decode("utf-8"))
                         if (existing.get("encrypted_sha256") != digest
                                 or existing.get("source_project_ref") != project_ref
