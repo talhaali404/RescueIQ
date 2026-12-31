@@ -1909,3 +1909,15 @@ Commits:
 - `b5a581b8ad4f60d868d7a3b2a25925db917bce03`
 
 No cloud resources, secrets, database state, tests, builds, QA, merge, or deployment were touched.
+
+## Escalation scheduler database hot-path indexes — 2026-12-31
+
+Added PostgreSQL migration `010_escalation_scheduler_indexes.sql` with:
+- A partial index for un-escalated Critical/Pending incident due-time scans.
+- A composite `(incident_id, event_type)` index for escalation/SLA idempotency lookups.
+
+Documented both indexes and the migration-window consideration in `docs/CLOUD_SCHEDULER_OPERATIONS.md`. Migration 010 is source-only and has not been applied to the populated Supabase project. No tests, builds, lint, QA, security scans, database changes, merge or deployment were performed.
+
+Commits:
+- `9488cb15606567f26bf06a8b14bc6cdeb270453e`
+- `5e581ab0499424ed1c067ede290e1fb77115e266`
