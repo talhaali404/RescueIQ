@@ -339,3 +339,10 @@ The Supabase Cron migrations 007 and 008 now validate the Vault endpoint URL aga
 ## Scheduler migration rerun safety — 2026-12-31
 
 Migrations 007 and 008 now unschedule every existing `cron.job` row matching their owned job name before creating the replacement schedule. This avoids leaving duplicate invocations if a prior/manual state contains more than one same-named job. The change is source-only; neither migration was executed and no live cron job was changed.
+
+
+## Scheduler readiness configuration gate — 2026-12-31
+
+The `GET /health/schedulers` response now separates persisted execution heartbeats from required runtime configuration. In addition to fresh evidence-rescan and SLA-escalation heartbeats, it checks that the evidence cron secret and effective escalation cron secret each meet the 32-character minimum, and that the authenticated HTTPS cloud-scanner adapter reports ready. The response exposes booleans only; it never returns secret values or scanner credentials.
+
+The endpoint returns HTTP 503 if any heartbeat is missing/stale or any required configuration is absent. This prevents an old heartbeat from being presented as sufficient evidence of current scheduler readiness when the cloud scanner or cron authentication is not configured. It remains a readiness signal, not proof of a successful external scan, notification delivery, or provider-side cron request. No tests, builds, deployment, migration, or runtime acceptance were performed for this source change.
