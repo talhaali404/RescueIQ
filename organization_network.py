@@ -653,6 +653,9 @@ def init_organization_schema(connect, use_postgres=False):
             "scanned_at": "TEXT",
             "scan_token": "TEXT",
             "scan_claimed_at": "TEXT",
+            "scan_provider": "TEXT",
+            "scan_signature_version": "TEXT",
+            "scan_signature_updated_at": "TEXT",
         }
         if use_postgres:
             for column, definition in evidence_columns.items():
