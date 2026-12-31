@@ -2221,7 +2221,8 @@ def install_organization_network(
         limit, offset = page
         with connect() as db:
             rows = db.execute("""
-                SELECT id, unit_name, unit_type, registration_code, latitude,
+                SELECT id, CAST(id AS TEXT) AS id_string,
+                       unit_name, unit_type, registration_code, latitude,
                        longitude, availability, last_seen_at, created_at
                 FROM organization_units WHERE organization_id=?
                 ORDER BY unit_name, id LIMIT ? OFFSET ?
@@ -3070,8 +3071,10 @@ def install_organization_network(
         limit, offset = page
         with connect() as db:
             rows = db.execute("""
-                SELECT u.id, u.unit_name, u.unit_type, u.latitude, u.longitude,
+                SELECT u.id, CAST(u.id AS TEXT) AS id_string,
+                       u.unit_name, u.unit_type, u.latitude, u.longitude,
                        u.availability, u.last_seen_at, o.id AS organization_id,
+                       CAST(o.id AS TEXT) AS organization_id_string,
                        o.name AS organization_name, o.district, o.province
                 FROM organization_units u JOIN organizations o ON o.id=u.organization_id
                 WHERE o.status='ACTIVE' AND u.latitude IS NOT NULL AND u.longitude IS NOT NULL
@@ -3099,7 +3102,8 @@ def install_organization_network(
             if not organization:
                 return json_error("Verified organization not found.", 404)
             rows = db.execute("""
-                SELECT id, unit_name, unit_type, availability, last_seen_at,
+                SELECT id, CAST(id AS TEXT) AS id_string,
+                       unit_name, unit_type, availability, last_seen_at,
                        latitude, longitude
                 FROM organization_units
                 WHERE organization_id=? AND availability='AVAILABLE'
