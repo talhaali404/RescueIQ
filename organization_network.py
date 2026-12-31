@@ -551,8 +551,16 @@ def install_organization_network(
 
     def page_response(key, rows, limit, offset, extra=None):
         has_more = len(rows) > limit
-        items = rows[:limit]
-        result = {key: [dict(row) for row in items],
+        items = []
+        for row in rows[:limit]:
+            item = dict(row)
+            # Keep the legacy numeric fields while exposing exact decimal
+            # strings for JavaScript clients and 64-bit database identifiers.
+            for field, value in tuple(item.items()):
+                if (field == "id" or field.endswith("_id")) and isinstance(value, int) and not isinstance(value, bool):
+                    item[f"{field}_string"] = str(value)
+            items.append(item)
+        result = {key: items,
                   "pagination": {
                       "limit": limit,
                       "offset": offset,
