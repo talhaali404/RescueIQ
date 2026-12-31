@@ -97,3 +97,6 @@ PR: #53 — keep OPEN and DRAFT.
 - Updated the staging acceptance runbook to keep malware scanning explicitly fail-closed within the existing Vercel + Supabase boundary; it no longer instructs operators to provision a different cloud scanner provider.
 - Removed Android physical-device acceptance as a Phase 1 requirement, consistent with the explicit removal of the native Android application and its build pipeline.
 - These changes align readiness tooling and operational instructions with the agreed Phase 1 scope. They do not resolve external provider configuration or constitute operational acceptance.
+
+- Evidence storage now requires both dedicated server-side Supabase S3 access-key values in the application configuration; ambient/default AWS credential-chain fallback is no longer accepted for the Supabase bucket.
+- The readiness preflight enforces the same explicit credential requirement, and the obsolete Cloudflare R2 region-selection branch was removed from the Supabase-only storage client.
