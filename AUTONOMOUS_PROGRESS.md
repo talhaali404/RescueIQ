@@ -791,7 +791,7 @@ No cloud resources, credentials, DNS, database schema/data, or deployments were 
 
 ## PostgreSQL migration boundary and Network schema — 2026-12-31
 
-- [x] Extracted the complete Network table/index inventory from `init_organization_schema()`: 12 tables and 13 indexes (including the message-idempotency and confirmed-unit uniqueness indexes).
+- [x] Extracted the complete Network table/index inventory from `init_organization_schema()`: 12 tables and 14 indexes (including the message-idempotency and confirmed-unit uniqueness indexes).
 - [x] Added `migrations/postgresql/003_national_emergency_network.sql` as an additive PostgreSQL migration with foreign keys, compatibility columns, fail-closed evidence scan state, RLS enabled, direct `anon`/`authenticated` table privileges revoked, and backend `service_role` policy/grants.
 - [x] Changed `app.py:init_db()` so PostgreSQL/Vercel cold starts no longer execute schema DDL; local SQLite initialization remains unchanged.
 - [blocked] Migration is source-prepared only. Do not apply it to the existing populated Supabase project until an isolated, explicitly designated staging target and verified pre-migration backup exist.
@@ -859,3 +859,10 @@ No cloud resources, credentials, DNS, database schema/data, or deployments were 
 - [x] Confirmed RESCUEIQ_ENV=production and DEMO_MODE=0 are shared across preview/production; preview remains hardened but is not separately profiled.
 - [x] Identified SECRET_KEY, CRON_SECRET, and RESCUEIQ_CRON_SECRET as shared secret entries targeting preview and production. Separate preview-only secrets are required before enabling untrusted branch previews; no secret was decrypted or changed.
 - [x] Confirmed evidence S3 credentials are separately scoped per environment; bucket/endpoint config is shared and not yet matched to the actual bucket.
+
+
+## Network migration source reconciliation — 2026-12-31
+
+- [x] Performed a static column-name comparison between the original Network schema initializer and migration 003: all 12 source tables and all original columns are represented in the migration; scanner metadata/compatibility columns are additive.
+- [x] Compared index names: all 12 original indexes are present; two additional uniqueness indexes cover message idempotency and confirmed-unit uniqueness (14 total).
+- [blocked] This was source comparison only. No SQL migration was executed against Supabase and no schema/runtime validation was performed.
