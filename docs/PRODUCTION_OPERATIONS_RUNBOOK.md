@@ -50,7 +50,7 @@ sudo systemctl start rescueiq-backup.service
 sudo journalctl -u rescueiq-backup.service --since today
 ```
 
-The timer runs daily at 02:17 UTC with a randomized delay of up to 20 minutes and catches up after host downtime. The manual start above is an initial operator-supervised execution, not a restore drill. Confirm the manifest and run `scripts/verify_backups.py` against the resulting timestamped directory. Do not enable the timer until the environment file, service account, database access, encrypted destination and off-host replication plan have been reviewed.
+The timer runs daily at 02:17 UTC with a randomized delay of up to 20 minutes and catches up after host downtime. The oneshot service has a 35-minute execution ceiling and retries failures up to three times with a five-minute delay; inspect the systemd journal and configure host-level alerting for exhausted retries. The manual start above is an initial operator-supervised execution, not a restore drill. Confirm the manifest and run `scripts/verify_backups.py` against the resulting timestamped directory. Do not enable the timer until the environment file, service account, database access, encrypted destination and off-host replication plan have been reviewed.
 
 ### PostgreSQL primary database
 
