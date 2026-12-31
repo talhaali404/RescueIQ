@@ -118,3 +118,12 @@ Production must not depend on the developer's PC, Windows Task Scheduler, local 
 - Read-only counts show 3 custom RescueIQ users in public.users and 0 Supabase Auth users in auth.users. The current app uses Flask session authentication; Realtime cannot safely authorize user subscriptions yet.
 - Supabase Realtime publication remains empty. Keep SSE/REST polling fallback and do not grant browser/mobile roles direct access.
 - The escalation function is not SECURITY DEFINER, but its search_path was unset. A reviewed migration 005_harden_escalation_search_path.sql has been prepared to pin pg_catalog, public. It has not been applied.
+
+
+## Vercel environment scope follow-up — 2026-12-31
+
+- Production and preview each have a separate RESCUEIQ_DATABASE_URL entry. Values were not decrypted, so the actual database identities and pooler configuration remain unverified.
+- RESCUEIQ_ENV=production and RESCUEIQ_DEMO_MODE=0 are shared across production and preview. Preview therefore currently runs with production-mode behavior; this is fail-closed but not a fully separated preview profile.
+- SECRET_KEY, CRON_SECRET, and RESCUEIQ_CRON_SECRET are each configured as one secret entry targeting both preview and production. Separate preview credentials should be created/rotated before untrusted feature-branch previews are enabled. No secret was decrypted, rotated, or changed.
+- Supabase S3 access-key and secret-key entries are separately scoped to development, preview, and production; bucket and endpoint config values are shared across those scopes. Actual bucket mapping remains unverified.
+- RESCUEIQ_ALLOW_EPHEMERAL_RATE_LIMIT=1 is present in both scopes, but the new code accepts this exception only when DEMO_MODE is enabled. Both scopes currently have DEMO_MODE=0, so production/preview use shared PostgreSQL storage by default when their database URL is configured.
