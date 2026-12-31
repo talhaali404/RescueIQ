@@ -206,6 +206,9 @@
  let realtimeConnectTimer = null;
  let latestEnrolledDeviceToken = '';
  let unitDeviceCredentialRequestPending = false;
+ let pendingMessageRequestId = '';
+ let pendingMessageText = '';
+ let pendingMessageConversationId = 0;
  const $ = id => document.getElementById(id);
  const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
  async function api(url, options={}){
@@ -551,9 +554,13 @@
  $('networkMessageForm').addEventListener('submit',async event=>{
   event.preventDefault();const conversationId=selectedConversationId;if(!conversationId)return;
   const messageText=$('networkMessageText').value;
+  if(!pendingMessageRequestId||pendingMessageText!==messageText||pendingMessageConversationId!==conversationId){
+   pendingMessageRequestId=crypto.randomUUID();pendingMessageText=messageText;pendingMessageConversationId=conversationId;
+  }
   try{
-   await api('/api/network/conversations/'+conversationId+'/messages',{method:'POST',body:JSON.stringify({message:messageText})});
+   await api('/api/network/conversations/'+conversationId+'/messages',{method:'POST',headers:{'Idempotency-Key':pendingMessageRequestId},body:JSON.stringify({message:messageText})});
    if(conversationId!==selectedConversationId||$('conversationPanel').hidden)return;
+   pendingMessageRequestId='';pendingMessageText='';pendingMessageConversationId=0;
    $('networkMessageText').value='';await pollMessages(false);
   }catch(error){if(conversationId===selectedConversationId&&!$('conversationPanel').hidden)$('conversationFeedback').textContent=error.message;}
  });
