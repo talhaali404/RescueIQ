@@ -871,7 +871,7 @@ def process_escalations():
 
         # Severity-based review and response SLA notifications share the
         # existing scheduler and escalation_history idempotency ledger.
-        sla_rows = db.execute("""
+        sla_rows = db.execute(f"""
             SELECT i.id, i.title, i.severity, i.status, i.created_at,
                    (SELECT rv.details_json FROM audit_events rv
                     WHERE rv.entity_type='incident' AND rv.entity_id=i.id
@@ -879,8 +879,8 @@ def process_escalations():
                     ORDER BY rv.id DESC LIMIT 1) AS review_details
             FROM incidents i
             WHERE i.status <> 'Resolved'
-            ${lock_clause}
-        """.replace("${lock_clause}", lock_clause)).fetchall()
+            {lock_clause}
+        """).fetchall()
         policies = load_triage_sla_policies(db)
         administrators = db.execute(
             "SELECT id FROM users WHERE role='admin'"
