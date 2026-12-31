@@ -1579,3 +1579,12 @@ Commits:
 Commits:
 - `bd9b8afddebec338c6e02c2bbb0d78918ff481f8` — bind offline decisions to account identity.
 - `2aab25df0319ea7bc70082026ede6735468e216f` — enforce original account on submit/retry.
+
+## Offline decision note compatibility (2026-12-31)
+
+- [x] Kept the encrypted retry queue's 1,000-character note bound while allowing normal multiline response notes supported by the API.
+- [x] Documented the note behavior.
+- [ ] Runtime acceptance remains pending.
+
+Commits:
+- `2c58fdb789eeb10a9ed7b7759c01a8a0f7cd0cb8` — allow multiline decision notes.
