@@ -3721,6 +3721,9 @@ def export_incident_calibration_labels():
     response.headers["Content-Disposition"] = 'attachment; filename="rescueiq-incident-calibration-labels.csv"'
     response.headers["Cache-Control"] = "no-store, max-age=0"
     response.headers["Pragma"] = "no-cache"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    response.headers["Referrer-Policy"] = "no-referrer"
     return response
 
 
