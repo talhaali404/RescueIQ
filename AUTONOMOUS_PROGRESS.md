@@ -1469,3 +1469,15 @@ Commits:
 - `57e1bea081bb0782d21266787cd156d0319752c4` — add server-side triage ownership filtering.
 - `c6573c3af0df20fbb4b0cbf29aef0e0cfa3b0f20` — add owner filter UI.
 - `b5d6e49668aca53ec34c877f8830c06bde0ca4cc` — document owner filtering.
+
+
+## Follow-up hardening — triage owner filter and device offer status normalization (2026-12-31)
+
+- [x] Normalized device pending-offer incident lifecycle matching case-insensitively, so closed/resolved/cancelled incidents are not returned due to casing differences.
+- [x] Normalized invalid triage owner filter values and retained active-administrator-only selection.
+- [x] Parsed the changed triage owner filter and pagination Jinja fragments; no `{#` collisions found.
+- [ ] No tests, builds, lint, QA, security scans or runtime checks were run.
+
+Commits:
+- `7efcdaf3c87d1776eacfdf0a7667a6fef99087b2` — normalize device offer lifecycle filter.
+- `513e430075beb595fb54226840c3732e69d1d0d5` — normalize triage owner filter.
