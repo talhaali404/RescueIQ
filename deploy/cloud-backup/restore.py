@@ -9,14 +9,14 @@ import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 import psycopg
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict
 from google.cloud import kms, storage
 
-from main import BackupFailure, required, verify_artifact
+from main import BackupFailure, required, sha256_file, verify_artifact
 
 LOG = logging.getLogger("rescueiq.cloud_restore")
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO").upper(),
@@ -36,12 +36,16 @@ def _target_empty(database_url: str) -> None:
             "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace "
             "WHERE n.nspname='public' AND p.prokind IN ('f','p')"
         ).fetchone()[0]
+        public_relations = connection.execute(
+            "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
+            "WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','S','f')"
+        ).fetchone()[0]
         custom_types = connection.execute(
             "SELECT count(*) FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace "
             "WHERE n.nspname='public' AND t.typtype IN ('c','d','e') "
             "AND t.typname NOT LIKE 'pg_%'"
         ).fetchone()[0]
-        if tables or routines or custom_types:
+        if tables or routines or custom_types or public_relations:
             raise BackupFailure(
                 "Restore target is not empty; refusing to overwrite existing public objects."
             )
@@ -56,7 +60,7 @@ def _restore_args(database_url: str, dump_path: Path) -> tuple[list[str], dict[s
     database = unquote(parsed.path.lstrip("/"))
     if not username or not password or not database:
         raise BackupFailure("Restore target URI is missing username, password, or database.")
-    query = dict((key, values[-1]) for key, values in __import__("urllib.parse").parse.parse_qs(parsed.query).items())
+    query = dict((key, values[-1]) for key, values in parse_qs(parsed.query).items())
     sslmode = query.get("sslmode") or "require"
     if sslmode not in {"require", "verify-ca", "verify-full"}:
         raise BackupFailure("Restore target connection must enforce TLS.")
@@ -104,8 +108,11 @@ def main() -> None:
         raise BackupFailure("Explicit isolated non-production restore confirmation is missing.")
     database_url = required("RESCUEIQ_RESTORE_DATABASE_URL")
     parsed = urlsplit(database_url)
-    if source_ref in (parsed.hostname or "") or source_ref in (parsed.username or ""):
+    target_identity = (parsed.hostname or "") + " " + (parsed.username or "")
+    if source_ref in target_identity:
         raise BackupFailure("Restore target connection appears to reference the source project.")
+    if target_ref not in target_identity:
+        raise BackupFailure("Restore target connection does not identify the declared non-production project.")
     bucket_name = required("RESCUEIQ_BACKUP_GCS_BUCKET")
     backup_id = required("RESCUEIQ_RESTORE_BACKUP_ID")
     gcs = storage.Client()
@@ -128,7 +135,7 @@ def main() -> None:
         work = Path(temp)
         encrypted = work / "selected-backup.rqb"
         blob.download_to_filename(str(encrypted), if_generation_match=blob.generation, checksum="crc32c")
-        if marker.get("encrypted_sha256") != __import__("hashlib").sha256(encrypted.read_bytes()).hexdigest():
+        if marker.get("encrypted_sha256") != sha256_file(encrypted):
             raise BackupFailure("Selected encrypted backup failed SHA-256 verification.")
         manifest = verify_artifact(
             encrypted, kms.KeyManagementServiceClient(), source_ref, work
