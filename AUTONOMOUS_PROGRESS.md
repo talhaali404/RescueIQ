@@ -200,3 +200,6 @@ Evidence authorization race hardening: after the private object is uploaded and 
 
 
 SQLite concurrency hardening: introduced a Network write-transaction helper that acquires `BEGIN IMMEDIATE` before critical read/authorize/write flows on SQLite, while leaving PostgreSQL on its existing targeted row-lock strategy. Applied across membership, unit/device administration, telemetry, evidence review/upload/rescan, dispatch, conversation creation/messaging and read receipts. This closes stale authorization/read-to-write races that SQLite's deferred transaction behavior would otherwise leave open. No checks were run.
+
+
+Transaction strategy documentation: the Network API guide now explains that SQLite uses an immediate write reservation before critical read/authorize/write workflows, while PostgreSQL uses targeted row locks and stable lock ordering. No tests, builds, lint, QA, security scans, or manual checks were run.
