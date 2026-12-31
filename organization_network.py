@@ -2385,6 +2385,7 @@ def install_organization_network(
                 organization_ids.append(parsed)
         stamp = utc_text()
         created = []
+        skipped_organization_ids = []
         with connect() as db:
             begin_network_write(db)
             # Serialize offer creation against incident closure. Organization
@@ -2406,6 +2407,10 @@ def install_organization_network(
                 ).fetchone()
                 if org:
                     active_organizations.add(organization_id)
+            skipped_organization_ids = [
+                organization_id for organization_id in organization_ids
+                if organization_id not in active_organizations
+            ]
             for organization_id in organization_ids:
                 if organization_id not in active_organizations:
                     continue
@@ -2422,7 +2427,8 @@ def install_organization_network(
                 record_audit_event(db, "dispatch.offers_created", "incident", incident_id,
                                    {"dispatch_request_ids": created})
         return jsonify({"incident_id": incident_id, "created_request_ids": created,
-                        "created_count": len(created)}), 201 if created else 200
+                        "created_count": len(created),
+                        "skipped_organization_ids": skipped_organization_ids}), 201 if created else 200
 
     @bp.post("/api/network/dispatch-requests/<int(min=1,max=9223372036854775807):request_id>/decision")
     @login_required
