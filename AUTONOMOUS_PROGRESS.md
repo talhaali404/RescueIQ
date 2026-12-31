@@ -1284,3 +1284,22 @@ Commits:
 - `afe8bf41897a1794a26dfeb237c9f86cc083f0fc` — add authenticated confirmed-dispatch feed.
 - `9093175c5cf50868d5734426bc46cd6e90478f01` — add Android confirmed-dispatch notifications.
 - `adc54d244d7fecc78bd96edab1b4ffe8c2bc08da` — request notification permission.
+
+
+## Priority 1 follow-up — triage ownership workload analytics (2026-12-31)
+
+- [x] Extended the admin analytics query to load the latest ownership audit event for active incidents in the selected date range.
+- [x] Aggregated workload only for accounts that currently retain the administrator role; demoted/deleted owners are counted in the unassigned/inactive-owner bucket.
+- [x] Added a desktop ownership distribution table with per-admin active incident counts and an unassigned/inactive-owner total.
+- [x] Preserved the human-only assignment model; workload metrics do not auto-assign, escalate or dispatch.
+- [x] Parsed the complete modified analytics template with Jinja: PASS; no `{#` collisions.
+- [ ] Dedicated triage queue pagination, workload balancing, configurable SLA policy and notifications remain incomplete.
+- [ ] No tests, builds, lint, QA, security scans or runtime checks were run.
+- [x] No production infrastructure, database, merge or deployment was changed.
+
+Commits:
+- `f3e6fba801f697d6b9aba6b7c2c43b7e680f6fcf` — add active triage ownership workload aggregation.
+- `b7931c63ec887cc277c706b47e522896a56c9227` — count workload only for current administrators.
+- `19773b3b751ed2d431182d62a1c6487978f994f8` — calculate unassigned active workload.
+- `4584570793ed1b3a047c14bf62ccc43a18946830` — show workload distribution.
+- `dc06fca78dcd6f48de999f9c1e634289da4717c3` — stabilize owner ordering.
