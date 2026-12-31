@@ -515,9 +515,10 @@
    const data=await api('/api/network/organizations/'+organizationId+'/invitations',{method:'POST',body:JSON.stringify({email,member_role})});
    if(organizationId!==selectedOrganizationId||$('memberPanel').hidden)return;
    $('memberInvitationEmail').value='';
-   latestInvitationToken=String(data.invite_token||'');
+   const delivery=String(data.delivery||'');
+   latestInvitationToken=delivery==='Invitation email sent successfully.'?'':String(data.invite_token||'');
    $('copyMemberInvitationToken').hidden=!latestInvitationToken;
-   $('memberInvitationFeedback').textContent=latestInvitationToken?'Invitation created. Copy the one-time token and share it with the invited person through a private channel. The token will not be shown again.':'Invitation created, but the server did not return a token. Check invitation status before proceeding.';
+   $('memberInvitationFeedback').textContent=delivery==='Invitation email sent successfully.'?delivery+' The recipient must sign in with the invited email address and accept the one-time invitation in the Network portal.':(latestInvitationToken?delivery+' Copy the one-time token and share it privately. It will not be shown again.':'Invitation created, but no usable delivery method or token was returned. Check invitation status before proceeding.');
    await loadMemberInvitations();
   }catch(error){if(organizationId===selectedOrganizationId&&!$('memberPanel').hidden)$('memberInvitationFeedback').textContent=error.message;}
  });
