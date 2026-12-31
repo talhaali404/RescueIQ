@@ -206,28 +206,28 @@ class MainActivity : AppCompatActivity() {
             val item = inbox.optJSONObject(index) ?: continue
             val incidentId = item.optLong("incident_id", 0L)
             details.append("INCIDENT #").append(incidentId).append(" · ")
-                .append(item.optString("status", "CONFIRMED")).append("\\n")
-                .append(item.optString("title", "Emergency incident")).append("\\n")
+                .append(item.optString("status", "CONFIRMED")).append("\n")
+                .append(item.optString("title", "Emergency incident")).append("\n")
                 .append(item.optString("severity")).append(" · ")
-                .append(item.optString("category")).append("\\n")
-                .append(item.optString("location")).append("\\n")
+                .append(item.optString("category")).append("\n")
+                .append(item.optString("location")).append("\n")
             val description = item.optString("description").take(1200)
-            if (description.isNotBlank()) details.append(description).append("\\n")
+            if (description.isNotBlank()) details.append(description).append("\n")
             val latitude = item.opt("latitude")
             val longitude = item.opt("longitude")
             if (latitude is Number && longitude is Number) {
-                details.append("Coordinates: ").append(latitude).append(", ").append(longitude).append("\\n")
+                details.append("Coordinates: ").append(latitude).append(", ").append(longitude).append("\n")
             }
             if (item.optString("confirmed_at").isNotBlank()) {
-                details.append("Confirmed: ").append(item.optString("confirmed_at")).append("\\n")
+                details.append("Confirmed: ").append(item.optString("confirmed_at")).append("\n")
             }
             if (item.optString("dispatch_message").isNotBlank()) {
-                details.append("Dispatcher: ").append(item.optString("dispatch_message")).append("\\n")
+                details.append("Dispatcher: ").append(item.optString("dispatch_message")).append("\n")
             }
             if (item.optString("confirmation_note").isNotBlank()) {
-                details.append("Confirmation: ").append(item.optString("confirmation_note")).append("\\n")
+                details.append("Confirmation: ").append(item.optString("confirmation_note")).append("\n")
             }
-            details.append("\\n────────────────────────\\n\\n")
+            details.append("\n────────────────────────\n\n")
         }
         AlertDialog.Builder(this)
             .setTitle("Confirmed dispatch inbox · ${inbox.length()} saved")
