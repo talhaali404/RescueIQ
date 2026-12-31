@@ -90,7 +90,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Regression coverage was added for the above cases; tests have not been executed under the current instruction.
 
 ## Current active task
-Continue API workflow hardening after the latest source review. Organization review, membership invitation, unit/device naming, dispatch offer/decision/confirmation, and conversation message endpoints now reject non-string payload values and over-limit text instead of coercing arbitrary JSON values into strings. Dispatch-offer creation now serializes incident/organization lifecycle checks, and conversation creation locks its incident and organization records before insertion. Continue reviewing resource bounds, transaction/error handling, and desktop workflow integration. No execution checks were run.
+Continue API workflow hardening after the latest source review. Organization review, membership invitation, unit/device naming, dispatch offer/decision/confirmation, and conversation message endpoints now reject non-string payload values and over-limit text instead of coercing arbitrary JSON values into strings. Dispatch-offer creation now serializes incident/organization lifecycle checks, and conversation creation locks its incident and organization records before insertion. Continue reviewing resource bounds, transaction/error handling, and desktop workflow integration. Membership and response-unit creation now distinguish database constraint conflicts from unexpected persistence/audit failures. No execution checks were run.
 
 ## Remaining implementation tasks
 1. Finish the source-level evidence-worker and realtime-gateway lifecycle review; make only justified narrow fixes.
@@ -107,7 +107,7 @@ Continue API workflow hardening after the latest source review. Organization rev
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`6790d2880e66c5ca699304419f9d518924c2dcd5`
+`70c4e54b60f33f9737693e2026da4e0c74e7946d`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -158,3 +158,6 @@ API payload validation hardening: mutating Network endpoints now enforce text ty
 
 
 Concurrent lifecycle hardening: dispatch-offer creation now locks the incident against closure and locks eligible organizations in stable ID order before inserting offers, preventing stale active-state decisions and reducing multi-organization lock-order deadlocks. Conversation creation now locks the incident and active organization before insertion on PostgreSQL. No tests, builds, lint, QA, security scans, or manual checks were run.
+
+
+Database error semantics: organization member invitation and response-unit creation now map actual integrity/constraint conflicts to HTTP 409, while unexpected database or audit failures are logged and return HTTP 500. Previously, all exceptions in these workflows were incorrectly presented as duplicate conflicts. No tests, builds, lint, QA, security scans, or manual checks were run.
