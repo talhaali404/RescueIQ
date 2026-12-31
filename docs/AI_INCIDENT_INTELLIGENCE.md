@@ -56,3 +56,8 @@ This is the first development increment for Priority 1 of the National Emergency
 
 
 The dedicated queue additionally supports server-side triage-owner filtering, including the unassigned state, based on the latest append-only ownership audit event. Only currently active administrator accounts are selectable as owners. The existing administrator handoff control remains the mechanism to change ownership; the queue filter does not assign incidents automatically.
+
+
+## Evidence-backed human review decisions
+
+Administrators can keep an incident UNVERIFIED without a note, but changing its review state to SUSPECTED or CONFIRMED now requires a non-empty operator note (maximum 500 characters). The server enforces this requirement independently of the browser UI and records the note, prior state, new state, and human decision source in the audit event. AI indicators never automatically classify a report as suspected or confirmed. A CONFIRMED decision means an authorized administrator has reviewed the report as genuine; it does not turn an uncalibrated AI confidence value into a probability or replace dispatch judgment.
