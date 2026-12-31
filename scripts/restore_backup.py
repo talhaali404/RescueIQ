@@ -21,9 +21,22 @@ def restore_sqlite_backup(backup_dir: Path, destination: Path) -> Path:
     verified = verify_backup(backup_dir)
 
     manifest = json.loads((backup_dir / "manifest.json").read_text(encoding="utf-8"))
-    entries = [entry for entry in manifest["files"] if entry.get("backend") == "sqlite"]
-    if len(entries) != len(verified):
+    entries = manifest.get("files") if isinstance(manifest, dict) else None
+    if not isinstance(entries, list) or len(entries) != len(verified):
         raise ValueError("This isolated restore utility accepts SQLite-only backup sets.")
+    verified_names = set(verified)
+    restore_names = set()
+    for entry in entries:
+        if not isinstance(entry, dict) or entry.get("backend") != "sqlite":
+            raise ValueError("This isolated restore utility accepts SQLite-only backup sets.")
+        filename = entry.get("file")
+        # Only copy filenames returned by the full verifier. The manifest is read
+        # again here, so do not let a changed entry introduce a new filesystem path.
+        if not isinstance(filename, str) or filename not in verified_names or filename in restore_names:
+            raise ValueError("Backup manifest changed or contains an invalid restore entry.")
+        restore_names.add(filename)
+    if restore_names != verified_names:
+        raise ValueError("Backup manifest changed during restore preparation.")
     if not entries:
         raise ValueError("No SQLite database files were found in this backup set.")
     if destination.exists() and (not destination.is_dir() or any(destination.iterdir())):
