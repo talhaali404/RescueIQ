@@ -61,6 +61,18 @@ def main() -> None:
     client = storage.Client()
     source_bucket = client.bucket(source_name)
     replica_bucket = client.bucket(replica_name)
+    # A different bucket name is not sufficient for disaster independence:
+    # both buckets must be owned by distinct GCP projects.
+    try:
+        source_bucket.reload()
+        replica_bucket.reload()
+        source_project_number = str(source_bucket.project_number or "")
+        replica_project_number = str(replica_bucket.project_number or "")
+    except Exception as exc:
+        raise BackupFailure("Could not verify primary and replica bucket project ownership.") from exc
+    if (not source_project_number or not replica_project_number
+            or source_project_number == replica_project_number):
+        raise BackupFailure("Primary and replica backup buckets must belong to independently administered GCP projects.")
     markers = source_bucket.list_blobs(prefix=f"valid/{project_ref}/")
     replicated = 0
     skipped = 0
