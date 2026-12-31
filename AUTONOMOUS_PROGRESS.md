@@ -1898,3 +1898,14 @@ Latest architecture/documentation commits:
 - `d39191373b88e6ab70387bd1b669e35cf3c12b8b`
 
 No tests, builds, lint, QA, security scans, or runtime checks were run.
+
+## Infrastructure tracker and template boundary labels — 2026-12-31
+
+Updated `INFRASTRUCTURE_READINESS.md` to mark managed malware scanning BLOCKED under the approved Vercel + Supabase-only boundary; local scanner assets are not production dependencies. Added prominent NON-TARGET / DO NOT PROVISION notices to the Cloud Run scanner and Cloud Run/GCS/KMS backup documentation so historical templates cannot be mistaken for approved production infrastructure.
+
+Commits:
+- `dfd6a319349a57c84f8501cc5c94a89d44adab03`
+- `628e0245c0c8d70cde100600c9e9bb9683c40f87`
+- `b5a581b8ad4f60d868d7a3b2a25925db917bce03`
+
+No cloud resources, secrets, database state, tests, builds, QA, merge, or deployment were touched.
