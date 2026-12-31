@@ -220,7 +220,18 @@ def main() -> None:
         LOG.warning("No VALID backup markers found; retention made no deletions.")
         return
 
-    ordered = sorted(markers, key=lambda item: _timestamp(item["verified_at"]), reverse=True)
+    dated_markers = []
+    for record in markers:
+        try:
+            _timestamp(record["verified_at"])
+        except Exception:
+            LOG.warning("Preserving marker with invalid timestamp: %s", record.get("_marker_name"))
+            continue
+        dated_markers.append(record)
+    if not dated_markers:
+        LOG.error("No validly dated backup markers; all artifacts preserved.")
+        return
+    ordered = sorted(dated_markers, key=lambda item: _timestamp(item["verified_at"]), reverse=True)
     # The backup job already read-back/decrypted every artifact before writing
     # its VALID marker. Re-authenticate the newest recovery point (and fall back
     # through older points if necessary) before allowing any retention deletion.
@@ -235,9 +246,9 @@ def main() -> None:
     if protected_id is None:
         LOG.error("No recoverable backup passed verification; all backups preserved.")
         return
-    keep = _retention_set(markers, daily_keep, weekly_keep, monthly_keep, max_age_days)
+    keep = _retention_set(dated_markers, daily_keep, weekly_keep, monthly_keep, max_age_days)
     keep.add(protected_id)
-    candidates = [item for item in markers if item["backup_id"] not in keep]
+    candidates = [item for item in dated_markers if item["backup_id"] not in keep]
     if not candidates:
         orphaned = _cleanup_unmarked_artifacts(bucket, project_ref, orphan_max_age_days)
         LOG.info("Retention complete; no verified backup eligible for deletion; unmarked_removed=%s", orphaned)
