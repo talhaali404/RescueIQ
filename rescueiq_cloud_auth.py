@@ -61,6 +61,13 @@ def _vercel_subject_token(timeout: float, audience: str) -> str:
     return token
 
 
+def _is_vercel_host(hostname: str) -> bool:
+    """Reject the Vercel-owned hostname and all of its subdomains."""
+    normalized = hostname.rstrip(".").lower()
+    blocked_domain = "vercel.com"
+    return normalized == blocked_domain or normalized.endswith("." + blocked_domain)
+
+
 def _google_id_token(timeout: float, scanner_url: str) -> str:
     if not has_request_context() or not request.headers.get("x-vercel-oidc-token", "").strip():
         raise CloudIdentityUnavailable("Vercel OIDC request token is missing.")
@@ -74,7 +81,7 @@ def _google_id_token(timeout: float, scanner_url: str) -> str:
     if (
         parsed_vercel_audience.scheme != "https"
         or not parsed_vercel_audience.hostname
-        or "vercel.com" in parsed_vercel_audience.hostname
+        or _is_vercel_host(parsed_vercel_audience.hostname)
         or parsed_vercel_audience.path not in {"", "/"}
         or parsed_vercel_audience.query
         or parsed_vercel_audience.fragment
