@@ -1,0 +1,67 @@
+# Vercel Environment Matrix — RescueIQ
+
+Inspection date: 2026-12-31. Only variable names, types and target scopes were inspected. Secret values were not decrypted or copied.
+
+## Existing project
+
+- Project: `rescueiq-command-center`
+- Framework: Flask
+- Function region: `bom1` (Mumbai)
+- Team plan: Hobby
+- Git deployment context: no linked projects returned. The existing project is not connected to `talhaali404/RescueIQ`.
+- Do not create a duplicate project. The owner must connect the existing project to GitHub in Vercel Settings → Git.
+
+## Existing variables and scopes
+
+| Variable | Existing scope | Observation |
+|---|---|---|
+| `RESCUEIQ_DATABASE_URL` | Preview, Production (separate entries) | Values not decrypted; verify each points to the intended Supabase project/role |
+| `SECRET_KEY` | Preview + Production (one shared entry) | Same secret is shared across environments; create separate preview/production secrets only after explicit credential-change approval |
+| `CRON_SECRET` | Preview + Production (one shared entry) | Shared; rotate/split only after identifying all cron callers |
+| `RESCUEIQ_CRON_SECRET` | Preview + Production (one shared entry) | Shared; review whether duplicate with CRON_SECRET is still required |
+| `RESCUEIQ_ENV` | Preview + Production | Values not read |
+| `RESCUEIQ_DEMO_MODE` | Preview + Production | Values not read |
+| `RESCUEIQ_ALLOW_EPHEMERAL_RATE_LIMIT` | Preview + Production | Value not read; do not assume memory limiter is enabled or disabled |
+| `RESCUEIQ_PUBLIC_BASE_URL` | Preview + Production (one shared entry) | Environment-specific callback/base URLs should be reviewed |
+| `RESCUEIQ_EVIDENCE_STORAGE_PROVIDER` | Development, Preview, Production | Shared provider selection |
+| `RESCUEIQ_EVIDENCE_S3_BUCKET` | Development, Preview, Production | One shared bucket value across environments; separate preview bucket/prefix isolation needs review |
+| `RESCUEIQ_EVIDENCE_S3_ENDPOINT_URL` | Development, Preview, Production | Shared endpoint |
+| `RESCUEIQ_EVIDENCE_S3_REGION` | Development, Preview, Production | Shared region |
+| `RESCUEIQ_EVIDENCE_S3_ACCESS_KEY_ID` | Development, Preview, Production (separate entries) | Values not read |
+| `RESCUEIQ_EVIDENCE_S3_SECRET_ACCESS_KEY` | Development, Preview, Production (separate entries) | Values not read |
+| `RESCUEIQ_GATEWAY_SECRET` | Production | Shared secret for the configured origin gateway |
+| `RESCUEIQ_SMTP_HOST`, `PORT`, `USERNAME`, `PASSWORD`, `FROM`, `USE_SSL` | Production | Mail integration is production-only |
+| `GEMINI_API_KEY` | Preview, Production (separate entries) | Values not read |
+| `RESCUEIQ_ADMIN_EMAIL`, `RESCUEIQ_ADMIN_PASSWORD` | Preview, Production (separate entries) | Values not read |
+
+## Missing cloud-infrastructure variables
+
+The current environment-name inventory does not include:
+
+- `RESCUEIQ_CLOUD_SCANNER_URL`
+- `RESCUEIQ_CLOUD_SCANNER_TOKEN`
+- `RESCUEIQ_CLOUD_SCANNER_TIMEOUT`
+- `RESCUEIQ_CLOUD_SCANNER_MAX_SIGNATURE_AGE_SECONDS`
+- `RESCUEIQ_RATE_LIMIT_STORAGE_URI`
+- Cloud backup/replication/KMS configuration (these belong in Secret Manager for Cloud Run Jobs, not Vercel request functions)
+
+No placeholder values were inserted. The cloud scanner is source-prepared but not provisioned; the shared PostgreSQL rate-limit migration is not applied.
+
+## Required environment separation
+
+Before any preview or production deployment:
+
+1. Confirm the Preview and Production `RESCUEIQ_DATABASE_URL` entries point to the intended separate database projects/environments and use the approved connection role. Do not print or paste connection strings.
+2. Split `SECRET_KEY`, cron secrets, and `RESCUEIQ_PUBLIC_BASE_URL` between Preview and Production after explicit authorization and after all callers are inventoried.
+3. Use a separate private evidence bucket (or an explicitly isolated prefix with verified policies) for Preview; production evidence must never be mixed with preview data.
+4. Keep S3 credentials server-only. They bypass Supabase Storage RLS and must never be placed in client bundles.
+5. Configure the cloud scanner URL/token only after its Cloud Run service and ingress/auth model are approved.
+6. Configure a shared PostgreSQL or managed distributed rate-limit backend before real production traffic; do not use per-instance memory counters.
+7. Keep `RESCUEIQ_DEMO_MODE=0` for both hosted environments and verify the actual value in Vercel without disclosing secrets.
+
+## Safe inspection boundaries
+
+- No values were decrypted.
+- No environment variable was created, changed, rotated, or deleted.
+- No deployment was triggered.
+- No production DNS, database, bucket, or cloud service was changed.
