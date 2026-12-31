@@ -1588,3 +1588,9 @@ Commits:
 
 Commits:
 - `2c58fdb789eeb10a9ed7b7759c01a8a0f7cd0cb8` — allow multiline decision notes.
+
+## Infrastructure review checkpoint — 2026-12-31
+
+- Reconciled the Supabase RLS gap analysis with the current repository: migration 006 already reasserts the escalation function search_path and verifies the catalog setting. It remains unapplied to the populated Supabase project; the Security Advisor finding is not considered resolved until an authorized migration and live verification occur.
+- The Vercel Hobby + Supabase Free constraint does not provide a native full PostgreSQL export runner, independent off-site backup destination, managed KMS, or isolated restore environment. The GCP Cloud Run/GCS/KMS templates are not part of the approved Vercel/Supabase-only runtime and must not be provisioned or represented as operational. Do not replace this gap with developer-PC jobs or same-project-only copies and do not claim disaster recovery is complete.
+- Next source work is the safe, staged design of a non-BYPASSRLS application database role and transaction-local identity context for the Flask BIGINT session IDs. Do not add tenant RLS policies until the context is consistently applied to every relevant connection path and the runtime database role is verified; do not apply migrations to the populated project without approval.
