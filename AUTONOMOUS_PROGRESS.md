@@ -1976,3 +1976,10 @@ Commit:
 Commits:
 - `c6871c385b4290d6fe336afc333e4b651be6905e` — centralize transaction-local identity context.
 - `9d06eacc3442bc6a539b2207725848f32e26d19c` — use shared helper in primary database pool.
+## Calibration acceptance threshold validation — 2026-12-31
+
+- [x] Reject NaN and positive/negative infinity for `--min-review-span-days`; non-finite floating-point thresholds can no longer silently bypass the minimum-span acceptance check.
+- [x] Preserve finite non-negative operator-selected thresholds.
+- [ ] No tests/builds/lint/QA/security scans or runtime checks were run.
+
+Commit: `da1bb6c263f27a7878a580eec59693a3320a0a50`.
