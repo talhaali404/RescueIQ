@@ -1581,6 +1581,7 @@ install_organization_network(
     verify_totp=_verify_totp,
     consume_recovery_code=_consume_recovery_code,
     admin_mfa_required=ADMIN_MFA_REQUIRED,
+    send_organization_invitation_email=_send_organization_invitation_email,
 )
 
 
@@ -2374,6 +2375,41 @@ def _send_signup_otp_email(recipient, code):
         f"Your RescueIQ account verification code is: {code}\n\n"
         "This code expires in 10 minutes and can be used only once. "
         "If you did not request this, you can ignore this email."
+    )
+    context = ssl.create_default_context()
+    if SMTP_USE_SSL:
+        with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=10, context=context) as server:
+            if SMTP_USERNAME:
+                server.login(SMTP_USERNAME, SMTP_PASSWORD)
+            server.send_message(message)
+    else:
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as server:
+            server.ehlo()
+            server.starttls(context=context)
+            server.ehlo()
+            if SMTP_USERNAME:
+                server.login(SMTP_USERNAME, SMTP_PASSWORD)
+            server.send_message(message)
+    return True
+
+
+def _send_organization_invitation_email(recipient, member_role, token, expires_at):
+    """Deliver a one-time Network invitation through the existing SMTP settings."""
+    if not SMTP_HOST or not SMTP_FROM:
+        return False
+    portal_url = f"{PUBLIC_BASE_URL}/network" if PUBLIC_BASE_URL else "/network"
+    message = EmailMessage()
+    message["Subject"] = "Invitation to join a RescueIQ emergency organization"
+    message["From"] = SMTP_FROM
+    message["To"] = recipient
+    message.set_content(
+        "You have been invited to join an organization on RescueIQ National Emergency Network.\n\n"
+        f"Assigned organization role: {member_role}\n"
+        f"Invitation token: {token}\n"
+        f"Accept the invitation in the Network portal: {portal_url}\n"
+        f"Invitation expiry (UTC): {expires_at}\n\n"
+        "Sign in to the RescueIQ account matching this email address before accepting. "
+        "This invitation can be used once. If you were not expecting it, ignore this email."
     )
     context = ssl.create_default_context()
     if SMTP_USE_SSL:
