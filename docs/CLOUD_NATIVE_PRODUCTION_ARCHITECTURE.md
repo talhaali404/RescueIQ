@@ -57,8 +57,9 @@
 The approved production runtime boundary is Vercel and Supabase only. A separate Cloud Run service, GCP project, third-party scanner, developer-PC ClamAV daemon, or other hosting platform is not an approved dependency.
 
 The current source includes scanner adapters and deployment templates, but those templates do not satisfy the approved platform boundary. No Vercel/Supabase-native managed ClamAV service is currently provisioned or verified. Until a compatible scanner capability is selected and approved within the boundary:
-- Uploaded evidence remains private and has an UNKNOWN/pending scan state.
+- Uploaded evidence remains private and has an UNKNOWN/pending scan state when no approved scanner is configured; upload itself is rejected by the current inline-scan path rather than storing unscanned evidence.
 - Approval and download remain blocked unless the existing server-side policy has a verified CLEAN result.
+- The core `/health/ready` endpoint reports database, rate-limit and private-storage readiness independently of scanner readiness. When the scanner is unavailable it reports `features.evidence_scanning=blocked` while keeping incident, dispatch, dashboard and organization service readiness available. Evidence endpoints continue to fail closed.
 - Do not weaken the fail-closed behavior or label an unscanned object CLEAN.
 - Do not deploy a local scanner or introduce an additional cloud provider as a workaround.
 
