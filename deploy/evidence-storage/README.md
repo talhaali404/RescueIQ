@@ -26,7 +26,7 @@ For AWS S3:
 2. Set Object Ownership to Bucket owner enforced (ACLs disabled).
 3. Enable default encryption (SSE-S3 or SSE-KMS). The current application explicitly sends SSE-S3 for AWS uploads; if using a customer-managed KMS key, add a reviewed application setting and grant only the app role kms:Encrypt/kms:Decrypt before selecting it.
 4. Apply the companion bucket policy template in aws-evidence-bucket-policy.json after replacing the bucket placeholder and reviewing the account's policy requirements.
-5. Grant the application role only the object operations required by the deployed workflows, scoped to the evidence prefix. Avoid bucket administration and public ACL permissions.
+5. Grant the application role only the object operations required by the deployed workflows, scoped to the evidence prefix. The companion aws-evidence-app-iam-policy.json is a starting object-only policy for GetObject, PutObject and rollback DeleteObject under private/organization-evidence/*. Avoid bucket administration and public ACL permissions.
 6. Enable CloudTrail data events or equivalent object access audit logging, and configure lifecycle/retention only after the evidence retention policy is approved.
 
 For R2:
