@@ -295,3 +295,6 @@ Membership action idempotency: repeating an add for an already-active member wit
 
 
 Desktop composer data preservation: successful sends clear the message field only when it still contains the submitted text, so text typed for the next message during an in-flight request is not lost. The exact Jinja statement/expression sequence was parsed and remained unchanged; no manual UI checks were run.
+
+
+Dispatch target feedback: dispatch-offer creation now includes `skipped_organization_ids` for missing or inactive organizations instead of silently omitting those targets. The API guide documents the response field. No checks were run.
