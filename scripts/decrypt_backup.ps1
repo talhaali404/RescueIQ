@@ -15,6 +15,18 @@ if (-not (Test-Path -LiteralPath $EncryptedFile -PathType Leaf)) { throw "Encryp
 if (-not (Test-Path -LiteralPath $KeyFile -PathType Leaf)) { throw "Recovery key file not found." }
 if (Test-Path -LiteralPath $RestoreDirectory) { throw "Restore destination already exists. Choose a new empty path." }
 
+$UseMarker = $EncryptedFile + ".use"
+$markerStream = $null
+try {
+    $markerStream = [IO.File]::Open($UseMarker, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+    $markerBytes = [Text.Encoding]::UTF8.GetBytes("Recovery in progress")
+    $markerStream.Write($markerBytes, 0, $markerBytes.Length)
+    $markerStream.Flush()
+}
+catch {
+    if ($markerStream) { $markerStream.Dispose() }
+    throw "Backup is already marked in use or marker creation failed; recovery refused."
+}
 Push-Location $RepoRoot
 try {
     & $Python "scripts/backup_crypto.py" decrypt $EncryptedFile $RestoreDirectory --key-file $KeyFile
@@ -24,4 +36,6 @@ try {
 }
 finally {
     Pop-Location
+    if ($markerStream) { $markerStream.Dispose() }
+    Remove-Item -LiteralPath $UseMarker -Force -ErrorAction SilentlyContinue
 }
