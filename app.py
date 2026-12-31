@@ -3748,9 +3748,49 @@ def analytics():
         categories = db.execute("SELECT category, COUNT(*) AS total FROM incidents" + where + " GROUP BY category ORDER BY total DESC", params).fetchall()
         statuses = db.execute("SELECT status, COUNT(*) AS total FROM incidents" + where + " GROUP BY status ORDER BY total DESC", params).fetchall()
         priorities = db.execute("SELECT severity, COUNT(*) AS total FROM incidents" + where + " GROUP BY severity ORDER BY total DESC", params).fetchall()
+        active_rows = db.execute(
+            """
+            SELECT i.id, i.created_at,
+                   (SELECT ae.details_json FROM audit_events ae
+                    WHERE ae.entity_type='incident' AND ae.entity_id=i.id
+                      AND ae.action='incident.review_state_changed'
+                    ORDER BY ae.id DESC LIMIT 1) AS review_details
+            FROM incidents i
+            """ + where + (" AND " if where else " WHERE ") + "i.status <> 'Resolved'",
+            params,
+        ).fetchall()
+
+    # SLA indicators are operational-age buckets, not promises or automatic
+    # escalation. They never change verification state or dispatch decisions.
+    triage_sla = {"unverified": 0, "suspected": 0, "confirmed": 0,
+                  "over_15m": 0, "over_60m": 0, "over_4h": 0,
+                  "oldest_minutes": None}
+    now = datetime.now()
+    for item in active_rows:
+        state = "UNVERIFIED"
+        if item["review_details"]:
+            try:
+                details = json.loads(item["review_details"] or "{}")
+                candidate = str(details.get("review_state", "")).upper()
+                if candidate in {"UNVERIFIED", "SUSPECTED", "CONFIRMED"}:
+                    state = candidate
+            except (TypeError, ValueError, AttributeError):
+                pass
+        triage_sla[state.lower()] += 1
+        try:
+            created = datetime.strptime(str(item["created_at"]), "%Y-%m-%d %H:%M")
+            age_minutes = max(0, int((now - created).total_seconds() // 60))
+        except (TypeError, ValueError, OverflowError):
+            continue
+        triage_sla["over_15m"] += int(age_minutes >= 15)
+        triage_sla["over_60m"] += int(age_minutes >= 60)
+        triage_sla["over_4h"] += int(age_minutes >= 240)
+        oldest = triage_sla["oldest_minutes"]
+        triage_sla["oldest_minutes"] = age_minutes if oldest is None else max(oldest, age_minutes)
+
     return render_template("analytics.html", total=total, resolved=resolved,
         categories=categories, statuses=statuses, priorities=priorities,
-        date_from=date_from, date_to=date_to)
+        triage_sla=triage_sla, date_from=date_from, date_to=date_to)
 
 
 def _csv_safe_cell(value):
