@@ -5,7 +5,7 @@ import json
 import logging
 import os
 import tempfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from google.cloud import storage
@@ -18,18 +18,38 @@ logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO").upper(),
                     format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
 
-def _replicate_lock(bucket, project_ref: str, backup_id: str):
-    lock = bucket.blob(f"replication-locks/{project_ref}/{backup_id}.json")
+def _replication_operation_lock(bucket, project_ref: str, backup_id: str):
+    lock = bucket.blob(f"operation-locks/{project_ref}/{backup_id}.json")
     payload = json.dumps({
+        "operation": "replication",
         "backup_id": backup_id,
-        "started_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "lease_expires_at": (datetime.now(timezone.utc) + timedelta(hours=3)).isoformat(),
     }).encode("utf-8")
     try:
         lock.upload_from_string(payload, content_type="application/json", if_generation_match=0)
         lock.reload()
         return lock, lock.generation
     except PreconditionFailed:
-        return None
+        lock.reload()
+        try:
+            record = json.loads(lock.download_as_bytes().decode("utf-8"))
+            expiry = datetime.fromisoformat(record["lease_expires_at"])
+            if expiry.tzinfo is None or expiry > datetime.now(timezone.utc):
+                return None
+        except Exception:
+            return None
+        lock.delete(if_generation_match=lock.generation)
+        lock.upload_from_string(payload, content_type="application/json", if_generation_match=0)
+        lock.reload()
+        return lock, lock.generation
+
+
+def _release_lock(lock, generation) -> None:
+    try:
+        lock.delete(if_generation_match=generation)
+    except NotFound:
+        pass
 
 
 def main() -> None:
@@ -61,7 +81,7 @@ def main() -> None:
                 if not object_name.startswith(f"rescueiq/{project_ref}/"):
                     skipped += 1
                     continue
-                lock = _replicate_lock(replica_bucket, project_ref, backup_id)
+                lock = _replication_operation_lock(source_bucket, project_ref, backup_id)
                 if lock is None:
                     skipped += 1
                     continue
@@ -123,8 +143,9 @@ def main() -> None:
                     replica_marker = replica_bucket.blob(f"valid/{project_ref}/{backup_id}.json")
                     try:
                         existing = json.loads(replica_marker.download_as_bytes().decode("utf-8"))
-                        if existing.get("encrypted_sha256") != digest:
-                            raise BackupFailure("Replica VALID marker conflicts with the source backup.")
+                        if (existing.get("encrypted_sha256") != digest
+                                or str(existing.get("object_generation")) != str(replica_blob.generation)):
+                            raise BackupFailure("Replica VALID marker conflicts with the destination object.")
                     except NotFound:
                         replica_marker.upload_from_string(
                             json.dumps(replica_record, sort_keys=True, separators=(",", ":")),
@@ -134,10 +155,7 @@ def main() -> None:
                     replicated += 1
                     LOG.info("Replicated verified backup_id=%s", backup_id)
                 finally:
-                    try:
-                        lock_blob.delete(if_generation_match=lock_generation)
-                    except NotFound:
-                        pass
+                    _release_lock(lock_blob, lock_generation)
             except Exception:
                 LOG.exception("Backup replication failed; source backup preserved.")
                 raise
