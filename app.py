@@ -3861,6 +3861,36 @@ def analytics():
         active_triage_owners = db.execute(
             "SELECT id, name FROM users WHERE role='admin' ORDER BY name, id"
         ).fetchall()
+        resource_cutoff = utc_text(datetime.now(timezone.utc) - timedelta(minutes=2))
+        resource_regions = db.execute("""
+            SELECT o.province, o.district, COUNT(u.id) AS total_units,
+                   SUM(CASE WHEN u.availability='AVAILABLE'
+                                 AND u.last_seen_at IS NOT NULL
+                                 AND u.last_seen_at>=? THEN 1 ELSE 0 END) AS fresh_available,
+                   SUM(CASE WHEN u.availability='BUSY' THEN 1 ELSE 0 END) AS busy_units,
+                   SUM(CASE WHEN u.id IS NOT NULL
+                                 AND (u.availability<>'AVAILABLE'
+                                      OR u.last_seen_at IS NULL
+                                      OR u.last_seen_at<?)
+                            THEN 1 ELSE 0 END) AS not_fresh_available
+            FROM organizations o
+            LEFT JOIN organization_units u ON u.organization_id=o.id
+            WHERE o.status='ACTIVE'
+            GROUP BY o.province, o.district
+            ORDER BY o.province, o.district
+            LIMIT 500
+        """, (resource_cutoff, resource_cutoff)).fetchall()
+        resource_totals = db.execute("""
+            SELECT COUNT(DISTINCT o.id) AS active_organizations,
+                   COUNT(u.id) AS total_units,
+                   SUM(CASE WHEN u.availability='AVAILABLE'
+                                 AND u.last_seen_at IS NOT NULL
+                                 AND u.last_seen_at>=? THEN 1 ELSE 0 END) AS fresh_available,
+                   SUM(CASE WHEN u.availability='BUSY' THEN 1 ELSE 0 END) AS busy_units
+            FROM organizations o
+            LEFT JOIN organization_units u ON u.organization_id=o.id
+            WHERE o.status='ACTIVE'
+        """, (resource_cutoff,)).fetchone()
         active_rows = db.execute(
             """
             SELECT i.id, i.created_at,
@@ -3926,7 +3956,8 @@ def analytics():
     return render_template("analytics.html", total=total, resolved=resolved,
         categories=categories, statuses=statuses, priorities=priorities,
         triage_sla=triage_sla, triage_workload=triage_workload,
-        triage_unassigned=triage_unassigned, date_from=date_from, date_to=date_to)
+        triage_unassigned=triage_unassigned, resource_regions=resource_regions,
+        resource_totals=resource_totals, date_from=date_from, date_to=date_to)
 
 
 def _csv_safe_cell(value):
