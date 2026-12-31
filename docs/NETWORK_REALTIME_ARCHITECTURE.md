@@ -1,10 +1,10 @@
 # National Emergency Network real-time architecture
 
-Status: Architecture and deployment contract for the active development branch. Redis-backed SSE and an initial WebSocket gateway are implemented; production gateway deployment and operational acceptance remain outstanding. Voice calling is not implemented.
+Status: Redis-backed SSE and an initial WebSocket gateway are implemented as optional self-hosted transports. The primary Vercel Hobby + Supabase Free profile does not provision Redis or the gateway and relies on authorized REST polling. Supabase Realtime Broadcast is a future alternative pending a secure custom-session JWT/RLS bridge. Voice calling is not implemented.
 
 ## Decision boundary
 
-The existing application has a Vercel serverless entry point and a Render web-service blueprint with a Redis-compatible key-value service. The first incremental runtime step now implemented is Redis-backed server-sent events (SSE) for browser conversation notifications. A persistent WebSocket connection must not be attached to the Vercel Flask function: serverless request lifetimes are not a reliable WebSocket session host.
+The current deployment target is Vercel Hobby + the existing Supabase project, with no additional purchases. For that profile, keep Flask REST APIs and PostgreSQL as the source of truth; leave Redis and the separate gateway disabled; and keep bounded REST polling active. Supabase Realtime Broadcast can replace some polling later, but private channels require a verified JWT bridge from Flask custom session auth and RLS policies mapping application users and organization memberships. This integration is not implemented; do not use public topics for organization/incident events. The earlier persistent gateway + Redis topology below remains an optional self-hosted architecture, not the primary free-tier deployment plan.
 
 The recommended topology is therefore:
 
