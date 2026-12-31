@@ -443,3 +443,55 @@ Desktop dispatch selector precision: the administrator's verified-organization d
 
 
 - Incident synchronization reconciliation: the existing administrator dashboard already refreshes `/api/incidents` every five seconds, so incident status/map state remains REST-authoritative and self-recovers without depending on Pub/Sub. The new organization dispatch SSE complements this existing path. No separate incident SSE contract was introduced; live browser behavior remains unverified under the no-QA instruction.
+
+
+## Staging infrastructure preparation phase — 2026-12-31
+
+The infrastructure preparation roadmap was started from the existing PR #53 state. Work is repository-side configuration/documentation only; no external resource was provisioned.
+
+### ClamAV staging configuration
+- Updated deploy/evidence-worker/docker-compose.yml to explicitly enable clamd and FreshClam, disable the unused milter, request 24 signature checks/day, configure clamd TCP binding/port, bounded threads/queue/timeouts and log behavior, and configure FreshClam connection/receive timeouts and database testing.
+- Kept scanner port 3310 private using Compose expose only (no host port publication); persistent clamav-signatures volume remains.
+- Added a health check for clamd PING and the FreshClam process, aligned startup grace period with the 30-minute ClamAV startup timeout, and increased scanner memory limit to 4 GiB to match upstream ClamAV resource guidance for signature engine reloads.
+- Added deploy/evidence-worker/README.md with private-host setup, app-to-scanner networking, signature freshness, fail-closed semantics, resource planning, recovery and staging acceptance steps.
+- Existing scripts/check_network_readiness.py and organization_network.py provide the application-side signature-age gate, scanner health probe and fail-closed scan/upload behavior. These were inspected and preserved.
+- State: READY FOR PROVISIONING. No ClamAV host, private network, DNS or scanner credentials were available; no daemon or malware-detection acceptance was run.
+
+### Private evidence storage preparation
+- Added deploy/evidence-storage/README.md covering AWS S3, Cloudflare R2 and Supabase private bucket configuration, encryption, IAM/API token scope, audit logging, no-public-access requirements and safe copy/verify/cutover/rollback migration strategy.
+- Added deploy/evidence-storage/aws-evidence-bucket-policy.json as an AWS policy template denying insecure transport, public object ACLs and missing SSE-S3 request encryption. Bucket Block Public Access and Object Ownership controls still require provider-side configuration.
+- Inspected the existing upload/download path: malware scan occurs before storage; object keys are server-generated and organization-scoped; AWS upload requests SSE-S3; downloads are proxied through the authorization/integrity route rather than returning public/presigned URLs. Existing digest, quarantine and audit behavior was retained.
+- No live evidence was migrated and no bucket or credentials were provisioned.
+- State: READY FOR PROVISIONING.
+
+### Persistent Redis staging preparation
+- Added deploy/realtime-infrastructure/docker-compose.yml with authenticated Redis, AOF everysec, periodic RDB snapshots, durable named volume, 512 MiB maxmemory, noeviction, resource limits, private internal-only network and no published host port.
+- Added deploy/realtime-infrastructure/README.md describing single-host private staging, multi-host managed TLS Redis (rediss://), secret handling, monitoring, persistence and recovery.
+- Connected the realtime gateway Compose service to the shared private rescueiq-realtime network; documented start order and same-host vs hosted topology.
+- Added staging Redis and off-site backup variable examples to .env.example.
+- Redis remains unprovisioned; no password, endpoint, TLS certificate or host was supplied.
+- State: READY FOR PROVISIONING.
+
+### WebSocket gateway staging preparation
+- Added deploy/realtime-gateway/nginx-websocket.conf with TLS 1.2/1.3, WSS upgrade headers, bounded proxy timeouts, disabled buffering, request size bound and restricted readiness route.
+- Updated deploy/realtime-gateway/README.md with Redis network integration, managed TLS Redis guidance, ingress setup and gateway exposure constraints.
+- Existing gateway tickets, origin checks, Redis leases and health endpoints were inspected and retained.
+- No DNS, TLS certificate, persistent gateway host or shared ticket secret was provisioned.
+- State: READY FOR PROVISIONING.
+
+### Encrypted off-site backup preparation
+- Added scripts/replicate_offsite_backup.py. It requires a remote Restic repository and protected password file, verifies the newest local backup manifest/database checksums before upload, enforces a default 24-hour backup freshness bound, and invokes encrypted Restic backup without initializing, pruning, forgetting or deleting remote snapshots. Failures attempt an alert through the existing alerts integration.
+- Added deploy/systemd/rescueiq-offsite-backup.service and .timer plus deploy/offsite-backup/README.md with one-time repository initialization, credentials, retention, isolated restore and RPO/RTO guidance.
+- Existing scripts/backup_databases.py, scripts/verify_backups.py and scripts/restore_backup.py were inspected and retained.
+- No Restic binary, remote repository, password file or cloud credentials were provisioned; no off-site snapshot or restore was performed.
+- State: READY FOR PROVISIONING.
+
+### Persistent readiness tracking
+- Added INFRASTRUCTURE_READINESS.md with component states, files, environment variables, resource requirements, security controls, provisioning steps, verification evidence and external blockers.
+- Current prepared components: ClamAV, private evidence storage, Redis, WebSocket gateway and encrypted off-site backup replication — all READY FOR PROVISIONING.
+- External monitoring, operational verification and final production acceptance remain BLOCKED / NOT STARTED as detailed in the tracker.
+
+### Execution boundaries
+- No tests, builds, lint, QA, manual runtime checks, security scans or staging operations were run.
+- No credentials were created or changed; no hosting was purchased; no production resources, DNS or live data were modified.
+- No PR merge or deployment was performed. PR #53 remains open and draft.
