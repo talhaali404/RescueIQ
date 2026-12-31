@@ -844,6 +844,16 @@ def install_organization_network(
         try:
             if os.environ.get("RESCUEIQ_CLOUD_SCANNER_URL", "").strip():
                 _cloud_scanner_health()
+            elif (
+                os.environ.get("RESCUEIQ_ENV", "").strip().lower() == "production"
+                or os.environ.get("VERCEL", "").strip() == "1"
+            ):
+                # Match _scan_evidence(): local ClamAV is development-only.
+                # A production health probe must never report a local scanner
+                # as an acceptable substitute for the authenticated cloud path.
+                raise EvidenceMalwareScanUnavailable(
+                    "An approved cloud malware scanner is required in production."
+                )
             else:
                 host = os.environ.get("RESCUEIQ_CLAMAV_HOST", "").strip()
                 port = int(os.environ.get("RESCUEIQ_CLAMAV_PORT", "3310"))
