@@ -18,6 +18,7 @@ from urllib.parse import unquote, urlsplit
 
 import psycopg
 from scripts.verify_backups import verify_backup
+from scripts.backup_inventory import append_recovery_audit
 
 
 def _database_identity(url: str) -> tuple[str, str, int, str]:
@@ -136,9 +137,14 @@ def main() -> int:
     audit_path = Path(args.audit_file).expanduser().absolute()
     if audit_path.exists() or audit_path.is_symlink():
         raise FileExistsError("Audit file already exists; choose a new path.")
+    operation_id = __import__("uuid").uuid4().hex
+    started_at = datetime.now(timezone.utc).isoformat()
+    append_recovery_audit({"event":"postgres_restore_started","operation_id":operation_id,"backup_id":Path(args.backup_dir).name,"requested_database":args.confirm_target,"started_at_utc":started_at,"outcome":"STARTED","integrity_verification":"PENDING","decryption_outcome":"NOT_APPLICABLE","restoration_outcome":"PENDING","operator":os.environ.get("USERNAME") or os.environ.get("USER") or "operator"})
     event = restore_postgres_backup(
         Path(args.backup_dir), args.target_database_url, args.confirm_target
     )
+    event.update({"operation_id":operation_id,"started_at_utc":started_at,"outcome":"SUCCESS","integrity_verification":"SUCCESS","decryption_outcome":"NOT_APPLICABLE","restoration_outcome":"SUCCESS","operator":os.environ.get("USERNAME") or os.environ.get("USER") or "operator"})
+    append_recovery_audit(event)
     audit_path.parent.mkdir(parents=True, exist_ok=True)
     descriptor = os.open(audit_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
@@ -153,5 +159,9 @@ if __name__ == "__main__":
     try:
         raise SystemExit(main())
     except Exception as exc:
+        try:
+            append_recovery_audit({"event":"postgres_restore_failed","operation_id":locals().get("operation_id"),"backup_id":Path(locals().get("args").backup_dir).name if locals().get("args") else None,"requested_database":locals().get("args").confirm_target if locals().get("args") else None,"failed_at_utc":datetime.now(timezone.utc).isoformat(),"outcome":"FAILED","failure_reason":f"{type(exc).__name__}: {exc}"[:500],"integrity_verification":"FAILED_OR_UNKNOWN","decryption_outcome":"NOT_APPLICABLE","restoration_outcome":"FAILED_OR_UNKNOWN","operator":os.environ.get("USERNAME") or os.environ.get("USER") or "operator"})
+        except Exception:
+            pass
         print(f"PostgreSQL restore refused or failed: {type(exc).__name__}: {exc}", file=sys.stderr)
         raise SystemExit(2)
