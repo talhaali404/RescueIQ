@@ -20,19 +20,21 @@ Example for an S3-compatible destination:
 - Set RESTIC_REPOSITORY to s3:https://s3.example.invalid/BUCKET/rescueiq-backups
 - Set RESTIC_PASSWORD_FILE to a protected absolute path.
 - Set the provider's credentials in the systemd environment file or managed secret store (for AWS-compatible S3: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and AWS_DEFAULT_REGION).
-- Create the password file with restrictive permissions (mode 0600) and store a separately protected recovery copy of the password.
+- Create the password file owned by the backup service account with restrictive permissions (mode 0600) and store a separately protected recovery copy of the password.
 - Run restic init manually once, after confirming the repository destination is empty.
 
 Never commit the environment file, repository password or cloud credentials. Restic cannot recover encrypted data without the repository password.
 
 ## Runtime configuration
 
-Create /etc/rescueiq/offsite-backup.env with mode 0600, owned by root and readable only by the service account as operationally required:
+Create /etc/rescueiq/offsite-backup.env with mode 0600 and ownership restricted to the backup service account (or use a root-managed secret delivery mechanism that grants only that service account read access):
 
 - RESCUEIQ_BACKUP_DIR=/var/backups/rescueiq
 - RESTIC_REPOSITORY=the approved remote repository URL
 - RESTIC_PASSWORD_FILE=/etc/rescueiq/restic-password
-- Provider-specific credentials (server-side only)
+- RESCUEIQ_BACKUP_MAX_AGE_SECONDS=86400 (default; 24 hours)
+- Provider-specific credentials
+- RESCUEIQ_ALERT_WEBHOOK_URL or both RESCUEIQ_ALERT_TELEGRAM_TOKEN and RESCUEIQ_ALERT_TELEGRAM_CHAT_ID for failure alerts (server-side only)
 
 Install the systemd unit and timer from deploy/systemd. Create /var/lib/rescueiq-restic/cache owned by the rescueiq service account. Enable the existing local backup timer and the off-site timer. The off-site script finds the newest completed backup directory, verifies its manifest and every database file, then invokes Restic backup. A failed verification or transfer exits non-zero for monitoring/alerting.
 
