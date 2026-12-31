@@ -1454,3 +1454,18 @@ Commits:
 - `315f61c0f54c7e0e27bbe1a0ebedf1bc716f6322` — display updated offer decisions in inbox.
 - `118e7e70203c9b3e1280bbd70a3b44833b40a4ee` — document Android status reconciliation.
 - `401f1a762b88cf9a44b2c2a00147518e00407137` — document device offer status API.
+
+
+## Priority 1 follow-up — triage owner filter (2026-12-31)
+
+- [x] Added server-side triage owner filtering using the latest ownership audit event, including explicit unassigned incidents.
+- [x] Only currently active administrator accounts appear as selectable owners; invalid/stale owner IDs do not widen access or create cross-organization visibility.
+- [x] Filter state is preserved across queue pagination; ownership changes remain available through the existing administrator handoff endpoint.
+- [x] Updated AI incident-intelligence documentation.
+- [ ] Dispatcher membership-based triage queue access remains separate future work; current queue is restricted to global administrators because the underlying incident register is global rather than organization-scoped.
+- [ ] No tests, builds, lint, QA, security scans or runtime checks were run.
+
+Commits:
+- `57e1bea081bb0782d21266787cd156d0319752c4` — add server-side triage ownership filtering.
+- `c6573c3af0df20fbb4b0cbf29aef0e0cfa3b0f20` — add owner filter UI.
+- `b5d6e49668aca53ec34c877f8830c06bde0ca4cc` — document owner filtering.
