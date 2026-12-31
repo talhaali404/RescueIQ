@@ -790,7 +790,6 @@ def install_organization_network(
     record_audit_event=None, limiter=None, rate_limit_key=None, csrf=None,
     verify_password=None, generate_csrf=None, unprotect_totp_secret=None,
     verify_totp=None, consume_recovery_code=None, admin_mfa_required=False,
-    send_organization_invitation_email=None,
 ):
     """Register organization, dispatch, tracking and incident-chat endpoints."""
     bp = Blueprint("network", __name__)
@@ -2052,13 +2051,6 @@ def install_organization_network(
             app.logger.exception("Organization invitation creation failed")
             return json_error("Organization invitation could not be created.", 500)
         delivery = "Invitation token is available for one-time private sharing."
-        if send_organization_invitation_email is not None:
-            try:
-                if send_organization_invitation_email(email, role, token, expires_at):
-                    delivery = "Invitation email sent successfully."
-            except Exception:
-                app.logger.exception("Organization invitation email delivery failed")
-                delivery = "Email delivery failed; use the one-time token below through a private channel."
         response = jsonify({
             "invitation_id": row[0], "email": email, "member_role": role,
             "expires_at": expires_at, "invite_token": token,
