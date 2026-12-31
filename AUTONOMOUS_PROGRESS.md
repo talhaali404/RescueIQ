@@ -1921,3 +1921,9 @@ Documented both indexes and the migration-window consideration in `docs/CLOUD_SC
 Commits:
 - `9488cb15606567f26bf06a8b14bc6cdeb270453e`
 - `5e581ab0499424ed1c067ede290e1fb77115e266`
+
+The Critical/Pending scheduler index predicate was further narrowed to match the worker's exact unassigned condition (NULL or whitespace-only `assigned_to`), so already-assigned incidents are excluded from the partial index. The operational documentation now records this exact predicate. This is a source-only refinement; no database index was built or migration applied.
+
+Commits:
+- `c0bff0fcd6d379039cd28121d200ca95168b586a`
+- `f762841f25974a07474194f3d5eb51ce37261139`
