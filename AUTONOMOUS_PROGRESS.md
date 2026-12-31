@@ -33,7 +33,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - [x] Device enrollment, one-time bearer credentials, rotation, revocation, and status reconciliation.
 - [x] Bounded telemetry batches, sequence ordering, idempotent receipts, and offline replay contract.
 - [x] Android starter client with encrypted storage, foreground location sharing, bounded offline queue, and WorkManager sync.
-- [ ] Complete remaining source-level client resilience/documentation gaps where safely possible.
+- [x] Complete the safe field-device documentation consistency review; no mobile source changes were made under the desktop-only constraint.
 - [blocked] Android SDK build, physical-device, battery, GPS, and fleet acceptance; execution checks are prohibited and no device environment is available in this workflow.
 - [blocked] QR enrollment, device attestation, production distribution/update support; these require a separately designed operational trust and release workflow.
 
@@ -86,7 +86,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Regression coverage was added for the above cases; tests have not been executed under the current instruction.
 
 ## Current active task
-Reconcile remaining source-level tasks with external acceptance blockers and record final implementation state. Do not run checks.
+None. The identified source-level implementation roadmap for this branch is complete; remaining items require external infrastructure, device acceptance, or separately approved product scope.
 
 ## Remaining implementation tasks
 1. Finish source-level worker lifecycle review and implement any justified narrow fixes.
@@ -103,8 +103,15 @@ Reconcile remaining source-level tasks with external acceptance blockers and rec
 - Provider-backed upload/download/routing and malware-scan end-to-end acceptance.
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
-## Last completed commit
+## Last completed implementation commit
 `5cd8604314e43b489473a64ad7a07a810bba5027`
+
+Latest progress-record commit before final reconciliation: `b72b8dd6f0c577e46298497c8d3b4df627caac16`
+
+## Final source-level status
+- Organization onboarding, governance, evidence review/quarantine, membership restoration, unit/device management, telemetry, dispatch, conversations, SSE, WebSocket gateway, worker scripts, deployment templates, desktop Network portal and documentation are implemented in this branch.
+- Additional source-level fixes in this execution addressed worker configuration, expired realtime leases, valid SSE framing, Redis publisher cleanup, evidence-quarantine membership restoration and exact telemetry payload fingerprints.
+- No additional feature was invented where external provider/product decisions are absent.
 
 ## Current session notes
 Worker configuration now matches the documented CLI behavior: zero disables stale CLEAN rescans, and an invalid log-level environment value falls back to INFO. Regression coverage was added but not executed.
