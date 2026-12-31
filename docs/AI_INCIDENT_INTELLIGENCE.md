@@ -15,6 +15,7 @@ This is the first development increment for Priority 1 of the National Emergency
 - The existing incident detail view displays the confidence method, uncertainty and review indicators through the existing AI assessment explanation field.
 - Administrators can record SUSPECTED, UNVERIFIED or CONFIRMED through the authenticated, CSRF-protected POST /api/incidents/{id}/review endpoint. SUSPECTED requires an evidence-based note; each decision is append-only in the incident audit history.
 - The desktop incident detail page exposes the three human review actions, a required note for SUSPECTED, live save feedback and the latest saved state. The existing audit history displays the recorded decision and operator note.
+- The administrator command center loads the latest human verification state for recent incidents and offers a desktop-only filter for UNVERIFIED, SUSPECTED and CONFIRMED records.
 
 ## Safety properties
 
