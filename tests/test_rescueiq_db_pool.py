@@ -49,7 +49,13 @@ def test_auxiliary_postgres_adapter_leases_and_returns_pooled_connection(monkeyp
         assert db.execute("SELECT * FROM incidents WHERE id=?", (7,)) == "cursor"
 
     assert pool.connection_calls == [5]
-    assert pool.connection_obj.executed == [("SELECT * FROM incidents WHERE id=%s", (7,))]
+    executed = pool.connection_obj.executed
+    assert len(executed) == 3
+    assert "set_config('role'" in executed[0][0]
+    assert executed[1] == (
+        "SELECT pg_catalog.set_config('rescueiq.user_id', %s, true)", ("",)
+    )
+    assert executed[2] == ("SELECT * FROM incidents WHERE id=%s", (7,))
     assert pool.exit_args is None
 
 
