@@ -1808,3 +1808,15 @@ Commits:
 Commits:
 - `d7ac75d25b9af1c4a654ff108676494738779166` — fix Network sequence grant block terminator.
 - `d40953b19f774d9d0ca8098f192d17a98055c16b` — record migration SQL source correction.
+
+
+## Cloud scheduler URL validation hardening — 2026-12-31
+
+- [x] Hardened migrations 007 and 008 to accept only HTTPS hostname-based URLs with the exact evidence-rescan or escalation endpoint path; userinfo, query/fragment-like authority text and arbitrary authority strings are rejected.
+- [x] Documented the stricter validation. Standard Vercel HTTPS hostnames remain supported.
+- [ ] Vault values remain uninspected/unchanged and migrations remain unapplied. No tests, builds, lint, QA, security scans, runtime checks, merge or deployment were performed.
+
+Commits:
+- `db75e4722db1a77033cba4a0cd1fb188413def09` — restrict evidence cron URL to HTTPS hostname.
+- `a253604ffb4718669ed172b5200c59f42ba21297` — restrict escalation cron URL to HTTPS hostname.
+- `8e41b217c2e7d8d6db19fcc03b4cfca850065df6` — document strict scheduler URL validation.
