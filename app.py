@@ -384,6 +384,12 @@ def client_key():
     return f"user:{user_id}" if user_id else get_remote_address()
 
 
+def report_rate_limit_key():
+    """Apply citizen-report limits per signed-in account, not shared public IP."""
+    user_id = session.get("user_id")
+    return f"account:{user_id}" if user_id is not None else get_remote_address()
+
+
 @app.before_request
 def set_network_evidence_upload_limit():
     # This runs before Flask-WTF parses multipart form data, so verification
@@ -3088,12 +3094,6 @@ def triage_sla_settings():
 # ==========================================
 # REPORT INCIDENT
 # ==========================================
-
-def report_rate_limit_key():
-    """Apply citizen-report limits per signed-in account, not shared public IP."""
-    user_id = session.get("user_id")
-    return f"account:{user_id}" if user_id is not None else get_remote_address()
-
 
 @app.route("/report", methods=["GET", "POST"])
 @login_required
