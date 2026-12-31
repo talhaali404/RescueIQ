@@ -1,24 +1,30 @@
-"""Shared SQLite/PostgreSQL connection adapter for RescueIQ auxiliary modules.
+"""Shared pooled SQLite/PostgreSQL connection adapter for RescueIQ auxiliary modules.
 
-The main Flask application keeps its existing adapter. This module lets the
-drone and Butterfly simulation modules use the same Supabase PostgreSQL
-database in serverless deployments while retaining SQLite for local demos.
+The main Flask app owns its own request pool. This module provides a separate,
+strictly bounded pool for drone and Butterfly modules so serverless requests do
+not open an unbounded fresh PostgreSQL connection for every auxiliary query.
 """
 from __future__ import annotations
 
+import atexit
 import os
 import sqlite3
+import threading
 
 DATABASE_URL = os.environ.get("RESCUEIQ_DATABASE_URL", "").strip()
 USE_POSTGRES = bool(DATABASE_URL)
 
 try:
     import psycopg
+    from psycopg.rows import tuple_row
+    from psycopg_pool import ConnectionPool
 except ImportError:
     psycopg = None
+    tuple_row = None
+    ConnectionPool = None
 
-if USE_POSTGRES and psycopg is None:
-    raise RuntimeError("PostgreSQL selected but psycopg is not installed.")
+if USE_POSTGRES and (psycopg is None or ConnectionPool is None):
+    raise RuntimeError("PostgreSQL selected but psycopg and psycopg-pool are not installed.")
 
 
 class HybridRow(dict):
@@ -35,30 +41,63 @@ class HybridRow(dict):
 
 def _row_factory(cursor):
     if cursor.description is None:
-        from psycopg.rows import tuple_row
         return tuple_row(cursor)
     columns = [column.name for column in cursor.description]
     return lambda values: HybridRow(columns, values)
 
 
+_aux_pool = None
+_aux_pool_lock = threading.Lock()
+
+
+def _get_aux_pool():
+    """Create one bounded pool per warm process, with conservative Vercel sizing."""
+    global _aux_pool
+    if _aux_pool is None:
+        with _aux_pool_lock:
+            if _aux_pool is None:
+                hosted = os.environ.get("VERCEL", "").strip() == "1"
+                pool = ConnectionPool(
+                    conninfo=DATABASE_URL,
+                    min_size=0,
+                    max_size=1 if hosted else 2,
+                    timeout=5,
+                    kwargs={
+                        "row_factory": _row_factory,
+                        "connect_timeout": 5,
+                        **({"sslmode": "require", "prepare_threshold": None} if hosted else {}),
+                    },
+                    open=False,
+                    name="rescueiq-auxiliary",
+                )
+                pool.open(wait=False)
+                _aux_pool = pool
+    return _aux_pool
+
+
+def _close_aux_pool():
+    if _aux_pool is not None:
+        _aux_pool.close()
+
+
+atexit.register(_close_aux_pool)
+
+
 class PostgresConnection:
-    def __init__(self, database_url):
-        self.connection = psycopg.connect(
-            database_url, row_factory=_row_factory, connect_timeout=5
-        )
+    """SQLite-compatible facade over a connection leased from the shared pool."""
+    def __init__(self, pool):
+        self._pool_context = pool.connection(timeout=5)
+        self.connection = None
 
     def __enter__(self):
+        self.connection = self._pool_context.__enter__()
         return self
 
     def __exit__(self, exc_type, exc_value, traceback):
         try:
-            if exc_type is None:
-                self.connection.commit()
-            else:
-                self.connection.rollback()
+            return self._pool_context.__exit__(exc_type, exc_value, traceback)
         finally:
-            self.connection.close()
-        return False
+            self.connection = None
 
     @property
     def row_factory(self):
@@ -74,16 +113,22 @@ class PostgresConnection:
         return statement.replace("?", "%s")
 
     def execute(self, statement, parameters=None):
+        if self.connection is None:
+            raise RuntimeError("Database connection must be used inside a context manager.")
         return self.connection.execute(
             self._sql(statement), () if parameters is None else parameters
         )
 
     def executemany(self, statement, parameters):
+        if self.connection is None:
+            raise RuntimeError("Database connection must be used inside a context manager.")
         return self.connection.cursor().executemany(
             self._sql(statement), parameters
         )
 
     def executescript(self, script):
+        if self.connection is None:
+            raise RuntimeError("Database connection must be used inside a context manager.")
         cursor = None
         for statement in script.split(";"):
             if statement.strip():
@@ -91,13 +136,15 @@ class PostgresConnection:
         return cursor
 
     def commit(self):
+        if self.connection is None:
+            raise RuntimeError("Database connection must be used inside a context manager.")
         self.connection.commit()
 
 
 def connect_database(sqlite_path, timeout=15, foreign_keys=True):
     """Connect to Supabase PostgreSQL when configured, otherwise local SQLite."""
     if USE_POSTGRES:
-        return PostgresConnection(DATABASE_URL)
+        return PostgresConnection(_get_aux_pool())
     conn = sqlite3.connect(sqlite_path, timeout=timeout)
     conn.row_factory = sqlite3.Row
     conn.execute(f"PRAGMA busy_timeout = {int(timeout * 1000)}")
