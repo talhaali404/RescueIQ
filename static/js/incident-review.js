@@ -23,4 +23,38 @@
       window.location.reload();
     }catch(error){feedback.textContent=error.message||"Network error. Please retry.";feedback.className="review-feedback is-error";buttons.forEach(item=>item.disabled=false);}
   }));
+
+  const ownerPanel=document.querySelector("[data-triage-owner]");
+  if(ownerPanel){
+    const ownerSelect=ownerPanel.querySelector("#triageOwnerSelect");
+    const ownerNote=ownerPanel.querySelector("#triageOwnerNote");
+    const save=ownerPanel.querySelector("[data-triage-save]");
+    const ownerFeedback=ownerPanel.querySelector("[data-triage-feedback]");
+    save?.addEventListener("click",async()=>{
+      const rawId=ownerSelect?.value||"";
+      const assignedUserId=rawId===""?0:Number(rawId);
+      if(!Number.isSafeInteger(assignedUserId)||assignedUserId<0){
+        ownerFeedback.textContent="Choose a valid administrator.";ownerFeedback.className="review-feedback is-error";return;
+      }
+      save.disabled=true;ownerFeedback.textContent="Saving triage ownership…";ownerFeedback.className="review-feedback";
+      try{
+        const response=await fetch("/api/incidents/"+encodeURIComponent(ownerPanel.dataset.incidentId)+"/triage-assignment",{
+          method:"POST",
+          headers:{"Content-Type":"application/json","Accept":"application/json","X-CSRFToken":csrf},
+          body:JSON.stringify({assigned_user_id:assignedUserId,note:(ownerNote?.value||"").trim()}),
+          cache:"no-store"
+        });
+        const data=await response.json().catch(()=>({}));
+        if(!response.ok||!data.success)throw new Error(data.message||"Could not update triage ownership.");
+        ownerFeedback.textContent=data.assigned_user_name?("Assigned to "+data.assigned_user_name+". Audit history updated."):"Triage ownership cleared. Audit history updated.";
+        ownerFeedback.className="review-feedback is-success";
+        if(ownerNote)ownerNote.value="";
+        window.location.reload();
+      }catch(error){
+        ownerFeedback.textContent=error.message||"Network error. Please retry.";
+        ownerFeedback.className="review-feedback is-error";
+        save.disabled=false;
+      }
+    });
+  }
 })();
