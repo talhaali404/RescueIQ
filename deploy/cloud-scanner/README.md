@@ -63,6 +63,25 @@ Secret Accessor only on the scanner token secret. Configure Cloud Run IAM so
 only the Vercel federated service identity can invoke the service. The adapter
 is implemented; the external WIF provider and IAM bindings remain blockers.
 
+Before applying the template, render a concrete manifest in the approved cloud
+release runner. The renderer refuses mutable image tags, invalid project or
+region identifiers, cross-project runtime identities, and unresolved template
+placeholders. It does not create or deploy resources:
+
+```sh
+export GOOGLE_CLOUD_PROJECT="YOUR_PROJECT_ID"
+export GOOGLE_CLOUD_REGION="YOUR_REGION"
+export ARTIFACT_REGISTRY_REPOSITORY="YOUR_REPOSITORY"
+export RESCUEIQ_SCANNER_IMAGE_DIGEST="sha256:YOUR_64_HEX_DIGEST"
+export RESCUEIQ_SCANNER_RUNTIME_SERVICE_ACCOUNT="YOUR_RUNTIME_SA@YOUR_PROJECT_ID.iam.gserviceaccount.com"
+python deploy/cloud-scanner/render_service.py /workspace/release/rescueiq-cloud-scanner.yaml
+```
+
+Review the rendered YAML and image digest before any deployment. A future
+approved release may apply it with `gcloud run services replace`; that command
+is intentionally not run by this workflow. The renderer's input validation is
+covered by `test_render_service.py` and Cloud Infrastructure CI.
+
 After deployment and WIF integration, configure Vercel server-side environment variables:
 
 - `RESCUEIQ_CLOUD_SCANNER_URL=https://YOUR_CLOUD_RUN_SERVICE_URL`
