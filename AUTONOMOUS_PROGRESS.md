@@ -60,6 +60,7 @@ PR: #53 — keep OPEN and DRAFT.
 
 - SMTP invitation delivery was added using the existing `RESCUEIQ_SMTP_HOST`, `RESCUEIQ_SMTP_PORT`, `RESCUEIQ_SMTP_USERNAME`, `RESCUEIQ_SMTP_PASSWORD`, `RESCUEIQ_SMTP_FROM` and SSL settings. When delivery fails or SMTP is absent, the API retains the one-time private-token fallback.
 - The desktop portal hides the copy-token control after successful email delivery and displays the actual delivery result.
+- Evidence storage now explicitly rejects AWS S3 and Cloudflare R2 configuration; Phase 1 accepts only the existing private Supabase Storage bucket, matching the approved Vercel + Supabase boundary.
 - Network documentation now states that `deferred_local` is development-only and cannot be used for Vercel/production. Production requires the authenticated cloud scanner and fails closed without it.
 
 ## Release state
