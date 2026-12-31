@@ -1639,3 +1639,14 @@ Commits:
 Commits:
 - `6d28c7d61642c16e40cc5edf1db2c4f35d5858bc` — snapshot AI evidence on human review.
 - `6e3e70c3d01ea1bae425bb8131c5432b6091bc7d` — document immutable calibration evidence snapshots.
+
+
+## Structured calibration confidence snapshots — 2026-12-31
+
+- [x] Review audit events now preserve the parsed category-confidence integer and confidence-method label as structured fields alongside the AI category/explanation snapshot.
+- [x] Calibration CSV validates and exports these immutable structured values rather than parsing free-form text at export time; malformed and legacy records without structured snapshots fail closed.
+- [ ] No tests, builds, lint, QA, security scans or runtime checks were run. No merge or deployment was performed.
+
+Commits:
+- `45fff0d4d98e9cebf1f8580d38a1ba8ae2e85795` — store structured confidence evidence in review audit.
+- `9b4a9d0d4479dadf9788a4b41e7ed7d9dd9b3628` — document structured calibration confidence snapshots.
