@@ -478,3 +478,12 @@ No provider resource, environment variable, database object, DNS record, deploym
 - Updated the upload path so deferred_local is rejected in Vercel and production. Inline scanning remains fail-closed when no scanner is configured.
 - No cloud scanner provider or endpoint is configured. Production evidence uploads remain unavailable until a privacy-approved cloud scanner is implemented and provisioned.
 - No provider resources, credentials, DNS, database schema/data, or deployments were changed.
+
+
+## Cloud scanner integration adapter — 2026-12-31
+
+- Added a provider-neutral authenticated HTTPS scanner adapter in organization_network.py. It rejects non-HTTPS endpoints, requires a server-only bearer token, rejects redirects, verifies response JSON and SHA-256 binding, and enforces signature freshness.
+- The evidence health endpoint now checks the cloud scanner health contract when RESCUEIQ_CLOUD_SCANNER_URL is configured; otherwise local ClamAV remains available only for development.
+- Added scanner provider/version/signature timestamp columns to the Network migration and local SQLite compatibility schema; upload and rescan audit metadata records the scanner identity/version where available.
+- Documented the cloud scanner HTTP contract and added placeholder environment variable names to .env.example. No endpoint or token is configured and no scanner service is deployed.
+- Existing deferred_local mode remains rejected in Vercel/production. Until a privacy-approved cloud scanner endpoint is provisioned, production evidence uploads fail closed.
