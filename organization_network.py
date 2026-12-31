@@ -4389,17 +4389,21 @@ def install_organization_network(
                     SUM(CASE WHEN status='SUSPENDED' THEN 1 ELSE 0 END) AS suspended
                 FROM organizations
             """).fetchone()
+            telemetry_cutoff = utc_text(datetime.now(timezone.utc) - timedelta(minutes=2))
             units = db.execute("""
                 SELECT
                     COUNT(*) AS total,
-                    SUM(CASE WHEN availability='AVAILABLE' THEN 1 ELSE 0 END) AS available,
-                    SUM(CASE WHEN availability='BUSY' THEN 1 ELSE 0 END) AS busy,
-                    SUM(CASE WHEN availability='OFFLINE' THEN 1 ELSE 0 END) AS offline,
-                    SUM(CASE WHEN availability='MAINTENANCE' THEN 1 ELSE 0 END) AS maintenance
+                    SUM(CASE WHEN u.availability='AVAILABLE' THEN 1 ELSE 0 END) AS available,
+                    SUM(CASE WHEN u.availability='BUSY' THEN 1 ELSE 0 END) AS busy,
+                    SUM(CASE WHEN u.availability='OFFLINE' THEN 1 ELSE 0 END) AS offline,
+                    SUM(CASE WHEN u.availability='MAINTENANCE' THEN 1 ELSE 0 END) AS maintenance,
+                    SUM(CASE WHEN u.last_seen_at IS NOT NULL AND u.last_seen_at>=? THEN 1 ELSE 0 END) AS fresh,
+                    SUM(CASE WHEN u.last_seen_at IS NOT NULL AND u.last_seen_at<? THEN 1 ELSE 0 END) AS stale,
+                    SUM(CASE WHEN u.latitude IS NULL OR u.longitude IS NULL THEN 1 ELSE 0 END) AS without_location
                 FROM organization_units u
                 JOIN organizations o ON o.id=u.organization_id
                 WHERE o.status='ACTIVE'
-            """).fetchone()
+            """, (telemetry_cutoff, telemetry_cutoff)).fetchone()
             dispatches = db.execute("""
                 SELECT
                     COUNT(*) AS total,
@@ -4438,6 +4442,10 @@ def install_organization_network(
                 "busy": count_value(units, "busy"),
                 "offline": count_value(units, "offline"),
                 "maintenance": count_value(units, "maintenance"),
+                "fresh_telemetry": count_value(units, "fresh"),
+                "stale_telemetry": count_value(units, "stale"),
+                "without_location": count_value(units, "without_location"),
+                "telemetry_freshness_seconds": 120,
             },
             "dispatches": {
                 "total": count_value(dispatches, "total"),
