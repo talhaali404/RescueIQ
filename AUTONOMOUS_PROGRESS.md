@@ -292,3 +292,6 @@ Realtime and collection review milestone: source-level review of all Network API
 
 
 Membership action idempotency: repeating an add for an already-active member with the same role, assigning a member's current role, or revoking an already-revoked membership now returns the persisted state with HTTP 200 and avoids duplicate audit writes. Conflicting roles and suspended memberships remain protected. Device revocation already had equivalent retry behavior. No checks were run.
+
+
+Desktop composer data preservation: successful sends clear the message field only when it still contains the submitted text, so text typed for the next message during an in-flight request is not lost. The exact Jinja statement/expression sequence was parsed and remained unchanged; no manual UI checks were run.
