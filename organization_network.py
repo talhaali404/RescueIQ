@@ -502,12 +502,21 @@ def install_organization_network(
         data = request.get_json(silent=True)
         return data if isinstance(data, dict) else {}
 
-    def network_limit(limit, methods=("POST",)):
+    def device_rate_limit_key():
+        authorization = request.headers.get("Authorization", "")
+        token = authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
+        if token:
+            digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+            return f"network-device:{digest}"
+        return f"network-device-ip:{request.remote_addr or 'unknown'}"
+
+    def network_limit(limit, methods=("POST",), key_func=None):
         if limiter is None:
             return lambda fn: fn
         options = {"methods": list(methods)} if methods else {}
-        if rate_limit_key is not None:
-            options["key_func"] = rate_limit_key
+        selected_key_func = key_func or rate_limit_key
+        if selected_key_func is not None:
+            options["key_func"] = selected_key_func
         return limiter.limit(limit, **options)
 
     def is_integrity_conflict(exc):
@@ -1861,7 +1870,7 @@ def install_organization_network(
                         "updated_current_location": is_current, "recorded_at": recorded_at})
 
     @bp.post("/api/network/devices/<int(min=1,max=9223372036854775807):device_id>/locations/batch")
-    @network_limit("30 per minute")
+    @network_limit("30 per minute", key_func=device_rate_limit_key)
     def device_location_batch(device_id):
         """Accept an ordered, bounded offline telemetry batch atomically."""
         authorization = request.headers.get("Authorization", "")
@@ -2026,7 +2035,7 @@ def install_organization_network(
         })
 
     @bp.get("/api/network/devices/<int(min=1,max=9223372036854775807):device_id>/status")
-    @network_limit("180 per minute")
+    @network_limit("180 per minute", methods=("GET",), key_func=device_rate_limit_key)
     def device_telemetry_status(device_id):
         authorization = request.headers.get("Authorization", "")
         scheme, _, supplied_token = authorization.partition(" ")
@@ -2064,7 +2073,7 @@ def install_organization_network(
         return response
 
     @bp.post("/api/network/devices/<int(min=1,max=9223372036854775807):device_id>/heartbeat")
-    @network_limit("180 per minute")
+    @network_limit("180 per minute", key_func=device_rate_limit_key)
     def device_heartbeat(device_id):
         """Authenticate a field device and acknowledge its sync watermark."""
         authorization = request.headers.get("Authorization", "")
