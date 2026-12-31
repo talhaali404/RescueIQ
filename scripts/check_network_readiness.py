@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import os
 import sys
-from datetime import datetime, timezone
 from urllib.parse import urlparse
 
 import boto3
@@ -41,6 +40,7 @@ def check_cloud_scanner_configuration() -> tuple[bool, str]:
         return True, "authenticated HTTPS scanner configuration present; runtime health is not verified"
     except (TypeError, ValueError):
         return False, "cloud scanner URL, timeout or signature-age setting is invalid"
+
 
 def check_database_security() -> tuple[bool, str]:
     """Require the escalation function to have a pinned PostgreSQL search_path."""
