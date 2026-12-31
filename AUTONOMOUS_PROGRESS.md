@@ -831,3 +831,14 @@ No cloud resources, credentials, DNS, database schema/data, or deployments were 
 - [blocked] External provider selection, budget approval, and service credentials are required before provisioning any billable resource.
 - [ ] Next: inspect Supabase Auth and RLS model for a secure Realtime authorization bridge; maintain REST polling fallback until verified.
 - [blocked] No tests/builds/lint/security scans/runtime acceptance were run. No migration applied, no backup created, no cloud resource provisioned, no merge/deployment.
+
+
+## Shared PostgreSQL global rate limiting — 2026-12-31
+
+- [x] Added rescueiq_rate_limit_storage.py implementing a custom limits Storage backend for fixed-window atomic counters in Supabase PostgreSQL.
+- [x] Production with PostgreSQL automatically selects rescueiq-postgres:// unless an approved shared Redis URI is configured.
+- [x] Limiter keys are SHA-256 hashed; no raw IP/user key is stored. Expired counters have a Supabase pg_cron cleanup migration.
+- [x] In-memory fallback now requires both Vercel and DEMO_MODE; the existing Vercel flag alone no longer bypasses production shared storage.
+- [x] Added migrations/postgresql/004_rate_limit_storage.sql. It is source-prepared only and has not been applied.
+- [ ] Next: inspect custom Flask authentication and Supabase Auth readiness; define a secure path to private Realtime without exposing service-role credentials.
+- [blocked] No tests/builds/lint/security scans or runtime acceptance were run. Migration not applied; no deployment/merge.
