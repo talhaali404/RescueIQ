@@ -1535,6 +1535,232 @@ def install_organization_network(
                                    {"user_id": user_id, "member_role": target["member_role"]})
         return jsonify({"organization_id": organization_id, "user_id": user_id, "status": "REVOKED"})
 
+    @bp.get("/api/network/organizations/<int(min=1,max=9223372036854775807):organization_id>/invitations")
+    @login_required
+    @member_required({"OWNER", "ADMIN"})
+    @network_limit("60 per minute", methods=("GET",))
+    def list_organization_invitations(organization_id):
+        with connect() as db:
+            rows = db.execute("""
+                SELECT id, invited_email, member_role, invited_by, created_at,
+                       expires_at, revoked_at, accepted_at, accepted_by
+                FROM organization_invitations
+                WHERE organization_id=?
+                ORDER BY id DESC LIMIT 200
+            """, (organization_id,)).fetchall()
+        return jsonify({"invitations": [dict(row) for row in rows]})
+
+    @bp.post("/api/network/organizations/<int(min=1,max=9223372036854775807):organization_id>/invitations")
+    @login_required
+    @member_required({"OWNER", "ADMIN"})
+    @network_limit("20 per hour")
+    def create_organization_invitation(organization_id):
+        data = payload()
+        raw_email = data.get("email", "")
+        raw_role = data.get("member_role", "VIEWER")
+        if not isinstance(raw_email, str) or not isinstance(raw_role, str):
+            return json_error("Invitation email and member role must be text.")
+        email = raw_email.strip().lower()
+        role = raw_role.strip().upper()
+        if not email or len(email) > 254 or "@" not in email or any(ch.isspace() for ch in email):
+            return json_error("Provide a valid invitation email address.")
+        if role not in {"ADMIN", "DISPATCHER", "DRIVER", "VIEWER"}:
+            return json_error("Select a valid invitation role.")
+        try:
+            with connect() as db:
+                begin_network_write(db)
+                actor = lock_organization_member(db, organization_id, {"OWNER", "ADMIN"})
+                if not actor:
+                    return json_error("Active organization membership is required.", 403)
+                organization = db.execute(
+                    "SELECT status FROM organizations WHERE id=?", (organization_id,)
+                ).fetchone()
+                if not organization or organization["status"] != "ACTIVE":
+                    return json_error("Only verified organizations can invite members.", 403)
+                if actor["member_role"] == "ADMIN" and role == "ADMIN":
+                    return json_error("Only the organization owner can invite administrators.", 403)
+                existing_user = db.execute(
+                    "SELECT id FROM users WHERE lower(email)=?", (email,)
+                ).fetchone()
+                if existing_user:
+                    existing_member = db.execute("""
+                        SELECT status FROM organization_members
+                        WHERE organization_id=? AND user_id=?
+                    """, (organization_id, existing_user["id"])).fetchone()
+                    if existing_member:
+                        return json_error(
+                            "This account already has a membership record; use the member-management flow.",
+                            409,
+                        )
+                now = utc_text()
+                expires_at = utc_text(datetime.now(timezone.utc) + timedelta(days=7))
+                pending = db.execute("""
+                    SELECT id FROM organization_invitations
+                    WHERE organization_id=? AND lower(invited_email)=?
+                      AND revoked_at IS NULL AND accepted_at IS NULL AND expires_at>?
+                    LIMIT 1
+                """, (organization_id, email, now)).fetchone()
+                if pending:
+                    return json_error("A live invitation already exists for this email address.", 409)
+                token = secrets.token_urlsafe(32)
+                token_hash = hashlib.sha256(token.encode("ascii")).hexdigest()
+                row = db.execute("""
+                    INSERT INTO organization_invitations(
+                        organization_id, invited_email, member_role, token_hash,
+                        invited_by, created_at, expires_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id
+                """, (organization_id, email, role, token_hash, session["user_id"],
+                      now, expires_at)).fetchone()
+                if record_audit_event:
+                    record_audit_event(
+                        db, "organization.invitation_created", "organization_invitation", row[0],
+                        {"organization_id": organization_id, "invited_email": email,
+                         "member_role": role, "expires_at": expires_at},
+                    )
+        except Exception as exc:
+            if is_integrity_conflict(exc):
+                return json_error("A matching invitation or membership already exists.", 409)
+            app.logger.exception("Organization invitation creation failed")
+            return json_error("Organization invitation could not be created.", 500)
+        response = jsonify({
+            "invitation_id": row[0], "email": email, "member_role": role,
+            "expires_at": expires_at, "invite_token": token,
+            "delivery": "Share this token with the invited person through an approved private channel. It is shown only once.",
+        })
+        response.headers["Cache-Control"] = "no-store, private"
+        return response, 201
+
+    @bp.post("/api/network/invitations/accept")
+    @login_required
+    @network_limit("10 per hour")
+    def accept_organization_invitation():
+        data = payload()
+        token = data.get("invite_token", "")
+        if (not isinstance(token, str) or not 32 <= len(token) <= 128
+                or not token.isascii()
+                or any(ch not in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-" for ch in token)):
+            return json_error("A valid invitation token is required.")
+        token_hash = hashlib.sha256(token.encode("ascii")).hexdigest()
+        try:
+            with connect() as db:
+                begin_network_write(db)
+                invitation_scope = db.execute("""
+                    SELECT organization_id FROM organization_invitations WHERE token_hash=?
+                """, (token_hash,)).fetchone()
+                if not invitation_scope:
+                    return json_error("Invitation is invalid, expired or revoked.", 404)
+                if app.config.get("RESCUEIQ_USE_POSTGRES"):
+                    db.execute(
+                        "SELECT id FROM organizations WHERE id=? FOR UPDATE",
+                        (invitation_scope["organization_id"],),
+                    ).fetchone()
+                lock_clause = " FOR UPDATE" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
+                invitation = db.execute(f"""
+                    SELECT id, organization_id, invited_email, member_role,
+                           expires_at, revoked_at, accepted_at
+                    FROM organization_invitations
+                    WHERE token_hash=?{lock_clause}
+                """, (token_hash,)).fetchone()
+                now = utc_text()
+                if (not invitation or invitation["revoked_at"] is not None
+                        or invitation["accepted_at"] is not None
+                        or invitation["expires_at"] <= now):
+                    return json_error("Invitation is invalid, expired or already used.", 409)
+                organization = db.execute(
+                    "SELECT status FROM organizations WHERE id=?",
+                    (invitation["organization_id"],),
+                ).fetchone()
+                if not organization or organization["status"] != "ACTIVE":
+                    return json_error("This organization is not currently accepting invitations.", 409)
+                account = db.execute(
+                    "SELECT email FROM users WHERE id=?", (session["user_id"],)
+                ).fetchone()
+                if not account or account["email"].strip().lower() != invitation["invited_email"].lower():
+                    return json_error("This invitation was issued to a different account email.", 403)
+                membership_lock = " FOR UPDATE" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
+                membership = db.execute(f"""
+                    SELECT member_role, status FROM organization_members
+                    WHERE organization_id=? AND user_id=?{membership_lock}
+                """, (invitation["organization_id"], session["user_id"])).fetchone()
+                if membership and membership["status"] == "ACTIVE":
+                    return json_error("This account is already an active organization member.", 409)
+                if membership and membership["status"] != "REVOKED":
+                    return json_error("This membership is suspended and cannot be reactivated by an invitation.", 409)
+                if membership:
+                    activated = db.execute("""
+                        UPDATE organization_members
+                        SET member_role=?, status='ACTIVE', organization_suspension_restore=0
+                        WHERE organization_id=? AND user_id=? AND status='REVOKED'
+                    """, (invitation["member_role"], invitation["organization_id"], session["user_id"]))
+                    if activated.rowcount != 1:
+                        return json_error("Membership changed concurrently. Retry the invitation.", 409)
+                else:
+                    db.execute("""
+                        INSERT INTO organization_members(
+                            organization_id, user_id, member_role, status, created_at
+                        ) VALUES (?, ?, ?, 'ACTIVE', ?)
+                    """, (invitation["organization_id"], session["user_id"],
+                          invitation["member_role"], now))
+                accepted = db.execute("""
+                    UPDATE organization_invitations
+                    SET accepted_at=?, accepted_by=?
+                    WHERE id=? AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at>?
+                """, (now, session["user_id"], invitation["id"], now))
+                if accepted.rowcount != 1:
+                    return json_error("Invitation changed while being accepted. Retry.", 409)
+                if record_audit_event:
+                    record_audit_event(
+                        db, "organization.invitation_accepted", "organization_invitation",
+                        invitation["id"],
+                        {"organization_id": invitation["organization_id"],
+                         "user_id": session["user_id"], "member_role": invitation["member_role"]},
+                    )
+        except Exception as exc:
+            if is_integrity_conflict(exc):
+                return json_error("Invitation acceptance conflicted with an existing membership.", 409)
+            app.logger.exception("Organization invitation acceptance failed")
+            return json_error("Organization invitation could not be accepted.", 500)
+        return jsonify({
+            "organization_id": invitation["organization_id"],
+            "member_role": invitation["member_role"], "status": "ACTIVE",
+        }), 200
+
+    @bp.delete("/api/network/organizations/<int(min=1,max=9223372036854775807):organization_id>/invitations/<int(min=1,max=9223372036854775807):invitation_id>")
+    @login_required
+    @member_required({"OWNER", "ADMIN"})
+    @network_limit("60 per hour")
+    def revoke_organization_invitation(organization_id, invitation_id):
+        with connect() as db:
+            begin_network_write(db)
+            actor = lock_organization_member(db, organization_id, {"OWNER", "ADMIN"})
+            if not actor:
+                return json_error("Active organization membership is required.", 403)
+            lock_clause = " FOR UPDATE" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
+            invitation = db.execute(f"""
+                SELECT invited_email, member_role, revoked_at, accepted_at
+                FROM organization_invitations
+                WHERE id=? AND organization_id=?{lock_clause}
+            """, (invitation_id, organization_id)).fetchone()
+            if not invitation:
+                return json_error("Organization invitation not found.", 404)
+            if invitation["accepted_at"] is not None:
+                return json_error("An accepted invitation cannot be revoked; revoke the membership instead.", 409)
+            if invitation["revoked_at"] is not None:
+                return jsonify({"invitation_id": invitation_id, "status": "REVOKED"}), 200
+            revoked = db.execute("""
+                UPDATE organization_invitations SET revoked_at=?
+                WHERE id=? AND organization_id=? AND accepted_at IS NULL AND revoked_at IS NULL
+            """, (utc_text(), invitation_id, organization_id))
+            if revoked.rowcount != 1:
+                return json_error("Invitation changed concurrently. Refresh and retry.", 409)
+            if record_audit_event:
+                record_audit_event(
+                    db, "organization.invitation_revoked", "organization_invitation", invitation_id,
+                    {"organization_id": organization_id, "invited_email": invitation["invited_email"],
+                     "member_role": invitation["member_role"]},
+                )
+        return jsonify({"invitation_id": invitation_id, "status": "REVOKED"})
+
     @bp.post("/api/network/organizations/<int(min=1,max=9223372036854775807):organization_id>/units")
     @login_required
     @member_required({"OWNER", "ADMIN", "DISPATCHER"})
