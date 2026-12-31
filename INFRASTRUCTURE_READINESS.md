@@ -310,3 +310,6 @@ No Task Scheduler task or systemd timer was installed/enabled. No Windows ACL in
 - **READY FOR OPERATIONAL VERIFICATION** — code and runbook are prepared; safe host execution and evidence are still required.
 - **VERIFIED** — reserved for a genuinely performed operation with recorded evidence. No backup/restore host operation in this phase is marked VERIFIED.
 - **BLOCKED** — requires external host access, protected secrets, operator approval or an unavailable environment.
+
+
+Inventory reconciliation is available as `scripts/reconcile_backup_inventory.py --encrypted-dir <encrypted-root>`. It marks missing indexed artifacts as MISSING, flags duplicate backup IDs as DUPLICATE_ID, and discovers orphaned RIBK envelopes as ENVELOPE_PRESENT / UNVERIFIED. It does not authenticate, promote or delete discovered files. Review and separately authenticate orphaned files before any eligibility change.
