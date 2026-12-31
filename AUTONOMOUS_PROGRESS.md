@@ -9,7 +9,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Do not run tests, builds, lint, QA, security scans, or other checks.
 - Do not merge or deploy.
 - Keep development changes desktop-only unless mobile work is explicitly requested.
-- Avoid template changes unless essential; validate Jinja before any template push, but validation commands are currently prohibited.
+- Avoid template changes unless essential; if a template change is necessary, run only Jinja syntax and delimiter-collision validation before pushing it. Do not run the broader test/QA suite.
 - Provider credentials, external agency agreements, production infrastructure, and physical-device acceptance cannot be completed from source-code changes alone.
 
 ## Development roadmap
@@ -39,7 +39,8 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 
 ### D. Dispatch, routing, and communication
 - [x] Organization dispatch offers and decisions.
-- [x] Human administrator confirmation, cancellation, and unit assignment safeguards.
+- [x] Human administrator confirmation, cancellation, unit assignment, and reassignment safeguards.
+- [x] Synchronize Network dispatch offers and assigned-unit availability when the core incident workflow resolves an incident.
 - [x] Incident-scoped conversations, bounded message reads, and monotonic read receipts.
 - [x] GraphHopper road-distance/duration estimate integration with bounded provider responses.
 - [x] Redis-backed SSE and optional short-lived-ticket WebSocket gateway with authorization checks and fallback.
@@ -69,7 +70,8 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 ### G. Frontend and user workflows
 - [x] Existing network portal and organization/unit/dispatch/evidence/conversation workflows are included in the branch.
 - [x] Browser authorization and CSRF-protected mutations use existing application protections.
-- [x] Review the Network portal's desktop workflows and API integration; existing workflows cover onboarding, evidence, membership, units, device credentials, dispatch and conversations. No template edits were needed.
+- [x] Review the Network portal's desktop workflows and API integration; existing workflows cover onboarding, evidence, membership, units, device credentials, dispatch and conversations.
+- [x] Add retry-safe idempotency keys to desktop conversation message submission; Jinja delimiters and the unchanged Jinja token sequence were checked before pushing.
 - [blocked] Browser UI execution, screenshot QA, and end-to-end checks are prohibited by the current no-check instruction.
 
 ### H. Documentation and delivery
@@ -90,13 +92,13 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Regression coverage was added for the above cases; tests have not been executed under the current instruction.
 
 ## Current active task
-Continue API workflow hardening after the latest source review. Organization review, membership invitation, unit/device naming, dispatch offer/decision/confirmation, and conversation message endpoints now reject non-string payload values and over-limit text instead of coercing arbitrary JSON values into strings. Dispatch-offer creation now serializes incident/organization lifecycle checks, and conversation creation locks its incident and organization records before insertion. Continue reviewing resource bounds, transaction/error handling, and desktop workflow integration. Membership and response-unit creation now distinguish database constraint conflicts from unexpected persistence/audit failures. Collection endpoints now use bounded limit/offset pagination with stable ordering and continuation metadata. The National Emergency Network API guide documents the pagination contract, strict text validation, and transaction locking behavior. Dispatch queues and conversation lists now also support bounded continuation pages. Core incident resolution now transactionally cancels active Network offers and releases assigned units to OFFLINE for operator review. A new administrator-only reassignment workflow safely moves confirmed dispatches between units in the same organization. Organization registration, evidence review and unit availability now also enforce strict payload types and explicit length bounds. Device revocation during organization suspension now distinguishes organization-suspended members from independently suspended memberships. Dispatch decisions now serialize membership authorization against organization suspension and membership revocation. No execution checks were run.
+Continue the remaining source-level API and realtime authorization review. Recent hardening now includes strict JSON text validation, bounded pagination, idempotent dispatch/conversation creation, message idempotency keys, SQLite immediate write reservations, PostgreSQL targeted row locks, incident-resolution dispatch cleanup, and administrator-only dispatch reassignment. The self-organization list no longer exposes revoked memberships. The desktop portal uses retry-stable message idempotency keys; dispatch reassignment remains an API workflow that still needs a desktop control. No tests, builds, lint, QA, security scans, or manual UI checks were run.
 
 ## Remaining implementation tasks
-1. Finish the source-level evidence-worker and realtime-gateway lifecycle review; make only justified narrow fixes.
-2. Review organization, dispatch and conversation edge cases plus API pagination/response bounds.
-3. Review frontend desktop workflow completeness against implemented endpoints.
-4. Revisit deployment configuration and operational documentation only where source changes expose a real gap.
+1. Finish the organization/dispatch/conversation source-level review, including transaction boundaries, idempotency and remaining multi-tenant edge cases.
+2. Finish realtime gateway lifecycle and authorization-revocation review.
+3. Wire the dispatch reassignment API into the desktop administrator workflow without changing mobile behavior.
+4. Review remaining collection consumers and deployment/operations documentation for any source-exposed gaps.
 5. Update this file after each milestone and record the latest commit.
 
 ## Blocked / external acceptance tasks
@@ -107,7 +109,7 @@ Continue API workflow hardening after the latest source review. Organization rev
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`cb9653e1a527fb1180a18a6bd3f2d85e56d514a7`
+`159fb2f9ad36d6ca8f1ef38303ea9374434caf9a`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -209,3 +211,6 @@ Conversation delivery idempotency: added an optional canonical UUID `Idempotency
 
 
 Membership information boundary: the signed-in user's organization collection no longer returns organizations where their membership has been revoked. Revoked membership rows remain retained for audit and authorized reinstatement, but former members do not receive organization profile details through the self-list endpoint. No checks were run.
+
+
+Roadmap refresh: updated the development constraints to reflect the explicitly permitted Jinja-only validation exception, recorded dispatch reassignment and incident-resolution synchronization, and listed the remaining desktop reassignment control as pending. The API/realtime source review continues; no broader checks have been run.
