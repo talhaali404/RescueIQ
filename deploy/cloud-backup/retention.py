@@ -25,19 +25,43 @@ def _timestamp(value: str) -> datetime:
     return parsed.astimezone(timezone.utc)
 
 
-def _restore_is_active(bucket, project_ref: str, backup_id: str) -> bool:
-    lock = bucket.blob(f"restore-locks/{project_ref}/{backup_id}.json")
-    if not lock.exists():
-        return False
+def _acquire_operation_lock(bucket, project_ref: str, backup_id: str, operation: str):
+    lock = bucket.blob(f"operation-locks/{project_ref}/{backup_id}.json")
+    payload = json.dumps({
+        "operation": operation,
+        "backup_id": backup_id,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "lease_expires_at": (datetime.now(timezone.utc) + __import__("datetime").timedelta(hours=3)).isoformat(),
+    }).encode("utf-8")
     try:
-        record = json.loads(lock.download_as_bytes().decode("utf-8"))
-        expires = _timestamp(record["lease_expires_at"])
+        lock.upload_from_string(payload, content_type="application/json", if_generation_match=0)
+        lock.reload()
+        return lock, lock.generation
     except Exception:
-        # A malformed lock is not permission to delete a recovery point.
-        return True
-    if expires > datetime.now(timezone.utc):
-        return True
-    return True  # Expired locks are reclaimed by the restore workflow, not retention.
+        try:
+            lock.reload()
+            record = json.loads(lock.download_as_bytes().decode("utf-8"))
+            expiry = _timestamp(record["lease_expires_at"])
+        except Exception:
+            return None
+        if expiry > datetime.now(timezone.utc):
+            return None
+        try:
+            lock.delete(if_generation_match=lock.generation)
+            lock.upload_from_string(payload, content_type="application/json", if_generation_match=0)
+            lock.reload()
+            return lock, lock.generation
+        except Exception:
+            return None
+
+
+def _release_operation_lock(lock, generation) -> None:
+    if lock is None:
+        return
+    try:
+        lock.delete(if_generation_match=generation)
+    except NotFound:
+        pass
 
 
 def _verify_record(bucket, record: dict, project_ref: str, kms_client, work: Path) -> bool:
@@ -146,38 +170,50 @@ def main() -> None:
     deleted = 0
     for record in candidates:
         backup_id = record["backup_id"]
-        if _restore_is_active(bucket, project_ref, backup_id):
-            LOG.info("Preserving backup with restore lock: %s", backup_id)
+        operation_lock = _acquire_operation_lock(bucket, project_ref, backup_id, "retention")
+        if operation_lock is None:
+            LOG.info("Preserving backup with active operation lock: %s", backup_id)
             continue
-        object_blob = bucket.blob(record["object_name"])
-        marker_blob = bucket.blob(record["_marker_name"])
-        audit = {
-            "action": "RETENTION_DELETE",
-            "backup_id": backup_id,
-            "source_project_ref": project_ref,
-            "object_name": record["object_name"],
-            "object_generation": str(record["object_generation"]),
-            "encrypted_sha256": record["encrypted_sha256"],
-            "deleted_at": datetime.now(timezone.utc).isoformat(),
-            "policy": {
-                "daily_keep": daily_keep,
-                "weekly_keep": weekly_keep,
-                "monthly_keep": monthly_keep,
-                "max_age_days": max_age_days,
-            },
-        }
-        audit_blob = bucket.blob(
-            f"retention-audit/{project_ref}/{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}/{backup_id}.json"
-        )
-        audit_blob.upload_from_string(
-            json.dumps(audit, sort_keys=True, separators=(",", ":")),
-            content_type="application/json",
-            if_generation_match=0,
-        )
-        object_blob.delete(if_generation_match=int(record["object_generation"]))
-        marker_blob.delete(if_generation_match=int(record["_marker_generation"]))
-        deleted += 1
-        LOG.info("Deleted expired verified backup_id=%s", backup_id)
+        lock_blob, lock_generation = operation_lock
+        try:
+            object_blob = bucket.blob(record["object_name"])
+            marker_blob = bucket.blob(record["_marker_name"])
+            audit_base = {
+                "backup_id": backup_id,
+                "source_project_ref": project_ref,
+                "object_name": record["object_name"],
+                "object_generation": str(record["object_generation"]),
+                "encrypted_sha256": record["encrypted_sha256"],
+                "policy": {
+                    "daily_keep": daily_keep,
+                    "weekly_keep": weekly_keep,
+                    "monthly_keep": monthly_keep,
+                    "max_age_days": max_age_days,
+                },
+            }
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+            intent_blob = bucket.blob(f"retention-audit/{project_ref}/{stamp}/{backup_id}.intent.json")
+            intent_blob.upload_from_string(
+                json.dumps({"action": "RETENTION_DELETE_INTENT", **audit_base}, sort_keys=True, separators=(",", ":")),
+                content_type="application/json",
+                if_generation_match=0,
+            )
+            object_blob.delete(if_generation_match=int(record["object_generation"]))
+            marker_blob.delete(if_generation_match=int(record["_marker_generation"]))
+            confirmation_blob = bucket.blob(f"retention-audit/{project_ref}/{stamp}/{backup_id}.confirmed.json")
+            confirmation_blob.upload_from_string(
+                json.dumps({
+                    "action": "RETENTION_DELETE_CONFIRMED",
+                    **audit_base,
+                    "deleted_at": datetime.now(timezone.utc).isoformat(),
+                }, sort_keys=True, separators=(",", ":")),
+                content_type="application/json",
+                if_generation_match=0,
+            )
+            deleted += 1
+            LOG.info("Deleted expired verified backup_id=%s", backup_id)
+        finally:
+            _release_operation_lock(lock_blob, lock_generation)
     LOG.info("Retention complete; recoverable_backups=%s deleted=%s", len(verified), deleted)
 
 
