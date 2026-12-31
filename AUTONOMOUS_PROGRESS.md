@@ -1248,3 +1248,20 @@ Commits:
 - `94cfea29f395b3ce80446e62feaf27686abf8400` — add desktop assignment controls.
 - `7fccee405a695e00a20238e8b88b7b86f97cca76` — wire assignment interactions.
 - `a1ba6f7017d05dd5a1a99767abb3c028ed4283d0` — style desktop triage ownership controls.
+
+
+## Priority 1 follow-up — command-center triage ownership filters (2026-12-31)
+
+- [x] Load the latest triage ownership audit event per incident into the command-center register without introducing a mutable assignment table.
+- [x] Add a desktop-only filter for all owners, a selected active administrator, or unassigned incidents.
+- [x] Display the current owner badge on desktop incident rows; preserve mobile layout and behavior.
+- [x] Reuse append-only audit events as the source of truth, including explicit clear/unassign events.
+- [x] Updated AI incident-intelligence documentation. Parsed the modified filter/row Jinja fragment: PASS; no `{#` delimiter collisions found in the added fragment.
+- [ ] Dedicated queue pagination, workload balancing, configurable SLA policy and notification delivery remain incomplete.
+- [ ] No tests, builds, lint, QA, security scans or runtime checks were run.
+- [x] No production infrastructure, database, merge or deployment was changed.
+
+Commits:
+- `fe3d9076dac8c2f5956ccd45c9c527cfff19d2fe` — load triage owners into command center.
+- `8900ced5aa4e6b03185b3e76b9e5e00a6ab84e19` — add desktop triage owner filter.
+- `e783ab4ed7d961645a579fe812cc8e3ece208923` — style owner badges.
