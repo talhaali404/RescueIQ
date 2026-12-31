@@ -88,3 +88,8 @@ The gateway is an initial runtime foundation, not a completed production service
 ## Organization dispatch event stream
 
 Organization members can subscribe to the authenticated `GET /api/network/organizations/{organization_id}/dispatch-events` SSE endpoint. The server checks active membership before subscribing and rechecks it every 15 seconds. Redis events contain only an event ID, organization ID, dispatch ID, status and update time; the browser re-fetches the authoritative dispatch list through the access-controlled REST endpoint. Dispatch offer creation, accept/reject, human confirmation, reassignment, cancellation and retry publish only after their database transaction commits. Failed or missed Pub/Sub hints are recovered by the desktop portal's 15-second REST refresh; mobile UI behavior is unchanged. Organization suspension/revocation terminates the stream on its next authorization check.
+
+
+## Incident synchronization
+
+The administrator incident map/dashboard retains its existing five-second REST refresh against the authenticated `/api/incidents` endpoint. This is the authoritative incident-state path and recovers changes independently of conversation/dispatch Pub/Sub. No separate incident SSE channel was added because the current dashboard already performs bounded periodic refresh and the source review found no separate incident notification contract to preserve. Browser execution and end-to-end latency were not verified.
