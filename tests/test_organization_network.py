@@ -83,7 +83,7 @@ def _create_user():
 def test_organization_registration_requires_document_review_and_dispatcher_confirmation(monkeypatch):
     monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
     evidence_store = _MemoryEvidenceStore()
-    monkeypatch.setattr(network, "_evidence_store", lambda: ("s3", "private-test-bucket", evidence_store))
+    monkeypatch.setattr(network, "_evidence_store", lambda: ("supabase", "private-test-bucket", evidence_store))
     monkeypatch.setattr(network, "_scan_evidence", lambda stream, expected_sha256=None: "CLEAN")
     user_id = _create_user()
     client = rescueiq.app.test_client()
@@ -126,7 +126,7 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
         content_type="multipart/form-data",
     )
     assert upload.status_code == 201
-    assert evidence_store.last_put["Bucket"] == "private-evidence-test-bucket"
+    assert evidence_store.last_put["Bucket"] == "private-test-bucket"
     assert "ServerSideEncryption" not in evidence_store.last_put
     assert "ACL" not in evidence_store.last_put
     evidence_id = upload.get_json()["evidence_id"]
@@ -1801,7 +1801,7 @@ def test_scheduled_evidence_worker_keeps_scanner_failures_blocked_and_recovers(m
     evidence_store = _MemoryEvidenceStore()
     monkeypatch.setattr(
         network, "_evidence_store",
-        lambda: ("s3", "private-worker-test-bucket", evidence_store),
+        lambda: ("supabase", "private-worker-test-bucket", evidence_store),
     )
     monkeypatch.setattr(network, "_scan_evidence", lambda stream, expected_sha256=None: {"verdict": "CLEAN", "provider": "test"})
 
