@@ -67,6 +67,8 @@ class SecureStore(private val file: File) {
             "Encrypted device enrollment is inconsistent; operator recovery is required."
         }
         val humanCookie = state.optString("human_session_cookie")
+        val pendingHumanCookie = state.optString("human_mfa_pending_cookie")
+        val pendingHumanCookieValid = pendingHumanCookie.matches(Regex("[A-Za-z0-9_-]{1,128}=[^;\\r\\n]{1,4096}"))
         val humanCsrf = state.optString("human_csrf_token")
         val humanUserId = state.optString("human_user_id")
         val humanName = state.optString("human_user_name")
@@ -74,7 +76,10 @@ class SecureStore(private val file: File) {
         val humanCookieValid = humanCookie.matches(Regex("[A-Za-z0-9_-]{1,128}=[^;\\r\\n]{1,4096}"))
         val humanCsrfValid = humanCsrf.isNotBlank() && humanCsrf.length <= 512 &&
             !humanCsrf.contains('\r') && !humanCsrf.contains('\n')
-        require(humanCookie.length <= 8192 && humanName.length <= 160 && humanRole.length <= 32 &&
+        require(humanCookie.length <= 8192 && pendingHumanCookie.length <= 8192 &&
+            (pendingHumanCookie.isBlank() || pendingHumanCookieValid) &&
+            !(pendingHumanCookie.isNotBlank() && humanCookie.isNotBlank()) &&
+            humanName.length <= 160 && humanRole.length <= 32 &&
             !humanName.contains('\r') && !humanName.contains('\n') &&
             !humanRole.contains('\r') && !humanRole.contains('\n') &&
             ((humanCookie.isBlank() && humanCsrf.isBlank() && humanUserId.isBlank() &&
