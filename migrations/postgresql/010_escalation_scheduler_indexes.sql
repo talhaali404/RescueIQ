@@ -9,7 +9,8 @@ CREATE INDEX IF NOT EXISTS idx_incidents_critical_escalation_due
     ON public.incidents (escalation_started_at, id)
     WHERE severity = 'Critical'
       AND status = 'Pending'
-      AND escalated_at IS NULL;
+      AND escalated_at IS NULL
+      AND (assigned_to IS NULL OR btrim(assigned_to) = '');
 
 CREATE INDEX IF NOT EXISTS idx_escalation_history_incident_event
     ON public.escalation_history (incident_id, event_type);
