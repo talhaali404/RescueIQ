@@ -3135,6 +3135,67 @@ def install_organization_network(
                                     "note": note})
         return jsonify({"request_id": request_id, "status": "CANCELLED"})
 
+    @bp.post("/api/network/dispatch-requests/<int(min=1,max=9223372036854775807):request_id>/retry")
+    @login_required
+    @admin_required
+    @network_limit("30 per minute")
+    def retry_dispatch_offer(request_id):
+        with connect() as db:
+            begin_network_write(db)
+            postgres = app.config.get("RESCUEIQ_USE_POSTGRES")
+            reference = db.execute("""
+                SELECT incident_id, organization_id FROM dispatch_requests WHERE id=?
+            """, (request_id,)).fetchone()
+            if not reference:
+                return json_error("Dispatch offer not found.", 404)
+            incident_lock = " FOR UPDATE" if postgres else ""
+            incident = db.execute(
+                f"SELECT id, status FROM incidents WHERE id=?{incident_lock}",
+                (reference["incident_id"],),
+            ).fetchone()
+            organization_lock = " FOR UPDATE" if postgres else ""
+            organization = db.execute(
+                f"SELECT id, status FROM organizations WHERE id=?{organization_lock}",
+                (reference["organization_id"],),
+            ).fetchone()
+            dispatch_lock = " FOR UPDATE" if postgres else ""
+            offer = db.execute(f"""
+                SELECT id, status, unit_id FROM dispatch_requests
+                WHERE id=? AND incident_id=? AND organization_id=?{dispatch_lock}
+            """, (request_id, reference["incident_id"], reference["organization_id"])).fetchone()
+            if not incident or not organization or not offer:
+                return json_error("Dispatch offer lifecycle records no longer exist.", 404)
+            if str(incident["status"]).casefold() in {"resolved", "closed", "cancelled"}:
+                return json_error("A closed incident cannot receive a new dispatch attempt.", 409)
+            if organization["status"] != "ACTIVE":
+                return json_error("Only an active verified organization can receive a dispatch offer.", 409)
+            if offer["status"] == "PENDING":
+                return jsonify({"request_id": request_id, "status": "PENDING",
+                                "message": "The dispatch offer is already pending."}), 200
+            if offer["status"] not in {"CANCELLED", "REJECTED"}:
+                return json_error("Only a cancelled or rejected offer can be retried.", 409)
+            if offer["unit_id"] is not None:
+                # A terminal offer must not retain a live reservation. Refuse
+                # recovery rather than silently freeing an inconsistent BUSY unit.
+                return json_error("The previous unit assignment requires reconciliation before retry.", 409)
+            retried = db.execute("""
+                UPDATE dispatch_requests
+                SET status='PENDING', response_note=NULL, responded_at=NULL,
+                    unit_id=NULL, confirmed_by=NULL, confirmed_at=NULL, confirmation_note=NULL,
+                    requested_by=?, created_at=?
+                WHERE id=? AND status IN ('CANCELLED', 'REJECTED') AND unit_id IS NULL
+            """, (session["user_id"], utc_text(), request_id))
+            if retried.rowcount != 1:
+                return json_error("Dispatch offer changed during retry. Refresh and try again.", 409)
+            if record_audit_event:
+                record_audit_event(
+                    db, "dispatch.offer_retried", "dispatch_request", request_id,
+                    {"incident_id": reference["incident_id"],
+                     "organization_id": reference["organization_id"],
+                     "previous_status": offer["status"]},
+                )
+        return jsonify({"request_id": request_id, "status": "PENDING"}), 200
+
     @bp.get("/api/network/dispatch-requests")
     @login_required
     @network_limit("120 per minute", methods=("GET",))
