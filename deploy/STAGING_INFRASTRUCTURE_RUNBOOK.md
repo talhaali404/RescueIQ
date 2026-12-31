@@ -75,13 +75,12 @@ Production and staging must not depend on the developer's PC. Do not use Windows
 - Configure Vercel/Supabase and cloud-job/scanner/backup alerts; verify actual delivery to approved recipients.
 - Remediate the current mutable search_path advisor warning through a reviewed migration and re-run advisors in staging.
 
-## Gate 7 — Android and final security acceptance
+## Gate 7 — Final Phase 1 acceptance
 
-- Build the Android app using an authorized cloud/development build environment.
-- Test authentication, GPS permissions, telemetry, offline queue, secure credential storage, and dispatch notifications.
-- Physical-device acceptance requires a real device; do not claim it without evidence.
-- Run isolated security/failure tests for authentication, cross-organization access, RLS, API rate limiting, uploads, scanning, backup encryption, restore, and provider outages.
-- Record actual results, open vulnerabilities, and operational procedures.
+- The native Android application, Android build pipeline, and Android-specific documentation were removed from Phase 1 scope. Do not recreate them as an acceptance requirement. Platform-neutral server device and telemetry APIs remain part of the Network backend.
+- Complete browser and integration acceptance in an approved non-production environment after the required Vercel/Supabase configuration and migration approvals are available.
+- Verify organization isolation, dispatch lifecycle, unit telemetry, conversations, evidence authorization, scanner fail-closed behavior, and provider outage handling.
+- Record actual results and remaining external blockers. Do not claim real-agency authorization, production readiness, or emergency-service SLA without evidence.
 
 ## Current blockers and status
 
