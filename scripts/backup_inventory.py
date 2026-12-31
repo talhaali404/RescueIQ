@@ -1,6 +1,7 @@
 """Encrypted backup inventory and conservative recovery retention."""
 from __future__ import annotations
 import argparse,json,os,tempfile,uuid
+from contextlib import contextmanager
 from datetime import datetime,timezone
 from pathlib import Path
 from scripts.backup_crypto import _read_header,_read_key,decrypt_backup
@@ -9,15 +10,38 @@ def now(): return datetime.now(timezone.utc).isoformat()
 def _header(p):
     if p.is_symlink() or not p.is_file() or p.stat().st_size<28: raise ValueError("Unsafe/truncated encrypted file")
     with p.open("rb") as f: return _read_header(f)[0]
+@contextmanager
+def _audit_file_lock(path):
+    """Use an OS-released advisory lock so a crashed writer cannot strand audit logging."""
+    fd=os.open(path,os.O_RDWR|os.O_CREAT,0o600)
+    with os.fdopen(fd,"r+b") as stream:
+        if os.name=="nt":
+            import msvcrt
+            stream.seek(0,os.SEEK_END)
+            if stream.tell()==0:
+                stream.write(b"\\0"); stream.flush()
+            stream.seek(0)
+            msvcrt.locking(stream.fileno(),msvcrt.LK_LOCK,1)
+            try:
+                yield
+            finally:
+                stream.seek(0)
+                msvcrt.locking(stream.fileno(),msvcrt.LK_UNLCK,1)
+        else:
+            import fcntl
+            fcntl.flock(stream.fileno(),fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(stream.fileno(),fcntl.LOCK_UN)
+
 def append_recovery_audit(event,state_root=None):
     root=state_root or Path(os.environ.get("RESCUEIQ_BACKUP_STATE_DIR",str(Path.home()/"RescueIQBackups"/".rescueiq-state")))
     root.mkdir(parents=True,exist_ok=True); path=root/"recovery-audit.jsonl"; lock=root/"recovery-audit.lock"
-    fd=os.open(lock,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600); os.close(fd)
-    try:
-        safe={k:v for k,v in event.items() if k.lower() not in {"password","credential","secret","key","key_bytes","database_url"}}
+    safe={k:v for k,v in event.items() if k.lower() not in {"password","credential","secret","key","key_bytes","database_url"}}
+    with _audit_file_lock(lock):
         fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_APPEND,0o600)
-        with os.fdopen(fd,"a",encoding="utf-8") as f: f.write(json.dumps(safe,sort_keys=True,separators=(",",":"))+"\n"); f.flush(); os.fsync(f.fileno())
-    finally: lock.unlink(missing_ok=True)
+        with os.fdopen(fd,"a",encoding="utf-8") as f: f.write(json.dumps(safe,sort_keys=True,separators=(",",":"))+"\\n"); f.flush(); os.fsync(f.fileno())
 def register_backup(encrypted,plain,integrity_status="UNVERIFIED"):
     if integrity_status!="AUTHENTICATED": raise ValueError("Only authenticated backup may be registered complete")
     h=_header(encrypted); m=json.loads((plain/"manifest.json").read_text(encoding="utf-8")); entries=m.get("files",[])
