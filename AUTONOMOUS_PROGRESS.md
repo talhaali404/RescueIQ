@@ -570,3 +570,7 @@ The owner clarified that RescueIQ must run on the existing Vercel and Supabase a
 - No tests, builds, lint, QA, manual runtime checks, security scans or staging acceptance were run.
 - No Vercel deployment, Supabase migration, storage bucket creation, secret changes, DNS changes, data migration or purchase was performed.
 - PR #53 remains open and draft, unmerged and undeployed.
+
+
+- Vercel evidence compatibility refinement: the upload validation message now reports the runtime-specific cap (3 MiB on Vercel, 10 MiB on self-hosted/local). The local PowerShell scan launcher now requires Supabase DB and S3 Storage settings in its .env, clears the Vercel runtime marker, forces a development-only local worker context, waits up to 30 minutes for ClamAV/FreshClam health, and aborts without changing evidence if scanner health is not reached.
+- Reconciled Network and production runbooks to identify Vercel + Supabase as the no-purchase primary profile, with Render/Redis/gateway/full-host scanner stacks explicitly optional. Added Supabase Free backup limitations and manual encrypted-backup guidance.
