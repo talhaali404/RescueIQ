@@ -748,3 +748,11 @@ PR #53 remains open and draft, unmerged and undeployed.
 - Updated `INFRASTRUCTURE_READINESS.md` with exact regular-account and gMSA registration examples, environment inspection results and the distinction between source preparation and host provisioning.
 - Status: Task Scheduler script = IMPLEMENTED / CONFIGURATION PREPARED; actual task = BLOCKED pending authorized Windows host and pre-provisioned task identity. Actual NTFS ACLs = BLOCKED pending host access. Actual backup/encryption/inventory/audit/restore evidence = BLOCKED pending approved staging DB, protected key, separate backup destination and isolated restore target.
 - Not performed: no PowerShell execution, task registration, account creation, ACL query/change on a user host, tests, lint, build, QA, security scan, database connection, backup, encryption/decryption, inventory execution, interruption simulation or restore. No secrets were read.
+
+
+### Recursive NTFS ACL preparation refinement — 2026-12-31
+
+- Further hardened `scripts/register_backup_task.ps1`: named backup, encrypted-backup and state directory trees now receive recursive inheritance removal and explicit full-control grants only for the selected task identity and SYSTEM.
+- The script checks sensitive directory trees for reparse points and fails closed rather than applying recursive ACL changes through an unexpected link. The key and repository `.env` remain individually restricted.
+- Updated `INFRASTRUCTURE_READINESS.md` to remove the outdated statement that the task runs as the registering account and to describe the dedicated account and recursive ACL behavior accurately.
+- This remains source preparation only. The recursive ACL behavior has not been executed or verified on Windows; effective access paths and permissions must still be inspected on the authorized staging host. No tests or runtime checks were run.
