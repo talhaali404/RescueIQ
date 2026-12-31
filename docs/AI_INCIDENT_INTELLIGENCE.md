@@ -11,11 +11,14 @@ This is the first development increment for Priority 1 of the National Emergency
 - Severity confidence is shown as a separate heuristic strength indicator. It is not a probability.
 - Uncertain assessments are explicitly marked for additional operator confirmation.
 - Explainable report-risk indicators include similar recent reports, repeated recent submissions by the same account, negated/contradictory wording, and past-event time references that require confirmation that the emergency is still active.
+- A citizen-selected category that differs from the AI-suggested category creates a non-blocking review indicator so an operator can reconcile the description and category. This difference is not treated as misuse or grounds for report rejection.
 - The assessment and indicator details are written to the existing incident audit event in the same transaction as incident creation.
-- The existing incident detail view displays the confidence method, uncertainty and review indicators through the existing AI assessment explanation field.
+- The incident detail view displays the confidence method, uncertainty and review indicators through the existing AI assessment explanation field.
+- Recent incidents are checked for matching normalized location labels with GPS points more than 3 km apart; this is a heuristic review prompt, not geocoding or proof of a false location.
 - Administrators can record SUSPECTED, UNVERIFIED or CONFIRMED through the authenticated, CSRF-protected POST /api/incidents/{id}/review endpoint. SUSPECTED requires an evidence-based note; each decision is append-only in the incident audit history.
 - The desktop incident detail page exposes the three human review actions, a required note for SUSPECTED, live save feedback and the latest saved state. The existing audit history displays the recorded decision and operator note.
 - The administrator command center loads the latest human verification state for recent incidents and offers a desktop-only filter for UNVERIFIED, SUSPECTED and CONFIRMED records.
+- The incident register shows the current review-state badge on desktop; review metadata is hidden below the desktop breakpoint to preserve mobile layouts.
 
 ## Safety properties
 
@@ -30,7 +33,7 @@ This is the first development increment for Priority 1 of the National Emergency
 
 - Confidence values are not calibrated against a representative labelled dataset. Calibration and model-quality evaluation belong in the later testing/acceptance phase.
 - Duplicate detection is a bounded recent-record similarity check, not a trained fraud model.
-- Location and temporal checks are limited to evidence present in the submitted text and existing incident records; no external geocoding or identity-risk inference is performed.
+- Location and temporal checks are limited to evidence present in the submitted text and existing incident records; no external geocoding or identity-risk inference is performed. The 3 km location threshold is a heuristic and has not been evaluated against representative local address/GPS data.
 - The review state is explanatory metadata, not a replacement for the incident lifecycle status.
-- Operator-facing structured filters/actions for suspected, unverified and confirmed incident review remain to be integrated in a later increment.
-- No tests, builds, lint, QA, security scans or runtime checks were run as part of this development increment.
+- The operator workflow is still limited to administrator incident-detail review actions and a recent-incident dashboard filter; a dedicated triage queue with assignment, SLA tracking and richer review analytics is not implemented.
+- No tests, builds, lint, QA, security scans or runtime checks were run as part of the development increments documented here.
