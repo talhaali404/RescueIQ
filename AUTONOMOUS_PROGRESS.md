@@ -1120,3 +1120,15 @@ Commits in this increment:
 - [x] Kept the initial state UNVERIFIED; AI confidence and automated indicators cannot promote an incident to SUSPECTED or CONFIRMED.
 - [ ] A dedicated operator-facing review control is still pending; the backend endpoint and audit trail are present, but the desktop incident-detail UI does not yet expose a review form.
 - [ ] Priority 1 remains in progress. No tests, builds, lint, QA, security scans or runtime checks were run.
+
+
+## Priority 1 follow-up — desktop operator review controls (2026-12-31)
+
+- [x] Added a desktop administrator review panel to the incident detail page with SUSPECTED, UNVERIFIED and CONFIRMED actions.
+- [x] Added an evidence-note field and client-side requirement for SUSPECTED; the server independently enforces the same requirement.
+- [x] Wired the controls to the authenticated CSRF-protected review endpoint with pending, success and error feedback.
+- [x] Display the latest saved verification state and retain the decision in the existing incident audit history.
+- [x] Validated the updated incident template with the Jinja parser: PASS.
+- [x] Kept changes desktop-only; no mobile-specific CSS or behavior was changed.
+- [ ] No application tests, build, lint, QA, security scan or runtime check was run, per the standing instruction.
+- [ ] Priority 1 remains in progress; model calibration, stronger location/time consistency evidence and operator queue filters remain.
