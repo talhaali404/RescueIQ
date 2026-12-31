@@ -59,3 +59,9 @@ The Android field-device client can establish a separate human session through t
 - Session expiry or CSRF rejection requires the human operator to sign in again. The device GPS credential and telemetry queue are independent and remain usable without a human session.
 
 This API is implemented in source and wired to the existing password verifier and CSRF service. Android UI integration and SDK/device acceptance are tracked separately; this API has not been runtime-verified.
+
+### Android implementation status
+
+The Android starter now includes a separate human dispatcher sign-in form, stores the returned signed session cookie and CSRF token inside the existing Android Keystore-backed encrypted state, and exposes an organization-offer workflow. It loads only ACTIVE organizations with ACTIVE OWNER/ADMIN/DISPATCHER membership, lists pending offers, and submits ACCEPT/REJECT decisions using the human session cookie plus CSRF header. The existing device bearer token remains isolated for telemetry and inbox polling. The sign-out action clears the human session state separately; the full credential-erasure action clears both human and device state.
+
+This is source implementation only. Android SDK compilation, session expiry/CSRF behavior, server integration and physical-device acceptance have not been run.
