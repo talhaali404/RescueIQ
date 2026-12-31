@@ -45,8 +45,18 @@ def _post(url, payload):
         return False
 
 
+def _post_and_release_on_failure(url, payload, key, sent_at):
+    """Allow a failed delivery to retry instead of consuming its cooldown."""
+    if _post(url, payload):
+        return True
+    with _lock:
+        if _last_sent.get(key) == sent_at:
+            _last_sent.pop(key, None)
+    return False
+
+
 def send_alert(text, key=None, wait=False):
-    """Send once per key per cooldown. Returns False if skipped or unconfigured."""
+    """Send once per key per cooldown; failed delivery does not consume it."""
     target = _target(text)
     if target is None:
         return False
@@ -57,8 +67,12 @@ def send_alert(text, key=None, wait=False):
             return False
         _last_sent[key] = now
     if wait:
-        return _post(*target)
-    threading.Thread(target=_post, args=target, daemon=True).start()
+        return _post_and_release_on_failure(*target, key, now)
+    threading.Thread(
+        target=_post_and_release_on_failure,
+        args=(*target, key, now),
+        daemon=True,
+    ).start()
     return True
 
 
