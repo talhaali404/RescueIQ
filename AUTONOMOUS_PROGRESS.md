@@ -298,3 +298,6 @@ Desktop composer data preservation: successful sends clear the message field onl
 
 
 Dispatch target feedback: dispatch-offer creation now includes `skipped_organization_ids` for missing or inactive organizations instead of silently omitting those targets. The API guide documents the response field. No checks were run.
+
+
+Dispatch duplicate feedback: when an incident/organization offer already exists, dispatch creation now returns the existing request ID and status in `existing_offers`, including CANCELLED state, instead of reporting only zero newly created offers. Inactive/missing targets remain listed separately in `skipped_organization_ids`. The API guide documents both fields. No checks were run.
