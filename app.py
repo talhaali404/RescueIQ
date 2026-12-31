@@ -2754,6 +2754,9 @@ def incident_detail(incident_id):
             SELECT team_name, team_type, status
             FROM response_teams ORDER BY team_name
         """).fetchall()
+        triage_owners = db.execute(
+            "SELECT id, name FROM users WHERE role='admin' ORDER BY name, id"
+        ).fetchall()
 
     if not incident:
         flash("Incident not found.", "error")
@@ -2762,11 +2765,15 @@ def incident_detail(incident_id):
     audit_events = []
     review_state = "UNVERIFIED"
     review_state_loaded = False
+    triage_owner_id = None
+    triage_owner_name = None
+    triage_owner_loaded = False
     audit_labels = {
         "incident.created": "Incident created",
         "incident.updated": "Incident updated",
         "incident.deleted": "Incident deleted",
         "incident.review_state_changed": "Incident verification decision",
+        "incident.triage_owner_changed": "Triage ownership changed",
     }
     field_labels = {
         "category": "Category",
@@ -2778,6 +2785,10 @@ def incident_detail(incident_id):
         "review_state": "Verification state",
         "note": "Operator review note",
         "decision_source": "Decision source",
+        "previous_assigned_user_id": "Previous triage owner ID",
+        "assigned_user_id": "Triage owner ID",
+        "assigned_user_name": "Triage owner",
+        "assigned_by_user_id": "Assigned by administrator ID",
     }
     for row in audit_history:
         try:
@@ -2793,6 +2804,10 @@ def incident_detail(incident_id):
             if candidate_state in {"SUSPECTED", "UNVERIFIED", "CONFIRMED"}:
                 review_state = candidate_state
                 review_state_loaded = True
+        if not triage_owner_loaded and row["action"] == "incident.triage_owner_changed" and isinstance(details, dict):
+            triage_owner_id = details.get("assigned_user_id")
+            triage_owner_name = details.get("assigned_user_name")
+            triage_owner_loaded = True
         changes = []
         before = details.get("before") if isinstance(details, dict) else None
         after = details.get("after") if isinstance(details, dict) else None
@@ -2821,7 +2836,8 @@ def incident_detail(incident_id):
     return render_template(
         "incident.html", incident=incident,
         escalation_history=history, audit_history=audit_events, teams=teams,
-        review_state=review_state
+        review_state=review_state, triage_owners=triage_owners,
+        triage_owner_id=triage_owner_id, triage_owner_name=triage_owner_name
     )
 
 
@@ -3061,6 +3077,74 @@ def review_incident(incident_id):
         "incident_id": incident_id,
         "review_state": review_state,
         "message": "Incident review decision recorded.",
+    })
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    return response
+
+
+@app.route("/api/incidents/<int:incident_id>/triage-assignment", methods=["POST"])
+@login_required
+@admin_required
+@limiter.limit("60 per hour", key_func=report_rate_limit_key, methods=["POST"])
+def assign_incident_triage_owner(incident_id):
+    """Record an explicit administrator-to-administrator triage ownership handoff."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"success": False, "message": "A JSON assignment is required."}), 400
+    raw_user_id = data.get("assigned_user_id")
+    if isinstance(raw_user_id, bool) or not isinstance(raw_user_id, int) or not 0 <= raw_user_id <= 9223372036854775807:
+        return jsonify({"success": False, "message": "Choose an active administrator or clear the assignment."}), 400
+    note = data.get("note", "")
+    if not isinstance(note, str) or len(note.strip()) > 500:
+        return jsonify({"success": False, "message": "Assignment note must be 500 characters or fewer."}), 400
+    note = note.strip()
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        lock_clause = " FOR UPDATE" if USE_POSTGRES else ""
+        incident = db.execute(
+            f"SELECT id, status FROM incidents WHERE id=?{lock_clause}", (incident_id,)
+        ).fetchone()
+        if not incident:
+            return jsonify({"success": False, "message": "Incident not found."}), 404
+        if incident["status"] == "Resolved":
+            return jsonify({"success": False, "message": "Resolved incidents cannot receive a triage owner."}), 409
+        assignee = None
+        if raw_user_id:
+            assignee = db.execute(
+                "SELECT id, name FROM users WHERE id=? AND role='admin'", (raw_user_id,)
+            ).fetchone()
+            if not assignee:
+                return jsonify({"success": False, "message": "The selected triage owner is not an active administrator."}), 400
+        latest = db.execute("""
+            SELECT details_json FROM audit_events
+            WHERE entity_type='incident' AND entity_id=?
+              AND action='incident.triage_owner_changed'
+            ORDER BY id DESC LIMIT 1
+        """, (incident_id,)).fetchone()
+        previous_id = None
+        if latest:
+            try:
+                previous_id = json.loads(latest["details_json"] or "{}").get("assigned_user_id")
+            except (TypeError, ValueError, AttributeError):
+                previous_id = None
+        new_id = assignee["id"] if assignee else None
+        if previous_id != new_id or note:
+            record_audit_event(
+                db, "incident.triage_owner_changed", "incident", incident_id,
+                {
+                    "previous_assigned_user_id": previous_id,
+                    "assigned_user_id": new_id,
+                    "assigned_user_name": assignee["name"] if assignee else None,
+                    "note": note or None,
+                    "assigned_by_user_id": session.get("user_id"),
+                    "decision_source": "authorized_human_administrator",
+                },
+            )
+    response = jsonify({
+        "success": True, "incident_id": incident_id,
+        "assigned_user_id": assignee["id"] if assignee else None,
+        "assigned_user_name": assignee["name"] if assignee else None,
+        "message": "Triage ownership updated.",
     })
     response.headers["Cache-Control"] = "no-store, max-age=0"
     return response
