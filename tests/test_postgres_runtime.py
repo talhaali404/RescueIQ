@@ -26,6 +26,10 @@ os.environ["RESCUEIQ_DRONE_DB_PATH"] = os.path.join(
 # PostgreSQL runtime must never run DDL during application startup.
 migration_dir = Path(__file__).resolve().parents[1] / "migrations" / "postgresql"
 with psycopg.connect(TEST_DSN) as db:
+    # Supabase's standard database roles are absent from the vanilla CI image.
+    db.execute("CREATE ROLE anon NOLOGIN")
+    db.execute("CREATE ROLE authenticated NOLOGIN")
+    db.execute("CREATE ROLE service_role NOLOGIN BYPASSRLS")
     db.execute((migration_dir / "001_initial_schema.sql").read_text(encoding="utf-8"))
     db.execute((migration_dir / "003_national_emergency_network.sql").read_text(encoding="utf-8"))
     db.execute(
