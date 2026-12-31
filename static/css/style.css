@@ -1137,3 +1137,8 @@ footer nav[aria-label="Legal and info"] a{
  .incident-triage-owner [data-triage-save]:disabled{opacity:.55;cursor:wait}
 }
 @media(max-width:900px){.incident-triage-owner{display:none!important}}
+
+@media(min-width:901px){
+ .triage-owner-pill{display:inline-flex;align-items:center;margin:6px 0 0 6px;padding:5px 8px;border:1px solid #356078;border-radius:999px;background:#112c3b;color:#a6e8f2;font-size:9px;font-weight:700;letter-spacing:.2px}
+}
+@media(max-width:900px){#incidentTriageOwnerFilter{display:none!important}}
