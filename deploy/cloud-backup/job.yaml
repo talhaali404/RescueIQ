@@ -40,11 +40,6 @@ spec:
                     secretKeyRef:
                       name: rescueiq-evidence-s3-region
                       key: latest
-                - name: RESCUEIQ_BACKUP_STORAGE_BUCKET
-                  valueFrom:
-                    secretKeyRef:
-                      name: rescueiq-evidence-s3-bucket
-                      key: latest
                 - name: RESCUEIQ_BACKUP_STORAGE_ACCESS_KEY_ID
                   valueFrom:
                     secretKeyRef:
