@@ -332,7 +332,7 @@
    const data=await api('/api/network/units/'+unitId+'/devices');
    if(String($('unitDevicePanel').dataset.unitId)!==unitId||$('unitDevicePanel').hidden)return;
    $('unitDeviceList').innerHTML=data.devices.length?data.devices.map(device=>
-    '<article class="network-item"><div class="network-item-main"><strong>'+esc(device.device_name)+'</strong><small>'+esc(device.status)+' · Enrolled '+esc(device.created_at)+' · Last seen '+esc(device.last_seen_at||'Never')+' · Last sequence '+esc(device.last_sequence||0)+'</small></div>'+
+    '<article class="network-item"><div class="network-item-main"><strong>'+esc(device.device_name)+'</strong><small>Device ID '+esc(device.id_string||device.id)+' · '+esc(device.status)+' · Enrolled '+esc(device.created_at)+' · Last seen '+esc(device.last_seen_at||'Never')+' · Last sequence '+esc(device.last_sequence||0)+'</small></div>'+
     (device.status==='ACTIVE'?'<div class="network-actions"><button class="btn secondary" type="button" data-rename-device="'+(device.id_string||device.id)+'" data-device-name="'+esc(device.device_name)+'">Rename</button><button class="btn secondary" type="button" data-rotate-device="'+(device.id_string||device.id)+'">Rotate token</button><button class="btn secondary" type="button" data-revoke-device="'+(device.id_string||device.id)+'">Revoke access</button></div>':'')+'</article>'
    ).join(''):'<div class="network-empty">No devices enrolled for this unit.</div>';
    $('unitDeviceList').querySelectorAll('[data-rename-device]').forEach(button=>button.addEventListener('click',async()=>{
@@ -686,7 +686,7 @@
   }
  }
  $('closeEvidencePanel').addEventListener('click',()=>{$('evidencePanel').hidden=true;evidenceLoadVersion++;});
- $('closeMemberPanel').addEventListener('click',()=>{$('memberPanel').hidden=true;memberLoadVersion++;});
+ $('closeMemberPanel').addEventListener('click',()=>{$('memberPanel').hidden=true;memberLoadVersion++;latestInvitationToken='';$('copyMemberInvitationToken').hidden=true;$('memberInvitationFeedback').textContent='';});
  $('closeConversationPanel').addEventListener('click',()=>{ $('conversationPanel').hidden=true;conversationListLoadVersion++;selectedConversationId=null;messagePollQueuedInitial=false;closeMessageEventStream();if(messagePollTimer)clearInterval(messagePollTimer);messagePollTimer=null; });
  $('refreshConversations').addEventListener('click',loadConversations);
  if($('evidenceUploadForm'))$('evidenceUploadForm').addEventListener('submit',async event=>{
