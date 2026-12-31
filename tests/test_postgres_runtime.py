@@ -24,9 +24,10 @@ os.environ["RESCUEIQ_DRONE_DB_PATH"] = os.path.join(
 # The migration test intentionally empties its disposable database after each
 # run. Recreate the primary schema here before importing app.py, because the
 # PostgreSQL runtime must never run DDL during application startup.
-schema_path = Path(__file__).resolve().parents[1] / "migrations" / "postgresql" / "001_initial_schema.sql"
+migration_dir = Path(__file__).resolve().parents[1] / "migrations" / "postgresql"
 with psycopg.connect(TEST_DSN) as db:
-    db.execute(schema_path.read_text(encoding="utf-8"))
+    db.execute((migration_dir / "001_initial_schema.sql").read_text(encoding="utf-8"))
+    db.execute((migration_dir / "003_national_emergency_network.sql").read_text(encoding="utf-8"))
     db.execute(
         """
         INSERT INTO users(name, email, password, role)
