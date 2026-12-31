@@ -59,7 +59,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - [x] Redis readiness/error handling and bounded gateway behavior.
 - [x] Container deployment templates and Render environment declarations.
 - [x] Readiness preflight script for provider configuration.
-- [ ] Review deployment configuration consistency and operational docs for source-level gaps.
+- [x] Review deployment configuration and operational documentation consistency; documented worker controls and corrected the Android service restart description.
 - [blocked] Production gateway host, shared Redis, private object storage, scanner network path, secrets, trusted origins, monitoring, and backups require operator provisioning.
 
 ### G. Frontend and user workflows
@@ -72,7 +72,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - [x] National Emergency Network architecture and API documentation.
 - [x] Field-device and realtime architecture documentation.
 - [x] Evidence-worker operational documentation.
-- [ ] Keep this progress file updated at each meaningful milestone.
+- [x] Keep this progress file updated at each meaningful milestone.
 - [blocked] Automated checks, tests, builds, lint, security scans, QA, merge, and deployment are explicitly prohibited.
 
 ## Previously completed development milestones
@@ -86,7 +86,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Regression coverage was added for the above cases; tests have not been executed under the current instruction.
 
 ## Current active task
-Review deployment configuration and operational documentation consistency. Do not run checks.
+Reconcile remaining source-level tasks with external acceptance blockers and record final implementation state. Do not run checks.
 
 ## Remaining implementation tasks
 1. Finish source-level worker lifecycle review and implement any justified narrow fixes.
@@ -104,7 +104,7 @@ Review deployment configuration and operational documentation consistency. Do no
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed commit
-`7f4bfc80c4f747c7bf44c76123a45817a1d27bf0`
+`5cd8604314e43b489473a64ad7a07a810bba5027`
 
 ## Current session notes
 Worker configuration now matches the documented CLI behavior: zero disables stale CLEAN rescans, and an invalid log-level environment value falls back to INFO. Regression coverage was added but not executed.
@@ -118,6 +118,8 @@ The `.env.example` now documents the evidence worker's interval, batch limit, st
 Evidence quarantine now sets the membership restoration marker in both manual-rescan and scheduled-worker paths. Regression coverage now checks that clean reactivation restores those previously active members while preserving the marker reset; tests were added but not executed.
 
 Telemetry idempotency fingerprints now use the exact binary float values and capture-time string instead of rounded decimal formatting, preventing distinct high-precision coordinates/accuracy values from colliding as an identical retry. Regression cases were added for both single-point and batch APIs; tests were not executed.
+
+Deployment configuration and operational documentation were reviewed. The sample environment file now exposes all evidence-worker controls, and field-device documentation accurately describes restart behavior without changing mobile source code.
 
 No tests, builds, lint, QA, security scans, or manual checks have been run.
 No merge or deployment has been performed.
