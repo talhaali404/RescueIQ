@@ -1,0 +1,191 @@
+"""Explainable, non-blocking incident confidence and report-risk indicators.
+
+Scores in this module are decision-support signals, not calibrated probabilities
+or determinations that a report is false. Human operators remain responsible
+for verification and dispatch decisions.
+"""
+from __future__ import annotations
+
+import re
+from difflib import SequenceMatcher
+from datetime import datetime, timedelta
+
+
+CATEGORY_SIGNALS = {
+    "Fire": ("fire", "smoke", "burn", "aag", "dhuaan", "dhuan"),
+    "Medical": ("unconscious", "breathing", "bleeding", "ambulance", "chest pain", "behosh", "saans", "zakhmi"),
+    "Road Accident": ("accident", "crash", "collision", "hadsa", "takra", "vehicle hit"),
+    "Security": ("robbery", "weapon", "threat", "attack", "assault", "chori", "dhamki", "maar peet", "hamla"),
+    "Flood": ("flood", "flooding", "water rising", "sailab", "pani bhar", "water entered"),
+    "Other": ("blocked", "fallen tree", "power line", "debris", "road blocked"),
+}
+CRITICAL_SIGNALS = (
+    "unconscious", "not breathing", "severe bleeding", "trapped",
+    "explosion", "weapon", "saans nahi", "behosh", "people trapped",
+)
+HIGH_SIGNALS = (
+    "injured", "fire", "burning", "smoke", "robbery", "crash",
+    "collision", "flood", "zakhmi", "aag", "dhuaan", "hadsa",
+)
+NEGATION_PATTERNS = (
+    r"\bno (?:fire|smoke|accident|injury|flood|robbery)\b",
+    r"\bnot (?:on fire|injured|bleeding|flooded|being attacked)\b",
+    r"\bfalse alarm\b",
+    r"\bthere is no emergency\b",
+)
+
+
+def _normalise(value: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", (value or "").casefold()).strip()
+
+
+def _confidence(description, category, severity, classifier=None, use_model=False):
+    text = (description or "").casefold()
+    if use_model and classifier is not None and hasattr(classifier, "predict_proba"):
+        try:
+            probabilities = classifier.predict_proba([description])[0]
+            classes = list(classifier.classes_)
+            if category in classes:
+                probability = float(probabilities[classes.index(category)])
+                ordered = sorted((float(value) for value in probabilities), reverse=True)
+                margin = ordered[0] - ordered[1] if len(ordered) > 1 else ordered[0]
+                return {
+                    "category_confidence": round(max(0.0, min(1.0, probability)) * 100),
+                    "severity_confidence": None,
+                    "method": "uncalibrated_model_probability",
+                    "uncertain": probability < 0.55 or margin < 0.12,
+                }
+        except Exception:
+            # Confidence reporting must never prevent emergency intake.
+            pass
+
+    category_terms = CATEGORY_SIGNALS.get(category, ())
+    matched = [term for term in category_terms if term in text]
+    category_score = min(88, 38 + len(matched) * 13) if matched else 32
+    severity_terms = (
+        CRITICAL_SIGNALS if severity == "Critical"
+        else HIGH_SIGNALS if severity == "High"
+        else ("water", "blocked", "rain", "damage", "pani", "barish") if severity == "Medium"
+        else ()
+    )
+    severity_score = min(82, 35 + sum(1 for term in severity_terms if term in text) * 12)
+    return {
+        "category_confidence": category_score,
+        "severity_confidence": severity_score,
+        "method": "rule_based_heuristic_not_calibrated",
+        "uncertain": category_score < 55 or severity_score < 45,
+    }
+
+
+def detect_report_risks(db, title, description, location, reporter_id, created_at):
+    """Return explainable review indicators; never reject or label a report fake."""
+    indicators = []
+    normal_title = _normalise(title)
+    normal_description = _normalise(description)
+    normal_location = _normalise(location)
+
+    if any(re.search(pattern, f"{title} {description}".casefold()) for pattern in NEGATION_PATTERNS):
+        indicators.append({
+            "code": "contradictory_or_negated_emergency_terms",
+            "label": "Potentially contradictory wording",
+            "detail": "The report contains negated emergency wording; an operator should confirm the intended meaning.",
+        })
+
+    try:
+        created = datetime.strptime(created_at, "%Y-%m-%d %H:%M")
+        cutoff = (created - timedelta(hours=24)).strftime("%Y-%m-%d %H:%M")
+        recent = db.execute(
+            """
+            SELECT id, title, description, location, reporter_id
+            FROM incidents
+            WHERE created_at >= ?
+            ORDER BY id DESC
+            LIMIT 200
+            """,
+            (cutoff,),
+        ).fetchall()
+    except (TypeError, ValueError, AttributeError):
+        recent = []
+
+    duplicate_match = None
+    reporter_recent_count = 0
+    for row in recent:
+        previous_title = _normalise(row["title"])
+        previous_description = _normalise(row["description"])
+        previous_location = _normalise(row["location"])
+        same_reporter = reporter_id is not None and row["reporter_id"] == reporter_id
+        if same_reporter:
+            reporter_recent_count += 1
+
+        title_similarity = SequenceMatcher(None, normal_title, previous_title).ratio()
+        description_similarity = SequenceMatcher(None, normal_description, previous_description).ratio()
+        same_location = bool(normal_location and normal_location == previous_location)
+        exact_content = bool(
+            normal_title and normal_description
+            and normal_title == previous_title
+            and normal_description == previous_description
+        )
+        near_duplicate = (
+            title_similarity >= 0.92
+            and description_similarity >= 0.88
+            and (same_location or same_reporter)
+        )
+        if exact_content or near_duplicate:
+            duplicate_match = row["id"]
+            break
+
+    if duplicate_match is not None:
+        indicators.append({
+            "code": "possible_duplicate",
+            "label": "Possible duplicate report",
+            "detail": f"Similar recent incident #{duplicate_match}; verify before creating duplicate response work.",
+        })
+
+    if reporter_id is not None and reporter_recent_count >= 4:
+        indicators.append({
+            "code": "unusual_report_volume",
+            "label": "Repeated recent submissions",
+            "detail": "This account has several reports in the last 24 hours; review context without assuming misuse.",
+        })
+
+    return indicators
+
+
+def build_incident_assessment(
+    db, title, description, location, reporter_id, created_at,
+    category, severity, priority, classifier=None, use_model=False,
+):
+    confidence = _confidence(
+        description, category, severity,
+        classifier=classifier, use_model=use_model,
+    )
+    risks = detect_report_risks(
+        db, title, description, location, reporter_id, created_at,
+    )
+    return {
+        **confidence,
+        "priority_score": int(priority),
+        "risk_indicators": risks,
+        "review_state": "needs_human_review" if risks or confidence["uncertain"] else "operator_verification_required",
+    }
+
+
+def format_assessment_reason(reason, assessment):
+    category_confidence = assessment["category_confidence"]
+    severity_confidence = assessment["severity_confidence"]
+    severity_text = (
+        f"{severity_confidence}%" if severity_confidence is not None else "not separately estimated"
+    )
+    lines = [
+        reason,
+        f"AI confidence: category {category_confidence}% (not calibrated); severity {severity_text}.",
+        f"Confidence method: {assessment['method'].replace('_', ' ')}.",
+    ]
+    if assessment["uncertain"]:
+        lines.append("Uncertain prediction: operator confirmation is especially important.")
+    if assessment["risk_indicators"]:
+        labels = ", ".join(item["label"] for item in assessment["risk_indicators"])
+        lines.append(f"Report review indicators (not a fraud finding): {labels}.")
+    else:
+        lines.append("No configured report-risk indicators were detected; this does not prove the report is genuine.")
+    return " ".join(lines)
