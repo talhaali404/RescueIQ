@@ -146,3 +146,12 @@ Do not declare production-ready until all of the following have actual evidence:
 14. Agency identity, legal authorization, operating procedures, and emergency-service acceptance are signed off.
 
 Until then RescueIQ is not approved for real emergency dispatch.
+
+## Live implementation update — 2026-12-31
+
+- The National Emergency Network schema migration (003) has now been applied to the existing Supabase project. All twelve Network tables are present, each has RLS enabled and FORCE RLS enabled, and each has the explicit server-role policy. No existing application rows were deleted or overwritten.
+- The escalation function search_path was reasserted through a forward migration and verified in `pg_proc.proconfig` as `search_path=pg_catalog, public`. Supabase Security Advisor now reports no security findings for the project.
+- The Vercel Flask connection adapter now transaction-locally assumes Supabase `service_role` when the login role is allowed to assume it, and otherwise leaves the dedicated `rescueiq_app_runtime` role unchanged. A rolled-back live SQL check confirmed the current Supabase `postgres` login can assume `service_role`. This is server-only compatibility, not tenant-aware database RLS: `service_role` has BYPASSRLS, so organization membership and resource authorization remain enforced by Flask. Never expose this role or its credentials to browser/mobile clients.
+- Source changes are committed to the feature branch, but no Vercel deployment has been started. The live Vercel runtime has therefore not yet executed the new adapter/readiness code.
+
+Remaining platform-capability blockers are unchanged: a Vercel/Supabase-only malware scanning service is not available/provisioned; Supabase Free has no managed automatic backup/PITR and no approved independent recovery destination; Android cloud build and physical-device acceptance are still pending. These cannot safely be represented as complete by weakening evidence scanning or backup verification.
