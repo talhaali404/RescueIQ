@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Analytics | RescueIQ{% endblock %}
 {% block content %}
-<div class="section-head"><div><div class="eyebrow">COMMAND CENTER / INTELLIGENCE</div><h1>Incident <span>analytics.</span></h1><p class="analytics-subtitle">Review incident volume and outcomes for a selected reporting period.</p></div><div class="dashboard-head-actions"><a class="btn secondary" href="{{ url_for('export_incidents_csv') }}">Export CSV</a></div></div>
+<div class="section-head"><div><div class="eyebrow">COMMAND CENTER / INTELLIGENCE</div><h1>Incident <span>analytics.</span></h1><p class="analytics-subtitle">Explore incident trends and outcomes from the RescueIQ showcase dataset.</p></div><div class="dashboard-head-actions"><a class="btn secondary" href="{{ url_for('export_incidents_csv') }}">Export CSV</a></div></div>
 <style>
 .analytics-filter{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .analytics-filter .profile-grid{flex:1 1 320px;min-width:0}
