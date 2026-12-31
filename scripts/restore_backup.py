@@ -1,4 +1,4 @@
-""""Restore a verified SQLite backup set into a new isolated directory.
+"""Restore a verified SQLite backup set into a new isolated directory.
 
 This utility never overwrites existing files and intentionally does not alter
 application environment variables or live database paths.
@@ -6,6 +6,7 @@ application environment variables or live database paths.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shutil
 import sqlite3
@@ -52,6 +53,17 @@ def restore_sqlite_backup(backup_dir: Path, destination: Path) -> Path:
             target_name = entry["file"]
             staged_file = staging / target_name
             shutil.copy2(source, staged_file)
+            # Revalidate the staged copy, not only the source checked earlier.
+            # This detects source changes or copy corruption between verification
+            # and staging before any restored files are published.
+            if staged_file.stat().st_size != entry["size_bytes"]:
+                raise RuntimeError(f"Staged SQLite backup size mismatch: {target_name}")
+            digest = hashlib.sha256()
+            with staged_file.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            if digest.hexdigest() != entry["sha256"]:
+                raise RuntimeError(f"Staged SQLite backup checksum mismatch: {target_name}")
             with sqlite3.connect(staged_file.resolve().as_uri() + "?mode=ro", uri=True) as db:
                 integrity = db.execute("PRAGMA integrity_check").fetchone()
             if not integrity or integrity[0] != "ok":
