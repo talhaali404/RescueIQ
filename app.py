@@ -903,16 +903,42 @@ def process_escalations():
 
         # Severity-based review and response SLA notifications share the
         # existing scheduler and escalation_history idempotency ledger.
-        sla_rows = db.execute(f"""
+        # Process a bounded, rotating page of active incidents per scheduler
+        # invocation. A persistent cursor avoids repeatedly scanning the oldest
+        # rows and starving later incidents when the active queue grows.
+        sla_batch_size = 250
+        cursor_row = db.execute(
+            "SELECT setting_value FROM app_settings WHERE setting_key='triage_sla_scan_cursor'"
+        ).fetchone()
+        try:
+            sla_cursor = max(0, int(cursor_row["setting_value"])) if cursor_row else 0
+        except (TypeError, ValueError, KeyError):
+            sla_cursor = 0
+
+        sla_query = f"""
             SELECT i.id, i.title, i.severity, i.status, i.created_at,
                    (SELECT rv.details_json FROM audit_events rv
                     WHERE rv.entity_type='incident' AND rv.entity_id=i.id
                       AND rv.action='incident.review_state_changed'
                     ORDER BY rv.id DESC LIMIT 1) AS review_details
             FROM incidents i
-            WHERE i.status <> 'Resolved'
+            WHERE i.status <> 'Resolved' AND i.id > ?
+            ORDER BY i.id ASC
+            LIMIT ?
             {lock_clause}
-        """).fetchall()
+        """
+        sla_rows = db.execute(sla_query, (sla_cursor, sla_batch_size)).fetchall()
+        if not sla_rows and sla_cursor:
+            # Wrap only after reaching the end, so every active incident is
+            # revisited even when IDs are sparse or earlier rows were resolved.
+            sla_cursor = 0
+            sla_rows = db.execute(sla_query, (sla_cursor, sla_batch_size)).fetchall()
+        next_cursor = int(sla_rows[-1]["id"]) if sla_rows else 0
+        db.execute("""
+            INSERT INTO app_settings(setting_key, setting_value)
+            VALUES ('triage_sla_scan_cursor', ?)
+            ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value
+        """, (str(next_cursor),))
         policies = load_triage_sla_policies(db)
         administrators = db.execute(
             "SELECT id FROM users WHERE role='admin'"
