@@ -55,9 +55,10 @@ def rescan_one(evidence_id: int) -> str:
 
     status = "UNKNOWN"
     detail = "Malware scanner unavailable; evidence remains blocked."
+    storage_client = None
     try:
-        _, bucket, client = network._evidence_store()
-        stored = client.get_object(Bucket=bucket, Key=evidence["object_key"])
+        _, bucket, storage_client = network._evidence_store()
+        stored = storage_client.get_object(Bucket=bucket, Key=evidence["object_key"])
         body = stored["Body"]
         metadata = stored.get("Metadata") or {}
         try:
@@ -84,6 +85,12 @@ def rescan_one(evidence_id: int) -> str:
     except Exception:
         logger.exception("Evidence rescan failed for evidence_id=%s", evidence_id)
         detail = "Evidence retrieval or scanning failed; evidence remains blocked."
+    finally:
+        if storage_client is not None:
+            try:
+                storage_client.close()
+            except Exception:
+                logger.warning("Evidence storage client cleanup failed for evidence_id=%s", evidence_id)
 
     with rescueiq.connect() as db:
         updated = db.execute(
