@@ -110,7 +110,7 @@
   <div class="network-section-head"><div><div class="panel-kicker">PRIVATE VERIFICATION FILES</div><h2 id="evidenceOrganizationTitle">Organization documents</h2></div><button class="btn secondary" type="button" id="closeEvidencePanel">Close</button></div>
   {% if not network_is_admin %}
   <form id="evidenceUploadForm" class="network-inline-form">
-   <div class="network-field"><label for="evidenceDocument">PDF, JPEG OR PNG · MAX 10 MiB</label><input id="evidenceDocument" type="file" accept="application/pdf,image/jpeg,image/png" required></div>
+   <div class="network-field"><label for="evidenceDocument">PDF, JPEG OR PNG · MAX 3 MiB ON VERCEL / 10 MiB ON OTHER HOSTS</label><input id="evidenceDocument" type="file" accept="application/pdf,image/jpeg,image/png" required></div>
    <button class="btn primary" type="submit">Upload privately</button>
   </form>
   {% endif %}
