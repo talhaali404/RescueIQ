@@ -27,6 +27,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 import java.net.URI
+import java.io.IOException
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 
 class MainActivity : AppCompatActivity() {
     companion object {
@@ -36,7 +44,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var api: EditText
     private lateinit var device: EditText
     private lateinit var token: EditText
+    private lateinit var humanEmail: EditText
+    private lateinit var humanPassword: EditText
     private lateinit var status: TextView
+    private val httpClient by lazy {
+        OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).build()
+    }
     private val locationClient by lazy { LocationServices.getFusedLocationProviderClient(this) }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,7 +64,12 @@ class MainActivity : AppCompatActivity() {
         api = field("HTTPS API base URL", state.optString("api_base"))
         device = field("Enrolled device ID", state.optString("device_id"))
         token = field("One-time device token (shown only during entry)", "", true)
-        status = TextView(this).apply { text = state.optString("sync_error").ifBlank { "Credentials are encrypted on this device." }; root.addView(this) }
+        root.addView(TextView(this).apply { text = "HUMAN DISPATCHER SIGN-IN"; textSize = 18f })
+        humanEmail = field("Organization member email", "")
+        humanPassword = field("Account password", "", true)
+        status = TextView(this).apply { text = state.optString("sync_error").ifBlank { "Device credentials and human sessions are stored encrypted." }; root.addView(this) }
+        root.addView(Button(this).apply { text = "Sign in as organization dispatcher"; setOnClickListener { signInHuman() } })
+        root.addView(Button(this).apply { text = "Sign out human session"; setOnClickListener { signOutHuman() } })
         root.addView(Button(this).apply { text = "Save secure device credentials"; setOnClickListener { saveCredentials() } })
         root.addView(Button(this).apply { text = "Start continuous GPS sharing"; setOnClickListener { startTracking() } })
         root.addView(Button(this).apply { text = "Stop GPS sharing"; setOnClickListener { stopTracking() } })
@@ -65,6 +83,8 @@ class MainActivity : AppCompatActivity() {
                 store.update { state ->
                     state.put("token", "").put("device_id", "").put("queue", JSONArray())
                         .put("sync_error", "Signed out; local telemetry was intentionally erased.")
+                        .put("human_session_cookie", "").put("human_csrf_token", "")
+                        .put("human_user_id", "").put("human_user_name", "").put("human_user_role", "")
                 }
                 true
             }.getOrDefault(false)
@@ -90,6 +110,88 @@ class MainActivity : AppCompatActivity() {
             root.post { showDispatchInbox() }
         }
     }
+    private fun signInHuman() {
+        val base = api.text.toString().trim().trimEnd('/')
+        val parsed = runCatching { URI(base) }.getOrNull()
+        val email = humanEmail.text.toString().trim()
+        val password = humanPassword.text.toString()
+        if (parsed?.scheme != "https" || parsed.host.isNullOrBlank() ||
+            parsed.userInfo != null || parsed.query != null || parsed.fragment != null ||
+            email.isBlank() || email.length > 254 || password.isBlank() || password.length > 128) {
+            status.text = "Enter the trusted HTTPS API address and valid account credentials."
+            return
+        }
+        val body = JSONObject().put("email", email).put("password", password)
+            .toString().toRequestBody("application/json".toMediaType())
+        val request = Request.Builder().url(base + "/api/network/mobile/session")
+            .post(body).header("Accept", "application/json").build()
+        status.text = "Signing in securely…"
+        httpClient.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, error: IOException) {
+                runOnUiThread { status.text = "Sign-in network error. Check the API address and connection." }
+            }
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    val result = runCatching { JSONObject(it.body?.string().orEmpty()) }.getOrNull()
+                    if (!it.isSuccessful || result == null) {
+                        val code = it.code
+                        val errorText = result?.optString("error").orEmpty()
+                        runOnUiThread { status.text = if (errorText.isNotBlank()) errorText else "Sign-in failed (" + code + ")." }
+                        return
+                    }
+                    val cookieName = result.optString("session_cookie_name", "session")
+                    val cookie = it.headers("Set-Cookie").firstOrNull()?.substringBefore(";")?.trim().orEmpty()
+                    val csrf = result.optString("csrf_token")
+                    val user = result.optJSONObject("user")
+                    if (!cookie.startsWith(cookieName + "=") || csrf.isBlank() || user == null) {
+                        runOnUiThread { status.text = "Server did not return a complete secure session. Sign-in was not saved." }
+                        return
+                    }
+                    val saved = runCatching {
+                        store.update { current ->
+                            current.put("human_session_cookie", cookie)
+                                .put("human_csrf_token", csrf)
+                                .put("human_user_id", user.optString("id"))
+                                .put("human_user_name", user.optString("name"))
+                                .put("human_user_role", user.optString("role"))
+                        }
+                    }.isSuccess
+                    val displayName = user.optString("name")
+                    runOnUiThread {
+                        humanPassword.text.clear()
+                        status.text = if (saved) "Signed in as " + displayName + ". Human session stored encrypted; device credential remains separate."
+                            else "Could not securely store the human session. Please retry."
+                    }
+                }
+            }
+        })
+    }
+
+    private fun signOutHuman() {
+        val state = runCatching { store.read() }.getOrElse {
+            status.text = "Encrypted state unavailable."
+            return
+        }
+        val base = api.text.toString().trim().trimEnd('/')
+        val cookie = state.optString("human_session_cookie")
+        if (cookie.isNotBlank() && base.isNotBlank()) {
+            val request = Request.Builder().url(base + "/api/network/mobile/session/logout")
+                .post("{}".toRequestBody("application/json".toMediaType()))
+                .header("Cookie", cookie).header("Accept", "application/json").build()
+            httpClient.newCall(request).enqueue(object : Callback {
+                override fun onFailure(call: Call, error: IOException) {}
+                override fun onResponse(call: Call, response: Response) { response.close() }
+            })
+        }
+        runCatching {
+            store.update { current ->
+                current.put("human_session_cookie", "").put("human_csrf_token", "")
+                    .put("human_user_id", "").put("human_user_name", "").put("human_user_role", "")
+            }
+        }.onSuccess { runOnUiThread { status.text = "Human session cleared from this device." } }
+            .onFailure { runOnUiThread { status.text = "Could not clear encrypted human session." } }
+    }
+
     private fun saveCredentials() {
         val base = api.text.toString().trim().trimEnd('/')
         val id = device.text.toString().trim()
