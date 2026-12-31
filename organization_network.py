@@ -340,9 +340,16 @@ def _scan_evidence_cloud(stream, expected_sha256=None):
 
 
 def _scan_evidence(stream, expected_sha256=None):
-    """Scan through the configured cloud scanner, or local ClamAV in development."""
+    """Use the cloud scanner in production; allow ClamAV only in development."""
     if os.environ.get("RESCUEIQ_CLOUD_SCANNER_URL", "").strip():
         return _scan_evidence_cloud(stream, expected_sha256)
+    if (
+        os.environ.get("RESCUEIQ_ENV", "").strip().lower() == "production"
+        or os.environ.get("VERCEL", "").strip() == "1"
+    ):
+        raise EvidenceMalwareScanUnavailable(
+            "An approved cloud malware scanner is required in production; local ClamAV is disabled."
+        )
     host = os.environ.get("RESCUEIQ_CLAMAV_HOST", "").strip()
     if not host:
         raise EvidenceMalwareScanUnavailable("Evidence malware scanning is not configured.")
