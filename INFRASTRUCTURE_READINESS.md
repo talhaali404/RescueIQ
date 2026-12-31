@@ -762,3 +762,22 @@ No Vercel project settings, environment variables, domains, Git associations, or
 The previous Production Hardening run found 27 failures, 168 passes and 5 skips. Source/test fixes have been pushed for the identified issues, including the AES-GCM InvalidTag handling, production startup checks, Postgres-backed rate-limit expectations, SSE JSON import, realtime handler registration, valid PDF test fixtures, ClamAV signature-version preflight, backup manifest size assertions, and dependency audit upgrade to `pypdf>=7.4.2,<8`. Latest GitHub Actions runs are queued/pending; no new passing result is claimed yet. The Android workflow's legacy SDK `tools` package issue was fixed; the new build is pending.
 
 No production migration, cloud resource provisioning, secret replacement, merge, or deployment was performed.
+
+
+## Cloud backup automation boundary — 2026-12-31
+
+The current approved footprint is the existing Vercel Hobby project plus the existing Supabase Free RescueIQ project. The full Cloud Run/GCS/KMS backup implementation in deploy/cloud-backup/ is not provisioned and is outside this footprint. Supabase Free does not provide automatic daily backups or downloadable provider backups; Vercel Hobby schedules invoke functions at most once daily but do not provide a complete PostgreSQL dump utility, durable worker, independent destination or managed KMS. The existing private evidence bucket is in the source project's failure domain and is not off-site replication.
+
+| Backup/DR component | Current state | Next action |
+|---|---|---|
+| Vercel scheduled backup trigger | NOT CONFIGURED | Do not register until a complete supported export mechanism is approved and implemented |
+| Full PostgreSQL export | BLOCKED | Current Vercel function does not include a supported pg_dump execution path; avoid incomplete table-only exports |
+| AES-256-GCM cloud encryption | IMPLEMENTED IN GCP TEMPLATE ONLY | Needs an approved cloud execution environment and managed secret/key custody |
+| Key wrapping / rotation | BLOCKED | No approved managed KMS or independent recovery-key custody |
+| Private object storage | PROVISIONED for evidence only | Same Supabase project; not an independent DR destination |
+| Independent replication | BLOCKED | No approved independent destination |
+| Cloud retention | GCP template only | Requires a provisioned destination and validated recovery inventory |
+| Isolated restore | BLOCKED | No approved isolated non-production target |
+| Operational evidence | NOT STARTED | No genuine encrypted cloud backup or restore drill exists |
+
+See docs/CLOUD_BACKUP_VERCEL_SUPABASE_LIMITS.md for the verified platform boundary and owner decision paths. Do not claim Backup & DR operational completion or Phase 1 acceptance.
