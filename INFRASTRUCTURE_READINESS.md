@@ -342,13 +342,21 @@ Inspection basis: PR #53 head `d1bd444b6f1cc0addce8679584875954d92a0106`, branch
 
 The current no-purchase architecture remains Vercel Hobby + the existing Supabase project. Do not install the systemd unit on a newly purchased server or create a paid backup destination. The practical Windows path is an operator-owned PC or staging Windows host with an already-authorized Supabase/PostgreSQL connection (or the complete local SQLite database set), a protected recovery key, and a separate already-owned backup volume. The systemd assets are for an already-owned, authorized Linux staging host only.
 
-Windows registration command (run only by the authorized staging operator after confirming the dedicated task identity, Python path, key path and backup volumes):
+Windows registration examples (run only on an authorized staging host from an elevated, trusted PowerShell session after the dedicated account, key path, Python path and backup volumes are provisioned):
+
+For a dedicated domain/local user account, the script prompts with Get-Credential (do not put the password in command history):
 
 ```powershell
-.\scripts\register_backup_task.ps1 -KeyFile "D:\RescueIQ-KeyVault\rescueiq-backup-v1.key" -Frequency Daily -StartTime "02:17" -Python "C:\Path\To\Python\python.exe" -BackupRoot "D:\RescueIQBackups" -EncryptedRoot "E:\RescueIQEncryptedBackups" -StateRoot "D:\RescueIQBackupState"
+.\scripts\register_backup_task.ps1 -KeyFile "D:\RescueIQ-KeyVault\rescueiq-backup-v1.key" -RunAsUser "DOMAIN\svc-rescueiq-backup" -Frequency Daily -StartTime "02:17" -Python "C:\Path\To\Python\python.exe" -BackupRoot "D:\RescueIQBackups" -EncryptedRoot "E:\RescueIQEncryptedBackups" -StateRoot "D:\RescueIQBackupState"
 ```
 
-The current script uses the identity running the registration command and grants that identity plus SYSTEM access to the key and configured roots. It does not prove that the chosen identity has database permissions, that existing child objects have the intended effective ACL, or that the task can run while the user is logged off. Confirm the approved service-account/logon model before registration; do not silently use a personal administrator account as a long-lived service identity. After registration, inspect the task's principal, trigger, settings, last-run result and effective ACLs. These are host operations and remain pending.
+For an already-provisioned group Managed Service Account (gMSA), which must already be authorized on the host:
+
+```powershell
+.\scripts\register_backup_task.ps1 -KeyFile "D:\RescueIQ-KeyVault\rescueiq-backup-v1.key" -RunAsUser "DOMAIN\gmsa-rescueiq-backup$" -ManagedServiceAccount -Frequency Daily -StartTime "02:17" -Python "C:\Path\To\Python\python.exe" -BackupRoot "D:\RescueIQBackups" -EncryptedRoot "E:\RescueIQEncryptedBackups" -StateRoot "D:\RescueIQBackupState"
+```
+
+The revised script requires an explicit task identity, uses a limited task run level, grants that identity plus SYSTEM access to the named key/configuration and backup roots, and refuses to replace an existing same-named task unless `-ReplaceExisting` is explicitly supplied. A regular account's password is requested interactively; gMSA uses the service-account logon type. The operator must separately provision the account and its required "Log on as a batch job" right, confirm database/network access, and inspect effective ACLs on existing descendant files/directories. The script does not establish that descendants are free of old explicit grants, nor does registration prove successful scheduled execution.
 
 For an already-owned Linux staging host only, install the existing service/timer after creating the `rescueiq` service account, provisioning the three protected paths, installing the virtual environment and creating the root-managed environment file. The unit has `ProtectHome=true`; keep the key under the documented `/etc/rescueiq/keys` path rather than a home directory. Example operator commands:
 
@@ -408,3 +416,13 @@ Source review found that the prior exclusive-create audit lock could remain as a
 ### PostgreSQL isolated-restore guard refinement — 2026-12-31
 
 The restore helper now treats a configured live database as the same target when host, port and database name match, even if a different PostgreSQL username is supplied. Its pre-restore emptiness query also checks user relations, routines, user-defined types and non-default user schemas rather than checking only common table/view/sequence relation kinds. These are source-level safety guards, not proof of a successful restore. Host aliases, proxies or alternate endpoints can still obscure physical database identity; the operator must provision a genuinely separate isolated database/project and never rely on the script as the only production safeguard. No database was contacted and no restore was run.
+
+
+### Environment inspection and dedicated scheduler identity — 2026-12-31
+
+- Inspected the available execution environment: this session is an isolated Linux container running as root, not the user's Windows host. Windows PowerShell/PowerShell Core, Windows Task Scheduler, NTFS ACL tooling, `pg_dump` and `pg_restore` are unavailable. No mounted RescueIQ repository or user Windows filesystem was exposed to this runtime.
+- Read-only Supabase account listing shows an active project named RescueIQ (`gacxujtqebnqhdrrmorm`, region `ap-south-1`) and a separate inactive project. The active project is the existing RescueIQ application project; it is not identified as an approved staging project. No tables, credentials, settings or data were accessed or changed, and it will not be used for backup/restore without explicit staging designation and authorization.
+- PR #53 remains open and draft on `feature/national-emergency-network`; latest inspected HEAD before this scheduler change was `b2aee45831f1900bf3d183d865f2a950d6f8b29c`.
+- Source review found the prior Task Scheduler script registered under the identity running the command, rather than requiring the explicitly approved dedicated task identity.
+- Updated `scripts/register_backup_task.ps1` to require `-RunAsUser`, support an interactively credentialed regular account or an already-provisioned gMSA, use limited run level, grant ACLs to the selected task identity plus SYSTEM, and refuse same-name task replacement unless `-ReplaceExisting` is explicitly provided.
+- This remains CONFIGURATION PREPARED / READY FOR PROVISIONING. No Windows task was registered, no account was created, no ACL was queried or changed on a user's host, and no backup/database operation was run.
