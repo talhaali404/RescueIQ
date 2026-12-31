@@ -415,3 +415,6 @@ Desktop dispatch selector precision: the administrator's verified-organization d
 
 
 - Evidence monitoring: added a public, rate-limited `/health/evidence` probe that checks ClamAV reachability/signature freshness and returns only generic readiness state. The external health-monitor now probes it alongside web/database/Redis readiness, worker heartbeat and optional gateway readiness, so scanner/signature outages can generate monitored state transitions. The monitor remains a template and was not installed or run; no scanner infrastructure was provisioned.
+
+
+- Evidence content validation: evidence uploads now perform structural parsing before scanning/storage. PDFs are parsed strictly and encrypted, malformed, empty and over-500-page documents are rejected. JPEG/PNG files must match their detected format, stay at or below 16 megapixels and fully decode. Added the bounded `pypdf` dependency; Pillow is already present through the existing image dependency. The existing 10 MiB cap, ClamAV signature freshness gate and SHA-256 verification remain in force. No tests or file uploads were run.
