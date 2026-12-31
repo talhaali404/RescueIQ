@@ -1,0 +1,134 @@
+"""Restore a verified PostgreSQL archive into an explicitly named empty database.
+
+This tool never drops objects, creates databases, uses --clean or targets the
+configured live application database. The operator must provision an isolated,
+empty recovery database first and pass its exact name as confirmation.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+import psycopg
+from scripts.verify_backups import verify_backup
+
+
+def _database_identity(url: str) -> tuple[str, str, int, str]:
+    parsed = urlsplit(url)
+    if parsed.scheme not in {"postgres", "postgresql"} or not parsed.hostname:
+        raise ValueError("A valid PostgreSQL connection URL is required.")
+    return (
+        parsed.hostname.lower(),
+        unquote(parsed.username or ""),
+        parsed.port or 5432,
+        unquote(parsed.path.lstrip("/")),
+    )
+
+
+def restore_postgres_backup(backup_dir: Path, target_url: str, confirmed_name: str) -> dict:
+    backup_dir = backup_dir.expanduser().resolve()
+    verified = verify_backup(backup_dir)
+    manifest = json.loads((backup_dir / "manifest.json").read_text(encoding="utf-8"))
+    entries = manifest.get("files", [])
+    if len(entries) != 1 or entries[0].get("backend") != "postgresql":
+        raise ValueError("The selected backup is not a single PostgreSQL backup set.")
+    entry = entries[0]
+    if verified != [entry.get("file")]:
+        raise ValueError("PostgreSQL backup verification did not cover the expected archive.")
+
+    target = _database_identity(target_url)
+    source_name = entry.get("source_name")
+    if not isinstance(source_name, str) or not source_name:
+        raise ValueError("Backup manifest does not identify its source database.")
+    if target[3] != confirmed_name:
+        raise ValueError("Confirmation name does not exactly match the target database.")
+    if target[3] == source_name:
+        raise PermissionError("Refusing to restore into the source database name.")
+    configured_live = os.environ.get("RESCUEIQ_DATABASE_URL", "").strip()
+    if configured_live and target == _database_identity(configured_live):
+        raise PermissionError("Refusing to restore into the configured live RescueIQ database.")
+
+    pg_restore = shutil.which("pg_restore")
+    if not pg_restore:
+        raise RuntimeError("PostgreSQL restore requires pg_restore on PATH.")
+    archive = backup_dir / entry["file"]
+    listed = subprocess.run(
+        [pg_restore, "--list", str(archive)], capture_output=True,
+        text=True, timeout=120, check=False,
+    )
+    if listed.returncode or not listed.stdout.strip():
+        raise ValueError("PostgreSQL archive listing verification failed.")
+
+    # Verify the destination is empty before starting. This is a read-only check.
+    with psycopg.connect(target_url, connect_timeout=5, autocommit=True) as db:
+        rows = db.execute("""
+            SELECT count(*)
+            FROM pg_class c
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+              AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')
+        """).fetchone()
+        if not rows or rows[0] != 0:
+            raise RuntimeError("Target database is not empty; restore was refused.")
+
+    # No --clean/--create is used. A single transaction ensures a failed
+    # restore rolls back instead of leaving a partially populated target.
+    completed = subprocess.run(
+        [pg_restore, "--exit-on-error", "--single-transaction",
+         "--no-owner", "--no-privileges", "--dbname", target_url, str(archive)],
+        capture_output=True, text=True, timeout=7200, check=False,
+    )
+    if completed.returncode:
+        raise RuntimeError(
+            f"PostgreSQL restore failed with exit code {completed.returncode}; "
+            "the single-transaction restore was requested to roll back."
+        )
+    return {
+        "event": "postgres_restore_completed",
+        "completed_at_utc": datetime.now(timezone.utc).isoformat(),
+        "backup_created_at_utc": manifest.get("created_at_utc"),
+        "target_database": target[3],
+        "archive": entry["file"],
+        "archive_sha256": entry["sha256"],
+        "restore_mode": "existing_empty_database_single_transaction",
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Restore PostgreSQL backup into a new empty recovery database.")
+    parser.add_argument("backup_dir")
+    parser.add_argument("--target-database-url", required=True)
+    parser.add_argument("--confirm-target", required=True,
+                        help="Exact target database name; must match the URL database name.")
+    parser.add_argument("--audit-file", required=True,
+                        help="New local audit JSON path; existing files are never overwritten.")
+    args = parser.parse_args()
+    audit_path = Path(args.audit_file).expanduser().absolute()
+    if audit_path.exists() or audit_path.is_symlink():
+        raise FileExistsError("Audit file already exists; choose a new path.")
+    event = restore_postgres_backup(
+        Path(args.backup_dir), args.target_database_url, args.confirm_target
+    )
+    audit_path.parent.mkdir(parents=True, exist_ok=True)
+    descriptor = os.open(audit_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+        json.dump(event, stream, indent=2, sort_keys=True)
+        stream.write("\n")
+    print(f"PostgreSQL restore completed into isolated empty database: {event['target_database']}")
+    print(f"Recovery audit record: {audit_path}")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except Exception as exc:
+        print(f"PostgreSQL restore refused or failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+        raise SystemExit(2)
