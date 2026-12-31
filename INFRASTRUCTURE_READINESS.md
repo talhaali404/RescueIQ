@@ -65,7 +65,7 @@ Scanner container:
 Worker variables are set in Compose: daily batch interval, five-minute retry, batch size 50 and 30-day CLEAN rescan age.
 
 ### Dependencies and resources
-- Dedicated private Docker host; no public 3310 ingress.
+- Dedicated private Docker host; scanner binds to host loopback 127.0.0.1:3310 for host-based Flask and private Compose networking for containerized clients; no public 3310 ingress.
 - 4 GiB container memory limit for ClamAV; allow additional host memory for OS, worker and co-located services. A 6–8 GiB host is a planning starting point, not a capacity guarantee.
 - Persistent Docker volume clamav-signatures.
 - Outbound DNS/HTTPS access to signature mirrors.
