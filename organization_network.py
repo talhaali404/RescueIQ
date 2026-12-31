@@ -991,7 +991,10 @@ def install_organization_network(
             return json_error("Select a PDF, JPEG or PNG verification document.")
         detected = _detected_document(uploaded.stream)
         if not detected:
-            return json_error("Document must be a valid PDF, JPEG or PNG no larger than 10 MiB.")
+            maximum_mib = MAX_EVIDENCE_BYTES // (1024 * 1024)
+            return json_error(
+                f"Document must be a valid PDF, JPEG or PNG no larger than {maximum_mib} MiB."
+            )
         content_type, extension, size, digest = detected
         scan_mode = os.environ.get("RESCUEIQ_EVIDENCE_SCAN_MODE", "inline").strip().lower()
         if scan_mode == "inline":
