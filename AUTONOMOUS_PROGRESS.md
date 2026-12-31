@@ -1627,3 +1627,15 @@ Commits:
 - `f53fa133ae0637e7cfa595262ed9560f4e9b185b` — add category selection to the review UI.
 - `f6f899b886273078c9ff3fbd65db1a87cfb398d0` — bind labels to the reviewing administrator.
 - `749e771cf928af4b1ddd193bc2d1ad2b722a3aae` — require deliberate category selection.
+
+
+## Calibration evidence snapshot integrity — 2026-12-31
+
+- [x] Human review audit events now snapshot the AI category and assessment explanation at the exact time of the administrator decision.
+- [x] Calibration export uses the snapshot stored in the review event, not mutable current incident AI fields; later reassessment cannot silently change historical prediction/confidence evidence.
+- [x] Legacy review events without a snapshot are excluded rather than paired with potentially changed current model output.
+- [ ] No tests, builds, lint, QA, security scans or runtime checks were run. No merge or deployment was performed.
+
+Commits:
+- `6d28c7d61642c16e40cc5edf1db2c4f35d5858bc` — snapshot AI evidence on human review.
+- `6e3e70c3d01ea1bae425bb8131c5432b6091bc7d` — document immutable calibration evidence snapshots.
