@@ -23,6 +23,12 @@ import sqlite3
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def restrict_backup_permissions(path: Path, directory: bool = False) -> None:
+    """Limit backup artifacts to the service account on POSIX hosts."""
+    if os.name == "posix":
+        os.chmod(path, 0o700 if directory else 0o600)
+
+
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -41,6 +47,7 @@ def backup_sqlite(source: Path, destination: Path) -> dict:
             result = dst.execute("PRAGMA integrity_check").fetchone()[0]
             if result != "ok":
                 raise RuntimeError(f"SQLite integrity check failed for {source.name}: {result}")
+    restrict_backup_permissions(destination)
     return {
         "backend": "sqlite",
         "source_name": source.name,
@@ -92,6 +99,7 @@ def backup_postgres(database_url: str, destination: Path) -> dict:
     if completed.returncode:
         raise RuntimeError("pg_dump failed: " + (completed.stderr.strip()[-2000:] or "unknown error"))
 
+    restrict_backup_permissions(destination)
     verify = subprocess.run(
         [pg_restore, "--list", str(destination)],
         env=env, capture_output=True, text=True, timeout=120,
@@ -149,15 +157,19 @@ def create_backup(output_root: Path) -> Path:
             json.dumps(manifest, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
         )
+        restrict_backup_permissions(staging / "manifest.json")
         # Avoid directory rename on Windows; security filters may deny os.rename
         # even when creating and copying files is allowed. Publish the manifest last
         # so an incomplete backup is never treated as a completed backup.
         final.mkdir()
         final_created = True
+        restrict_backup_permissions(final, directory=True)
         for item in staging.iterdir():
             if item.name != "manifest.json":
                 shutil.copy2(item, final / item.name)
+                restrict_backup_permissions(final / item.name)
         shutil.copy2(staging / "manifest.json", final / "manifest.json")
+        restrict_backup_permissions(final / "manifest.json")
         shutil.rmtree(staging, ignore_errors=True)
         return final
     except Exception:
