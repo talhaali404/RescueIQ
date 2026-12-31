@@ -81,6 +81,21 @@ def _parse_auth_frame(frame: str) -> str:
     return ticket
 
 
+def _parse_renew_frame(frame: str) -> str:
+    if not isinstance(frame, str) or len(frame.encode("utf-8")) > 8192:
+        raise ValueError("invalid renewal frame")
+    try:
+        renewal = json.loads(frame)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise ValueError("invalid renewal frame") from exc
+    if not isinstance(renewal, dict) or set(renewal) != {"type", "ticket"} or renewal.get("type") != "renew":
+        raise ValueError("invalid renewal frame")
+    ticket = renewal.get("ticket")
+    if not isinstance(ticket, str) or not ticket or len(ticket) > 4096:
+        raise ValueError("invalid renewal ticket")
+    return ticket
+
+
 def _parse_notification(raw_event: str, allowed_conversations: list[int]) -> dict | None:
     if not isinstance(raw_event, str) or len(raw_event.encode("utf-8")) > 4096:
         return None
@@ -212,8 +227,29 @@ def notifications(ws):
                 last_lease_refresh = time.monotonic()
             incoming = ws.receive(timeout=0.1)
             if incoming is not None:
-                ws.close(reason="client messages are not supported")
-                return
+                try:
+                    renewed_claims = _verify_ticket(_parse_renew_frame(incoming))
+                except (ValueError, TypeError, json.JSONDecodeError):
+                    ws.close(reason="invalid authorization renewal")
+                    return
+                if (renewed_claims["sub"] != claims["sub"]
+                        or renewed_claims["conversations"] != claims["conversations"]
+                        or renewed_claims["exp"] <= int(time.time())):
+                    ws.close(reason="authorization scope changed; reconnect")
+                    return
+                consumed_renewal = client.set(
+                    f"rescueiq:realtime:ticket:{renewed_claims['jti']}", "used",
+                    nx=True, ex=max(1, renewed_claims["exp"] - int(time.time()))
+                )
+                if not consumed_renewal:
+                    ws.close(reason="authorization renewal already used")
+                    return
+                # Every renewal ticket is freshly minted by Flask after it
+                # rechecks current membership and organization status.
+                claims = renewed_claims
+                deadline = claims["exp"]
+                ws.send(json.dumps({"type": "renewed", "expires_at": deadline},
+                                   separators=(",", ":")))
             event = pubsub.get_message(timeout=0.5)
             if event and event.get("type") == "message":
                 notification = _parse_notification(event.get("data", ""), claims["conversations"])
