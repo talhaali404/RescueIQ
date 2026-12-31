@@ -878,13 +878,14 @@ def start_escalation_worker():
 # ==========================================
 
 def init_db():
-    """Create/upgrade the schema, one process at a time.
+    """Initialize local SQLite schema; PostgreSQL is migration-managed.
 
-    Without the lock, workers booting together race on ALTER TABLE and crash.
+    Vercel Functions can cold-start and scale horizontally. Production schema
+    DDL must never run during application import or request startup. Apply
+    reviewed PostgreSQL migrations through the authorized cloud migration
+    workflow before deploying code that depends on them.
     """
     if USE_POSTGRES:
-        _init_schema()  # takes a transaction-scoped advisory lock
-        init_organization_schema(connect, USE_POSTGRES)
         return
     lock = sqlite3.connect(f"{DB_PATH}.init-lock", timeout=60)
     try:
