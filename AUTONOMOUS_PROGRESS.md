@@ -90,7 +90,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Regression coverage was added for the above cases; tests have not been executed under the current instruction.
 
 ## Current active task
-Continue API workflow hardening after the latest source review. Organization review, membership invitation, unit/device naming, dispatch offer/decision/confirmation, and conversation message endpoints now reject non-string payload values and over-limit text instead of coercing arbitrary JSON values into strings. Dispatch-offer creation now serializes incident/organization lifecycle checks, and conversation creation locks its incident and organization records before insertion. Continue reviewing resource bounds, transaction/error handling, and desktop workflow integration. Membership and response-unit creation now distinguish database constraint conflicts from unexpected persistence/audit failures. Collection endpoints now use bounded limit/offset pagination with stable ordering and continuation metadata. The National Emergency Network API guide documents the pagination contract, strict text validation, and transaction locking behavior. Dispatch queues and conversation lists now also support bounded continuation pages. Organization registration, evidence review and unit availability now also enforce strict payload types and explicit length bounds. Device revocation during organization suspension now distinguishes organization-suspended members from independently suspended memberships. Dispatch decisions now serialize membership authorization against organization suspension and membership revocation. No execution checks were run.
+Continue API workflow hardening after the latest source review. Organization review, membership invitation, unit/device naming, dispatch offer/decision/confirmation, and conversation message endpoints now reject non-string payload values and over-limit text instead of coercing arbitrary JSON values into strings. Dispatch-offer creation now serializes incident/organization lifecycle checks, and conversation creation locks its incident and organization records before insertion. Continue reviewing resource bounds, transaction/error handling, and desktop workflow integration. Membership and response-unit creation now distinguish database constraint conflicts from unexpected persistence/audit failures. Collection endpoints now use bounded limit/offset pagination with stable ordering and continuation metadata. The National Emergency Network API guide documents the pagination contract, strict text validation, and transaction locking behavior. Dispatch queues and conversation lists now also support bounded continuation pages. Core incident resolution now transactionally cancels active Network offers and releases assigned units to OFFLINE for operator review. Organization registration, evidence review and unit availability now also enforce strict payload types and explicit length bounds. Device revocation during organization suspension now distinguishes organization-suspended members from independently suspended memberships. Dispatch decisions now serialize membership authorization against organization suspension and membership revocation. No execution checks were run.
 
 ## Remaining implementation tasks
 1. Finish the source-level evidence-worker and realtime-gateway lifecycle review; make only justified narrow fixes.
@@ -107,7 +107,7 @@ Continue API workflow hardening after the latest source review. Organization rev
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`75c4577afe65fa34733537436df2e38212905726`
+`34322bcd35f29c55bc3632e91081ac0db8265e77`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -185,3 +185,6 @@ Final payload-coercion sweep: the remaining organization member-role update and 
 
 
 Collection pagination completion: admin organization review, organization/admin dispatch queues, and organization/admin conversation lists now support bounded limit/offset pagination with stable ordering and continuation metadata. The API guide records endpoint-specific defaults and the common 500-row ceiling. Existing response array names remain unchanged. No checks were run.
+
+
+Dispatch lifecycle integration: the existing administrator incident-update workflow now cancels pending, accepted and confirmed Network dispatch offers when an incident is resolved, in the same database transaction as the incident status change. Any assigned BUSY unit is moved to OFFLINE rather than automatically marked available, and each cancellation is audited. The National Emergency Network guide documents this behavior. No tests, builds, lint, QA, security scans, or manual checks were run.
