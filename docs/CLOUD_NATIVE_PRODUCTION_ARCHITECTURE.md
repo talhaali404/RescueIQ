@@ -14,13 +14,13 @@
 | Evidence | Existing private Supabase Storage bucket | Provisioned; access and Preview isolation acceptance pending |
 | Escalation scheduling | Supabase pg_cron calling database function | Provisioned and operationally verified |
 | Global API rate limits | Shared Supabase PostgreSQL counter table | Implemented in source; runtime/cross-instance acceptance pending |
-| Malware scanning | Isolated Cloud Run scanner with ClamAV; Vercel OIDC → Google Workload Identity Federation | Source and deployment templates prepared; GCP resources not provisioned |
-| Database backups | Cloud Run Job + Cloud Scheduler + GCS + Cloud KMS | Source and deployment templates prepared; GCP resources not provisioned |
-| Backup encryption | AES-256-GCM with KMS-protected data keys and key-version metadata | Implemented in source; KMS configuration and recovery drill pending |
-| Off-site copy | Separate GCS bucket/project and independent credentials | Source prepared; destination not provisioned |
-| Retention | Scheduled cloud retention job with integrity and last-known-good safeguards | Implemented in source; scheduler/resource acceptance pending |
+| Malware scanning | Vercel + Supabase only; no approved managed scanner is currently available within this boundary | Blocked; evidence remains UNKNOWN/fail-closed until an approved Vercel/Supabase-native scanning path exists |
+| Database backups | Supabase-managed backup features available on the approved plan | Current Supabase Free plan lacks automatic backups/PITR; complete scheduled export and restore workflow is not yet available within the approved platform boundary |
+| Backup encryption | Supabase-managed encryption at rest; application-level backup key custody requires an approved Supabase-native mechanism | Independent backup encryption/key escrow is not implemented; do not claim disaster-recovery readiness |
+| Off-site copy | Separate Supabase project/storage destination, if explicitly approved and independently administered | No approved independent destination exists; same-project copies are not off-site disaster recovery |
+| Retention | Supabase-native scheduled retention only after a supported export/restore pipeline exists | Not implemented; never delete backups or evidence as a substitute for verified retention |
 | Realtime | Supabase Realtime private channels with a short-lived identity JWT bridge | Not implemented; REST polling remains fallback |
-| Monitoring | Vercel/Supabase dashboards plus Cloud Monitoring alerts | Basic health endpoints and templates prepared; alert delivery not verified |
+| Monitoring | Vercel and Supabase logs/health surfaces | Basic health endpoints exist; alert routing and delivery are not verified |
 | Android | GitHub Actions cloud build; physical-device acceptance | Build workflow prepared; build pending; no physical device acceptance |
 
 ## 2. Confirmed live provider state (read-only inspection, 2026-12-31)
@@ -53,33 +53,32 @@
 - This is the production-cloud scheduler for escalation processing; no Windows Task Scheduler or developer-PC worker is required for this path.
 - The function has an open mutable-search-path security finding: live `pg_proc.proconfig` is NULL. The function is not SECURITY DEFINER. A new forward migration must pin its search path and verify the resulting catalog state.
 
-## 3. Cloud malware scanning
+## 3. Malware scanning — Vercel + Supabase boundary
 
-Production evidence scanning must use the cloud scanner path only:
-1. Vercel uploads evidence to the private pending area and records an UNKNOWN scan state.
-2. The Vercel function obtains a short-lived Google identity token through Vercel OIDC and Workload Identity Federation; no service-account key file is stored in the repository.
-3. Cloud Run IAM authenticates the scanner request. A separate application token provides an additional service-level check.
-4. The isolated scanner passes the actual uploaded bytes to ClamAV and enforces signature freshness, request size limits and timeouts.
-5. Only a verified CLEAN result can promote the evidence. Scanner outage, stale signatures, timeout, invalid response or malware detection remains fail-closed; approval/download stays blocked.
+The approved production runtime boundary is Vercel and Supabase only. A separate Cloud Run service, GCP project, third-party scanner, developer-PC ClamAV daemon, or other hosting platform is not an approved dependency.
 
-Prepared in source: scanner container, health endpoint, request authentication, Vercel OIDC/WIF token exchange, bounded scan client and CI smoke workflow.  
-Not provisioned: GCP project/service account, Workload Identity pool/provider, Cloud Run service, Secret Manager values, IAM bindings, Vercel OIDC setting and environment variables. No GCP resource or paid service was created.
+The current source includes scanner adapters and deployment templates, but those templates do not satisfy the approved platform boundary. No Vercel/Supabase-native managed ClamAV service is currently provisioned or verified. Until a compatible scanner capability is selected and approved within the boundary:
+- Uploaded evidence remains private and has an UNKNOWN/pending scan state.
+- Approval and download remain blocked unless the existing server-side policy has a verified CLEAN result.
+- Do not weaken the fail-closed behavior or label an unscanned object CLEAN.
+- Do not deploy a local scanner or introduce an additional cloud provider as a workaround.
 
-## 4. Cloud backup and disaster recovery
+This is an explicit capability blocker, not a completed production control.
 
-Production backup path:
-1. Cloud Scheduler starts a Cloud Run backup job on the approved cadence.
-2. The job connects to Supabase PostgreSQL using a server-only secret and exports the declared database coverage manifest.
-3. Backup data is encrypted using AES-256-GCM with a unique nonce and authenticated metadata. Data-encryption keys are protected by Cloud KMS; key version identifiers are retained for recovery.
-4. The complete encrypted artifact is uploaded to a private GCS primary bucket and verified by size, digest and authenticated metadata before publication.
-5. A separate replication job copies the encrypted artifact to an independently controlled destination and verifies the copied bytes.
-6. Retention removes only authenticated, eligible artifacts and protects the last known-good recovery point and any active restore.
-7. Recovery retrieves the artifact and matching KMS key version, authenticates/decrypts it, and restores only into a separate non-production Supabase/PostgreSQL target. Schema, record counts, constraints and relationships are then checked.
+## 4. Database backup and disaster recovery — Vercel + Supabase boundary
 
-Prepared in source: Cloud Run Job images, Cloud Scheduler templates, AES-256-GCM envelope, KMS integration, GCS upload, off-site replication, integrity inventory, retention and isolated restore helpers.  
-Not provisioned or verified: GCP project, KMS key ring/key, primary and replica buckets, service accounts/IAM, Secret Manager values, Cloud Scheduler jobs, separate staging database, real backup artifact, decryption or restore drill.
+The existing Supabase Free plan does not include automatic database backups/PITR. Vercel request Functions are not a suitable place to run full PostgreSQL exports/restores or persistent backup workers. Supabase Edge Functions are not a substitute for a complete managed PostgreSQL backup/restore service.
 
-Supabase Free does not include automatic daily database backups or PITR. The cloud backup system is therefore an independent required control, not an assumption about provider backups.
+Within the approved Vercel + Supabase-only boundary, a complete independently recoverable backup pipeline is not yet available or verified. In particular, there is no approved independent destination, managed key escrow, scheduled complete export, or isolated restore target. A copy stored only in the same Supabase project is not independent disaster recovery.
+
+Consequently:
+- Do not claim automated backup or disaster recovery is operational.
+- Do not rely on developer-PC scripts, Windows Task Scheduler, local filesystem paths, or local credentials for production.
+- Do not provision Cloud Run, GCS, Cloud KMS, or another provider as a workaround.
+- Do not apply retention/deletion automation until complete backup coverage and restore verification exist.
+- A future implementation requires an explicitly approved capability within the Vercel/Supabase boundary or a deliberate owner-approved change to the platform boundary.
+
+Existing backup and restore source files may remain available for controlled development/manual recovery, but they are not evidence of cloud production backup coverage.
 
 ## 5. Rate limiting and realtime
 
