@@ -1882,3 +1882,9 @@ Commits:
 Migration 009 now resolves the identity sequence for `cloud_scheduler_requests.id` with PostgreSQL's `pg_get_serial_sequence` and grants the service role access to that exact sequence dynamically. This avoids relying on a generated sequence name and fails migration execution clearly if the identity sequence is absent. The change is source-only; migration 009 was not applied. No tests, builds, lint, QA, security scans, merge, or deployment were performed.
 
 Latest source commit: `bc67229757bf534c569943aa0fe93716dcba8fbd`.
+
+## Cloud scheduler delivery diagnostics — 2026-12-31
+
+Added `docs/CLOUD_SCHEDULER_OPERATIONS.md` with a read-only join between the scheduler enqueue ledger and Supabase's documented pg_net response store. The query intentionally excludes URLs, headers, response bodies and secrets. It distinguishes enqueue acknowledgement, retained HTTP response, application heartbeat and downstream delivery evidence, and documents the six-hour pg_net response-retention/unlogged-table limitation. Migration 009 remains unapplied; no provider operations or runtime checks were performed.
+
+Latest documentation commit: `06303cc09b31254baabd714fcf08444c120b1df6`.
