@@ -65,7 +65,6 @@ $env:RESCUEIQ_DEMO_MODE = "0"
 $env:SECRET_KEY = "<generate-and-store-a-long-random-secret>"
 $env:RESCUEIQ_ADMIN_EMAIL = "admin@example.org"
 $env:RESCUEIQ_ADMIN_PASSWORD = "<unique-password-at-least-16-characters>"
-$env:RESCUEIQ_RATE_LIMIT_STORAGE_URI = "redis://127.0.0.1:6379/0"
 $env:RESCUEIQ_DATABASE_URL = "postgresql://USER:PASSWORD@HOST:5432/DATABASE"
 ```
 
@@ -94,7 +93,7 @@ In production mode:
 - Debug mode is disabled.
 - Secure, HttpOnly and SameSite=Lax session cookie settings are applied; HTTPS is still required.
 - CSRF tokens are checked for HTML form submissions and JSON state-changing API requests.
-- Login and registration requests are rate-limited; production requires shared Redis storage for consistent limits across application processes.
+- Login and registration requests are rate-limited; production uses the shared PostgreSQL-backed counter store automatically when `RESCUEIQ_DATABASE_URL` is configured. Redis (`redis://` or `rediss://`) is also supported as an explicit alternative.
 - Request bodies are limited to 1 MiB. Account names, email addresses, passwords and incident fields have server-side length/format bounds.
 - The primary application database can use PostgreSQL when `RESCUEIQ_DATABASE_URL` is configured and the optional Psycopg dependency is installed. Butterfly and Drone simulation stores remain separate SQLite databases.
 - Authenticated API responses use `Cache-Control: no-store` to reduce exposure through browser and intermediary caches.
@@ -149,7 +148,7 @@ These are rule-based academic simulations, not real-world disaster forecasts.
 
 The app exposes two minimal health endpoints for a reverse proxy or service supervisor:
 - `GET /health/live` confirms the Flask process is responding.
-- `GET /health/ready` confirms the primary database is reachable, required core tables exist, and production Redis rate-limit storage responds.
+- `GET /health/ready` confirms the primary database is reachable, required core tables exist, and the configured shared rate-limit backend responds (PostgreSQL or Redis).
 
 Both endpoints return `Cache-Control: no-store`. These checks are basic process/database probes, not a complete monitoring or disaster-recovery system.
 
@@ -160,7 +159,7 @@ Authentication abuse protection:
 - Registration accepts at most 5 POST attempts per source IP per hour.
 - A 429 response is returned when a limit is exceeded.
 - Local development defaults to in-memory counters; these reset on restart and are not shared between processes.
-- Production refuses to start unless `RESCUEIQ_RATE_LIMIT_STORAGE_URI` uses Redis (`redis://` or `rediss://`). Use an authenticated, network-restricted Redis service; prefer TLS (`rediss://`) when traffic crosses an untrusted network. Do not commit Redis credentials.
+- Production requires shared rate-limit storage. With PostgreSQL enabled, RescueIQ automatically selects its atomic PostgreSQL counter backend when `RESCUEIQ_RATE_LIMIT_STORAGE_URI` is unset or `memory://`. To use Redis instead, explicitly set `RESCUEIQ_RATE_LIMIT_STORAGE_URI` to `redis://` or `rediss://`; use an authenticated, network-restricted service and prefer TLS (`rediss://`) across untrusted networks. Do not commit Redis credentials.
 - If deployed behind a reverse proxy, configure trusted proxy handling carefully before relying on client IP-based limits. Do not blindly trust arbitrary forwarded-IP headers.
 
 All application responses include baseline browser security headers. Production responses also include HSTS; only enable production mode when HTTPS is correctly configured at the reverse proxy or hosting layer.
