@@ -371,3 +371,10 @@ Desktop dispatch selector precision: the administrator's verified-organization d
 - Alert delivery reliability: failed synchronous and background webhook/Telegram deliveries now release their per-alert cooldown key, allowing the external health monitor to retry on its next scheduled run instead of being suppressed for the full cooldown interval. Successful deliveries retain the existing cooldown to prevent duplicate alert floods. Not runtime-tested.
 
 - Alert transport hardening: configured webhook destinations must now use HTTPS and cannot contain URL credentials or fragments. Alert HTTP requests reject redirects so webhook payloads and signed Telegram bot URLs are not forwarded to redirect targets. Failed delivery remains retryable. No live alert was sent and no tests were run.
+
+
+## Evidence worker lifecycle and scanner operations follow-up
+- Corrected the evidence-worker Compose guidance to use the application's real `RESCUEIQ_DATABASE_URL` variable rather than the unsupported generic `DATABASE_URL` name.
+- Fixed a shared-client lifecycle hazard in the scheduled rescan worker: the evidence storage factory returns a process-cached boto3 client, so closing it after each record could disrupt subsequent records in the same batch. The worker now leaves the cached client open for the lifetime of its short-lived batch subprocess; process exit releases the client resources.
+- Expanded the production runbook with ClamAV signature freshness/update ownership, private scanner connectivity, fail-closed behavior during signature/scanner outages, the cached storage-client lifecycle, scheduler single-instance guidance and provider-backed acceptance requirements.
+- No tests, builds, lint, QA, security scans, infrastructure provisioning, merge or deployment were performed.
