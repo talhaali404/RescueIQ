@@ -369,3 +369,5 @@ Desktop dispatch selector precision: the administrator's verified-organization d
 - Isolated restore hardening: `scripts/restore_backup.py` now verifies the staged copy's exact size and SHA-256 digest after copying, then runs SQLite integrity checks before publishing the destination. This closes a verification-to-copy gap; it remains untested because the requested workflow is to defer checks until explicitly requested.
 
 - Alert delivery reliability: failed synchronous and background webhook/Telegram deliveries now release their per-alert cooldown key, allowing the external health monitor to retry on its next scheduled run instead of being suppressed for the full cooldown interval. Successful deliveries retain the existing cooldown to prevent duplicate alert floods. Not runtime-tested.
+
+- Alert transport hardening: configured webhook destinations must now use HTTPS and cannot contain URL credentials or fragments. Alert HTTP requests reject redirects so webhook payloads and signed Telegram bot URLs are not forwarded to redirect targets. Failed delivery remains retryable. No live alert was sent and no tests were run.
