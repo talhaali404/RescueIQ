@@ -41,16 +41,13 @@ BEGIN
             'Evidence rescan Vault configuration is invalid';
     END IF;
 
-    SELECT jobid
-      INTO existing_job_id
-      FROM cron.job
-     WHERE jobname = 'rescueiq-evidence-rescan'
-     ORDER BY jobid DESC
-     LIMIT 1;
-
-    IF existing_job_id IS NOT NULL THEN
+    -- Remove every prior job with this name so a rerun cannot leave
+    -- duplicate schedules behind if historical duplicates already exist.
+    FOR existing_job_id IN
+        SELECT jobid FROM cron.job WHERE jobname = 'rescueiq-evidence-rescan'
+    LOOP
         PERFORM cron.unschedule(existing_job_id);
-    END IF;
+    END LOOP;
 
     PERFORM cron.schedule(
         'rescueiq-evidence-rescan',
