@@ -764,3 +764,10 @@ PR #53 remains open and draft, unmerged and undeployed.
 - Updated the Windows ACL preparation routine to reset existing ACL entries on each protected file/tree first, then remove inherited permissions and grant access to only the selected task identity and SYSTEM. Directory trees are processed recursively; reparse points cause a fail-closed stop.
 - Updated readiness documentation to describe the stronger ACL sequence accurately.
 - This is not evidence of effective Windows ACL security: the commands have not been executed on an authorized host and must be inspected there. No unrelated directories are targeted by the script. No tests/runtime checks were run.
+
+
+### Recovery audit JSONL delimiter correction — 2026-12-31
+
+- Source inspection found that the recovery audit writer contained over-escaped Python string literals: records would append the two literal characters `\\n` instead of a newline, and the Windows lock-file initializer wrote a literal backslash-zero sequence rather than a NUL byte.
+- Corrected both literals so audit records are newline-delimited JSONL and the Windows advisory lock file is initialized with the intended single-byte NUL.
+- This is a source correction only. Existing audit files, if any, have not been inspected or migrated; no audit event was written and no Windows locking behavior was executed. Tests and runtime checks remain intentionally unrun.
