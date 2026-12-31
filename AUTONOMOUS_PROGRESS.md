@@ -1214,3 +1214,18 @@ Commits:
 - [x] No merge, deployment, production migration, secret read/decryption, resource provisioning or paid service purchase was performed.
 
 This is a handoff checkpoint, not completion. Resume from the actual latest PR head and these progress files; preserve all existing changes and continue independent source-level work.
+
+## Priority 1 follow-up — active incident review age analytics (2026-12-31)
+
+- [x] Added admin analytics aggregation for active incidents in the selected date range, using the latest append-only human verification audit event to count UNVERIFIED, SUSPECTED and CONFIRMED states.
+- [x] Added 15-minute, 60-minute and 4-hour elapsed-age buckets plus the oldest active incident age. The desktop analytics page surfaces UNVERIFIED, SUSPECTED, over-60-minute and oldest-active indicators.
+- [x] Kept the indicators informational: they do not alter verification state, classify reports as false, auto-escalate, or trigger dispatch. They are not response-time guarantees.
+- [x] Kept changes to the desktop analytics presentation; no mobile-specific behavior or layout was changed.
+- [x] Parsed the updated analytics template with the Jinja parser after the edit: PASS.
+- [ ] Assignment, ownership handoff, SLA policy configuration and a dedicated triage queue remain future implementation work. No labelled calibration data is available in this source increment.
+- [ ] No application tests, build, lint, QA, security scan or runtime check was run, per the standing instruction.
+- [x] No production database, provider resource, merge or deployment was changed.
+
+Commits:
+- `5f52012308d388f2de726389192fc564170b3794` — add incident triage age metrics to admin analytics.
+- `2ece77505ef183e9b9e9534c63fbfa7167730e63` — show active incident review age metrics on desktop analytics.
