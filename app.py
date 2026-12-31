@@ -3858,6 +3858,9 @@ def analytics():
         categories = db.execute("SELECT category, COUNT(*) AS total FROM incidents" + where + " GROUP BY category ORDER BY total DESC", params).fetchall()
         statuses = db.execute("SELECT status, COUNT(*) AS total FROM incidents" + where + " GROUP BY status ORDER BY total DESC", params).fetchall()
         priorities = db.execute("SELECT severity, COUNT(*) AS total FROM incidents" + where + " GROUP BY severity ORDER BY total DESC", params).fetchall()
+        active_triage_owners = db.execute(
+            "SELECT id, name FROM users WHERE role='admin' ORDER BY name, id"
+        ).fetchall()
         active_rows = db.execute(
             """
             SELECT i.id, i.created_at,
@@ -3880,6 +3883,7 @@ def analytics():
                   "over_15m": 0, "over_60m": 0, "over_4h": 0,
                   "oldest_minutes": None}
     triage_workload = {}
+    active_owner_ids = {str(owner["id"]): owner["name"] for owner in active_triage_owners}
     for item in active_rows:
         if not item["assignment_details"]:
             continue
@@ -3887,11 +3891,12 @@ def analytics():
             assignment = json.loads(item["assignment_details"] or "{}")
             owner_id = assignment.get("assigned_user_id")
             owner_name = assignment.get("assigned_user_name")
-            if isinstance(owner_id, int) and not isinstance(owner_id, bool) and owner_id > 0 and isinstance(owner_name, str) and owner_name.strip():
+            if isinstance(owner_id, int) and not isinstance(owner_id, bool) and owner_id > 0:
                 key = str(owner_id)
-                if key not in triage_workload:
-                    triage_workload[key] = {"name": owner_name, "active_count": 0}
-                triage_workload[key]["active_count"] += 1
+                if key in active_owner_ids:
+                    if key not in triage_workload:
+                        triage_workload[key] = {"name": active_owner_ids[key], "active_count": 0}
+                    triage_workload[key]["active_count"] += 1
         except (TypeError, ValueError, AttributeError):
             continue
     now = datetime.now()
