@@ -1,141 +1,99 @@
-# RescueIQ staging infrastructure provisioning runbook
+# RescueIQ Vercel + Supabase free-tier staging runbook
 
-This runbook sequences the infrastructure preparation assets in this branch. It is for a separate, non-production staging environment only. It does not authorize production DNS changes, live data migration, paid-resource creation or deployment.
+This is the primary no-purchase deployment profile. It uses the existing Vercel Hobby team and existing Supabase RescueIQ project. It does not create paid infrastructure, a VPS, Redis, a WebSocket host or a paid backup destination.
 
-## Staging topology
+**Not for real emergency operations:** free-tier quotas, local-only malware scanning, ephemeral rate limits, polling-based realtime and manual backups do not provide an emergency-services availability/security SLA.
 
-Recommended staging separation:
+## 0. Existing project safety
 
-- Flask application + PostgreSQL: existing staging application runtime and database.
-- ClamAV + evidence worker: private Docker host or private container network; TCP 3310 must not be public.
-- Evidence objects: dedicated private S3/R2/Supabase staging bucket.
-- Redis: private authenticated managed TLS endpoint for multi-host deployments, or the included internal-only Docker service for same-host staging.
-- WebSocket gateway: persistent container host behind TLS/WSS reverse proxy.
-- Backups: dedicated backup host/service with local verified backup set and separate encrypted Restic repository/account.
-- Monitoring: independent host, separate from the application host.
+- Existing Supabase project RescueIQ is active in Mumbai (ap-south-1).
+- The project contains existing application data. Do not reset, recreate, seed over, or run destructive SQL against it.
+- The connected Vercel team is Hobby. No new Vercel project or deployment was created here.
+- The connected Supabase project listing did not expose its subscription tier. Configure against Free quotas and confirm the dashboard before use.
+- The current table inventory did not show the PR #53 National Emergency Network tables. Review/apply schema separately after a verified backup; this runbook does not apply migrations.
 
-Use synthetic data only until staging acceptance has been completed.
+## 1. Vercel + Supabase database
 
-## 0. Before provisioning
+1. Use the existing Vercel Hobby team and existing Supabase RescueIQ project.
+2. Keep Vercel Functions in Mumbai/bom1 as declared in vercel.json.
+3. In Supabase Connect, copy the shared Transaction Pooler connection URI (port 6543) for the Vercel runtime. Use the exact host and project-scoped username shown by Supabase.
+4. Configure RESCUEIQ_DATABASE_URL and the one-connection pool settings from docs/VERCEL_SUPABASE_FREE_TIER_ARCHITECTURE.md.
+5. Psycopg uses TLS and disables prepared statements in the Vercel runtime.
+6. Use the existing Supabase database only; do not create another project or alter live rows.
 
-1. Create a dedicated staging environment and staging-only accounts/buckets/secrets.
-2. Select the hosting region and document the data-residency decision.
-3. Confirm staging owner, access list, expected organization count, evidence volume, concurrent WebSocket connections, RPO and RTO.
-4. Ensure no production credentials or live evidence are copied into staging.
-5. Create operator-managed secret files outside Git; never use committed .env.example values as credentials.
+## 2. Private Supabase Storage
 
-## 1. ClamAV and evidence worker
+1. In the existing Supabase project, create a private evidence bucket. Keep public access disabled.
+2. Enable the S3 protocol in Storage settings and generate the S3 access key pair.
+3. Copy the exact S3 endpoint and region from the dashboard.
+4. Set the RESCUEIQ_EVIDENCE_STORAGE_* variables in Vercel and the operator's local .env.
+5. S3 access keys bypass Storage RLS and have broad project Storage access. Keep them server-only. Do not put them in frontend variables or Git.
+6. The Vercel application upload limit is 3 MiB to remain below the 4.5 MiB function body limit.
 
-1. Provision a private Linux Docker host with at least 4 GiB available for ClamAV alone and additional worker/OS headroom; 6–8 GiB total host RAM is an initial planning estimate.
-2. Install Docker Engine and the Compose plugin.
-3. Create the root .env with database and private storage settings required by the evidence worker. Set a private scanner address for the Flask runtime.
-4. Start from the repository root:
+## 3. Deferred ClamAV on the operator PC
 
-   docker compose -f deploy/evidence-worker/docker-compose.yml up -d --build
+1. Set RESCUEIQ_EVIDENCE_SCAN_MODE=deferred_local in Vercel.
+2. Leave RESCUEIQ_CLAMAV_HOST unset in Vercel. Do not expose clamd to the internet.
+3. Configure a separate local .env on the Windows scanning PC with RESCUEIQ_ENV=development, RESCUEIQ_DEMO_MODE=0, Supabase database and private Storage credentials, and no VERCEL=1.
+4. Activate the existing RescueIQ Python virtual environment.
+5. Start the local scanner:
+   
+   docker compose -f deploy/evidence-worker/docker-compose.vercel-local.yml up -d clamav
 
-5. Confirm the scanner is healthy, clamd responds to PING, FreshClam is running and signature database updates have completed. The Compose profile binds TCP 3310 to host loopback only for a host-based Flask process; containerized services use the private network.
-6. Configure private network/DNS from the Flask application to the scanner. Do not publish TCP 3310.
-7. Run the read-only readiness preflight from the actual Flask runtime after network connectivity is configured.
-8. Do not mark the scanner operational until approved staging clean/EICAR/malformed/timeout/restart acceptance has been recorded.
+6. Run the bounded scan worker:
+   
+   .\scripts\run_local_evidence_scan.ps1
 
-See deploy/evidence-worker/README.md.
+7. The worker verifies object size and SHA-256, checks signature freshness, scans bytes and promotes only CLEAN files out of the private pending prefix.
+8. If the PC is offline or ClamAV is unavailable, evidence remains UNKNOWN and cannot be downloaded or approved.
 
-## 2. Private evidence storage
+This is manual/local scanning, not an always-on malware service. The separate full-host Docker stack remains an optional self-hosted alternative and is not needed for Vercel.
 
-1. Create a separate staging bucket. Keep public access disabled.
-2. For AWS S3, enable all Block Public Access settings, Bucket owner enforced, TLS-only bucket policy, and SSE-S3 (the current application sends AES256) or separately reviewed SSE-KMS.
-3. For R2, disable public bucket access/custom domains and create a bucket-scoped API token.
-4. For Supabase, create a private bucket and dedicated S3 access keys; remember S3 keys bypass Storage RLS.
-5. Apply least-privilege server-only credentials and configure the required RESCUEIQ_EVIDENCE_* variables in the staging app secret store.
-6. Verify provider-side encryption, access logging and retention controls with the provider.
-7. Preserve existing objects. Do not migrate production evidence. Any future migration requires inventory, copy, digest verification, cutover and rollback approval.
+## 4. Redis, WebSocket and realtime
 
-See deploy/evidence-storage/README.md and the AWS policy template.
+- Do not deploy the Redis Compose service or separate realtime gateway for this free-tier profile.
+- Leave RESCUEIQ_REALTIME_REDIS_URL and RESCUEIQ_REALTIME_WS_URL unset.
+- Existing REST polling remains authoritative. Redis Pub/Sub and the optional WebSocket gateway are not used.
+- Supabase Realtime Broadcast can be considered later, but private channels require a secure JWT bridge from Flask's custom session auth and RLS policies. No public channel or service-role browser key is permitted.
 
-## 3. Persistent Redis
+## 5. Rate limiting
 
-### Same-host private staging
+Set RESCUEIQ_RATE_LIMIT_STORAGE_URI=memory:// and RESCUEIQ_ALLOW_EPHEMERAL_RATE_LIMIT=1 only for a limited Vercel exhibition deployment. This allows the existing explicit Vercel exception. It is per warm function instance and resets on cold starts/scale-out; it is not global protection. Do not claim production abuse resistance.
 
-1. Set REDIS_PASSWORD to a long random secret in the protected root .env.
-2. Set RESCUEIQ_REALTIME_REDIS_URL to the private URL using the redis service alias and a URL-encoded password.
-3. Set RESCUEIQ_RATE_LIMIT_STORAGE_URI to the selected authenticated Redis endpoint/database.
-4. Start Redis:
+## 6. Free-tier backup process
 
-   docker compose -f deploy/realtime-infrastructure/docker-compose.yml up -d
+Supabase Free has no automatic daily database backup. Use the existing local backup scripts from a Windows PC:
 
-5. Confirm authentication, private network membership, AOF/RDB configuration and volume persistence. Redis binds to host loopback only for host-based Flask; containerized services use the internal Docker alias.
+1. Install pg_dump and pg_restore.
+2. Use the Supabase direct connection or shared Session Pooler (port 5432) for pg_dump; do not use the Transaction Pooler for backup/restore.
+3. Run python scripts/backup_databases.py --output-dir "$HOME/RescueIQBackups".
+4. Run python scripts/verify_backups.py against the timestamped folder.
+5. Encrypt the backup before copying it off-device. The current backup script checksums but does not encrypt.
+6. Store the encrypted copy on a separate drive and, if already available, an existing personal cloud drive. Do not buy a destination for this profile.
+7. Retain the decryption secret separately and periodically verify an isolated restore.
 
-This Compose Redis profile is same-host and internal-network only; it is not TLS-enabled. Never route its plaintext connection over a public or cross-host network.
+The Restic off-site workflow remains optional only when the operator already has an approved remote repository and Restic installed. It is not required by the free-tier profile and must not trigger paid provisioning.
 
-### Multi-host / hosted staging
+## 7. Monitoring and limits
 
-Use a managed Redis endpoint with rediss://, TLS certificate validation, authentication and provider network allowlists. Do not expose the self-hosted Redis port publicly.
+- Use Vercel deployment/runtime dashboards and Supabase project dashboard for basic visibility.
+- No independent 24/7 monitor or external alert service is provisioned.
+- Supabase Free published quotas include 500 MB database, 1 GB file storage, 5 GB egress and 5 GB cached egress; Free projects may pause after one week of inactivity and do not include automatic backups.
+- Vercel Hobby includes a function invocation allowance and 300-second maximum function duration. The current app function remains configured for 60 seconds.
+- Vercel Hobby is for personal/non-commercial use. Confirm the plan terms before any commercial or agency use.
 
-See deploy/realtime-infrastructure/README.md.
+## 8. Acceptance gates
 
-## 4. WebSocket gateway
+Do not mark infrastructure operational until actual staging evidence exists:
 
-1. Provision a persistent WebSocket-capable host and DNS name.
-2. Configure the same RESCUEIQ_REALTIME_TICKET_SECRET (at least 32 random characters) in Flask and gateway secret stores.
-3. Configure the shared RESCUEIQ_REALTIME_REDIS_URL and exact RESCUEIQ_REALTIME_ALLOWED_ORIGINS in both required runtimes.
-4. Set RESCUEIQ_REALTIME_WS_URL to the canonical wss://HOST/ws endpoint in Flask.
-5. Provision TLS certificates and configure the reverse proxy using deploy/realtime-gateway/nginx-websocket.conf. Put the map directive inside nginx http{} context.
-6. Start the gateway from the repository root after the Redis network exists:
+- Vercel preview responds and connects to Supabase through the Transaction Pooler.
+- Supabase private bucket denies unauthenticated/public reads.
+- Uploads land in pending prefix with UNKNOWN state.
+- Local ClamAV clean sample is promoted only after scan; EICAR sample is quarantined in a controlled test.
+- Integrity mismatch and scanner outage never result in CLEAN.
+- Cross-organization download is denied.
+- Polling recovers dispatch/conversation updates without Redis.
+- Manual database backup manifest verifies and isolated restore succeeds.
+- Storage/database quotas and project pause status are monitored.
 
-   docker compose -f deploy/realtime-gateway/docker-compose.yml up -d --build
-
-7. Keep gateway 8080 and Redis 6379 bound only to host loopback/private Docker networks. Expose only TLS/WSS ingress through the reverse proxy.
-8. Keep SSE/REST fallback enabled until WSS acceptance is complete.
-
-See deploy/realtime-gateway/README.md.
-
-## 5. Encrypted off-site backups
-
-1. Configure the existing local backup job with RESCUEIQ_BACKUP_DIR=/var/backups/rescueiq and enable deploy/systemd/rescueiq-backup.timer.
-2. Provision a separate remote storage account/repository and scoped credentials. Do not reuse application evidence-storage keys.
-3. Install a supported Restic release on the backup host.
-4. Create a Restic password file owned by the backup service account with mode 0600; keep a separate protected recovery copy.
-5. Set RESTIC_REPOSITORY, RESTIC_PASSWORD_FILE, RESCUEIQ_BACKUP_DIR, RESCUEIQ_BACKUP_MAX_AGE_SECONDS=86400 and provider credentials in /etc/rescueiq/offsite-backup.env.
-6. Confirm the remote repository is new and empty before running restic init once. Never initialize over an existing repository.
-7. Create /var/lib/rescueiq-restic/cache with service-account ownership.
-8. Enable deploy/systemd/rescueiq-offsite-backup.timer. The timer runs after the local daily backup window.
-9. Configure an alert destination in the service environment. The replication job verifies the local manifest and database files before Restic encrypts and uploads; it does not prune or delete remote snapshots.
-10. Enable the weekly repository-check timer. It runs restic check and verifies that a recent RescueIQ snapshot exists; schedule a full restic check --read-data during an approved off-peak window.
-11. Test recovery only into a new isolated restore directory/database.
-
-See deploy/offsite-backup/README.md.
-
-## 6. Independent monitoring
-
-1. Provision a separate monitoring host.
-2. Install the application repository or a minimal monitor runtime and configure a canonical HTTPS base URL.
-3. Install deploy/systemd/rescueiq-health-monitor.service and timer.
-4. Configure alert credentials in the host secret store.
-5. Verify an actual synthetic alert receipt and monitor state transitions for web, database/Redis readiness, evidence scanner/signature freshness, worker heartbeat and optional gateway readiness.
-
-Do not run monitoring only from the same host being monitored.
-
-## 7. Operational acceptance evidence
-
-For each component, record:
-
-- Staging environment and region (no secrets).
-- Provider/service version and configuration revision.
-- Timestamped redacted command output or provider control-plane evidence.
-- Network ACL and authentication/TLS state.
-- Resource utilization and monitoring thresholds.
-- Clean/malware/quarantine outcomes using safe synthetic files.
-- Cross-organization access-denial results.
-- Redis and gateway restart/reconnect results.
-- Backup snapshot, manifest verification, isolated restore result, RPO and RTO.
-- Operator and reviewer sign-off.
-
-Update INFRASTRUCTURE_READINESS.md only when evidence exists. Configuration prepared, provisioned and operationally verified are distinct states.
-
-## Prohibited without separate approval
-
-- No production deployment or DNS cutover.
-- No production credential changes.
-- No live evidence/database migration.
-- No destructive restore, backup deletion or automatic Restic prune/forget.
-- No PR merge.
+No tests, builds, deployment, database migration or staging acceptance was performed as part of preparing this runbook. PR #53 remains open and draft.
