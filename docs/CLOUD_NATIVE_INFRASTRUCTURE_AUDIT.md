@@ -87,3 +87,12 @@ Production must not depend on the developer's PC, Windows Task Scheduler, local 
 - No Vercel or Supabase resources were created, modified, paused, deleted, or deployed.
 - No database migration was applied; no existing records were changed.
 - PR #53 remains open and draft. No merge or deployment was performed.
+
+
+## Follow-up confirmation — 2026-12-31
+
+- Supabase organization details confirm the current plan is Free.
+- Vercel team is Hobby; treat it as personal/non-commercial and unsuitable as the production plan for real emergency organizations.
+- The evidence upload path now rejects deferred_local mode on Vercel/production. Local ClamAV remains development-only; production upload stays fail-closed until an approved cloud scanner is connected.
+- Updated .env.example, evidence scanning README, cloud architecture, staging runbook, and legacy backup README to state the no-PC production boundary.
+- No provider resources or credentials were changed, no Supabase migration was applied, and no deployment/merge occurred.
