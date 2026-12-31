@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}AI Triage Queue · RescueIQ{% endblock %}
+{% block content %}
+<section class="page-header">
+  <div>
+    <div class="panel-kicker">OPERATIONS · HUMAN REVIEW REQUIRED</div>
+    <h1>AI Incident Triage Queue</h1>
+    <p>Prioritise incoming reports, inspect AI decision-support signals and record human verification on the incident detail page.</p>
+  </div>
+  <a class="table-link" href="{{ url_for('dashboard') }}">Back to command centre</a>
+</section>
+<section class="panel table-panel">
+  <div class="panel-heading">
+    <div><div class="panel-kicker">FILTERED INCIDENT REGISTER</div><h2>{{ total }} matching incidents</h2></div>
+    <span class="mini-pill">PAGE {{ page }} / {{ pages }}</span>
+  </div>
+  <form method="get" action="{{ url_for('triage_queue') }}" class="dashboard-filters" role="search" aria-label="Triage queue filters">
+    <input type="search" name="q" value="{{ query }}" maxlength="120" placeholder="Incident ID, category, location or title" aria-label="Search incidents">
+    <select name="severity" aria-label="Filter severity"><option value="">All severities</option>{% for value in ['Critical','High','Medium','Low'] %}<option value="{{ value }}" {% if severity == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select>
+    <select name="category" aria-label="Filter category"><option value="">All categories</option>{% for value in ['Fire','Medical','Road Accident','Security','Flood','Other'] %}<option value="{{ value }}" {% if category == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select>
+    <select name="status" aria-label="Filter incident status"><option value="">All statuses</option>{% for value in ['Pending','Assigned','In Progress','Resolved'] %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select>
+    <select name="review" aria-label="Filter human verification"><option value="">All verification states</option>{% for value in ['UNVERIFIED','SUSPECTED','CONFIRMED'] %}<option value="{{ value }}" {% if review == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select>
+    <select name="confidence" aria-label="Filter AI confidence method"><option value="">All AI confidence</option><option value="uncertain" {% if confidence == 'uncertain' %}selected{% endif %}>Uncertain prediction</option><option value="model" {% if confidence == 'model' %}selected{% endif %}>Model probability (uncalibrated)</option><option value="heuristic" {% if confidence == 'heuristic' %}selected{% endif %}>Rule-based heuristic</option></select>
+    <select name="sort" aria-label="Sort triage queue"><option value="priority" {% if sort == 'priority' %}selected{% endif %}>Highest priority</option><option value="oldest" {% if sort == 'oldest' %}selected{% endif %}>Oldest first</option><option value="newest" {% if sort == 'newest' %}selected{% endif %}>Newest first</option><option value="sla" {% if sort == 'sla' %}selected{% endif %}>Open / oldest first</option></select>
+    <button type="submit">Apply filters</button>
+    <a class="table-link" href="{{ url_for('triage_queue') }}">Clear</a>
+  </form>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>INCIDENT</th><th>CATEGORY</th><th>SEVERITY / PRIORITY</th><th>HUMAN REVIEW</th><th>AI SIGNAL</th><th>OWNER</th><th>CREATED</th><th>ACTION</th></tr></thead>
+      <tbody>
+      {% for row in rows %}
+        {% set incident = row.incident %}
+        <tr>
+          <td><b>{{ incident.title }}</b><small>#{{ incident.id }} · {{ incident.location }}</small></td>
+          <td>{{ incident.category }}</td>
+          <td><span class="severity {{ incident.severity|lower }}">{{ incident.severity }} · {{ incident.priority }}</span></td>
+          <td><span class="review-state-pill review-state-{{ row.review_state|lower }}">{{ row.review_state }}</span></td>
+          <td>{% if 'Uncertain prediction:' in (incident.ai_reason or '') %}<span class="mini-pill">Uncertain</span>{% elif 'uncalibrated model probability' in (incident.ai_reason or '')|lower %}<span class="mini-pill">Uncalibrated model</span>{% else %}<span class="mini-pill">Heuristic / unavailable</span>{% endif %}</td>
+          <td>{{ row.owner_name or 'Unassigned' }}</td>
+          <td>{{ incident.created_at }}</td>
+          <td><a class="table-link" href="{{ url_for('incident_detail', incident_id=incident.id) }}">Review →</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8" class="empty">No incidents match these filters.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <nav class="dashboard-filters" aria-label="Triage queue pagination">
+    {% if page > 1 %}<a class="table-link" href="{{ url_for('triage_queue', page=page-1, q=query, severity=severity, category=category, status=status, review=review, confidence=confidence, sort=sort) }}">← Previous</a>{% endif %}
+    <span class="filter-count">Page {{ page }} of {{ pages }}</span>
+    {% if page < pages %}<a class="table-link" href="{{ url_for('triage_queue', page=page+1, q=query, severity=severity, category=category, status=status, review=review, confidence=confidence, sort=sort) }}">Next →</a>{% endif %}
+  </nav>
+</section>
+{% endblock %}
