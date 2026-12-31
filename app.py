@@ -31,6 +31,8 @@ from flask_wtf.csrf import CSRFProtect, CSRFError, generate_csrf
 from dotenv import load_dotenv
 from organization_network import (
     MAX_EVIDENCE_BYTES,
+    cloud_evidence_storage_ready,
+    cloud_scanner_ready,
     init_organization_schema,
     install_organization_network,
 )
@@ -3011,7 +3013,7 @@ def _check_sqlite_dependency(path, required_tables):
 @app.route("/health/ready")
 @limiter.exempt
 def health_ready():
-    """Verify the primary store, auxiliary simulation stores and Redis."""
+    """Verify database, shared rate limits, and production cloud dependencies."""
     try:
         with connect() as db:
             db.execute("SELECT 1").fetchone()
@@ -3032,6 +3034,8 @@ def health_ready():
                     "butterfly_runs", "drone_missions",
                     "rescue_drones", "simulated_victims",
                 }
+                if RATE_LIMIT_STORAGE_URI.startswith("rescueiq-postgres://"):
+                    required_tables.add("rate_limit_counters")
                 existing_tables = {
                     row["table_name"]
                     for row in db.execute("""
@@ -3075,6 +3079,9 @@ def health_ready():
         # Redis is configured, readiness must reflect its actual availability.
         if rate_limit_redis is not None:
             rate_limit_redis.ping()
+        if IS_PRODUCTION:
+            cloud_evidence_storage_ready()
+            cloud_scanner_ready()
     except Exception:
         app.logger.exception("RescueIQ readiness check failed.")
         response = jsonify({"status": "not_ready"})
