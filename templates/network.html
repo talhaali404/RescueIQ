@@ -559,8 +559,8 @@
   }
   try{
    await api('/api/network/conversations/'+conversationId+'/messages',{method:'POST',headers:{'Idempotency-Key':pendingMessageRequestId},body:JSON.stringify({message:messageText})});
-   if(conversationId!==selectedConversationId||$('conversationPanel').hidden)return;
    pendingMessageRequestId='';pendingMessageText='';pendingMessageConversationId=0;
+   if(conversationId!==selectedConversationId||$('conversationPanel').hidden)return;
    $('networkMessageText').value='';await pollMessages(false);
   }catch(error){if(conversationId===selectedConversationId&&!$('conversationPanel').hidden)$('conversationFeedback').textContent=error.message;}
  });
