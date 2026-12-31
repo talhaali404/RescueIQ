@@ -1,5 +1,6 @@
 import os
 import tempfile
+from pathlib import Path
 
 import pytest
 
@@ -19,6 +20,21 @@ os.environ["RESCUEIQ_BUTTERFLY_DB_PATH"] = os.path.join(
 os.environ["RESCUEIQ_DRONE_DB_PATH"] = os.path.join(
     tempfile.gettempdir(), f"rescueiq_drone_pg_test_{os.getpid()}.db"
 )
+
+# The migration test intentionally empties its disposable database after each
+# run. Recreate the primary schema here before importing app.py, because the
+# PostgreSQL runtime must never run DDL during application startup.
+schema_path = Path(__file__).resolve().parents[1] / "migrations" / "postgresql" / "001_initial_schema.sql"
+with psycopg.connect(TEST_DSN) as db:
+    db.execute(schema_path.read_text(encoding="utf-8"))
+    db.execute(
+        """
+        INSERT INTO users(name, email, password, role)
+        VALUES (%s, %s, %s, %s)
+        ON CONFLICT (email) DO NOTHING
+        """,
+        ("CI Admin", "admin@rescueiq.local", "test-only-password-hash", "admin"),
+    )
 
 import app as rescueiq
 
