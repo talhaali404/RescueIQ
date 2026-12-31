@@ -647,3 +647,26 @@ Commits in this phase:
 - `83f66c8dd4e695cf564ab6377f5caaaa9b90425e` — inventory, audit and guarded retention.
 - `9c0a4fc52cc349c3abd4325ddab79646ca13b97c` — serialized encrypted backup orchestrator.
 - `224821c7bcdfde34edd3f2df36647d752141728c` — coordinate retention with active backup lock.
+
+
+### Finalization checkpoint — current source-level implementation
+
+The backup automation roadmap now has source implementations for scheduling, serialized job execution, bounded retries, authenticated encryption workflow, inventory reconciliation, guarded retention, recovery audit records, Windows Task Scheduler registration and a systemd daily timer/service. SQLite and PostgreSQL restore entry points now emit lifecycle audit events. The Windows decrypt wrapper creates a sibling in-use marker so retention can skip a file during that wrapper-managed recovery.
+
+Current status:
+- Scheduling: IMPLEMENTED; host registration/enabling CONFIGURATION PREPARED.
+- Retention: IMPLEMENTED; host policy/ACL configuration CONFIGURATION PREPARED.
+- Inventory: IMPLEMENTED; rebuilt legacy inventory rows remain UNVERIFIED until authenticated recovery evidence exists.
+- Recovery audit: IMPLEMENTED as protected local append-only JSONL plus restore-specific records; independent immutable/WORM storage is NOT STARTED.
+- Windows operational reliability: IMPLEMENTED source guards and Task Scheduler wrapper; actual ACL, disk-full, forced-termination and file-lock acceptance READY FOR OPERATIONAL VERIFICATION.
+- Encrypted workflow: IMPLEMENTED in source; no actual job was run in this phase.
+- Isolated restoration drill: CONFIGURATION PREPARED; no drill performed.
+- Tests, builds, lint, QA, security scans, encryption/decryption operations and restoration drills: NOT RUN by instruction.
+- PR #53 remains open/draft. No merge or deployment.
+
+Latest backup-finalization commits:
+- `1fbee8ed34e8f7c24de76a64ced5e2503093e8de` — PostgreSQL recovery lifecycle audit.
+- `c4c9cd937e4c8c72f6ac955faed17665941689fc` — mark encrypted files in use during PowerShell recovery.
+- `c4303251f90821e8fb9efb049a759e8d7643203e` — enforce age/storage retention while preserving the newest known-good copy.
+- `1f82fec59f9dd1f155d7807c0d9d472569086617` — allow retention to run inside the serialized backup job.
+- `6cd7f5abb9afd2a26c7dd6f6f87a28c96b37af8b` — SQLite recovery lifecycle audit.
