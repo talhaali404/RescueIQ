@@ -171,6 +171,15 @@
  </section>
 
  {% if network_is_admin %}
+ <section class="panel network-panel" id="networkOverviewPanel">
+  <div class="network-section-head"><div><div class="panel-kicker">NATIONAL OPERATIONS</div><h2>Network command overview</h2></div><button class="btn secondary" type="button" id="refreshNetworkOverview">Refresh metrics</button></div>
+  <div class="network-live-grid" id="networkOverviewCards" aria-live="polite">
+   <div class="network-unit-card"><strong>Loading overview…</strong><small>Fetching live network totals</small></div>
+  </div>
+  <div class="network-section-head" style="margin-top:16px"><h3>Incident status distribution</h3><span class="network-feedback" id="networkOverviewUpdated"></span></div>
+  <div class="network-list" id="networkOverviewIncidents"><div class="network-empty">Loading incident status totals…</div></div>
+  <p class="network-feedback" id="networkOverviewFeedback" role="status"></p>
+ </section>
  <section class="panel network-panel">
   <div class="network-section-head"><div><div class="panel-kicker">ADMINISTRATOR WORKFLOW</div><h2>Organization verification queue</h2></div><button class="btn secondary" type="button" id="refreshReviews">Refresh queue</button></div>
   <div class="network-list" id="reviewList"><div class="network-empty">Loading pending organizations…</div></div>
@@ -723,6 +732,33 @@
     $('liveUnitList').innerHTML=data.units.length?data.units.map(unit=>'<article class="network-unit-card"><strong>'+esc(unit.unit_name)+'</strong><small>'+esc(unit.organization_name)+' · '+esc(unit.district)+', '+esc(unit.province)+'</small><small>'+esc(unit.unit_type)+' · '+esc(unit.availability)+'</small><small>'+Number(unit.latitude).toFixed(5)+', '+Number(unit.longitude).toFixed(5)+'</small><small>Last update: '+esc(unit.last_seen_at)+'</small>'+(unit.availability==='AVAILABLE'?'<div class="network-actions"><button class="btn secondary network-desktop-only" type="button" data-route-unit="'+(unit.id_string||unit.id)+'">Estimate road route</button></div>':'')+'</article>').join(''):'<div class="network-empty">No fresh vehicle GPS updates in the last two minutes.</div>';
    }catch(error){if(loadVersion===liveUnitLoadVersion)$('liveUnitList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
   }
+  let networkOverviewLoadVersion=0;
+  async function loadNetworkOverview(){
+   const version=++networkOverviewLoadVersion;
+   $('networkOverviewFeedback').textContent='';
+   try{
+    const data=await api('/api/network/admin/overview');
+    if(version!==networkOverviewLoadVersion||$('networkOverviewPanel').hidden)return;
+    const cards=[
+     ['Organizations',data.organizations.total,data.organizations.active+' active · '+data.organizations.pending+' pending'],
+     ['Response units',data.units.total,data.units.available+' available · '+data.units.busy+' busy'],
+     ['Dispatch offers',data.dispatches.total,data.dispatches.pending+' pending · '+data.dispatches.confirmed+' confirmed'],
+     ['Coordination',data.coordination.conversations,data.coordination.messages_24h+' messages in 24h'],
+     ['Offline units',data.units.offline,'Maintenance: '+data.units.maintenance],
+     ['Suspended partners',data.organizations.suspended,'Organization access currently suspended']
+    ];
+    $('networkOverviewCards').innerHTML=cards.map(item=>'<article class="network-unit-card"><small>'+esc(item[0])+'</small><strong style="font-size:25px;margin-top:7px">'+esc(item[1])+'</strong><small>'+esc(item[2])+'</small></article>').join('');
+    $('networkOverviewIncidents').innerHTML=data.incidents_by_status.length?data.incidents_by_status.map(item=>'<article class="network-item"><div class="network-item-main"><strong>'+esc(item.status||'Unknown status')+'</strong></div>'+statusPill(item.status||'UNKNOWN')+'<strong>'+esc(item.count)+'</strong></article>').join(''):'<div class="network-empty">No incidents are recorded.</div>';
+    $('networkOverviewUpdated').textContent='Updated '+new Date(data.generated_at).toLocaleTimeString();
+   }catch(error){
+    if(version===networkOverviewLoadVersion)$('networkOverviewFeedback').textContent=error.message;
+   }
+  }
+  $('refreshNetworkOverview').addEventListener('click',loadNetworkOverview);
+  let networkOverviewTimer=setInterval(()=>{
+   if(document.visibilityState==='visible'&&!$('networkOverviewPanel').hidden)void loadNetworkOverview();
+  },60000);
+  loadNetworkOverview();
   let adminOrganizationsLoadVersion=0;
   async function loadAdminOrganizations(){
    const loadVersion=++adminOrganizationsLoadVersion;
