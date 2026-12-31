@@ -780,6 +780,13 @@ def install_organization_network(
         try:
             client.put_object(**upload_args)
             with connect() as db:
+                # Serialize the final authorization check with organization
+                # suspension and membership revocation before committing metadata.
+                if app.config.get("RESCUEIQ_USE_POSTGRES"):
+                    db.execute(
+                        "SELECT id FROM organizations WHERE id=? FOR UPDATE",
+                        (organization_id,),
+                    ).fetchone()
                 if not evidence_organization(db, organization_id):
                     raise PermissionError("Organization access changed during upload.")
                 row = db.execute("""
