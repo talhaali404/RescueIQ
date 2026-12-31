@@ -2398,7 +2398,7 @@ def install_organization_network(
                 """, (incident_id, organization_id, session["user_id"], message or None, stamp)).fetchone()
                 if row:
                     created.append(row[0])
-            if record_audit_event:
+            if created and record_audit_event:
                 record_audit_event(db, "dispatch.offers_created", "incident", incident_id,
                                    {"dispatch_request_ids": created})
         return jsonify({"incident_id": incident_id, "created_request_ids": created,
