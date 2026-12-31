@@ -311,7 +311,7 @@ BEGIN
             );
         END IF;
     END LOOP;
-END
+END;
 $network_sequences$;
 
 COMMIT;
