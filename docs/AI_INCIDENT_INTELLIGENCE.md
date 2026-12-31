@@ -71,3 +71,6 @@ The human-review audit event now snapshots the AI category and full assessment e
 
 
 The review audit also stores the parsed category-confidence integer and confidence-method label as separate structured snapshot fields. The CSV exporter validates and reads these fields directly; it does not need to re-parse the free-form assessment explanation. This preserves the original confidence/method pair and makes malformed or legacy records fail closed.
+
+
+The calibration export query selects only the latest human-review audit event for each incident at the database level. Older review history is not fetched and then discarded in application memory; if the latest decision is no longer CONFIRMED or lacks a complete snapshot, that incident is excluded.
