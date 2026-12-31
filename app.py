@@ -2691,7 +2691,7 @@ def update_incident(incident_id):
         # A resolved incident must not leave Network offers or confirmed units
         # active. Keep this cleanup in the same transaction as the incident
         # status change so dispatch state and unit availability cannot diverge.
-        if status == "Resolved" and old_status != "Resolved":
+        if status == "Resolved":
             dispatch_lock = " FOR UPDATE OF d" if USE_POSTGRES else ""
             active_network_dispatches = db.execute(f"""
                 SELECT d.id, d.status, d.unit_id
