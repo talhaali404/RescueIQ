@@ -13,6 +13,7 @@ This is the first development increment for Priority 1 of the National Emergency
 - Explainable report-risk indicators include similar recent reports, repeated recent submissions by the same account, negated/contradictory wording, and past-event time references that require confirmation that the emergency is still active.
 - The assessment and indicator details are written to the existing incident audit event in the same transaction as incident creation.
 - The existing incident detail view displays the confidence method, uncertainty and review indicators through the existing AI assessment explanation field.
+- Administrators can record SUSPECTED, UNVERIFIED or CONFIRMED through the authenticated, CSRF-protected POST /api/incidents/{id}/review endpoint. SUSPECTED requires an evidence-based note; each decision is append-only in the incident audit history.
 
 ## Safety properties
 
