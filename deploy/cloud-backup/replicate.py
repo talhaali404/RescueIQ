@@ -144,8 +144,15 @@ def main() -> None:
                     try:
                         existing = json.loads(replica_marker.download_as_bytes().decode("utf-8"))
                         if (existing.get("encrypted_sha256") != digest
-                                or str(existing.get("object_generation")) != str(replica_blob.generation)):
-                            raise BackupFailure("Replica VALID marker conflicts with the destination object.")
+                                or existing.get("source_project_ref") != project_ref
+                                or existing.get("object_name") != object_name):
+                            raise BackupFailure("Replica VALID marker conflicts with the source backup.")
+                        if str(existing.get("object_generation")) != str(replica_blob.generation):
+                            replica_marker.upload_from_string(
+                                json.dumps(replica_record, sort_keys=True, separators=(",", ":")),
+                                content_type="application/json",
+                                if_generation_match=replica_marker.generation,
+                            )
                     except NotFound:
                         replica_marker.upload_from_string(
                             json.dumps(replica_record, sort_keys=True, separators=(",", ":")),
