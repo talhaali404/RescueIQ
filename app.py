@@ -4058,12 +4058,9 @@ def health_ready():
                 # Browser/mobile clients must never receive the service key.
                 runtime_role = db.execute("""
                     WITH RECURSIVE inherited_roles(role_oid, path) AS (
-                        SELECT membership.roleid,
-                               ARRAY[membership.member, membership.roleid]
-                        FROM pg_catalog.pg_auth_members AS membership
-                        JOIN pg_catalog.pg_roles AS member
-                          ON member.oid = membership.member
-                        WHERE member.rolname = session_user
+                        SELECT role.oid, ARRAY[role.oid]
+                        FROM pg_catalog.pg_roles AS role
+                        WHERE role.rolname = current_user
                         UNION ALL
                         SELECT membership.roleid,
                                inherited.path || membership.roleid
@@ -4073,11 +4070,7 @@ def health_ready():
                         WHERE NOT membership.roleid = ANY(inherited.path)
                     ),
                     effective_roles AS (
-                        SELECT role.rolname, role.rolsuper, role.rolbypassrls
-                        FROM pg_catalog.pg_roles AS role
-                        WHERE role.rolname = session_user
-                        UNION ALL
-                        SELECT role.rolname, role.rolsuper, role.rolbypassrls
+                        SELECT role.rolname, role.rolsuper
                         FROM inherited_roles AS inherited
                         JOIN pg_catalog.pg_roles AS role
                           ON role.oid = inherited.role_oid
@@ -4104,8 +4097,9 @@ def health_ready():
                     )
                 ):
                     raise RuntimeError(
-                        "Configure either rescueiq_app_runtime or the server-only "
-                        "Supabase service_role for the Flask database connection."
+                        "The application must run as rescueiq_app_runtime or the "
+                        "server-only Supabase service_role. The database login "
+                        "must not execute application queries as a superuser."
                     )
 
                 network_rls = db.execute("""
@@ -4131,8 +4125,11 @@ def health_ready():
                                     AND backend_role.rolname IN (
                                         'rescueiq_app_runtime', 'service_role'
                                     )
-                                    AND pg_catalog.pg_has_role(
-                                        current_user, backend_role.oid, 'MEMBER'
+                                    AND (
+                                        current_user = backend_role.rolname
+                                        OR pg_catalog.pg_has_role(
+                                            current_user, backend_role.oid, 'MEMBER'
+                                        )
                                     )
                               )
                         ) AS present
