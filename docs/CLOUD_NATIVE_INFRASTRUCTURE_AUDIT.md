@@ -80,6 +80,12 @@ The branch now contains a cloud-only scheduling path for evidence rescans:
 
 This is source implementation only. Migration 007 is not applied; Vault values and Vercel variables are not provisioned; the Vercel endpoint is not deployed; no scan has been executed through this path. A privacy-approved cloud scanner endpoint and credentials remain prerequisites. A queued pg_net request is not proof of a successful scan; acceptance must inspect HTTP responses, scan-state transitions, audit records and the evidence-rescan heartbeat. The endpoint's one-object-per-minute throughput has not been load- or latency-tested.
 
+## SLA scheduler source update — 2026-12-31
+
+The Python escalation workflow includes both critical-incident escalation and configured review/response SLA notifications. Migration 008 now prepares a Supabase Cron/pg_net call to the existing authenticated Vercel `/api/cron/escalations` endpoint once per minute. The endpoint already runs `process_escalations()` and records its heartbeat; database-side critical escalation remains idempotent and the existing provider-side database function schedule is not replaced.
+
+The schedule reads `rescueiq_escalation_cron_url` and `rescueiq_escalation_cron_secret` from Supabase Vault at execution time. The secret must match Vercel's `RESCUEIQ_CRON_SECRET` (or the documented fallback `CRON_SECRET`). Migration 008 is source-prepared only. It has not been applied; no Vault entries, Vercel variables, schedules, deployment or live data were changed. No SLA notification delivery or timing has been verified.
+
 ## Current blockers
 
 - Owner action: connect the existing Vercel project to the GitHub repository; current connected Vercel Git integration exposes no GitHub namespace/repository.
