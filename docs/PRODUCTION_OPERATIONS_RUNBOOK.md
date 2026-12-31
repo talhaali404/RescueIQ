@@ -307,3 +307,8 @@ The command is read-only with respect to backup artifacts and updates only the i
 
 
 The Windows registration script also disables inherited ACLs and grants full control to the registering identity and SYSTEM on the key file, plaintext root, encrypted root and audit/state root. This does not prove the resulting ACL is correct on a particular PC. Review the ACLs after registration and explicitly grant access to designated recovery operators only if required by the approved access model.
+
+
+### Cloud scheduler health signal
+
+Use `GET /health/schedulers` to check the persisted successful-run heartbeats for evidence rescanning and SLA escalation. HTTP 200 means both have checked in within `RESCUEIQ_SCHEDULER_STALE_SECONDS` (default 180 seconds); HTTP 503 means at least one is missing/stale or the health check cannot read its state. The response intentionally exposes only scheduler status, not heartbeat timestamps or credentials. This endpoint does not verify alert delivery or replace inspection of Supabase Cron/pg_net request outcomes and application audit records.
