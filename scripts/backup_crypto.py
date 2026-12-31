@@ -85,7 +85,10 @@ def _create_tar(source: Path, archive_path: Path) -> None:
 
 
 def encrypt_backup(source: Path, destination: Path, key: bytes) -> Path:
-    source = source.expanduser().resolve()
+    source = source.expanduser()
+    if source.is_symlink():
+        raise ValueError("Backup input directory must not be a symlink.")
+    source = source.resolve()
     destination = destination.expanduser().absolute()
     if destination.exists() or destination.is_symlink():
         raise FileExistsError("Encrypted backup output already exists; refusing replacement.")
@@ -241,9 +244,12 @@ def _safe_extract_verified_tar(archive_path: Path, destination: Path) -> None:
 
 
 def decrypt_backup(source: Path, destination: Path, key: bytes) -> Path:
-    source = source.expanduser().resolve()
+    source = source.expanduser()
+    if source.is_symlink():
+        raise FileNotFoundError("Encrypted backup must not be a symlink.")
+    source = source.resolve()
     destination = destination.expanduser().absolute()
-    if source.is_symlink() or not source.is_file():
+    if not source.is_file():
         raise FileNotFoundError("Encrypted backup must be a regular non-symlink file.")
     if destination.exists() or destination.is_symlink():
         raise FileExistsError("Restore destination already exists; refusing overwrite.")
@@ -303,6 +309,12 @@ def decrypt_backup(source: Path, destination: Path, key: bytes) -> Path:
 def generate_key(destination: Path) -> Path:
     destination = destination.expanduser().absolute()
     destination.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        destination.parent.resolve().relative_to(Path(__file__).resolve().parents[1])
+    except ValueError:
+        pass
+    else:
+        raise ValueError("Recovery key files must be stored outside the RescueIQ repository.")
     encoded = base64.b64encode(secrets.token_bytes(32)).decode("ascii") + "\n"
     descriptor = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
