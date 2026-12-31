@@ -1531,3 +1531,13 @@ Commits:
 
 Commits:
 - `6d61c051d5e2f481b41172d0caff148476be7332` — add human-authorized response-unit availability controls.
+
+## Mobile human session expiry hardening (2026-12-31)
+
+- [x] Added a server-enforced one-hour lifetime for native human sessions, aligned with the default Flask-WTF CSRF token lifetime.
+- [x] Expired mobile sessions are cleared and rejected by the Network blueprint with HTTP 401; fresh password sign-in is required.
+- [x] Documented that the longer-lived signed cookie does not extend the one-hour authorization window.
+- [ ] Expiry and CSRF behavior still require runtime acceptance; no tests/builds/QA were run.
+
+Commits:
+- `be742532f388d9327b00970ba554502bdacb1119` — bound native human sessions to one hour.
