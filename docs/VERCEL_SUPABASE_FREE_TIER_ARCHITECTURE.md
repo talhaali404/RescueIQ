@@ -1,3 +1,5 @@
+> **HISTORICAL / SUPERSEDED:** This document contains an earlier no-purchase profile that used a local Windows ClamAV worker, local backup scripts, and developer-PC operations. Those instructions are not an approved production architecture and must not be followed for production. The current target is cloud-only; see [CLOUD_NATIVE_PRODUCTION_ARCHITECTURE.md](CLOUD_NATIVE_PRODUCTION_ARCHITECTURE.md). Local scripts may remain for development only.
+
 # RescueIQ Cloud-Native Architecture — Vercel + Supabase
 
 Date: 2026-12-31  
