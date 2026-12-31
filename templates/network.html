@@ -202,6 +202,11 @@
   <div class="network-section-head"><div><div class="panel-kicker">FRESH TELEMETRY ONLY</div><h2>Live response units</h2></div><button class="btn secondary" type="button" id="refreshLiveUnits">Refresh locations</button></div>
   <div class="network-inline-form network-desktop-only"><div class="network-field"><label for="routeIncidentId">INCIDENT ID FOR ROAD ROUTE ESTIMATE</label><input id="routeIncidentId" type="number" min="1"></div><span class="network-feedback">Estimates are on request and do not include verified traffic or closures.</span></div>
   <p class="network-feedback network-desktop-only" id="routeFeedback" role="status"></p>
+  <div class="network-inline-form network-desktop-only" style="margin:12px 0">
+   <div class="network-field"><label for="liveUnitSearch">SEARCH UNITS OR ORGANIZATIONS</label><input id="liveUnitSearch" type="search" maxlength="120" placeholder="Unit, organization, district or province"></div>
+   <div class="network-field"><label for="liveUnitAvailability">AVAILABILITY</label><select id="liveUnitAvailability"><option value="">All statuses</option><option value="AVAILABLE">Available</option><option value="BUSY">Busy</option><option value="OFFLINE">Offline</option><option value="MAINTENANCE">Maintenance</option></select></div>
+  </div>
+  <p class="network-feedback network-desktop-only" id="liveUnitFilterSummary" aria-live="polite"></p>
   <div class="network-live-grid" id="liveUnitList"><div class="network-empty">No recent unit telemetry.</div></div>
  </section>
  {% endif %}
@@ -724,12 +729,26 @@
    }
   }
   let liveUnitLoadVersion=0;
+  let latestLiveUnits=[];
+  function renderLiveUnits(){
+   const query=($('liveUnitSearch')?.value||'').trim().toLocaleLowerCase();
+   const availability=$('liveUnitAvailability')?.value||'';
+   const filtered=latestLiveUnits.filter(unit=>{
+    const haystack=[unit.unit_name,unit.organization_name,unit.district,unit.province,unit.unit_type].join(' ').toLocaleLowerCase();
+    return (!query||haystack.includes(query))&&(!availability||unit.availability===availability);
+   });
+   $('liveUnitFilterSummary').textContent='Showing '+filtered.length+' of '+latestLiveUnits.length+' units with fresh GPS telemetry.';
+   $('liveUnitList').innerHTML=filtered.length?filtered.map(unit=>'<article class="network-unit-card"><strong>'+esc(unit.unit_name)+'</strong><small>'+esc(unit.organization_name)+' · '+esc(unit.district)+', '+esc(unit.province)+'</small><small>'+esc(unit.unit_type)+' · '+esc(unit.availability)+'</small><small>'+Number(unit.latitude).toFixed(5)+', '+Number(unit.longitude).toFixed(5)+'</small><small>Last update: '+esc(unit.last_seen_at)+'</small>'+(unit.availability==='AVAILABLE'?'<div class="network-actions"><button class="btn secondary network-desktop-only" type="button" data-route-unit="'+(unit.id_string||unit.id)+'">Estimate road route</button></div>':'')+'</article>').join(''):'<div class="network-empty">'+(latestLiveUnits.length?'No units match these filters.':'No fresh vehicle GPS updates in the last two minutes.')+'</div>';
+  }
+  $('liveUnitSearch').addEventListener('input',renderLiveUnits);
+  $('liveUnitAvailability').addEventListener('change',renderLiveUnits);
   async function loadLiveUnits(){
    const loadVersion=++liveUnitLoadVersion;
    try{
     const data=await api('/api/network/units/live');
     if(loadVersion!==liveUnitLoadVersion)return;
-    $('liveUnitList').innerHTML=data.units.length?data.units.map(unit=>'<article class="network-unit-card"><strong>'+esc(unit.unit_name)+'</strong><small>'+esc(unit.organization_name)+' · '+esc(unit.district)+', '+esc(unit.province)+'</small><small>'+esc(unit.unit_type)+' · '+esc(unit.availability)+'</small><small>'+Number(unit.latitude).toFixed(5)+', '+Number(unit.longitude).toFixed(5)+'</small><small>Last update: '+esc(unit.last_seen_at)+'</small>'+(unit.availability==='AVAILABLE'?'<div class="network-actions"><button class="btn secondary network-desktop-only" type="button" data-route-unit="'+(unit.id_string||unit.id)+'">Estimate road route</button></div>':'')+'</article>').join(''):'<div class="network-empty">No fresh vehicle GPS updates in the last two minutes.</div>';
+    latestLiveUnits=data.units||[];
+    renderLiveUnits();
    }catch(error){if(loadVersion===liveUnitLoadVersion)$('liveUnitList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
   }
   let networkOverviewLoadVersion=0;
