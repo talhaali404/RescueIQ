@@ -798,6 +798,23 @@ def install_organization_network(
         data = request.get_json(silent=True)
         return data if isinstance(data, dict) else {}
 
+    def device_rate_limit_key():
+        authorization = request.headers.get("Authorization", "")
+        token = authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
+        if token:
+            digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+            return f"network-device:{digest}"
+        return f"network-device-ip:{request.remote_addr or 'unknown'}"
+
+    def network_limit(limit, methods=("POST",), key_func=None):
+        if limiter is None:
+            return lambda fn: fn
+        options = {"methods": list(methods)} if methods else {}
+        selected_key_func = key_func or rate_limit_key
+        if selected_key_func is not None:
+            options["key_func"] = selected_key_func
+        return limiter.limit(limit, **options)
+
     # Native human sessions reuse the application's signed Flask session and
     # CSRF protection. Device bearer credentials remain a separate identity and
     # are never accepted by human dispatch-decision endpoints.
@@ -867,23 +884,6 @@ def install_organization_network(
         response.headers["Cache-Control"] = "no-store, private"
         response.headers["Pragma"] = "no-cache"
         return response
-
-    def device_rate_limit_key():
-        authorization = request.headers.get("Authorization", "")
-        token = authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
-        if token:
-            digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
-            return f"network-device:{digest}"
-        return f"network-device-ip:{request.remote_addr or 'unknown'}"
-
-    def network_limit(limit, methods=("POST",), key_func=None):
-        if limiter is None:
-            return lambda fn: fn
-        options = {"methods": list(methods)} if methods else {}
-        selected_key_func = key_func or rate_limit_key
-        if selected_key_func is not None:
-            options["key_func"] = selected_key_func
-        return limiter.limit(limit, **options)
 
     @bp.get("/health/evidence")
     @network_limit("30 per minute", methods=("GET",))
