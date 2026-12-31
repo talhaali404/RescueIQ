@@ -21,6 +21,7 @@ import struct
 import time
 import uuid
 import io
+import qrcode
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache, wraps
 from urllib.parse import urlsplit
@@ -47,6 +48,19 @@ EVIDENCE_CONTENT_TYPES = {
     b"\x89PNG\r\n\x1a\n": ("image/png", "png"),
     b"\xff\xd8\xff": ("image/jpeg", "jpg"),
 }
+
+
+def _device_setup_qr_data_url(api_base, device_id, token):
+    """Create a one-time QR image for the same setup bundle used by manual import."""
+    payload = json.dumps({
+        "api_base": api_base,
+        "device_id": str(device_id),
+        "token": token,
+    }, separators=(",", ":"))
+    image = qrcode.make(payload, error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=5, border=4)
+    output = io.BytesIO()
+    image.save(output, format="PNG")
+    return "data:image/png;base64," + base64.b64encode(output.getvalue()).decode("ascii")
 
 
 class EvidenceStorageUnavailable(RuntimeError):
@@ -2464,7 +2478,8 @@ def install_organization_network(
                                    device_id, {"unit_id": unit_id, "device_name": device_name})
         response = jsonify({"device_id": device_id, "device_name": device_name,
                             "status": "ACTIVE", "device_token": token,
-                            "warning": "Copy this token now. It cannot be retrieved again."})
+                            "warning": "Copy this token now. It cannot be retrieved again.",
+                            "setup_qr_data_url": _device_setup_qr_data_url(request.url_root.rstrip("/"), device_id, token)})
         # Device credentials are disclosed exactly once; prevent browser or
         # intermediary caches from retaining the enrollment response.
         response.headers["Cache-Control"] = "no-store, private"
@@ -2595,6 +2610,7 @@ def install_organization_network(
             "status": "ACTIVE",
             "last_sequence": device["last_sequence"],
             "warning": "Copy this replacement token now. The previous token is invalid and this token cannot be retrieved again.",
+            "setup_qr_data_url": _device_setup_qr_data_url(request.url_root.rstrip("/"), device_id, token),
         })
         response.headers["Cache-Control"] = "no-store, private"
         response.headers["Pragma"] = "no-cache"
