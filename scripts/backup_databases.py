@@ -34,7 +34,7 @@ def sha256_file(path: Path) -> str:
 def backup_sqlite(source: Path, destination: Path) -> dict:
     if not source.is_file():
         raise FileNotFoundError(f"Required SQLite database not found: {source}")
-    source_uri = f"file:{source.resolve().as_posix()}?mode=ro"
+    source_uri = source.resolve().as_uri() + "?mode=ro"
     with sqlite3.connect(source_uri, uri=True, timeout=30) as src:
         with sqlite3.connect(destination, timeout=30) as dst:
             src.backup(dst, pages=256, sleep=0.05)
