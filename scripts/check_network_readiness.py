@@ -33,8 +33,12 @@ def check_clamav() -> tuple[bool, str]:
             conn.settimeout(timeout)
             conn.sendall(b"zPING\0")
             response = conn.recv(64).split(b"\0", 1)[0]
-            if response != b"PONG":
-                return False, "ClamAV did not return PONG"
+        if response != b"PONG":
+            return False, "ClamAV did not return PONG"
+        # Use a separate clamd connection per command; some daemon/proxy
+        # configurations close the socket after the first completed command.
+        with socket.create_connection((host, port), timeout=timeout) as conn:
+            conn.settimeout(timeout)
             conn.sendall(b"zVERSION\0")
             version = bytearray()
             while len(version) < 1024 and b"\0" not in version:
