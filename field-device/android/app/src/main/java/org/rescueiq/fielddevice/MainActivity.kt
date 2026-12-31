@@ -281,22 +281,32 @@ class MainActivity : AppCompatActivity() {
     private fun submitHumanOfferDecision(offer: HumanOffer, decision: String, note: String) {
         val offerId = offer.id
         val boundedNote = note.take(1000)
+        val actorUserId = runCatching { store.read().optString("human_user_id") }.getOrDefault("")
+        if (actorUserId.toLongOrNull()?.let { it > 0 } != true) {
+            status.text = "Sign in as the authorized organization member before responding."
+            return
+        }
         try {
             store.update { state ->
+                require(state.optString("human_user_id") == actorUserId) {
+                    "The signed-in account changed. Sign in again before submitting this decision."
+                }
                 val queue = state.optJSONArray("human_decision_queue") ?: JSONArray()
                 var existing = false
                 for (index in 0 until queue.length()) {
                     val item = queue.optJSONObject(index) ?: continue
                     if (item.optString("offer_id") == offerId) {
-                        require(item.optString("decision") == decision && item.optString("note") == boundedNote) {
-                            "A different response for this offer is already waiting for synchronization. Retry or reconcile it first."
+                        require(item.optString("actor_user_id") == actorUserId &&
+                            item.optString("decision") == decision && item.optString("note") == boundedNote) {
+                            "A different account or response for this offer is already waiting for synchronization. Reconcile it first."
                         }
                         existing = true
                     }
                 }
                 if (!existing) {
                     require(queue.length() < 50) { "Offline decision queue is full. Retry pending decisions before adding another." }
-                    queue.put(JSONObject().put("offer_id", offerId).put("decision", decision).put("note", boundedNote))
+                    queue.put(JSONObject().put("offer_id", offerId).put("actor_user_id", actorUserId)
+                        .put("decision", decision).put("note", boundedNote))
                 }
                 state.put("human_decision_queue", queue)
             }
@@ -304,7 +314,7 @@ class MainActivity : AppCompatActivity() {
             status.text = error.message ?: "Could not securely queue the human decision."
             return
         }
-        sendHumanDecision(offerId, decision, boundedNote)
+        sendHumanDecision(offerId, actorUserId, decision, boundedNote)
     }
 
     private fun retryPendingHumanDecisions() {
@@ -317,20 +327,34 @@ class MainActivity : AppCompatActivity() {
             status.text = "No pending human decisions need synchronization."
             return
         }
-        if (state.optString("human_session_cookie").isBlank()) {
+        val currentUserId = state.optString("human_user_id")
+        if (state.optString("human_session_cookie").isBlank() || currentUserId.isBlank()) {
             status.text = "Sign in again before retrying queued human decisions."
             return
         }
-        status.text = "Retrying " + queue.length() + " pending decision(s)…"
+        val eligible = mutableListOf<JSONObject>()
         for (index in 0 until queue.length()) {
             val item = queue.optJSONObject(index) ?: continue
-            sendHumanDecision(item.optString("offer_id"), item.optString("decision"), item.optString("note"))
+            if (item.optString("actor_user_id") == currentUserId) eligible.add(item)
+        }
+        if (eligible.isEmpty()) {
+            status.text = "Pending decisions belong to a different account. Sign in with the original responder account to retry them."
+            return
+        }
+        status.text = "Retrying " + eligible.size + " pending decision(s)…"
+        for (item in eligible) {
+            sendHumanDecision(item.optString("offer_id"), currentUserId,
+                item.optString("decision"), item.optString("note"))
         }
     }
 
-    private fun sendHumanDecision(offerId: String, decision: String, note: String) {
+    private fun sendHumanDecision(offerId: String, actorUserId: String, decision: String, note: String) {
         val state = runCatching { store.read() }.getOrElse {
             status.text = "Encrypted state unavailable."
+            return
+        }
+        if (state.optString("human_user_id") != actorUserId) {
+            status.text = "The queued decision belongs to another account. Sign in with that account to retry."
             return
         }
         val cookie = state.optString("human_session_cookie")
