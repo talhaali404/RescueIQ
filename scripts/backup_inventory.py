@@ -48,7 +48,7 @@ def rebuild_inventory(root):
     tmp=path.with_suffix(".partial")
     with tmp.open("x",encoding="utf-8") as f: json.dump({"format":"RescueIQ backup inventory","version":1,"reconciled_at_utc":now(),"backups":rows},f,indent=2,sort_keys=True); f.write("\n")
     os.link(tmp,path); tmp.unlink(); return rows
-def apply_retention(root,key_file,daily_keep=7,weekly_keep=4,monthly_keep=3,max_age_days=180,max_storage_bytes=0):
+def apply_retention(root,key_file,daily_keep=7,weekly_keep=4,monthly_keep=3,max_age_days=180,max_storage_bytes=0,job_lock_held=False):
     if min(daily_keep,weekly_keep,monthly_keep,max_age_days)<1: raise ValueError("Retention values must be positive")
     root=root.expanduser().resolve(); path=root/"backup-inventory.json"
     if not path.is_file() or path.is_symlink(): raise FileNotFoundError("Trusted inventory required")
@@ -69,12 +69,15 @@ def apply_retention(root,key_file,daily_keep=7,weekly_keep=4,monthly_keep=3,max_
         total=sum(int(r.get("file_size_bytes",0)) for r in good)
         for r in good:
             bid=r.get("backup_id"); loc=Path(str(r.get("storage_location","")))
-            if bid in keep: continue
+            if bid==protected: continue
             if loc.parent.resolve()!=root or loc.is_symlink() or not loc.is_file(): skipped.append(f"{bid}: unsafe/missing location"); continue
-            if (root/".backup-job.lock").exists() or (root/(loc.name+".use")).exists(): skipped.append(f"{bid}: active/in use"); continue
+            if ((root/".backup-job.lock").exists() and not job_lock_held) or (root/(loc.name+".use")).exists(): skipped.append(f"{bid}: active/in use"); continue
             try:
                 stamp=datetime.fromisoformat(r["created_at_utc"].replace("Z","+00:00")); age=(current-stamp.astimezone(timezone.utc)).total_seconds()/86400
-                if age<=max_age_days and (not max_storage_bytes or total<=max_storage_bytes): continue
+                over_age=age>max_age_days
+                over_storage=bool(max_storage_bytes and total>max_storage_bytes)
+                if bid in keep and not over_age and not over_storage: continue
+                if not over_age and not over_storage: continue
                 with tempfile.TemporaryDirectory(prefix=".rescueiq-retention-",dir=root) as tmp:
                     verify_dir=Path(tmp)/"verified"; decrypt_backup(loc,verify_dir,key); verify_backup(verify_dir)
                 size=loc.stat().st_size; loc.unlink(); total-=size; deleted.append(bid)
