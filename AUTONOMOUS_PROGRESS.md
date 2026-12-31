@@ -730,3 +730,10 @@ PR #53 remains open and draft, unmerged and undeployed.
 - A crashed audit writer should no longer strand the audit path behind an orphaned lock file; the persistent lock file remains on disk by design.
 - Inventory and retention locks still use exclusive-create lock files and remain subject to documented stale-lock inspection after a hard crash.
 - No Windows/Linux runtime check or test was run; behavior remains unverified pending staging acceptance.
+
+
+### PostgreSQL isolated-restore target guard refinement
+- Strengthened the live-target comparison to ignore PostgreSQL username and compare host, port and database name, preventing a different role from bypassing the configured-live target guard.
+- Expanded the empty-target check to include user relations, routines, user-defined types and non-default user schemas.
+- Host aliases/proxies can still obscure physical database identity; the operator must use a genuinely separate isolated staging database. The script is defense-in-depth, not authorization to restore into production.
+- No database was contacted, no restore was executed and no tests/QA were run.
