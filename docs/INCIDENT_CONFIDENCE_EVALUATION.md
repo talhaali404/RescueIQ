@@ -60,3 +60,8 @@ This is a first-pass confidence-reliability evaluation, not a full multiclass pr
 5. Only then consider a separately reviewed calibration implementation and repeat evaluation on a held-out set.
 
 No labelled incident data is bundled with this repository. Running the utility without a supplied dataset is intentionally not possible.
+
+## Triage owner filter implementation note
+
+The administrator triage queue resolves ownership from the latest `incident.triage_owner_changed` audit event. The server-side owner filter matches the canonical compact JSON integer value whether `assigned_user_id` is followed by another property (comma) or is the final property (closing brace). This prevents an incident assigned to an administrator from disappearing from that administrator's filter merely because the ID is the last serialized field. The filter still uses the latest ownership event only; an earlier assignment cannot override a later unassignment or reassignment.
+
