@@ -2456,10 +2456,14 @@ def install_organization_network(
             if str(offer["incident_status"]).casefold() in {"resolved", "closed", "cancelled"}:
                 return json_error("The incident is no longer active; this offer cannot be answered.", 409)
             status = "ACCEPTED" if decision == "ACCEPT" else "REJECTED"
+            decision_message = (
+                "Acceptance records organization availability; a human dispatcher must still confirm unit assignment."
+                if status == "ACCEPTED" else "Dispatch offer rejected by the responding organization."
+            )
             if current_offer["status"] == status:
                 if (current_offer["response_note"] or "") == (note or ""):
                     return jsonify({"request_id": request_id, "status": status,
-                                    "message": "Acceptance records organization availability; a human dispatcher must still confirm unit assignment."}), 200
+                                    "message": decision_message}), 200
                 return json_error("This dispatch offer was already answered with a different note.", 409)
             if current_offer["status"] != "PENDING":
                 return json_error("This dispatch offer has already been answered.", 409)
@@ -2478,7 +2482,7 @@ def install_organization_network(
                 record_audit_event(db, "dispatch.offer_" + status.lower(), "dispatch_request",
                                    request_id, {"organization_id": offer["organization_id"], "note": note})
         return jsonify({"request_id": request_id, "status": status,
-                        "message": "Acceptance records organization availability; a human dispatcher must still confirm unit assignment."})
+                        "message": decision_message})
 
     @bp.post("/api/network/dispatch-requests/<int(min=1,max=9223372036854775807):request_id>/confirm")
     @login_required
