@@ -110,3 +110,18 @@ def test_vercel_oidc_rejects_non_https_or_vercel_custom_audience(monkeypatch):
             auth.cloud_scanner_request_headers(
                 "https://scanner-abc.run.app", "application-secret", 5
             )
+
+@pytest.mark.parametrize(
+    "hostname",
+    ["vercel.com", "VERCEL.COM", "vercel.com.", "example.vercel.com", "deep.example.vercel.com"],
+)
+def test_vercel_oidc_rejects_vercel_owned_audience_hosts(hostname):
+    assert auth._is_vercel_host(hostname)
+
+
+@pytest.mark.parametrize(
+    "hostname",
+    ["example.com", "notvercel.com", "vercel.com.example.org", "example-vercel.com"],
+)
+def test_vercel_oidc_allows_unrelated_audience_hosts(hostname):
+    assert not auth._is_vercel_host(hostname)
