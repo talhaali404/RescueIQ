@@ -1,7 +1,7 @@
-# RescueIQ Flask/Jinja deployment blueprint.
-# Free exhibition profile: Supabase provides the persistent PostgreSQL database;
-# Render provides the Flask web service and shared rate-limit Redis.
-# Free Render services may sleep/restart and are not suitable for real emergency operations.
+# Optional legacy alternative deployment blueprint.
+# PRIMARY TARGET: Vercel Hobby + the existing Supabase project.
+# This Render profile is not required for the no-purchase deployment and must not
+# be selected unless the operator explicitly chooses this alternative.
 
 services:
   - type: keyvalue
