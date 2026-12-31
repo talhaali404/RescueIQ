@@ -559,6 +559,38 @@ def install_organization_network(
         if not app.config.get("RESCUEIQ_USE_POSTGRES"):
             db.execute("BEGIN IMMEDIATE")
 
+    def cancel_organization_dispatches(db, organization_id, reason):
+        """Cancel live offers for a suspended organization and quarantine assigned units."""
+        dispatch_lock = " FOR UPDATE" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
+        rows = db.execute(f"""
+            SELECT id, status, unit_id FROM dispatch_requests
+            WHERE organization_id=? AND status IN ('PENDING', 'ACCEPTED', 'CONFIRMED')
+            ORDER BY id{dispatch_lock}
+        """, (organization_id,)).fetchall()
+        cancelled_count = 0
+        for offer in rows:
+            updated = db.execute("""
+                UPDATE dispatch_requests SET status='CANCELLED', confirmation_note=?
+                WHERE id=? AND status IN ('PENDING', 'ACCEPTED', 'CONFIRMED')
+            """, (reason[:1000], offer["id"]))
+            if updated.rowcount != 1:
+                continue
+            cancelled_count += 1
+            if offer["unit_id"] is not None:
+                # A suspended organization cannot keep a unit marked as actively serving.
+                # OFFLINE forces an explicit operator review before it becomes available.
+                db.execute("""
+                    UPDATE organization_units SET availability='OFFLINE'
+                    WHERE id=? AND organization_id=? AND availability='BUSY'
+                """, (offer["unit_id"], organization_id))
+            if record_audit_event:
+                record_audit_event(
+                    db, "dispatch.offer_cancelled", "dispatch_request", offer["id"],
+                    {"organization_id": organization_id, "reason": "organization_suspended",
+                     "previous_status": offer["status"]},
+                )
+        return cancelled_count
+
     def lock_device_scope(db, device_id, token_hash=None):
         """Lock organization, unit and device in one shared PostgreSQL order.
 
@@ -1005,6 +1037,10 @@ def install_organization_network(
                         UPDATE organization_members SET status='SUSPENDED', organization_suspension_restore=1
                         WHERE organization_id=? AND status='ACTIVE'
                     """, (evidence["organization_id"],))
+                    cancel_organization_dispatches(
+                        db, evidence["organization_id"],
+                        "Organization suspended after an approved verification document failed malware or integrity rescan.",
+                    )
                     if record_audit_event:
                         record_audit_event(
                             db, "organization.suspended_evidence_quarantine",
@@ -1165,6 +1201,9 @@ def install_organization_network(
                     SET status='SUSPENDED', organization_suspension_restore=1
                     WHERE organization_id=? AND status='ACTIVE'
                 """, (organization_id,))
+                cancel_organization_dispatches(
+                    db, organization_id, note or "Organization suspended by administrator."
+                )
             elif status == "ACTIVE":
                 if current["status"] == "PENDING":
                     # Initial approval activates only the pending owner.
