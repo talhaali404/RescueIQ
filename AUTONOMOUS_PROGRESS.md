@@ -90,7 +90,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Regression coverage was added for the above cases; tests have not been executed under the current instruction.
 
 ## Current active task
-Continue API workflow hardening after the latest source review. Organization review, membership invitation, unit/device naming, dispatch offer/decision/confirmation, and conversation message endpoints now reject non-string payload values and over-limit text instead of coercing arbitrary JSON values into strings. Dispatch-offer creation now serializes incident/organization lifecycle checks, and conversation creation locks its incident and organization records before insertion. Continue reviewing resource bounds, transaction/error handling, and desktop workflow integration. Membership and response-unit creation now distinguish database constraint conflicts from unexpected persistence/audit failures. Collection endpoints now use bounded limit/offset pagination with stable ordering and continuation metadata. The National Emergency Network API guide documents the pagination contract, strict text validation, and transaction locking behavior. Organization registration, evidence review and unit availability now also enforce strict payload types and explicit length bounds. Device revocation during organization suspension now distinguishes organization-suspended members from independently suspended memberships. Dispatch decisions now serialize membership authorization against organization suspension and membership revocation. No execution checks were run.
+Continue API workflow hardening after the latest source review. Organization review, membership invitation, unit/device naming, dispatch offer/decision/confirmation, and conversation message endpoints now reject non-string payload values and over-limit text instead of coercing arbitrary JSON values into strings. Dispatch-offer creation now serializes incident/organization lifecycle checks, and conversation creation locks its incident and organization records before insertion. Continue reviewing resource bounds, transaction/error handling, and desktop workflow integration. Membership and response-unit creation now distinguish database constraint conflicts from unexpected persistence/audit failures. Collection endpoints now use bounded limit/offset pagination with stable ordering and continuation metadata. The National Emergency Network API guide documents the pagination contract, strict text validation, and transaction locking behavior. Dispatch queues and conversation lists now also support bounded continuation pages. Organization registration, evidence review and unit availability now also enforce strict payload types and explicit length bounds. Device revocation during organization suspension now distinguishes organization-suspended members from independently suspended memberships. Dispatch decisions now serialize membership authorization against organization suspension and membership revocation. No execution checks were run.
 
 ## Remaining implementation tasks
 1. Finish the source-level evidence-worker and realtime-gateway lifecycle review; make only justified narrow fixes.
@@ -107,7 +107,7 @@ Continue API workflow hardening after the latest source review. Organization rev
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`fdaff981fe345ace3f9ea805d89f3b573c9cbb23`
+`75c4577afe65fa34733537436df2e38212905726`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -182,3 +182,6 @@ Permission documentation update: clarified that device revocation during organiz
 
 
 Final payload-coercion sweep: the remaining organization member-role update and dispatch-cancellation note fields now require JSON strings and enforce the 1,000-character note bound. This closes the remaining arbitrary-object-to-text coercion paths found in the Network API module. No tests, builds, lint, QA, security scans, or manual checks were run.
+
+
+Collection pagination completion: admin organization review, organization/admin dispatch queues, and organization/admin conversation lists now support bounded limit/offset pagination with stable ordering and continuation metadata. The API guide records endpoint-specific defaults and the common 500-row ceiling. Existing response array names remain unchanged. No checks were run.
