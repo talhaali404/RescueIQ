@@ -23,6 +23,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.google.android.gms.location.LocationServices
+import com.google.mlkit.vision.barcode.GmsBarcodeScanning
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
@@ -68,6 +69,7 @@ class MainActivity : AppCompatActivity() {
         token = field("One-time device token (shown only during entry)", "", true)
         setupBundle = field("Paste Android setup details copied from Network portal", "")
         root.addView(Button(this).apply { text = "Import setup details"; setOnClickListener { importSetupBundle() } })
+        root.addView(Button(this).apply { text = "Scan enrollment QR code"; setOnClickListener { scanSetupQr() } })
         root.addView(TextView(this).apply { text = "HUMAN DISPATCHER SIGN-IN"; textSize = 18f })
         humanEmail = field("Organization member email", "")
         humanPassword = field("Account password", "", true)
@@ -619,6 +621,26 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         })
+    }
+
+    private fun scanSetupQr() {
+        status.text = "Opening secure QR scanner…"
+        GmsBarcodeScanning.getClient(this).startScan()
+            .addOnSuccessListener { barcode ->
+                val raw = barcode.rawValue.orEmpty()
+                if (raw.isBlank() || raw.length > 8192) {
+                    status.text = "The QR code did not contain valid RescueIQ setup details."
+                    return@addOnSuccessListener
+                }
+                setupBundle.setText(raw)
+                importSetupBundle()
+            }
+            .addOnCanceledListener {
+                status.text = "QR scanning cancelled. Existing device credentials were not changed."
+            }
+            .addOnFailureListener {
+                status.text = "QR scanner unavailable. Use Import setup details to paste the setup JSON."
+            }
     }
 
     private fun importSetupBundle() {
