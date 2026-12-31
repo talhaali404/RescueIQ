@@ -4124,12 +4124,16 @@ def health_ready():
                             FROM pg_catalog.pg_policies AS policy
                             WHERE policy.schemaname = 'public'
                               AND policy.tablename = relation.relname
-                              AND (
-                                  ('rescueiq_app_runtime' = ANY(policy.roles)
-                                   AND pg_catalog.pg_has_role(current_user, 'rescueiq_app_runtime', 'MEMBER'))
-                                  OR
-                                  ('service_role' = ANY(policy.roles)
-                                   AND pg_catalog.pg_has_role(current_user, 'service_role', 'MEMBER'))
+                              AND EXISTS (
+                                  SELECT 1
+                                  FROM pg_catalog.pg_roles AS backend_role
+                                  WHERE backend_role.rolname = ANY(policy.roles)
+                                    AND backend_role.rolname IN (
+                                        'rescueiq_app_runtime', 'service_role'
+                                    )
+                                    AND pg_catalog.pg_has_role(
+                                        current_user, backend_role.oid, 'MEMBER'
+                                    )
                               )
                         ) AS present
                     ) AS backend_policy ON true
