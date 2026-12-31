@@ -235,3 +235,6 @@ Incident resolution cleanup idempotency: the core incident update workflow now r
 
 
 Dispatch idempotency completion: exact retries of organization ACCEPT/REJECT decisions, administrator confirmation, reassignment and cancellation now return the persisted state with HTTP 200 when the unit/decision and note match. Conflicting actions remain HTTP 409. Dispatch decision acquires the organization authorization lock before the dispatch row lock to preserve the organization → dispatch order used by suspension cleanup. The API guide documents retry semantics. No tests, builds, lint, QA, security scans, or manual UI checks were run.
+
+
+Audit idempotency refinement: repeated dispatch-offer submissions that create no new offers no longer emit empty duplicate `dispatch.offers_created` audit events. No checks were run.
