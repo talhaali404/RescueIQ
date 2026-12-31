@@ -1265,3 +1265,22 @@ Commits:
 - `fe3d9076dac8c2f5956ccd45c9c527cfff19d2fe` — load triage owners into command center.
 - `8900ced5aa4e6b03185b3e76b9e5e00a6ab84e19` — add desktop triage owner filter.
 - `e783ab4ed7d961645a579fe812cc8e3ece208923` — style owner badges.
+
+
+## National Emergency Network follow-up — Android confirmed-dispatch alerts (2026-12-31)
+
+- [x] Added a bearer-authenticated read-only field-device endpoint that returns only confirmed assignments bound to the enrolled unit, excludes resolved incidents, caps each page at 20 and uses a monotonic dispatch-ID cursor.
+- [x] Kept dispatch authority with human administrators: the field device cannot accept, reject, confirm or alter a dispatch through this endpoint.
+- [x] Added Android WorkManager polling of the confirmed-dispatch feed, bounded response parsing, Android notification-channel delivery and encrypted-state cursor persistence guarded by the active device credential identity.
+- [x] Added Android 13+ notification permission request during credential setup. If notification permission is absent or disabled, the client does not advance the dispatch cursor, allowing a later retry.
+- [x] Documented the delivery limitation: polling occurs when the existing WorkManager sync runs (periodic cadence at least 15 minutes); it is not push delivery or an emergency-grade latency guarantee.
+- [x] Updated National Emergency Network API docs, Android field-device README and device client contract.
+- [ ] Android SDK build and physical notification/device acceptance remain unverified and prohibited until the final acceptance phase.
+- [ ] Mobile push, voice calling and group calling remain incomplete; provider-backed realtime push/voice requires an approved provider and credentials.
+- [ ] No tests, builds, lint, QA, security scans or runtime checks were run.
+- [x] No production resources, merge or deployment were changed.
+
+Commits:
+- `afe8bf41897a1794a26dfeb237c9f86cc083f0fc` — add authenticated confirmed-dispatch feed.
+- `9093175c5cf50868d5734426bc46cd6e90478f01` — add Android confirmed-dispatch notifications.
+- `adc54d244d7fecc78bd96edab1b4ffe8c2bc08da` — request notification permission.
