@@ -7,6 +7,7 @@ This optional, offline utility provides a reproducible evaluation step once a re
 ```powershell
 python scripts/evaluate_incident_calibration.py labelled_incidents.csv
 python scripts/evaluate_incident_calibration.py labelled_incidents.csv --bins 15
+python scripts/evaluate_incident_calibration.py labelled_incidents.csv --require-provenance
 ```
 
 ## CSV contract
@@ -28,6 +29,19 @@ Medical,Road Accident,0.61
 ```
 
 Do not populate this file with invented or synthetic labels and then present the resulting metrics as real-world performance. Preserve a separate, access-controlled copy of the source annotations and document reviewer, date, geography, collection method, class definitions, exclusions and sampling limitations.
+
+## Audited dataset import
+
+For an audited import, add these columns and use `--require-provenance`:
+
+| Column | Requirement |
+|---|---|
+| `incident_id` | Non-empty unique source incident identifier (maximum 64 characters) |
+| `reviewer_id` | Non-empty pseudonymous reviewer identifier; email addresses are rejected |
+| `reviewed_at` | ISO 8601 timestamp with an explicit timezone offset |
+| `label_source` | Non-empty source/annotation batch description (maximum 120 characters) |
+
+The importer rejects missing provenance, duplicate incident IDs, missing reviewer/source fields and timezone-naive timestamps. Keep the mapping between pseudonymous reviewer IDs and real identities in a separate access-controlled system; never place names, emails, phone numbers or citizen narratives in the evaluation CSV. This validates supplied provenance fields; it does not independently prove reviewer qualifications or annotation independence. Dataset approval and sampling review remain mandatory.
 
 ## Metrics
 
