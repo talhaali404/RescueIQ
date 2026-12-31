@@ -48,6 +48,10 @@ The importer rejects missing provenance, duplicate incident IDs, missing reviewe
 - Accuracy: share of category predictions matching the human label.
 - Brier score: mean squared error between the reported confidence and the binary outcome that the predicted category was correct.
 - Expected calibration error (ECE): weighted absolute difference between mean confidence and observed accuracy in equal-width confidence bins.
+- Per-category support, predicted count, precision and recall: category-level error visibility, including categories the model predicts but that are absent from the human-label set.
+- Confusion matrix: counts for each true/predicted category pair, making systematic category substitutions visible.
+
+The evaluator prints the per-category metrics and confusion matrix alongside the confidence metrics. Undefined precision/recall denominators are reported as zero and must be interpreted with the accompanying support and predicted counts.
 
 This is a first-pass confidence-reliability evaluation, not a full multiclass probability calibration study. It does not fit Platt scaling, isotonic regression or alter runtime model outputs. It does not measure severity confidence, dispatch quality, subgroup fairness or performance under distribution shift.
 
