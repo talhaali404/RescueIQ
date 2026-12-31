@@ -36,7 +36,7 @@ def run_job(backup_root,encrypted_root,key_file,attempts=3,retry_delay=60):
                     if set(verify_backup(restored))!=set(names): raise RuntimeError("Authenticated backup coverage mismatch")
                 finally: shutil.rmtree(temp,ignore_errors=True)
                 register_backup(encrypted,plain,"AUTHENTICATED")
-                retention=apply_retention(encrypted_root,key_file,int(os.environ.get("RESCUEIQ_RETENTION_DAILY_KEEP","7")),int(os.environ.get("RESCUEIQ_RETENTION_WEEKLY_KEEP","4")),int(os.environ.get("RESCUEIQ_RETENTION_MONTHLY_KEEP","3")),int(os.environ.get("RESCUEIQ_RETENTION_MAX_AGE_DAYS","180")),int(os.environ.get("RESCUEIQ_RETENTION_MAX_STORAGE_BYTES","0")))
+                retention=apply_retention(encrypted_root,key_file,int(os.environ.get("RESCUEIQ_RETENTION_DAILY_KEEP","7")),int(os.environ.get("RESCUEIQ_RETENTION_WEEKLY_KEEP","4")),int(os.environ.get("RESCUEIQ_RETENTION_MONTHLY_KEEP","3")),int(os.environ.get("RESCUEIQ_RETENTION_MAX_AGE_DAYS","180")),int(os.environ.get("RESCUEIQ_RETENTION_MAX_STORAGE_BYTES","0")),True)
                 append_recovery_audit({"event":"backup_job_completed","operation_id":job,"backup_id":plain.name,"started_at_utc":started,"completed_at_utc":utc(),"outcome":"SUCCESS","integrity_verification":"AUTHENTICATED","decryption_outcome":"SUCCESS","restoration_outcome":"NOT_PERFORMED","operator":os.environ.get("USERNAME") or os.environ.get("USER") or "service-account","encrypted_file":encrypted.name,"retention_deleted_ids":retention.get("deleted",[]),"retention_skipped":retention.get("skipped",[])},state)
                 return encrypted
             except Exception as exc:
