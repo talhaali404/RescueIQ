@@ -157,7 +157,7 @@
     <div class="network-field"><label for="unitDeviceName">DEVICE NAME</label><input id="unitDeviceName" maxlength="100" required placeholder="Ambulance tablet 01"></div>
     <button class="btn primary" type="submit">Enroll device</button>
    </form>
-   <p class="network-feedback" id="unitDeviceToken" role="status"></p><button class="btn secondary" type="button" id="copyUnitDeviceToken" hidden>Copy device token</button>
+   <p class="network-feedback" id="unitDeviceToken" role="status"></p><div class="network-actions"><button class="btn secondary" type="button" id="copyUnitDeviceToken" hidden>Copy device token</button><button class="btn secondary" type="button" id="copyUnitDeviceSetup" hidden>Copy Android setup details</button></div>
    <div class="network-list" id="unitDeviceList"><div class="network-empty">Select a response unit to manage devices.</div></div>
    <p class="network-feedback" id="unitDeviceFeedback" role="status"></p>
   </section>
@@ -731,8 +731,9 @@
    // unit. Never reveal a one-time credential in the wrong unit's panel.
    if(String($('unitDevicePanel').dataset.unitId)!==unitId||$('unitDevicePanel').hidden)return;
    latestEnrolledDeviceToken=data.device_token;
-   $('unitDeviceToken').textContent='Copy this token now. It will not be shown again: '+data.device_token;
+   $('unitDeviceToken').textContent='Copy the token or Android setup details now. The credential will not be shown again.';
    $('copyUnitDeviceToken').hidden=false;
+   $('copyUnitDeviceSetup').hidden=false;
    $('unitDeviceName').value='';
    $('unitDeviceFeedback').textContent='Device enrolled. Store the token securely on the field device.';
    await loadUnitDevices(unitId);
@@ -740,12 +741,23 @@
    if(String($('unitDevicePanel').dataset.unitId)===unitId&&!$('unitDevicePanel').hidden)$('unitDeviceFeedback').textContent=error.message;
   }finally{unitDeviceCredentialRequestPending=false;}
  });
+ $('copyUnitDeviceSetup').addEventListener('click',async()=>{
+  if(!latestEnrolledDeviceToken)return;
+  const setup={api_base:window.location.origin,device_id:String($('unitDevicePanel').dataset.deviceId||''),token:latestEnrolledDeviceToken};
+  const unitId=String($('unitDevicePanel').dataset.unitId||'');
+  const deviceCard=$('unitDeviceList').querySelector('[data-device-id]');
+  const deviceId=deviceCard?.dataset.deviceId||'';
+  if(!unitId||!deviceId){$('unitDeviceFeedback').textContent='Device details are unavailable. Copy the token and device ID separately.';return;}
+  setup.device_id=deviceId;
+  try{await navigator.clipboard.writeText(JSON.stringify(setup,null,2));$('unitDeviceFeedback').textContent='Android setup details copied. Paste them only into the authorized RescueIQ field-device app.';}
+  catch(error){$('unitDeviceFeedback').textContent='Clipboard access was blocked. Use the one-time token and device ID shown in the device list.';}
+ });
  $('copyUnitDeviceToken').addEventListener('click',async()=>{
   if(!latestEnrolledDeviceToken)return;
   try{await navigator.clipboard.writeText(latestEnrolledDeviceToken);$('unitDeviceFeedback').textContent='Device token copied. Store it securely; it cannot be viewed again.';}
   catch(error){$('unitDeviceFeedback').textContent='Clipboard access was blocked. Copy the token from the one-time display above.';}
  });
- $('closeUnitDevices').addEventListener('click',()=>{if(unitDeviceCredentialRequestPending){$('unitDeviceFeedback').textContent='Please wait for the credential operation to finish before closing this panel.';return;}$('unitDevicePanel').hidden=true;$('unitDeviceToken').textContent='';$('copyUnitDeviceToken').hidden=true;latestEnrolledDeviceToken='';});
+ $('closeUnitDevices').addEventListener('click',()=>{if(unitDeviceCredentialRequestPending){$('unitDeviceFeedback').textContent='Please wait for the credential operation to finish before closing this panel.';return;}$('unitDevicePanel').hidden=true;$('unitDeviceToken').textContent='';$('copyUnitDeviceToken').hidden=true;$('copyUnitDeviceSetup').hidden=true;latestEnrolledDeviceToken='';});
  $('unitForm').addEventListener('submit',async event=>{
   event.preventDefault();const unitOrganizationId=selectedOrganizationId;if(!unitOrganizationId)return;
   const form=new FormData(event.currentTarget);const data=Object.fromEntries(form.entries());
