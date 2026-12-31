@@ -1361,3 +1361,28 @@ Commits:
 - `7a50b8aad87793723a60aa7a25e33da6d79fc828` — document triage queue and SLA workflow.
 
 This checkpoint records source implementation only; no operational SLA scheduler or notification delivery acceptance is claimed.
+
+
+## Priority 1 and 2 follow-up — SLA filtering and Android confirmed-dispatch inbox (2026-12-31)
+
+- [x] Added server-side review/response SLA approaching and breached filters using the current severity-specific policy deadlines; filter query parameters persist across pagination.
+- [x] Extended the unit-scoped confirmed-dispatch API with bounded incident description, coordinates and dispatcher/confirmation notes. Existing active-device, active-organization, unit ownership, confirmed-only and unresolved-incident restrictions remain in place.
+- [x] Android WorkManager now stores new confirmed dispatch records in a bounded 100-item encrypted in-app inbox before advancing the dispatch cursor; dispatch IDs are deduplicated and notifications remain available.
+- [x] Added an Android in-app read-only inbox view showing incident details, location/coordinates and confirmation metadata.
+- [x] Updated Network and Android documentation to distinguish confirmed assignments from pending organization-level offers.
+- [ ] Android accept/reject of pending offers is deliberately not implemented with a device bearer credential: the API requires a human OWNER/ADMIN/DISPATCHER membership. Secure human mobile authentication/session support and a corresponding authorization contract remain required.
+- [ ] Android SDK build, notification delivery and physical-device acceptance remain unverified. No build or test was run.
+- [ ] No tests, builds, lint, QA, security scans or runtime checks were run. No production resource, merge or deployment was changed.
+
+Commits:
+- `30efc022488f751412eef61220a375581f5432f9` — add server-side triage SLA status filters.
+- `0b8ecb40e979b7b20057701a2e06944328f63308` — expose SLA status filters.
+- `73f9a397a9241bea5f2464adef93488cb44d3a17` — extend confirmed dispatch details.
+- `72ea64fb603500202b6659dba4205ed4240fa69b` — persist confirmed assignments in encrypted inbox.
+- `330da4bb67bcc46b2dc64c00525d76ed3b509057` — add Android in-app inbox UI.
+- `e3764b8d3e3900be62eeac627ed45ff16a6e633e` — harden inbox parsing.
+- `1a3b8a0d1b6c29574e31c309734f173931b71d5e` — fix inbox line-break rendering.
+- `81a4e6cea5dedc53512862a609302c81fa122105` — document Android inbox.
+- `1982c3e22b174097fe088c69a237cac90f1a357e` — document Network API contract.
+
+This checkpoint records source implementation only; Android build/physical-device acceptance is not claimed.
