@@ -16,13 +16,13 @@ def acquire(path,job):
     if hasattr(os,"O_NOFOLLOW"): flags|=os.O_NOFOLLOW
     fd=os.open(path,flags,0o600)
     with os.fdopen(fd,"w",encoding="utf-8") as f: json.dump(payload,f); f.write("\n"); f.flush(); os.fsync(f.fileno())
-def run_job(backup_root,encrypted_root,key_file,attempts=3,retry_delay=60):
+def run_job(backup_root,encrypted_root,key_file,attempts=3,retry_delay=60,state_root=None):
     if not 1<=attempts<=5 or not 1<=retry_delay<=3600: raise ValueError("Retry policy outside supported bounds")
     backup_root=backup_root.expanduser().absolute(); encrypted_root=encrypted_root.expanduser().absolute()
     if backup_root==encrypted_root: raise ValueError("Plaintext and encrypted roots must differ")
     if key_file.is_symlink() or not key_file.is_file(): raise FileNotFoundError("Protected encryption key unavailable")
     backup_root.mkdir(parents=True,exist_ok=True); encrypted_root.mkdir(parents=True,exist_ok=True)
-    state=Path(os.environ.get("RESCUEIQ_BACKUP_STATE_DIR",str(backup_root/".rescueiq-state"))).expanduser().absolute()
+    state=Path(state_root or os.environ.get("RESCUEIQ_BACKUP_STATE_DIR",str(backup_root/".rescueiq-state"))).expanduser().absolute()
     lock=encrypted_root/".backup-job.lock"; job=str(uuid.uuid4()); key=_read_key(key_file); acquire(lock,job); started=utc(); last=None
     try:
         for attempt in range(1,attempts+1):
@@ -56,9 +56,10 @@ def main():
     p.add_argument("--key-file",default=os.environ.get("RESCUEIQ_BACKUP_KEY_FILE"))
     p.add_argument("--attempts",type=int,default=int(os.environ.get("RESCUEIQ_BACKUP_RETRIES","3")))
     p.add_argument("--retry-delay",type=int,default=int(os.environ.get("RESCUEIQ_BACKUP_RETRY_DELAY_SECONDS","60")))
+    p.add_argument("--state-dir",default=os.environ.get("RESCUEIQ_BACKUP_STATE_DIR"))
     a=p.parse_args()
     if not a.key_file: raise ValueError("Set RESCUEIQ_BACKUP_KEY_FILE or --key-file")
-    out=run_job(Path(a.backup_dir),Path(a.encrypted_dir),Path(a.key_file),a.attempts,a.retry_delay)
+    out=run_job(Path(a.backup_dir),Path(a.encrypted_dir),Path(a.key_file),a.attempts,a.retry_delay,Path(a.state_dir) if a.state_dir else None)
     print(f"Authenticated encrypted backup published: {out}"); return 0
 if __name__=="__main__":
     try: raise SystemExit(main())
