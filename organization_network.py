@@ -2871,6 +2871,61 @@ def install_organization_network(
         response.headers["Pragma"] = "no-cache"
         return response
 
+    @bp.get("/api/network/devices/<int(min=1,max=9223372036854775807):device_id>/dispatches")
+    @network_limit("60 per minute", methods=("GET",), key_func=device_rate_limit_key)
+    def device_dispatch_notifications(device_id):
+        """Return confirmed assignments for this unit; this endpoint never accepts dispatch."""
+        authorization = request.headers.get("Authorization", "")
+        scheme, _, supplied_token = authorization.partition(" ")
+        if scheme.lower() != "bearer" or not supplied_token or len(supplied_token) > 200:
+            return json_error("A valid device bearer token is required.", 401)
+        raw_after = request.args.get("after_id", "0")
+        if not raw_after.isascii() or not raw_after.isdecimal() or len(raw_after) > 19:
+            return json_error("after_id must be a non-negative 64-bit decimal integer.")
+        after_id = int(raw_after)
+        if after_id > 9223372036854775807:
+            return json_error("after_id exceeds the supported 64-bit range.")
+        token_hash = hashlib.sha256(supplied_token.encode("utf-8")).hexdigest()
+        with connect() as db:
+            if not lock_device_scope(db, device_id, token_hash):
+                return json_error("Device credential is invalid or revoked.", 401)
+            device = db.execute("""
+                SELECT d.id, d.unit_id, d.status, o.status AS organization_status
+                FROM organization_unit_devices d
+                JOIN organization_units u ON u.id=d.unit_id
+                JOIN organizations o ON o.id=u.organization_id
+                WHERE d.id=? AND d.token_hash=?
+            """, (device_id, token_hash)).fetchone()
+            if not device or device["status"] != "ACTIVE":
+                return json_error("Device credential is invalid or revoked.", 401)
+            if device["organization_status"] != "ACTIVE":
+                return json_error("Dispatch notifications are disabled while the organization is not active.", 403)
+            rows = db.execute("""
+                SELECT dr.id AS dispatch_id, dr.incident_id, dr.confirmed_at,
+                       dr.confirmation_note, i.title, i.category, i.severity,
+                       i.priority, i.location, i.status AS incident_status,
+                       i.created_at
+                FROM dispatch_requests dr
+                JOIN incidents i ON i.id=dr.incident_id
+                WHERE dr.unit_id=? AND dr.status='CONFIRMED'
+                  AND dr.id>? AND i.status<>'Resolved'
+                ORDER BY dr.id ASC LIMIT 21
+            """, (device["unit_id"], after_id)).fetchall()
+        has_more = len(rows) > 20
+        selected = rows[:20]
+        next_after = selected[-1]["dispatch_id"] if selected else after_id
+        response = jsonify({
+            "device_id": device_id,
+            "unit_id": device["unit_id"],
+            "dispatches": [dict(row) for row in selected],
+            "next_after_id": next_after,
+            "has_more": has_more,
+            "dispatch_acceptance_required": "human_dispatcher_confirmation_already_recorded",
+        })
+        response.headers["Cache-Control"] = "no-store, private"
+        response.headers["Pragma"] = "no-cache"
+        return response
+
     device_location_view = bp.post(
         "/api/network/devices/<int(min=1,max=9223372036854775807):device_id>/location"
     )(network_limit("180 per minute")(device_location_update))
