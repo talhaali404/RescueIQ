@@ -357,3 +357,9 @@ Desktop dispatch selector precision: the administrator's verified-organization d
 - The monitor records health transitions in a private systemd-managed state directory and sends transition alerts through the existing Telegram or Slack/Discord-compatible webhook integration. Failed alert delivery leaves the prior state unchanged so the next run retries.
 - Added hardened systemd oneshot/timer templates for approximately one-minute checks and documented installation on a separate monitoring host, protected alert credentials, and controlled alert-delivery verification.
 - The monitor is not installed or running. It does not provision the monitoring host, external alert destination or independent monitoring provider, and does not replace storage/ClamAV, backup, performance or physical-device acceptance. No tests or live probes were run.
+
+
+## Escalation-worker host deployment foundation
+- Added a hardened `deploy/systemd/rescueiq-escalation-worker.service` template for the existing standalone worker. It runs as the dedicated `rescueiq` account, restarts on failure, forwards SIGTERM for graceful shutdown, and restricts writable paths to `/var/lib/rescueiq`.
+- Documented persistent SQLite side-database paths, protected environment-file permissions, installation commands, worker-count constraints and the distinction between process liveness and the worker heartbeat.
+- The unit is not installed or started on any host. Account, persistent storage, secrets, host supervision and live heartbeat/dispatch acceptance remain operator tasks. No tests or worker execution were performed.
