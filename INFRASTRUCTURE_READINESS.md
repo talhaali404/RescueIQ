@@ -390,3 +390,8 @@ Do not use a production Supabase database as a restore target. For a safe drill,
 - Operator authorization to execute the backup, controlled interruption exercises and isolated restore.
 
 Until those dependencies exist, scheduler registration, ACL inspection, actual encryption, backup execution and restoration remain unconfigured/unverified/blocked as shown above. No successful operational acceptance is claimed.
+
+
+### Scheduler environment handoff refinement — 2026-12-31
+
+Source inspection identified that Windows Task Scheduler does not inherit an interactive PowerShell session's environment, while the standalone backup entry point previously read database configuration only from process environment variables. The database backup entry point now loads the repository-local `.env` with `python-dotenv` using `override=False`: explicitly supplied service/task environment values continue to take precedence, and a local protected `.env` can supply the configured database topology when the scheduled process starts. The `.env` remains ignored by Git and must be ACL-restricted. This is a source-level configuration improvement only; no local `.env` was read, no credentials were inspected, and no scheduled job or backup was executed. The task account must still be able to read the protected `.env` and reach the selected non-production database.
