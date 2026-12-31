@@ -204,6 +204,7 @@
  let messagePollTimer = null;
  let messageEventStream = null;
  let realtimeConnectTimer = null;
+ let realtimeRenewTimer = null;
  let latestEnrolledDeviceToken = '';
  let unitDeviceCredentialRequestPending = false;
  let pendingMessageRequestId = '';
@@ -425,6 +426,7 @@
  }
  function closeMessageEventStream(){
   if(realtimeConnectTimer){clearTimeout(realtimeConnectTimer);realtimeConnectTimer=null;}
+  if(realtimeRenewTimer){clearInterval(realtimeRenewTimer);realtimeRenewTimer=null;}
   if(messageEventStream){messageEventStream.close();messageEventStream=null;}
  }
  function connectMessageEventStream(conversationId){
@@ -473,9 +475,32 @@
      if(conversationId!==selectedConversationId)return;
      try{const notice=JSON.parse(event.data);if(notice.type==='network.message.created'&&String(notice.conversation_id)===String(conversationId))void pollMessages(false);}catch(_){}
     });
-    socket.addEventListener('message',event=>{try{const state=JSON.parse(event.data);if(state.type==='ready'&&conversationId===selectedConversationId&&messageEventStream===socket){realtimeReady=true;if(realtimeConnectTimer){clearTimeout(realtimeConnectTimer);realtimeConnectTimer=null;}$('conversationFeedback').textContent='Secure live connection active.';}}catch(_){}});
+    socket.addEventListener('message',event=>{try{
+     const state=JSON.parse(event.data);
+     if(state.type==='ready'&&conversationId===selectedConversationId&&messageEventStream===socket){
+      realtimeReady=true;
+      if(realtimeConnectTimer){clearTimeout(realtimeConnectTimer);realtimeConnectTimer=null;}
+      $('conversationFeedback').textContent='Secure live connection active.';
+      if(realtimeRenewTimer)clearInterval(realtimeRenewTimer);
+      // Reissue a short-lived ticket through Flask every 20 seconds. The API
+      // rechecks active membership and organization status; the gateway only
+      // renews the same user/conversation scope and consumes each ticket once.
+      realtimeRenewTimer=setInterval(async()=>{
+       if(conversationId!==selectedConversationId||messageEventStream!==socket||socket.readyState!==WebSocket.OPEN)return;
+       try{
+        const renewal=await api('/api/network/realtime-ticket',{method:'POST',body:JSON.stringify({conversation_ids:[conversationId]})});
+        if(conversationId===selectedConversationId&&messageEventStream===socket&&socket.readyState===WebSocket.OPEN){
+         socket.send(JSON.stringify({type:'renew',ticket:renewal.ticket}));
+        }
+       }catch(_){
+        if(messageEventStream===socket){$('conversationFeedback').textContent='Live authorization changed; checking access…';try{socket.close(4001,'authorization renewal failed');}catch(_){}}
+       }
+      },20000);
+     }
+    }catch(_){}});
     socket.addEventListener('close',()=>{
      if(realtimeConnectTimer){clearTimeout(realtimeConnectTimer);realtimeConnectTimer=null;}
+     if(realtimeRenewTimer){clearInterval(realtimeRenewTimer);realtimeRenewTimer=null;}
      if(conversationId!==selectedConversationId)return;
      $('conversationFeedback').textContent='Live connection ended; switching to secure event fallback.';
      fallback();
