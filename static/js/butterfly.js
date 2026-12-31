@@ -31,6 +31,9 @@ async function analyzeScenario() {
         if (!response.ok || !data.success) {
             throw new Error(data.message || "Analysis failed.");
         }
+        if (!Array.isArray(data.events) || data.events.length === 0) {
+            throw new Error("The simulation returned no impact stages. Please try the scenario again.");
+        }
 
         document.getElementById("resultTitle").textContent =
             scenario + " - Disaster Impact Chain";
@@ -103,7 +106,7 @@ async function analyzeScenario() {
         message.textContent = error.message;
     } finally {
         button.disabled = false;
-        button.textContent = "Analyze Disaster Impact";
+        button.textContent = "Simulate Scenario Impact";
     }
 }
 
