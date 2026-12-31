@@ -307,3 +307,6 @@ Desktop dispatch form reliability: the form now sends incident/organization IDs 
 
 
 64-bit conversation identifier compatibility: Network conversation lists/messages now expose additive decimal-string ID fields alongside existing numeric fields; read-receipt writes accept decimal strings. The desktop portal uses these strings for conversation selection, message cursors and read receipts, avoiding JavaScript Number precision loss. The exact Jinja statement/expression sequence parsed and remained unchanged. No manual UI checks were run.
+
+
+Network identifier precision across collections: the shared paginated response builder now adds backward-compatible decimal-string companions for every integer `id` and `*_id` field. The desktop portal consumes those fields for organization, membership, unit, device, evidence, dispatch and route actions, avoiding JavaScript Number precision loss. Message pages/read receipts also preserve string cursors. Existing numeric API fields remain for compatibility; the API guide documents the additive fields. Jinja token sequence and syntax skeleton were validated; no manual UI checks were run.
