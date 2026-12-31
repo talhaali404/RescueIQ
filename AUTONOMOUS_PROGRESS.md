@@ -6,7 +6,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 
 ## Execution constraints
 - Preserve existing working functionality; prefer additive, narrowly scoped changes.
-- Do not run tests, builds, lint, QA, security scans, or other checks.
+- Do not run tests, builds, lint, QA, security scans, manual UI checks, or deployment verification. The only permitted validation exception is Jinja syntax and delimiter-collision validation when an essential template change is made.
 - Do not merge or deploy.
 - Keep development changes desktop-only unless mobile work is explicitly requested.
 - Avoid template changes unless essential; if a template change is necessary, run only Jinja syntax and delimiter-collision validation before pushing it. Do not run the broader test/QA suite.
@@ -92,12 +92,12 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Regression coverage was added for the above cases; tests have not been executed under the current instruction.
 
 ## Current active task
-Continue the remaining source-level API and realtime authorization review. Recent hardening now includes strict JSON text validation, bounded pagination, idempotent dispatch/conversation creation, message idempotency keys, SQLite immediate write reservations, PostgreSQL targeted row locks, incident-resolution dispatch cleanup, and administrator-only dispatch reassignment. The self-organization list no longer exposes revoked memberships. The desktop portal uses retry-stable message idempotency keys; dispatch reassignment remains an API workflow that still needs a desktop control. No tests, builds, lint, QA, security scans, or manual UI checks were run.
+Continue the remaining source-level API and realtime authorization review. Recent hardening now includes strict JSON text validation, bounded pagination, idempotent dispatch/conversation creation, message idempotency keys, SQLite immediate write reservations, PostgreSQL targeted row locks, incident-resolution dispatch cleanup, and administrator-only dispatch reassignment. The self-organization list no longer exposes revoked memberships. The desktop portal uses retry-stable message idempotency keys and exposes administrator dispatch reassignment with fresh-unit selection. Confirmation/reassignment preserve 64-bit unit IDs as strings; no mobile source changed. No tests, builds, lint, QA, security scans, or manual UI checks were run.
 
 ## Remaining implementation tasks
 1. Finish the organization/dispatch/conversation source-level review, including transaction boundaries, idempotency and remaining multi-tenant edge cases.
 2. Finish realtime gateway lifecycle and authorization-revocation review.
-3. Review desktop dispatch reassignment interaction and response refresh behavior; no mobile source was changed.
+3. [x] Wire dispatch reassignment into the desktop administrator workflow and preserve desktop-only scope; manual UI acceptance remains blocked by the testing restriction.
 4. Review remaining collection consumers and deployment/operations documentation for any source-exposed gaps.
 5. Update this file after each milestone and record the latest commit.
 
@@ -109,7 +109,7 @@ Continue the remaining source-level API and realtime authorization review. Recen
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`b89524910240f9205a69019e2f1ecb892f345ca2`
+`bec1c5885ed9fb5305d1558d31e2572d86fe1ade`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -250,3 +250,6 @@ Desktop confirmation ID precision: the original human-confirmation selector now 
 
 
 Desktop message double-submit protection: the conversation send button is now disabled while a message request is in flight and restored in a finally block. This prevents rapid concurrent submissions while the retained idempotency key still handles retry after a failed/uncertain response. Jinja token structure remained unchanged; no manual UI checks were run.
+
+
+Roadmap accuracy update: marked desktop dispatch reassignment UI wiring complete (manual UI acceptance remains prohibited), and clarified the sole permitted Jinja-only validation exception. The latest implementation commit recorded above is the desktop message double-submit protection; the progress record itself is updated in this commit.
