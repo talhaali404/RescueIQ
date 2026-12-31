@@ -35,14 +35,14 @@ The template intentionally requests:
 This profile incurs ongoing Cloud Run/Artifact Registry/Secret Manager costs.
 Do not deploy or provision it until the owner approves the provider and cost.
 Cloud Run IAM authentication must remain enabled; do not grant `allUsers` the
-Invoker role for production. The current Flask scanner adapter sends the
-application bearer token but does not yet mint a Google ID token using Vercel
-Workload Identity Federation. Therefore the service is not yet callable from
-Vercel under Cloud Run IAM. Implement and verify Vercel OIDC → Google STS →
-service-account ID-token exchange, and grant the dedicated Vercel federated
-identity only `roles/run.invoker` on this scanner service. Keep the scanner
-bearer token as a second application-layer secret if retained. Never expose
-either token to browsers or Android clients.
+Invoker role for production. The Flask adapter now exchanges the current Vercel Function OIDC request token
+through Vercel's custom-audience endpoint, Google STS and IAM Credentials, then
+sends a Cloud Run ID token plus a second scanner application token. The WIF
+pool/provider, attribute condition, service-account bindings and Vercel OIDC
+setting still require owner provisioning; see `VERCEL_GCP_WIF.md`. Grant the
+dedicated Vercel invoker identity only `roles/run.invoker` on this scanner
+service. Never grant `allUsers` Invoker or expose either token to browsers or
+Android clients.
 
 ## Build and release
 
@@ -58,7 +58,10 @@ secret through an approved infrastructure change. Grant the Cloud Run runtime
 service account access only to that secret. Do not put the token in a Docker
 build argument, image layer, YAML literal, source file, or command history.
 
-Create the dedicated Cloud Run runtime service account and grant it Secret Manager Secret Accessor only on the scanner token secret. Configure Cloud Run IAM so only the Vercel federated service identity can invoke the service; the OIDC/WIF adapter is a required implementation blocker before this service can be enabled.
+Create the dedicated Cloud Run runtime service account and grant it Secret Manager
+Secret Accessor only on the scanner token secret. Configure Cloud Run IAM so
+only the Vercel federated service identity can invoke the service. The adapter
+is implemented; the external WIF provider and IAM bindings remain blockers.
 
 After deployment and WIF integration, configure Vercel server-side environment variables:
 
@@ -66,6 +69,11 @@ After deployment and WIF integration, configure Vercel server-side environment v
 - `RESCUEIQ_CLOUD_SCANNER_TOKEN` — same high-entropy token, stored as a Vercel secret.
 - `RESCUEIQ_CLOUD_SCANNER_TIMEOUT=20`
 - `RESCUEIQ_CLOUD_SCANNER_MAX_SIGNATURE_AGE_SECONDS=604800`
+- `RESCUEIQ_CLOUD_SCANNER_AUTH_MODE=vercel_oidc`
+- `RESCUEIQ_GOOGLE_WIF_AUDIENCE` — Google WIF provider resource name.
+- `RESCUEIQ_VERCEL_OIDC_AUDIENCE=https://rescueiq-cloud-scanner`
+- `RESCUEIQ_GOOGLE_SERVICE_ACCOUNT_EMAIL` — Preview/Production invoker identity.
+- `RESCUEIQ_CLOUD_SCANNER_IAM_AUDIENCE` — exact Cloud Run service URL.
 
 Keep these values separate for preview and production. Never expose them as
 public/client environment variables. The Vercel application continues to
