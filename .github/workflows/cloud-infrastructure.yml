@@ -21,6 +21,8 @@ on:
       - "deploy/cloud-backup/**"
       - "app.py"
       - "organization_network.py"
+      - "rescueiq_cloud_auth.py"
+      - "tests/test_cloud_auth.py"
       - ".github/workflows/cloud-infrastructure.yml"
   workflow_dispatch:
 
@@ -139,6 +141,9 @@ jobs:
         run: |
           pip install Flask requests pytest
           python -m pytest -q tests/test_cloud_auth.py
+
+      - name: Test Cloud Run manifest rendering
+        run: python deploy/cloud-scanner/test_render_service.py
 
       - name: Build cloud backup job image
         run: docker build --pull -t rescueiq-cloud-backup:ci deploy/cloud-backup
