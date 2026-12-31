@@ -810,3 +810,15 @@ No cloud resources, credentials, DNS, database schema/data, or deployments were 
 - [blocked] Supabase Free backup entitlement and no independent destination/KMS prevent a verified cloud DR implementation without an approved cloud provider and any required spend authorization.
 - [ ] Next: prepare a provider-neutral cloud scanning integration contract and cloud job orchestration; then prepare cloud backup export/encryption/replication interfaces. No external resource creation or paid provisioning without approval.
 - [blocked] No tests/builds/lint/security scans/runtime acceptance were run. No database migration was applied. PR #53 remains open/draft; no merge/deployment.
+
+
+## Provider-neutral cloud malware scanner adapter — 2026-12-31
+
+- [x] Added authenticated HTTPS cloud scanner client support for /health and /v1/scan.
+- [x] Rejects HTTP endpoints, malformed configuration, redirects, invalid JSON, unknown verdicts, stale signatures, and SHA-256 mismatch; scanner outages fail closed.
+- [x] Health endpoint checks cloud scanner readiness when configured; local ClamAV remains development-only.
+- [x] Added scanner provider/version/signature timestamp columns to the Network PostgreSQL migration and SQLite development schema; upload and rescan paths persist scanner metadata where available.
+- [x] Added cloud scanner contract documentation and placeholder environment variables; no secrets or credentials were created.
+- [blocked] No privacy-approved cloud scanner provider/service endpoint or token is available. The adapter is source-ready but not operationally provisioned.
+- [ ] Next: design and implement the cloud backup job/export/encryption interface; independent destination and KMS selection remain external blockers.
+- [blocked] No tests/builds/lint/security scans/runtime acceptance were run. No migration was applied, no cloud resources were provisioned, and no deployment/merge occurred. PR #53 remains open/draft.
