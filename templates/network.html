@@ -557,12 +557,15 @@
   if(!pendingMessageRequestId||pendingMessageText!==messageText||pendingMessageConversationId!==conversationId){
    pendingMessageRequestId=crypto.randomUUID();pendingMessageText=messageText;pendingMessageConversationId=conversationId;
   }
+  const submitButton=$('networkMessageForm').querySelector('button[type="submit"]');
+  if(submitButton)submitButton.disabled=true;
   try{
    await api('/api/network/conversations/'+conversationId+'/messages',{method:'POST',headers:{'Idempotency-Key':pendingMessageRequestId},body:JSON.stringify({message:messageText})});
    pendingMessageRequestId='';pendingMessageText='';pendingMessageConversationId=0;
    if(conversationId!==selectedConversationId||$('conversationPanel').hidden)return;
    $('networkMessageText').value='';await pollMessages(false);
   }catch(error){if(conversationId===selectedConversationId&&!$('conversationPanel').hidden)$('conversationFeedback').textContent=error.message;}
+  finally{if(submitButton)submitButton.disabled=false;}
  });
  $('organizationForm').addEventListener('submit',async event=>{
   event.preventDefault();const form=new FormData(event.currentTarget);const data=Object.fromEntries(form.entries());
