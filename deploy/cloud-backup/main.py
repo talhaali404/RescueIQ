@@ -28,6 +28,7 @@ import psycopg
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict
 from botocore.config import Config
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from google.cloud import kms, storage
 from google.api_core.exceptions import NotFound, PreconditionFailed
@@ -347,12 +348,18 @@ def verify_artifact(path: Path, kms_client, expected_project_ref: str,
                 plain_chunk = decryptor.update(chunk)
                 plaintext_digest.update(plain_chunk)
                 output.write(plain_chunk)
-            final_chunk = decryptor.finalize()
+            try:
+                final_chunk = decryptor.finalize()
+            except InvalidTag as exc:
+                plaintext_path.unlink(missing_ok=True)
+                raise BackupFailure("Backup AES-256-GCM authentication failed.") from exc
             plaintext_digest.update(final_chunk)
             output.write(final_chunk)
         if not secrets.compare_digest(ciphertext_digest.hexdigest(), header["ciphertext_sha256"]):
+            plaintext_path.unlink(missing_ok=True)
             raise BackupFailure("Encrypted backup ciphertext digest mismatch.")
         if not secrets.compare_digest(plaintext_digest.hexdigest(), header["plaintext_sha256"]):
+            plaintext_path.unlink(missing_ok=True)
             raise BackupFailure("Authenticated backup plaintext digest mismatch.")
     with tarfile.open(name=str(plaintext_path), mode="r:gz") as archive:
         names = {member.name for member in archive.getmembers()}
