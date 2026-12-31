@@ -226,3 +226,6 @@ Communication authorization documentation: the API guide now records the members
 
 
 Dispatch lock-order correction: confirmation and reassignment now acquire PostgreSQL locks in incident → organization → dispatch → unit order, matching incident-resolution cleanup and offer creation. This removes the earlier inverse dispatch/incident lock ordering that could deadlock with incident resolution. Confirmation now also refuses to claim units without coordinates. The API guide records the stable order. No tests, builds, lint, QA, security scans, or manual checks were run.
+
+
+Organization suspension dispatch synchronization: administrator suspension and evidence-quarantine suspension now cancel all pending, accepted and confirmed Network offers in the same transaction, move any assigned BUSY units to OFFLINE for operator review, and record per-offer audit events. This prevents suspended organizations from retaining live dispatch assignments. The API guide documents both suspension paths. No tests, builds, lint, QA, security scans, or manual checks were run.
