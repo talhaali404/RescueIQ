@@ -117,31 +117,34 @@ def _origin_allowed(origin: str | None) -> bool:
 
 def _claim_connection(client, user_id: int, connection_id: str) -> bool:
     key = f"rescueiq:realtime:connections:{user_id}"
-    now_ms = int(time.time() * 1000)
-    expiry_ms = now_ms + CONNECTION_LEASE_SECONDS * 1000
     count = client.eval(
-        "redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', ARGV[1]); "
-        "redis.call('ZADD', KEYS[1], ARGV[2], ARGV[3]); "
-        "redis.call('PEXPIRE', KEYS[1], ARGV[4]); "
+        "local t = redis.call('TIME'); "
+        "local now_ms = tonumber(t[1]) * 1000 + math.floor(tonumber(t[2]) / 1000); "
+        "local expiry_ms = now_ms + tonumber(ARGV[2]); "
+        "redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now_ms); "
+        "redis.call('ZADD', KEYS[1], expiry_ms, ARGV[1]); "
+        "redis.call('PEXPIRE', KEYS[1], ARGV[3]); "
         "local count = redis.call('ZCARD', KEYS[1]); "
-        "if count > tonumber(ARGV[5]) then redis.call('ZREM', KEYS[1], ARGV[3]); return 0 end; "
+        "if count > tonumber(ARGV[4]) then redis.call('ZREM', KEYS[1], ARGV[1]); return 0 end; "
         "return count",
-        1, key, now_ms, expiry_ms, connection_id, CONNECTION_LEASE_SECONDS * 2000, MAX_CONNECTIONS_PER_USER
+        1, key, connection_id, CONNECTION_LEASE_SECONDS * 1000,
+        CONNECTION_LEASE_SECONDS * 2000, MAX_CONNECTIONS_PER_USER
     )
     return int(count) <= MAX_CONNECTIONS_PER_USER
 
 
 def _refresh_connection(client, user_id: int, connection_id: str) -> bool:
     key = f"rescueiq:realtime:connections:{user_id}"
-    now_ms = int(time.time() * 1000)
-    expiry_ms = now_ms + CONNECTION_LEASE_SECONDS * 1000
     return bool(client.eval(
+        "local t = redis.call('TIME'); "
+        "local now_ms = tonumber(t[1]) * 1000 + math.floor(tonumber(t[2]) / 1000); "
         "local score = redis.call('ZSCORE', KEYS[1], ARGV[1]); "
-        "if score and tonumber(score) > tonumber(ARGV[2]) then "
-        "redis.call('ZADD', KEYS[1], ARGV[3], ARGV[1]); "
-        "redis.call('PEXPIRE', KEYS[1], ARGV[4]); return 1 end; "
+        "if score and tonumber(score) > now_ms then "
+        "redis.call('ZADD', KEYS[1], now_ms + tonumber(ARGV[2]), ARGV[1]); "
+        "redis.call('PEXPIRE', KEYS[1], ARGV[3]); return 1 end; "
         "redis.call('ZREM', KEYS[1], ARGV[1]); return 0",
-        1, key, connection_id, now_ms, expiry_ms, CONNECTION_LEASE_SECONDS * 2000
+        1, key, connection_id, CONNECTION_LEASE_SECONDS * 1000,
+        CONNECTION_LEASE_SECONDS * 2000
     ))
 
 
