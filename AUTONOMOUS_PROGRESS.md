@@ -97,7 +97,7 @@ Continue the remaining source-level API and realtime authorization review. Recen
 ## Remaining implementation tasks
 1. Finish the organization/dispatch/conversation source-level review, including transaction boundaries, idempotency and remaining multi-tenant edge cases.
 2. Finish realtime gateway lifecycle and authorization-revocation review.
-3. Wire the dispatch reassignment API into the desktop administrator workflow without changing mobile behavior.
+3. Review desktop dispatch reassignment interaction and response refresh behavior; no mobile source was changed.
 4. Review remaining collection consumers and deployment/operations documentation for any source-exposed gaps.
 5. Update this file after each milestone and record the latest commit.
 
@@ -109,7 +109,7 @@ Continue the remaining source-level API and realtime authorization review. Recen
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`159fb2f9ad36d6ca8f1ef38303ea9374434caf9a`
+`b89524910240f9205a69019e2f1ecb892f345ca2`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -214,3 +214,6 @@ Membership information boundary: the signed-in user's organization collection no
 
 
 Roadmap refresh: updated the development constraints to reflect the explicitly permitted Jinja-only validation exception, recorded dispatch reassignment and incident-resolution synchronization, and listed the remaining desktop reassignment control as pending. The API/realtime source review continues; no broader checks have been run.
+
+
+Desktop dispatch workflow integration: confirmed dispatch cards now show fresh available replacement units and an administrator-only reassignment action. The action sends the optional reason, refreshes dispatch/live-unit data, and keeps the prior unit OFFLINE for operator review. No mobile source changed. Jinja token sequence remained unchanged, the Jinja syntax skeleton parsed, and the new JS was checked for delimiter collisions before push. No manual UI checks or broader tests were run.
