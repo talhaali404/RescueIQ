@@ -2570,6 +2570,7 @@ def triage_queue():
     status = request.args.get("status", "").strip()
     review = request.args.get("review", "").strip().upper()
     confidence = request.args.get("confidence", "").strip().lower()
+    sla_filter = request.args.get("sla", "").strip().lower()
     sort = request.args.get("sort", "priority").strip().lower()
 
     allowed_severity = {"Critical", "High", "Medium", "Low"}
@@ -2577,6 +2578,7 @@ def triage_queue():
     allowed_status = {"Pending", "Assigned", "In Progress", "Resolved"}
     allowed_review = {"UNVERIFIED", "SUSPECTED", "CONFIRMED"}
     allowed_confidence = {"uncertain", "model", "heuristic"}
+    allowed_sla = {"review_approaching", "review_breached", "response_approaching", "response_breached"}
     if severity not in allowed_severity:
         severity = ""
     if category not in allowed_category:
@@ -2587,7 +2589,11 @@ def triage_queue():
         review = ""
     if confidence not in allowed_confidence:
         confidence = ""
+    if sla_filter not in allowed_sla:
+        sla_filter = ""
 
+    with connect() as policy_db:
+        sla_policies = load_triage_sla_policies(policy_db)
     clauses = []
     params = []
     if query:
@@ -2647,6 +2653,33 @@ def triage_queue():
     elif confidence == "heuristic":
         clauses.append("i.ai_reason LIKE ?")
         params.append("%Confidence method: rule based heuristic not calibrated.%")
+    if sla_filter:
+        kind, stage = sla_filter.split("_", 1)
+        sla_groups = []
+        now_value = utc_now()
+        for severity_name, policy in sla_policies.items():
+            minutes = policy["review" if kind == "review" else "response"]
+            breach_cutoff = utc_text(now_value - timedelta(minutes=minutes))
+            approach_cutoff = utc_text(now_value - timedelta(minutes=max(1, int(minutes * 0.8))))
+            if stage == "breached":
+                sla_groups.append("(i.severity=? AND i.created_at<=?)")
+                params.extend((severity_name, breach_cutoff))
+            else:
+                sla_groups.append("(i.severity=? AND i.created_at>? AND i.created_at<=?)")
+                params.extend((severity_name, breach_cutoff, approach_cutoff))
+        clauses.append("i.status<>'Resolved'")
+        if kind == "review":
+            clauses.append("""NOT EXISTS (
+                SELECT 1 FROM audit_events rv
+                WHERE rv.entity_type='incident' AND rv.entity_id=i.id
+                  AND rv.action='incident.review_state_changed'
+                  AND rv.id=(SELECT MAX(rv2.id) FROM audit_events rv2
+                    WHERE rv2.entity_type='incident' AND rv2.entity_id=i.id
+                      AND rv2.action='incident.review_state_changed')
+                  AND rv.details_json LIKE ?
+            )""")
+            params.append('%"review_state":"CONFIRMED"%')
+        clauses.append("(" + " OR ".join(sla_groups) + ")")
 
     where = " WHERE " + " AND ".join(clauses) if clauses else ""
     order_by = {
@@ -2674,8 +2707,6 @@ def triage_queue():
                     ORDER BY own.id DESC LIMIT 1) AS owner_details
             FROM incidents i
         """ + where + " ORDER BY " + order_by + " LIMIT ? OFFSET ?", params + [page_size, offset]).fetchall()
-        sla_policies = load_triage_sla_policies(db)
-
     now_utc = datetime.now(timezone.utc)
     rows = []
     for incident in incidents:
@@ -2733,7 +2764,7 @@ def triage_queue():
     return render_template(
         "triage_queue.html", rows=rows, total=total, page=page, pages=pages,
         query=query, severity=severity, category=category, status=status,
-        review=review, confidence=confidence, sort=sort,
+        review=review, confidence=confidence, sla_filter=sla_filter, sort=sort,
     )
 
 
