@@ -1169,3 +1169,16 @@ Commits in this increment:
 Commits:
 - `de4b39ae676bf83ee0793619ef1cd2dab0f60938` — add offline confidence evaluation utility.
 - `4ac8c73d93800fb63a138d1f34ffff1a0e641d8b` — document confidence evaluation workflow.
+
+
+## Priority 1 documentation reconciliation (2026-12-31)
+
+- [x] Updated the incident-intelligence documentation to match the implemented administrator incident-detail review actions and desktop verification-state filter.
+- [x] Documented the current GPS location-label mismatch heuristic and its unevaluated 3 km threshold.
+- [x] Replaced stale statements that implied the review UI/filter did not yet exist, and clarified the remaining triage-queue limitations.
+- [x] No application behavior or UI was changed in this increment.
+- [ ] No tests, builds, lint, QA, security scans or runtime checks were run.
+- [ ] Priority 1 remains in progress; calibration still depends on representative human-labelled data and later acceptance.
+
+Commit:
+- `cc3cd8598f2e67038b96c38dcbd69756f279c4e7` — reconcile incident intelligence documentation.
