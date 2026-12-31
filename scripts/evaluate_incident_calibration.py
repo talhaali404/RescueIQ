@@ -159,8 +159,10 @@ def main():
     args = parser.parse_args()
     if not 2 <= args.bins <= 50:
         parser.error("--bins must be between 2 and 50")
-    if args.min_samples < 0 or args.min_per_category < 0 or args.min_reviewers < 0 or args.min_review_span_days < 0:
-        parser.error("sample, category, reviewer and review-span minimums cannot be negative")
+    if args.min_samples < 0 or args.min_per_category < 0 or args.min_reviewers < 0:
+        parser.error("sample, category and reviewer minimums cannot be negative")
+    if not math.isfinite(args.min_review_span_days) or args.min_review_span_days < 0:
+        parser.error("--min-review-span-days must be a finite, non-negative number")
     if (args.min_reviewers or args.min_review_span_days) and not args.require_provenance:
         parser.error("--min-reviewers and --min-review-span-days require --require-provenance")
     required_categories = {value.strip() for value in args.require_categories.split(",") if value.strip()}
