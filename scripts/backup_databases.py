@@ -19,6 +19,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 import sqlite3
+from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -137,6 +138,11 @@ def backup_postgres(database_url: str, destination: Path) -> dict:
 
 
 def create_backup(output_root: Path) -> Path:
+    # Scheduled Task Scheduler jobs do not inherit an interactive shell's
+    # environment. Load the repository-local operator .env when present, but
+    # never override values explicitly supplied by the service environment.
+    # The file is ignored by Git and must remain ACL-restricted on the host.
+    load_dotenv(ROOT / ".env", override=False)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     output_root = output_root.expanduser().resolve()
     try:
