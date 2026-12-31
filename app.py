@@ -2525,6 +2525,50 @@ def reset_password(token):
     response.headers["Referrer-Policy"] = "no-referrer"
     return response
 
+@app.route("/health/schedulers")
+@limiter.exempt
+def health_schedulers():
+    """Expose a minimal health signal for cloud-scheduled background workflows."""
+    def heartbeat_is_fresh(db, worker_name, stale_after):
+        row = db.execute(
+            "SELECT last_seen_at FROM worker_heartbeat WHERE worker_name=?",
+            (worker_name,),
+        ).fetchone()
+        if row is None:
+            return False
+        last_seen = datetime.fromisoformat(row["last_seen_at"])
+        if last_seen.tzinfo is None:
+            last_seen = last_seen.replace(tzinfo=timezone.utc)
+        age_seconds = (utc_now() - last_seen.astimezone(timezone.utc)).total_seconds()
+        return -5 <= age_seconds <= stale_after
+
+    try:
+        raw_threshold = os.environ.get("RESCUEIQ_SCHEDULER_STALE_SECONDS", "180").strip()
+        if not raw_threshold.isascii() or not raw_threshold.isdecimal():
+            raise RuntimeError("Scheduler heartbeat threshold is invalid.")
+        stale_after = int(raw_threshold)
+        if not 60 <= stale_after <= 86400:
+            raise RuntimeError("Scheduler heartbeat threshold is outside the allowed range.")
+
+        with connect() as db:
+            statuses = {
+                "evidence_rescan": heartbeat_is_fresh(db, "evidence_rescan", stale_after),
+                "sla_escalation": heartbeat_is_fresh(db, "escalation", stale_after),
+            }
+        healthy = all(statuses.values())
+        response = jsonify({
+            "status": "healthy" if healthy else "degraded",
+            "schedulers": statuses,
+        })
+        response.status_code = 200 if healthy else 503
+    except Exception:
+        app.logger.exception("RescueIQ cloud scheduler health check failed.")
+        response = jsonify({"status": "unavailable"})
+        response.status_code = 503
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    return response
+
+
 @app.route("/health/worker")
 def health_worker():
     """Report whether the standalone escalation worker has checked in recently."""
