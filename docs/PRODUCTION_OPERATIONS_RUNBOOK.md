@@ -57,7 +57,7 @@ For each copied database, run:
 sqlite3 backup-file.db "PRAGMA integrity_check;"
 ```
 
-The expected result is `ok`. Keep backups outside the repository and test restoring a copy to a separate path before relying on it. Do not copy only the main SQLite file while a live WAL database is active; use a consistent backup method.
+The expected result is `ok`. Keep backups outside the repository and test restoring a copy to a separate path before relying on it. Do not copy only the main SQLite file while a live WAL database is active; use a consistent backup method. The repository backup utility restricts POSIX backup directories to mode `0700` and backup/manifest files to `0600`; on Windows, place the backup root on storage with ACLs limited to the backup service account and recovery operators. Never write backups to a web-served directory.
 
 ## 4. Recovery and rollback
 
