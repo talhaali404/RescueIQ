@@ -1983,3 +1983,12 @@ Commits:
 - [ ] No tests/builds/lint/QA/security scans or runtime checks were run.
 
 Commit: `da1bb6c263f27a7878a580eec59693a3320a0a50`.
+## Per-category reviewer diversity gate — 2026-12-31
+
+- [x] Added optional `--min-reviewers-per-category` acceptance threshold.
+- [x] The evaluator counts distinct pseudonymous reviewers independently for each true-label category and fails the configured gate when any observed category falls below the threshold.
+- [x] The option requires provenance validation; no reviewer identities or labels were fabricated.
+- [ ] Reviewer diversity does not prove independent adjudication or label correctness. Representative, quality-reviewed data remains required.
+- [ ] No tests/builds/lint/QA/security scans or runtime checks were run.
+
+Commit: `971994e6e9a4bc2006277cc5429d4a083f2e9182`.
