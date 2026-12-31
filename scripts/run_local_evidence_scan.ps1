@@ -18,6 +18,11 @@ if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
     throw "Python is required. Activate the RescueIQ virtual environment before running this script."
 }
 
+# Run the worker as a local operator process, never as a Vercel invocation.
+Remove-Item Env:VERCEL -ErrorAction SilentlyContinue
+$env:RESCUEIQ_ENV = "development"
+$env:RESCUEIQ_DEMO_MODE = "0"
+$env:RESCUEIQ_RATE_LIMIT_STORAGE_URI = "memory://"
 $env:RESCUEIQ_CLAMAV_HOST = "127.0.0.1"
 $env:RESCUEIQ_CLAMAV_PORT = "3310"
 $env:RESCUEIQ_CLAMAV_TIMEOUT = "30"
@@ -35,7 +40,8 @@ if (-not $containerId) {
 $deadline = (Get-Date).AddMinutes(30)
 $health = "starting"
 while ((Get-Date) -lt $deadline) {
-    $health = (docker inspect --format='{{.State.Health.Status}}' $containerId 2>$null).Trim()
+    $healthOutput = docker inspect --format='{{.State.Health.Status}}' $containerId 2>$null
+    $health = if ($healthOutput) { $healthOutput.Trim() } else { "starting" }
     if ($health -eq "healthy") { break }
     if ($health -eq "unhealthy") {
         throw "ClamAV health check failed. Evidence will remain blocked."
