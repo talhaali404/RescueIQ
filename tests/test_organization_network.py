@@ -3,12 +3,23 @@ import io
 import sqlite3
 import tempfile
 import uuid
+
+from pypdf import PdfWriter
 from datetime import datetime, timedelta, timezone
 from contextlib import contextmanager
 from pathlib import Path
 
 import app as rescueiq
 import organization_network as network
+
+
+def _minimal_pdf_bytes(title="RescueIQ test evidence"):
+    writer = PdfWriter()
+    writer.add_blank_page(width=72, height=72)
+    writer.add_metadata({"/Title": title})
+    output = io.BytesIO()
+    writer.write(output)
+    return output.getvalue()
 
 
 class _MemoryBody:
@@ -89,7 +100,7 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
         "authorization_confirmed": True,
         "registration_number": "TEST-001",
     })
-    assert created.status_code == 201
+    assert created.status_code == 201, created.get_json()
     organization_id = created.get_json()["organization_id"]
     assert created.get_json()["status"] == "PENDING"
 
@@ -110,7 +121,7 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
 
     upload = client.post(
         f"/api/network/organizations/{organization_id}/evidence",
-        data={"document": (io.BytesIO(b"%PDF-1.7\\nverification evidence"), "license.pdf")},
+        data={"document": (io.BytesIO(_minimal_pdf_bytes()), "license.pdf")},
         content_type="multipart/form-data",
     )
     assert upload.status_code == 201
@@ -158,7 +169,7 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     assert evidence_review.status_code == 200
     downloaded = admin.get(f"/api/network/evidence/{evidence_id}/download")
     assert downloaded.status_code == 200
-    assert downloaded.data.startswith(b"%PDF-1.7")
+    assert downloaded.data.startswith(b"%PDF-")
     assert downloaded.headers["X-Content-Type-Options"] == "nosniff"
 
     # Object metadata can remain unchanged even if stored bytes are altered.
@@ -780,7 +791,7 @@ def test_evidence_upload_fails_closed_when_malware_scanner_is_unavailable(monkey
     organization_id = created.get_json()["organization_id"]
     response = client.post(
         f"/api/network/organizations/{organization_id}/evidence",
-        data={"document": (io.BytesIO(b"%PDF-1.7\\nvalid test bytes"), "document.pdf")},
+        data={"document": (io.BytesIO(_minimal_pdf_bytes("Storage unavailable test")), "document.pdf")},
         content_type="multipart/form-data",
     )
     assert response.status_code == 503
@@ -805,7 +816,7 @@ def test_evidence_upload_rejects_malware_scanner_findings(monkeypatch):
     organization_id = created.get_json()["organization_id"]
     response = client.post(
         f"/api/network/organizations/{organization_id}/evidence",
-        data={"document": (io.BytesIO(b"%PDF-1.7\\nflagged test bytes"), "document.pdf")},
+        data={"document": (io.BytesIO(_minimal_pdf_bytes("Malware flagged test")), "document.pdf")},
         content_type="multipart/form-data",
     )
     assert response.status_code == 400
@@ -1356,7 +1367,7 @@ def test_admin_evidence_rescan_quarantines_infected_objects_and_blocks_download(
     organization_id = created.get_json()["organization_id"]
     uploaded = client.post(
         f"/api/network/organizations/{organization_id}/evidence",
-        data={"document": (io.BytesIO(b"%PDF-1.7\\nrescan test document"), "evidence.pdf")},
+        data={"document": (io.BytesIO(_minimal_pdf_bytes("Rescan test document")), "evidence.pdf")},
         content_type="multipart/form-data",
     )
     assert uploaded.status_code == 201
@@ -1802,7 +1813,7 @@ def test_scheduled_evidence_worker_keeps_scanner_failures_blocked_and_recovers(m
     uploaded = client.post(
         f"/api/network/organizations/{organization_id}/evidence",
         data={"document": (
-            io.BytesIO(b"%PDF-1.7\\nworker rescan test document"),
+            io.BytesIO(_minimal_pdf_bytes("Worker rescan test document")),
             "worker-evidence.pdf",
         )},
         content_type="multipart/form-data",
