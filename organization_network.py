@@ -84,8 +84,8 @@ def _evidence_storage_config():
         raise EvidenceStorageUnavailable("The Supabase Storage endpoint and project region are required.")
     if endpoint and not endpoint.lower().startswith("https://"):
         raise EvidenceStorageUnavailable("The S3-compatible endpoint must use HTTPS.")
-    if bool(access_key) != bool(secret_key):
-        raise EvidenceStorageUnavailable("Both S3 access key values must be configured together.")
+    if not access_key or not secret_key:
+        raise EvidenceStorageUnavailable("Dedicated server-side Supabase Storage access keys are required.")
     return provider, bucket, endpoint, region, access_key, secret_key
 
 
