@@ -1196,3 +1196,21 @@ Commits:
 - `a51ac6700083fe073610b0487531ef8a638905f9` — add citizen/AI category disagreement indicator.
 - `d8a303a229c0b573173baaf9d92c848cb78b290e` — pass citizen category into assessment.
 - `089de704f7c6373cde94633a603bd1c2deaba2ba` — reconcile incident intelligence documentation.
+
+
+## Continuation checkpoint — 2026-12-31 (session handoff)
+
+- [x] Re-fetched PR #53 metadata: OPEN, DRAFT, UNMERGED; branch `feature/national-emergency-network`; observed HEAD `74fc18c94035a7dc499392ce312eaabec5870a7a`.
+- [x] Reconciled the user-provided three workstreams with the current branch progress and infrastructure readiness documentation.
+- [x] Confirmed AI Incident Intelligence source already contains explainable confidence/risk indicators, bounded duplicate checks, GPS/location-label mismatch, citizen/AI category disagreement, administrator verification states and desktop review controls, plus an offline CSV confidence-evaluation utility.
+- [x] Confirmed confidence calibration remains uncalibrated until a representative independently human-labelled dataset is supplied; do not fabricate labels or auto-label reports as fake.
+- [x] Confirmed repository production architecture supersedes a Windows Task Scheduler production workflow: production must not depend on the developer PC, local Windows workers, local database, local Redis or local filesystem. Windows scripts may remain for development only.
+- [x] Confirmed a Supabase Cron escalation job exists; it is not a backup scheduler and does not establish backup/DR readiness.
+- [x] Confirmed Backup/DR templates are not equivalent to provisioned cloud infrastructure or a completed restore. The current Vercel Hobby + Supabase Free footprint does not provide a complete supported PostgreSQL export execution path, independent off-site destination, independent KMS/key custody or isolated restore target.
+- [ ] AI Incident Intelligence remaining source development: operator review queue completeness and stronger location consistency, without treating heuristic indicators as fraud verdicts.
+- [ ] Backup/DR remaining cloud implementation: only proceed within an explicitly approved cloud execution/destination/key-custody footprint; do not create partial database exports or imply same-project object storage is off-site.
+- [ ] External dependencies requiring owner choice/approval: dedicated cloud backup runner and independent object destination, managed key custody/KMS, staging restore target, and representative human-labelled incident data.
+- [ ] No tests, builds, lint, QA, security scans or runtime checks were run in this continuation.
+- [x] No merge, deployment, production migration, secret read/decryption, resource provisioning or paid service purchase was performed.
+
+This is a handoff checkpoint, not completion. Resume from the actual latest PR head and these progress files; preserve all existing changes and continue independent source-level work.
