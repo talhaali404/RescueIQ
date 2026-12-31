@@ -203,11 +203,29 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val inbox = state.optJSONArray("dispatch_inbox") ?: JSONArray()
-        if (inbox.length() == 0) {
-            status.text = "No confirmed dispatch assignments are stored on this device yet. Sync when online to refresh."
+        val offers = state.optJSONArray("offer_inbox") ?: JSONArray()
+        if (inbox.length() == 0 && offers.length() == 0) {
+            status.text = "No dispatch assignments or incoming offers are stored on this device yet. Sync when online to refresh."
             return
         }
         val details = StringBuilder()
+        for (index in offers.length() - 1 downTo 0) {
+            val offer = offers.optJSONObject(index) ?: continue
+            details.append("INCOMING ORGANIZATION OFFER #")
+                .append(offer.optLong("offer_id", 0L)).append(" · PENDING\\n")
+                .append("Incident #").append(offer.optLong("incident_id", 0L)).append("\\n")
+                .append(offer.optString("title", "Emergency incident")).append("\\n")
+                .append(offer.optString("severity")).append(" · ")
+                .append(offer.optString("category")).append("\\n")
+                .append(offer.optString("location")).append("\\n")
+            val description = offer.optString("description").take(1200)
+            if (description.isNotBlank()) details.append(description).append("\\n")
+            if (offer.optString("dispatch_message").isNotBlank()) {
+                details.append("Dispatcher: ").append(offer.optString("dispatch_message")).append("\\n")
+            }
+            details.append("Decision required from an authorized organization dispatcher in the Network portal.\\n")
+                .append("\\n────────────────────────\\n\\n")
+        }
         for (index in inbox.length() - 1 downTo 0) {
             val item = inbox.optJSONObject(index) ?: continue
             val incidentId = item.optLong("incident_id", 0L)
@@ -236,7 +254,7 @@ class MainActivity : AppCompatActivity() {
             details.append("\n────────────────────────\n\n")
         }
         AlertDialog.Builder(this)
-            .setTitle("Confirmed dispatch inbox · ${inbox.length()} saved")
+             .setTitle("Dispatch inbox · ${offers.length()} offers · ${inbox.length()} confirmed")
             .setMessage(details.toString())
             .setPositiveButton("Close", null)
             .show()
