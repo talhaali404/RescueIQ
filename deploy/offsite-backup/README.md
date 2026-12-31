@@ -2,7 +2,7 @@
 
 # RescueIQ encrypted off-site database backup
 
-The repository already creates timestamped local database backups with a manifest, SHA-256 checksums, SQLite integrity checks and PostgreSQL archive validation. This addition prepares a separate Restic replication step. Restic encrypts backup data before it leaves the host. The replication job verifies the latest local backup first and does not initialize, prune, forget or delete remote snapshots.
+The repository creates timestamped local database backups with a versioned manifest, SHA-256 checksums, SQLite integrity checks and PostgreSQL archive validation. The Windows/local workflow now supports an AES-256-GCM authenticated RIBK v1 envelope through scripts/backup_crypto.py and PowerShell wrappers. Restic remains an optional, separate encrypted replication layer when an already-owned approved remote repository is available. The replication job verifies the latest local plaintext backup first and does not initialize, prune, forget or delete remote snapshots.
 
 ## Required infrastructure
 
@@ -61,3 +61,22 @@ The local backup host needs disk for at least the retained local backup window p
 ## Operational status
 
 This is a prepared workflow only. No repository has been initialized, no credentials or remote bucket have been provisioned, and no off-site backup has been transferred or restored by this change.
+
+## Local AES-256-GCM backup encryption (Windows)
+
+The local encryption workflow does not require Restic or a paid destination. It uses the existing cryptography dependency.
+
+1. Create a new key file in a protected location outside the repository and backup directories:
+   `python scripts/backup_crypto.py generate-key --output "D:\RescueIQ-KeyVault\rescueiq-backup-v1.key"`
+2. Store an offline recovery copy of the key separately from the encrypted backup media. Do not commit or upload the key.
+3. Create, verify and encrypt the backup:
+   `.scriptsackup_and_encrypt.ps1 -KeyFile "D:\RescueIQ-KeyVault\rescueiq-backup-v1.key"`
+4. To remove the ordinary plaintext backup directory after authenticated decrypt-and-verify succeeds, add `-RemovePlaintextAfterEncryption`. This is not guaranteed secure erasure on SSDs, snapshots, journals or cloud-sync systems.
+5. Recover into a new isolated directory:
+   `.scriptsdecrypt_backup.ps1 -EncryptedFile "D:\RescueIQEncryptedBackups\rescueiq-<timestamp>.ribk" -KeyFile "D:\RescueIQ-KeyVault\rescueiq-backup-v1.key" -RestoreDirectory "D:\RescueIQRecovery\restore-01"`
+
+RIBK v1 authenticates its canonical JSON header as AES-GCM AAD and authenticates all ciphertext with the GCM tag. A wrong key, altered header, modified ciphertext or truncated file must fail closed. The key identifier is not the key. Keep each retired key until all backups encrypted under it expire under the approved retention policy.
+
+PostgreSQL database restore is a separate, explicit operation. Provision a new empty isolated database and use scripts/restore_postgres_backup.py with the exact target database name confirmation. Never use the live application database as a restore target. SQLite restore copies verified files into a new isolated directory only.
+
+No encryption/decryption operation, restore drill, Windows ACL inspection or operational acceptance has been performed as part of repository changes.
