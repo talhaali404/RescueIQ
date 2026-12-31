@@ -11,6 +11,8 @@ import os
 import sqlite3
 import threading
 
+from flask import has_request_context, session
+
 DATABASE_URL = os.environ.get("RESCUEIQ_DATABASE_URL", "").strip()
 USE_POSTGRES = bool(DATABASE_URL)
 
@@ -91,6 +93,24 @@ class PostgresConnection:
 
     def __enter__(self):
         self.connection = self._pool_context.__enter__()
+        try:
+            value = ""
+            if has_request_context():
+                raw = session.get("user_id")
+                if not isinstance(raw, bool) and isinstance(raw, (int, str)):
+                    candidate = str(raw)
+                    if candidate.isascii() and candidate.isdecimal():
+                        number = int(candidate)
+                        if 0 < number <= 9223372036854775807:
+                            value = candidate
+            self.connection.execute(
+                "SELECT pg_catalog.set_config('rescueiq.user_id', %s, true)",
+                (value,),
+            )
+        except Exception as exc:
+            self._pool_context.__exit__(type(exc), exc, exc.__traceback__)
+            self.connection = None
+            raise
         return self
 
     def __exit__(self, exc_type, exc_value, traceback):
@@ -139,6 +159,19 @@ class PostgresConnection:
         if self.connection is None:
             raise RuntimeError("Database connection must be used inside a context manager.")
         self.connection.commit()
+        value = ""
+        if has_request_context():
+            raw = session.get("user_id")
+            if not isinstance(raw, bool) and isinstance(raw, (int, str)):
+                candidate = str(raw)
+                if candidate.isascii() and candidate.isdecimal():
+                    number = int(candidate)
+                    if 0 < number <= 9223372036854775807:
+                        value = candidate
+        self.connection.execute(
+            "SELECT pg_catalog.set_config('rescueiq.user_id', %s, true)",
+            (value,),
+        )
 
 
 def connect_database(sqlite_path, timeout=15, foreign_keys=True):
