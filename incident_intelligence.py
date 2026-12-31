@@ -144,6 +144,7 @@ def detect_report_risks(db, title, description, location, reporter_id, created_a
             normal_title and normal_description
             and normal_title == previous_title
             and normal_description == previous_description
+            and (same_location or same_reporter)
         )
         near_duplicate = (
             title_similarity >= 0.92
