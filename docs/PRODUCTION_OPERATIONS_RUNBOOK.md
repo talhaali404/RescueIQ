@@ -121,7 +121,11 @@ RESCUEIQ_ALERT_TELEGRAM_CHAT_ID=
 Use exactly one alert destination (Telegram takes precedence if both are configured). Do not put credentials in command-line arguments or source control. Then install and enable the timer:
 
 ```bash
+sudo useradd --system --home-dir /nonexistent --shell /usr/sbin/nologin rescueiq-monitor
 sudo install -d -o root -g rescueiq-monitor -m 0750 /etc/rescueiq-monitor
+# Create monitor.env with the values above, then restrict it:
+sudo chown root:rescueiq-monitor /etc/rescueiq-monitor/monitor.env
+sudo chmod 0640 /etc/rescueiq-monitor/monitor.env
 sudo install -m 0644 deploy/systemd/rescueiq-health-monitor.service /etc/systemd/system/
 sudo install -m 0644 deploy/systemd/rescueiq-health-monitor.timer /etc/systemd/system/
 sudo systemctl daemon-reload
