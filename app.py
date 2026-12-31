@@ -3546,6 +3546,7 @@ def review_incident(incident_id):
                     "review_state": review_state,
                     "note": note or None,
                     "verified_category": verified_category or None,
+                    "operator_user_id": session.get("user_id"),
                     "decision_source": "authorized_human_operator",
                 },
             )
