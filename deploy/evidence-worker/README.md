@@ -1,59 +1,53 @@
-# Evidence scanning for Vercel + Supabase free tier
+# RescueIQ evidence malware scanning — cloud-only production boundary
 
-The primary no-purchase deployment does not run ClamAV inside Vercel. Vercel Functions are serverless and cannot reach a clamd daemon on the operator's laptop or a Docker-only network. The app supports a deferred local scanning workflow so unscanned files remain private and blocked.
+## Production rule
 
-## Vercel upload behavior
+Production evidence scanning must run entirely in approved cloud infrastructure. The developer's PC, Windows Task Scheduler, local Docker, local ClamAV, and local Python workers are not production dependencies.
 
-Set RESCUEIQ_EVIDENCE_SCAN_MODE=deferred_local in the Vercel environment.
+The existing rescan_organization_evidence.py, evidence_worker_loop.py, and Docker Compose files are local-development/self-hosting artifacts only. Do not configure Vercel production to use deferred_local.
 
-- The Flask function validates file signature, structure, content type, size and SHA-256.
-- Vercel uploads the file to the configured private Supabase Storage bucket under private/organization-evidence-pending/{organization_id}/.
-- The evidence row is created with scan_status=UNKNOWN and scanned_at=NULL.
-- The existing download endpoint rejects all evidence whose scan_status is not CLEAN.
-- The admin review endpoint refuses APPROVE unless scan_status is CLEAN.
-- The upload response explicitly says the document is waiting for the local scanner.
+## Current implementation state
 
-Vercel request bodies are limited to 4.5 MiB. The application caps evidence uploads at 3 MiB on Vercel to leave room for multipart overhead. Local/self-hosted execution retains the 10 MiB application limit. Do not increase the Vercel cap without implementing direct-to-Storage signed uploads.
+- Vercel uploads are limited to 3 MiB to remain under the Function request-body limit.
+- Evidence objects use a private Supabase Storage bucket; the connected Supabase project currently has a private bucket named rescueiq-organization-evidence.
+- The application validates PDF/JPEG/PNG signatures, structure, size, and SHA-256 before storage.
+- The scan lifecycle supports UNKNOWN, CLEAN, and QUARANTINED states, claim leases, integrity checks, and fail-closed approval/download behavior.
+- The current scanner implementation speaks the ClamAV daemon protocol over TCP. No cloud scanner endpoint/provider is configured.
+- deferred_local is now rejected in Vercel and production. The default inline mode also fails closed when no scanner is reachable.
+- No cloud scanner Edge Function or dedicated cloud scanner service is deployed.
 
-## Local Windows scanner
+Until an approved cloud scanner is configured, production evidence uploads must fail closed with a service-unavailable response. Do not mark evidence CLEAN or allow approval/download as a workaround.
 
-Requirements:
-- Docker Desktop / Docker CLI available on the operator's Windows PC.
-- RescueIQ Python virtual environment with requirements-postgres.txt installed.
-- Local .env containing the Supabase database connection and private Storage S3 credentials.
-- Database schema already deployed for the current PR branch.
-- Local scanner PC must be online while scans are processed.
+## Required cloud architecture
 
-Start the local ClamAV daemon:
+1. Private quarantine: upload evidence to the existing private Supabase Storage bucket under an organization-scoped pending prefix. Never use a public bucket or public object URL.
+2. Database job state: create an idempotent scan job/claim record with bounded retries, lease expiry, attempt count, object key, organization ID, expected byte length, SHA-256, and audit metadata.
+3. Cloud scheduler: invoke a managed Edge Function or approved cloud job runner from Supabase Cron. The current Supabase project has pg_cron, pg_net, and Vault installed; it currently has no Edge Functions deployed.
+4. Cloud scanner: call a privacy-approved managed malware scanning API or an isolated cloud-hosted ClamAV service over authenticated HTTPS. The provider must support file scanning, explicit verdicts, signature/build freshness, bounded request size, and a documented privacy/data-retention posture.
+5. Integrity verification: the worker must download the exact private object, verify byte length and SHA-256, scan those exact bytes, and bind the verdict to the object hash and scanner signature version.
+6. Fail closed: scanner timeout, authentication failure, stale signatures, malformed response, storage failure, or job conflict must leave evidence UNKNOWN/QUARANTINED and unavailable.
+7. Promotion: only a verified CLEAN verdict may move/copy the object into the normal private evidence prefix and atomically update the database record. Delete the pending object only after the metadata transaction commits.
+8. Audit and monitoring: record scanner/provider, signature version, object hash, attempt, timestamps, verdict, and failure reason without logging file contents or credentials. Alert on repeated failures and stale queues.
 
-    docker compose -f deploy/evidence-worker/docker-compose.vercel-local.yml up -d clamav
+## Provider and privacy blocker
 
-Then from the repository root, with the RescueIQ virtual environment active:
+No cloud malware-scanning provider, cloud scanner endpoint, or scanner credential is currently configured. Emergency evidence may contain personal, medical, or law-enforcement information. Do not submit it to a public multi-tenant scanner (including public sample-sharing services) without an explicit privacy/security approval and suitable contractual terms.
 
-    .\scripts\run_local_evidence_scan.ps1
+A managed cloud scanner or dedicated container service may incur charges. No resource has been purchased or provisioned. Select an approved provider and authorize any billable resource before provisioning.
 
-The PowerShell script:
-1. Forces the scanner address to 127.0.0.1.
-2. Starts the ClamAV/FreshClam container with a persistent signature volume.
-3. Runs the existing bounded evidence rescan worker against Supabase.
-4. Exits unsuccessfully if any records remain UNKNOWN or a scan/storage operation fails.
+## Local development only
 
-The scanner port is published only on 127.0.0.1:3310. Never change this to 0.0.0.0 or add a public firewall rule. FreshClam runs automatically and persists signatures in the Docker volume.
+Local ClamAV and the existing local worker may remain available for development with synthetic files. They must never be selected by Vercel production or used as the operational path for real organizations.
 
-For the local worker .env, use RESCUEIQ_ENV=development, RESCUEIQ_DEMO_MODE=0, the Supabase Session Pooler URI (port 5432) or another supported persistent connection, the private Supabase S3 credentials, and no VERCEL=1 setting. Do not reuse the Vercel transaction-pooler connection string for pg_dump or assume a local worker should inherit Vercel environment variables. Keep .env outside Git.
+## Acceptance gates
 
-## Quarantine-to-clean lifecycle
+Do not mark cloud scanning operational until a real non-production cloud integration proves:
+- private upload and organization isolation;
+- CLEAN sample is promoted only after verified scan;
+- EICAR test file is quarantined in a controlled synthetic test;
+- malformed, over-size, hash-mismatch, timeout, stale-signature, and provider-auth failures remain blocked;
+- duplicate job delivery and expired claim recovery are safe;
+- scanner outage alerts reach the configured operator;
+- no production evidence is sent to an unapproved external provider.
 
-Pending objects stay in the private pending prefix while scan_status is UNKNOWN. The local worker retrieves the exact stored bytes, validates the stored content length, metadata SHA-256 and actual SHA-256, checks the ClamAV signature build date, and scans using clamd INSTREAM.
-
-Only a CLEAN verdict triggers a copy to private/organization-evidence/{organization_id}/. The worker updates the database object key and scan status in one transaction; only after that transaction commits does it delete the pending object. If copying or database persistence fails, the evidence remains UNKNOWN and the new copy is cleaned up where possible. INFECTED and integrity-failed objects remain in the private pending prefix with QUARANTINED status.
-
-The local worker is not an always-on service. If the PC is off, newly uploaded evidence remains blocked. This is the intended fail-closed behavior for the free-tier demo profile.
-
-## Self-hosted alternative
-
-deploy/evidence-worker/docker-compose.yml remains available for a separately provisioned private Linux host. It is not required for the Vercel + Supabase profile and must not be deployed unless an existing host/network is available without new spending. Do not expose ClamAV publicly.
-
-## Operational acceptance
-
-No ClamAV container has been started by this repository update. Before marking the local scanner operational, record the FreshClam signature date, clamd version, clean-file result, EICAR detection in a controlled staging-only exercise, malformed file rejection, scanner timeout behavior and recovery after a restart. Never use real emergency evidence for scanner acceptance.
+No cloud scanner has been provisioned or tested. PR #53 remains open and draft; no deployment or merge was performed.
