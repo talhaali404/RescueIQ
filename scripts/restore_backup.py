@@ -14,6 +14,7 @@ import tempfile
 from pathlib import Path
 
 from scripts.verify_backups import verify_backup
+from scripts.backup_inventory import append_recovery_audit
 
 
 def restore_sqlite_backup(backup_dir: Path, destination: Path) -> Path:
@@ -110,7 +111,18 @@ def main() -> int:
     parser.add_argument("backup_dir", help="Timestamped backup directory")
     parser.add_argument("destination", help="New/empty isolated restore directory")
     args = parser.parse_args()
-    restored = restore_sqlite_backup(Path(args.backup_dir), Path(args.destination))
+    from datetime import datetime, timezone
+    import os
+    import uuid
+    operation_id = uuid.uuid4().hex
+    started = datetime.now(timezone.utc).isoformat()
+    append_recovery_audit({"event":"sqlite_restore_started","operation_id":operation_id,"backup_id":Path(args.backup_dir).name,"requested_database":"SQLite backup set","started_at_utc":started,"outcome":"STARTED","integrity_verification":"PENDING","decryption_outcome":"NOT_APPLICABLE","restoration_outcome":"PENDING","operator":os.environ.get("USERNAME") or os.environ.get("USER") or "operator"})
+    try:
+        restored = restore_sqlite_backup(Path(args.backup_dir), Path(args.destination))
+        append_recovery_audit({"event":"sqlite_restore_completed","operation_id":operation_id,"backup_id":Path(args.backup_dir).name,"requested_database":"SQLite backup set","started_at_utc":started,"completed_at_utc":datetime.now(timezone.utc).isoformat(),"outcome":"SUCCESS","integrity_verification":"SUCCESS","decryption_outcome":"NOT_APPLICABLE","restoration_outcome":"SUCCESS","operator":os.environ.get("USERNAME") or os.environ.get("USER") or "operator"})
+    except Exception as exc:
+        append_recovery_audit({"event":"sqlite_restore_failed","operation_id":operation_id,"backup_id":Path(args.backup_dir).name,"requested_database":"SQLite backup set","started_at_utc":started,"failed_at_utc":datetime.now(timezone.utc).isoformat(),"outcome":"FAILED","failure_reason":f"{type(exc).__name__}: {exc}"[:500],"integrity_verification":"FAILED_OR_UNKNOWN","decryption_outcome":"NOT_APPLICABLE","restoration_outcome":"FAILED_OR_UNKNOWN","operator":os.environ.get("USERNAME") or os.environ.get("USER") or "operator"})
+        raise
     print(f"Isolated restore completed: {restored}")
     print("Do not point production services at this directory without an approved recovery plan.")
     return 0
