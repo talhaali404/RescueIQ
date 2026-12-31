@@ -188,3 +188,6 @@ Organization-level PENDING offers are intentionally not actionable with a unit b
 
 
 The same device feed now also returns a bounded page of PENDING dispatch offers scoped to the enrolled device's active organization, using an independent `after_offer_id` cursor. The Android client stores these offers separately in encrypted state and displays them as incoming organization offers. The response explicitly states that a human organization membership decision is required. This read-only device feed does not add a device-token accept/reject capability; organization decisions remain protected by OWNER/ADMIN/DISPATCHER membership authorization.
+
+
+For reconciliation, the device feed includes `offer_statuses`, a bounded latest-100 status snapshot with offer status, response metadata, confirmation time and assigned unit. The Android client updates matching locally cached offer records from this snapshot, including after a human dispatcher accepts, rejects, confirms or retries an offer. The snapshot does not grant decision authority to the device.
