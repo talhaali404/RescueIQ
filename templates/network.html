@@ -200,7 +200,7 @@
  let selectedOrganizationName = '';
  let selectedOrganizationRole = '';
  let selectedConversationId = null;
- let lastMessageId = 0;
+ let lastMessageId = '0';
  let messagePollTimer = null;
  let messageEventStream = null;
  let realtimeConnectTimer = null;
@@ -419,8 +419,8 @@
    const url=IS_ADMIN?'/api/network/admin/conversations':'/api/network/organizations/'+organizationId+'/conversations';
    const data=await api(url);
    if(loadVersion!==conversationListLoadVersion||$('conversationPanel').hidden||(!IS_ADMIN&&organizationId!==selectedOrganizationId))return;
-   $('conversationList').innerHTML=data.conversations.length?data.conversations.map(item=>'<article class="network-item"><div class="network-item-main"><strong>#'+item.incident_id+' · '+esc(item.incident_title||'Incident')+'</strong><small>'+esc(item.organization_name||organizationName)+' · '+(item.last_message_at?'Latest message '+esc(item.last_message_at):'No messages yet')+'</small></div><button class="btn secondary" type="button" data-conversation="'+item.id+'">Open</button></article>').join(''):'<div class="network-empty">No incident conversations yet.</div>';
-   $('conversationList').querySelectorAll('[data-conversation]').forEach(button=>button.addEventListener('click',()=>openConversation(Number(button.dataset.conversation))));
+   $('conversationList').innerHTML=data.conversations.length?data.conversations.map(item=>'<article class="network-item"><div class="network-item-main"><strong>#'+item.incident_id+' · '+esc(item.incident_title||'Incident')+'</strong><small>'+esc(item.organization_name||organizationName)+' · '+(item.last_message_at?'Latest message '+esc(item.last_message_at):'No messages yet')+'</small></div><button class="btn secondary" type="button" data-conversation="'+(item.id_string||item.id)+'">Open</button></article>').join(''):'<div class="network-empty">No incident conversations yet.</div>';
+   $('conversationList').querySelectorAll('[data-conversation]').forEach(button=>button.addEventListener('click',()=>openConversation(button.dataset.conversation)));
   }catch(error){if(loadVersion===conversationListLoadVersion&&!$('conversationPanel').hidden&& (IS_ADMIN||organizationId===selectedOrganizationId))$('conversationList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
  }
  function closeMessageEventStream(){
@@ -437,7 +437,7 @@
    messageEventStream=stream;
    stream.addEventListener('message',event=>{
     if(conversationId!==selectedConversationId)return;
-    try{const notice=JSON.parse(event.data);if(Number(notice.conversation_id)===conversationId)void pollMessages(false);}catch(_){}
+    try{const notice=JSON.parse(event.data);if(String(notice.conversation_id)===String(conversationId))void pollMessages(false);}catch(_){}
    });
    stream.addEventListener('access_revoked',()=>{
     if(conversationId!==selectedConversationId)return;
@@ -471,7 +471,7 @@
     socket.addEventListener('open',()=>{if(conversationId===selectedConversationId&&messageEventStream===socket){socket.send(JSON.stringify({type:'auth',ticket:grant.ticket}));$('conversationFeedback').textContent='Authenticating secure live connection…';}});
     socket.addEventListener('message',event=>{
      if(conversationId!==selectedConversationId)return;
-     try{const notice=JSON.parse(event.data);if(notice.type==='network.message.created'&&Number(notice.conversation_id)===conversationId)void pollMessages(false);}catch(_){}
+     try{const notice=JSON.parse(event.data);if(notice.type==='network.message.created'&&String(notice.conversation_id)===String(conversationId))void pollMessages(false);}catch(_){}
     });
     socket.addEventListener('message',event=>{try{const state=JSON.parse(event.data);if(state.type==='ready'&&conversationId===selectedConversationId&&messageEventStream===socket){realtimeReady=true;if(realtimeConnectTimer){clearTimeout(realtimeConnectTimer);realtimeConnectTimer=null;}$('conversationFeedback').textContent='Secure live connection active.';}}catch(_){}});
     socket.addEventListener('close',()=>{
@@ -485,7 +485,7 @@
   })();
  }
  async function openConversation(id){
-  selectedConversationId=id;lastMessageId=0;$('networkMessageList').innerHTML='';$('networkMessageForm').hidden=false;
+  selectedConversationId=String(id);lastMessageId='0';$('networkMessageList').innerHTML='';$('networkMessageForm').hidden=false;
   closeMessageEventStream();
   if(messagePollTimer)clearInterval(messagePollTimer);
   if(messagePollInFlight)messagePollQueuedInitial=true;
@@ -501,14 +501,14 @@
   if(!conversationId||messagePollInFlight)return;
   messagePollInFlight=true;
   try{
-   const suffix=initial?'':'?after_id='+lastMessageId;const data=await api('/api/network/conversations/'+conversationId+'/messages'+suffix);
+   const suffix=initial?'':'?after_id='+encodeURIComponent(lastMessageId);const data=await api('/api/network/conversations/'+conversationId+'/messages'+suffix);
    // Ignore a response from a conversation that was closed or switched while
    // the request was in flight, and prevent overlapping polls from duplicating messages.
    if(conversationId!==selectedConversationId)return;
    if(initial&&data.messages.length)$('networkMessageList').innerHTML='';
    if(!data.messages.length&&initial)$('networkMessageList').innerHTML='<div class="network-empty">No messages yet. Send a coordination update.</div>';
    data.messages.forEach(message=>{
-    lastMessageId=Math.max(lastMessageId,Number(message.id));
+    const incomingMessageId=String(message.id_string||message.id);try{if(BigInt(incomingMessageId)>BigInt(lastMessageId||'0'))lastMessageId=incomingMessageId;}catch(_){}
     const item=document.createElement('article');item.className='network-message';
     item.innerHTML='<small>'+esc(message.sender_name)+' · '+esc(message.created_at)+'</small><p>'+esc(message.message_text)+'</p>';
     $('networkMessageList').appendChild(item);
