@@ -4078,18 +4078,18 @@ def health_ready():
                     JOIN pg_namespace n ON n.oid = c.relnamespace
                     WHERE n.nspname = 'public'
                       AND c.relkind IN ('r', 'p')
-                      AND c.relname = ANY(%s)
+                      AND c.relname IN (
+                          'organizations', 'organization_members',
+                          'organization_invitations', 'organization_units',
+                          'dispatch_requests', 'vehicle_location_history',
+                          'organization_unit_devices',
+                          'organization_device_telemetry_receipts',
+                          'network_conversations', 'network_messages',
+                          'organization_conversation_reads', 'organization_evidence'
+                      )
                       AND c.relrowsecurity
                       AND c.relforcerowsecurity
-                """, ([
-                    "organizations", "organization_members",
-                    "organization_invitations", "organization_units",
-                    "dispatch_requests", "vehicle_location_history",
-                    "organization_unit_devices",
-                    "organization_device_telemetry_receipts",
-                    "network_conversations", "network_messages",
-                    "organization_conversation_reads", "organization_evidence",
-                ],)).fetchone()
+                """).fetchone()
                 if not network_rls or network_rls["protected_tables"] != 12:
                     raise RuntimeError(
                         "Network tenant-isolation RLS is not FORCE-enabled "
