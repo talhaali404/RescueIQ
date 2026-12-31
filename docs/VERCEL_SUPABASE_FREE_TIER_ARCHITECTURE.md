@@ -83,3 +83,8 @@ PR #53 stays open and draft. No merge or deployment is authorized by this docume
 ## Current cloud-native implementation update — 2026-12-31
 
 The original no-purchase Free/Hobby architecture remains unsuitable as final production infrastructure. Source templates now exist for a Cloud Run ClamAV scanner, Cloud Run backup/restore/retention/replication jobs, GCS primary and independent replica buckets, and KMS envelope encryption. These templates require a separately approved Google Cloud project and billable resources; none has been provisioned. The developer PC is not part of the production runtime. See `deploy/cloud-scanner/README.md`, `deploy/cloud-backup/README.md`, `deploy/cloud-backup/CLOUD_SCHEDULER.md`, and `docs/VERCEL_ENVIRONMENT_MATRIX.md`.
+
+
+## Supabase live-state correction — 2026-12-31
+
+The existing RescueIQ Supabase project already has a private `rescueiq-organization-evidence` bucket (10 MiB, PDF/JPEG/PNG). It does not yet have the Network schema or app-table Realtime publication. Existing public tables have RLS enabled but only broad service_role policies; this is not tenant-specific RLS. The Flask app uses BIGINT custom user IDs and a direct Psycopg pool, so a reviewed identity bridge and a non-BYPASSRLS application role are required before claiming organization-level RLS. See `docs/SUPABASE_RLS_GAP_ANALYSIS.md`. No live database changes were made.
