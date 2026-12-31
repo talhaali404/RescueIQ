@@ -698,7 +698,7 @@
      const note=window.prompt('Reason for reassigning this confirmed dispatch (optional):');if(note===null)return;
      const dispatchLoadAtAction=loadVersion;
      try{
-      await api('/api/network/dispatch-requests/'+button.dataset.reassignDispatch+'/reassign',{method:'POST',body:JSON.stringify({unit_id:Number(select.value),note})});
+      await api('/api/network/dispatch-requests/'+button.dataset.reassignDispatch+'/reassign',{method:'POST',body:JSON.stringify({unit_id:select.value,note})});
       if(dispatchLoadAtAction!==adminDispatchLoadVersion||!button.isConnected)return;
       $('adminDispatchFeedback').textContent='Confirmed dispatch reassigned; the previous unit is offline for operator review.';await loadAdminDispatch();await loadLiveUnits();
      }catch(error){if(dispatchLoadAtAction===adminDispatchLoadVersion&&button.isConnected)$('adminDispatchFeedback').textContent=error.message;}
