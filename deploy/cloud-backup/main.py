@@ -25,7 +25,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 import boto3
 from botocore.config import Config
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from google.cloud import kms, storage
 from google.api_core.exceptions import NotFound, PreconditionFailed
 
@@ -38,6 +38,8 @@ FORMAT_VERSION = 1
 CHUNK_SIZE = 1024 * 1024
 MAX_EVIDENCE_BYTES = int(os.environ.get("RESCUEIQ_BACKUP_MAX_EVIDENCE_BYTES", str(2 * 1024**3)))
 LOCK_LEASE_SECONDS = int(os.environ.get("RESCUEIQ_BACKUP_LOCK_LEASE_SECONDS", "10800"))
+if MAX_EVIDENCE_BYTES <= 0 or LOCK_LEASE_SECONDS < 3600:
+    raise RuntimeError("Cloud backup capacity or lock lease configuration is invalid.")
 
 
 class BackupFailure(RuntimeError):
@@ -66,8 +68,8 @@ def parse_database_url(value: str) -> tuple[list[str], dict[str, str]]:
     username = unquote(parsed.username or "")
     password = unquote(parsed.password or "")
     database = unquote(parsed.path.lstrip("/"))
-    if not username or not database:
-        raise BackupFailure("Backup database URI is missing username or database name.")
+    if not username or not password or not database:
+        raise BackupFailure("Backup database URI is missing username, password, or database name.")
     port = str(parsed.port or 5432)
     query = parse_qs(parsed.query, keep_blank_values=True)
     sslmode = query.get("sslmode", ["require"])[0] or "require"
@@ -178,7 +180,7 @@ def build_archive(work: Path, evidence_entries: list[dict[str, object]],
                   backup_id: str, created_at: str, project_ref: str) -> tuple[Path, dict[str, object]]:
     dump_path = work / "database.dump"
     evidence_path = work / "evidence"
-    evidence_path.mkdir()
+    evidence_path.mkdir(exist_ok=True)
     run_pg_dump(dump_path)
     manifest = {
         "format_version": FORMAT_VERSION,
@@ -226,24 +228,39 @@ def encrypt_archive(archive_path: Path, backup_id: str, created_at: str,
         "plaintext": dek,
         "additional_authenticated_data": aad,
     })
-    plaintext = archive_path.read_bytes()
-    ciphertext = AESGCM(dek).encrypt(nonce, plaintext, aad)
+    encryptor = Cipher(algorithms.AES(dek), modes.GCM(nonce)).encryptor()
+    encryptor.authenticate_additional_data(aad)
+    cipher_path = archive_path.parent / f"{backup_id}.ciphertext"
+    plaintext_digest = hashlib.sha256()
+    ciphertext_digest = hashlib.sha256()
+    with archive_path.open("rb") as source, cipher_path.open("wb") as encrypted:
+        while chunk := source.read(CHUNK_SIZE):
+            plaintext_digest.update(chunk)
+            encrypted_chunk = encryptor.update(chunk)
+            ciphertext_digest.update(encrypted_chunk)
+            encrypted.write(encrypted_chunk)
+        final_chunk = encryptor.finalize()
+        ciphertext_digest.update(final_chunk)
+        encrypted.write(final_chunk)
     header = {
         **aad_fields,
         "nonce": base64.b64encode(nonce).decode("ascii"),
+        "tag": base64.b64encode(encryptor.tag).decode("ascii"),
         "wrapped_dek": base64.b64encode(wrapped.ciphertext).decode("ascii"),
         "kms_key_version": getattr(wrapped, "name", kms_key_name),
         "aad": base64.b64encode(aad).decode("ascii"),
-        "plaintext_sha256": hashlib.sha256(plaintext).hexdigest(),
-        "ciphertext_sha256": hashlib.sha256(ciphertext).hexdigest(),
+        "plaintext_sha256": plaintext_digest.hexdigest(),
+        "ciphertext_sha256": ciphertext_digest.hexdigest(),
     }
     header_bytes = json.dumps(header, sort_keys=True, separators=(",", ":")).encode("utf-8")
     artifact_path = archive_path.parent / f"{backup_id}.rqb"
-    with artifact_path.open("wb") as output:
+    with artifact_path.open("wb") as output, cipher_path.open("rb") as encrypted:
         output.write(MAGIC)
         output.write(struct.pack(">I", len(header_bytes)))
         output.write(header_bytes)
-        output.write(ciphertext)
+        while chunk := encrypted.read(CHUNK_SIZE):
+            output.write(chunk)
+    cipher_path.unlink(missing_ok=True)
     metadata = {
         "encrypted_sha256": sha256_file(artifact_path),
         "plaintext_sha256": header["plaintext_sha256"],
@@ -252,34 +269,67 @@ def encrypt_archive(archive_path: Path, backup_id: str, created_at: str,
     }
     return artifact_path, metadata
 
-
-def verify_artifact(path: Path, kms_client, expected_project_ref: str) -> dict[str, object]:
-    raw = path.read_bytes()
-    if len(raw) < 8 or raw[:4] != MAGIC:
-        raise BackupFailure("Encrypted backup envelope header is invalid.")
-    header_size = struct.unpack(">I", raw[4:8])[0]
-    if header_size <= 0 or header_size > 65536 or 8 + header_size >= len(raw):
-        raise BackupFailure("Encrypted backup envelope length is invalid.")
-    header = json.loads(raw[8:8 + header_size].decode("utf-8"))
-    ciphertext = raw[8 + header_size:]
-    if header.get("source_project_ref") != expected_project_ref:
-        raise BackupFailure("Backup source project identity does not match.")
-    if not secrets.compare_digest(hashlib.sha256(ciphertext).hexdigest(), header.get("ciphertext_sha256", "")):
-        raise BackupFailure("Encrypted backup ciphertext digest mismatch.")
-    aad = base64.b64decode(header["aad"], validate=True)
-    wrapped_dek = base64.b64decode(header["wrapped_dek"], validate=True)
-    nonce = base64.b64decode(header["nonce"], validate=True)
-    decrypted = kms_client.decrypt(request={
-        "name": header["kms_key_name"],
-        "ciphertext": wrapped_dek,
-        "additional_authenticated_data": aad,
-    })
-    plaintext = AESGCM(decrypted.plaintext).decrypt(nonce, ciphertext, aad)
-    if not secrets.compare_digest(hashlib.sha256(plaintext).hexdigest(), header["plaintext_sha256"]):
-        raise BackupFailure("Authenticated backup plaintext digest mismatch.")
-    with tarfile.open(fileobj=io.BytesIO(plaintext), mode="r:gz") as archive:
-        members = archive.getmembers()
-        names = {member.name for member in members}
+def verify_artifact(path: Path, kms_client, expected_project_ref: str,
+                    work_dir: Path) -> dict[str, object]:
+    with path.open("rb") as source:
+        prefix = source.read(8)
+        if len(prefix) < 8 or prefix[:4] != MAGIC:
+            raise BackupFailure("Encrypted backup envelope header is invalid.")
+        header_size = struct.unpack(">I", prefix[4:8])[0]
+        if header_size <= 0 or header_size > 65536:
+            raise BackupFailure("Encrypted backup envelope length is invalid.")
+        header_bytes = source.read(header_size)
+        if len(header_bytes) != header_size:
+            raise BackupFailure("Encrypted backup envelope header is truncated.")
+        header = json.loads(header_bytes.decode("utf-8"))
+        if header.get("format") != "RescueIQ-Backup" or header.get("format_version") != FORMAT_VERSION:
+            raise BackupFailure("Encrypted backup format version is unsupported.")
+        if header.get("source_project_ref") != expected_project_ref:
+            raise BackupFailure("Backup source project identity does not match.")
+        aad_fields = {
+            "format": header["format"],
+            "format_version": header["format_version"],
+            "backup_id": header["backup_id"],
+            "source_project_ref": header["source_project_ref"],
+            "created_at": header["created_at"],
+            "kms_key_name": header["kms_key_name"],
+        }
+        expected_aad = json.dumps(aad_fields, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        aad = base64.b64decode(header["aad"], validate=True)
+        if not secrets.compare_digest(aad, expected_aad):
+            raise BackupFailure("Authenticated backup metadata does not match its envelope.")
+        wrapped_dek = base64.b64decode(header["wrapped_dek"], validate=True)
+        nonce = base64.b64decode(header["nonce"], validate=True)
+        tag = base64.b64decode(header["tag"], validate=True)
+        if len(nonce) != 12 or len(tag) != 16:
+            raise BackupFailure("AES-GCM nonce or authentication tag has an invalid length.")
+        decrypted = kms_client.decrypt(request={
+            "name": header["kms_key_name"],
+            "ciphertext": wrapped_dek,
+            "additional_authenticated_data": aad,
+        })
+        decryptor = Cipher(
+            algorithms.AES(decrypted.plaintext), modes.GCM(nonce, tag)
+        ).decryptor()
+        decryptor.authenticate_additional_data(aad)
+        ciphertext_digest = hashlib.sha256()
+        plaintext_digest = hashlib.sha256()
+        plaintext_path = work_dir / f"{header['backup_id']}.verified.tar.gz"
+        with plaintext_path.open("wb") as output:
+            while chunk := source.read(CHUNK_SIZE):
+                ciphertext_digest.update(chunk)
+                plain_chunk = decryptor.update(chunk)
+                plaintext_digest.update(plain_chunk)
+                output.write(plain_chunk)
+            final_chunk = decryptor.finalize()
+            plaintext_digest.update(final_chunk)
+            output.write(final_chunk)
+        if not secrets.compare_digest(ciphertext_digest.hexdigest(), header["ciphertext_sha256"]):
+            raise BackupFailure("Encrypted backup ciphertext digest mismatch.")
+        if not secrets.compare_digest(plaintext_digest.hexdigest(), header["plaintext_sha256"]):
+            raise BackupFailure("Authenticated backup plaintext digest mismatch.")
+    with tarfile.open(name=str(plaintext_path), mode="r:gz") as archive:
+        names = {member.name for member in archive.getmembers()}
         if "database.dump" not in names or "manifest.json" not in names:
             raise BackupFailure("Backup archive is missing required database or manifest files.")
         manifest_file = archive.extractfile("manifest.json")
@@ -291,18 +341,17 @@ def verify_artifact(path: Path, kms_client, expected_project_ref: str) -> dict[s
         dump_file = archive.extractfile("database.dump")
         if dump_file is None:
             raise BackupFailure("Database dump could not be read.")
-        with tempfile.NamedTemporaryFile(prefix="rescueiq-verify-", suffix=".dump") as dump:
+        dump_path = work_dir / f"{header['backup_id']}.verified.dump"
+        with dump_path.open("wb") as dump:
             while chunk := dump_file.read(CHUNK_SIZE):
                 dump.write(chunk)
-            dump.flush()
-            check = subprocess.run(
-                ["pg_restore", "--list", dump.name],
-                capture_output=True, text=True, timeout=300,
-            )
-            if check.returncode != 0:
-                raise BackupFailure("Read-back PostgreSQL archive validation failed.")
+        check = subprocess.run(
+            ["pg_restore", "--list", str(dump_path)],
+            capture_output=True, text=True, timeout=300,
+        )
+        if check.returncode != 0:
+            raise BackupFailure("Read-back PostgreSQL archive validation failed.")
     return manifest
-
 
 def acquire_lock(bucket, project_ref: str, backup_id: str):
     lock = bucket.blob(f"locks/{project_ref}/daily.json")
@@ -343,7 +392,7 @@ def run_backup() -> None:
     try:
         with tempfile.TemporaryDirectory(prefix="rescueiq-cloud-backup-") as temp:
             work = Path(temp)
-            evidence_entries = copy_evidence(work / "evidence-source")
+            evidence_entries = copy_evidence(work / "evidence")
             archive_path, manifest = build_archive(work, evidence_entries, backup_id, created_at, project_ref)
             artifact_path, crypto_metadata = encrypt_archive(archive_path, backup_id, created_at, project_ref)
             object_name = f"rescueiq/{project_ref}/{created_at[:10]}/{backup_id}.rqb"
@@ -361,7 +410,7 @@ def run_backup() -> None:
                 blob.download_to_filename(readback.name, if_generation_match=blob.generation, checksum="crc32c")
                 if not secrets.compare_digest(sha256_file(Path(readback.name)), crypto_metadata["encrypted_sha256"]):
                     raise BackupFailure("Cloud backup read-back SHA-256 verification failed.")
-                verified_manifest = verify_artifact(Path(readback.name), kms.KeyManagementServiceClient(), project_ref)
+                verified_manifest = verify_artifact(Path(readback.name), kms.KeyManagementServiceClient(), project_ref, work)
             if verified_manifest.get("backup_id") != backup_id:
                 raise BackupFailure("Read-back manifest backup ID mismatch.")
             valid_record = {
@@ -385,8 +434,6 @@ def run_backup() -> None:
                 content_type="application/json",
                 if_generation_match=0,
             )
-            blob.metadata = {**(blob.metadata or {}), "state": "VALID"}
-            blob.patch(if_generation_match=blob.generation)
             LOG.info("Backup VALID id=%s object=%s duration_seconds=%.1f",
                      backup_id, object_name, time.monotonic() - started)
     finally:
