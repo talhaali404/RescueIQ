@@ -69,6 +69,17 @@ Production must not depend on the developer's PC, Windows Task Scheduler, local 
 10. **Realtime**: keep REST polling/SSE fallback until a secure Supabase Auth/JWT and RLS authorization bridge is implemented. Do not publish sensitive tables or enable public channels as a shortcut.
 11. **Monitoring**: Vercel/Supabase observability plus cloud job/scanner/backup failure alerts with verified destinations.
 
+## Evidence rescan scheduler source update — 2026-12-31
+
+The branch now contains a cloud-only scheduling path for evidence rescans:
+
+- The Flask Function exposes a dedicated-secret-protected `POST /api/cron/evidence-rescan` endpoint. It handles no more than one due evidence record per invocation and uses the existing claim-fenced storage-integrity and malware-scan implementation.
+- `vercel.json` includes the `scripts/**` package so the rescan function can import the existing worker logic in the Vercel bundle.
+- Migration 007 schedules the endpoint every minute through the already-installed Supabase Cron/pg_net/Vault extensions. It resolves the endpoint URL and request secret from Vault at execution time rather than embedding secret material in SQL or the cron command.
+- Required Vault names are `rescueiq_evidence_cron_url` and `rescueiq_evidence_cron_secret`; Vercel requires `RESCUEIQ_EVIDENCE_CRON_SECRET` and optionally `RESCUEIQ_EVIDENCE_RESCAN_STALE_DAYS`.
+
+This is source implementation only. Migration 007 is not applied; Vault values and Vercel variables are not provisioned; the Vercel endpoint is not deployed; no scan has been executed through this path. A privacy-approved cloud scanner endpoint and credentials remain prerequisites. A queued pg_net request is not proof of a successful scan; acceptance must inspect HTTP responses, scan-state transitions, audit records and the evidence-rescan heartbeat. The endpoint's one-object-per-minute throughput has not been load- or latency-tested.
+
 ## Current blockers
 
 - Owner action: connect the existing Vercel project to the GitHub repository; current connected Vercel Git integration exposes no GitHub namespace/repository.
