@@ -890,6 +890,7 @@ def install_organization_network(
     @network_limit("30 per minute")
     def rescan_organization_evidence(evidence_id):
         with connect() as db:
+            begin_network_write(db)
             lock_clause = " FOR UPDATE" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
             evidence = db.execute(f"""
                 SELECT id, organization_id, object_key, size_bytes, sha256, status,
