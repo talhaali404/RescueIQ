@@ -1030,3 +1030,13 @@ No Vercel project settings, environment variables, domains, Git associations, or
 - [x] Added a regression test proving a user with no membership in the owning organization receives 404 when attempting to download its evidence by ID.
 - [ ] Signed URL endpoint is not yet implemented. Current downloads are streamed through the authenticated Flask API after integrity verification; this is a safer current access path than exposing direct object URLs, but it does not satisfy the requested expiring signed-URL feature.
 - [ ] Supabase Storage RLS remains unconfigured for app tables; server-side S3 credentials bypass Supabase Storage RLS. Keep credentials server-only and require a future bucket-specific policy/JWT integration before direct browser access.
+
+
+## Auxiliary PostgreSQL connection pooling — 2026-12-31
+
+- [x] Updated `rescueiq_db.py`, used by Drone and Butterfly modules, to lease connections from one lazy process-local psycopg pool instead of opening a new PostgreSQL TCP connection for every auxiliary operation.
+- [x] On Vercel the auxiliary pool is bounded to one connection per warm function instance, with minimum size zero, five-second acquisition/connect timeouts, TLS required and server-side prepared statements disabled for Supabase transaction-pooler compatibility.
+- [x] Added pool lifecycle cleanup and context-managed commit/rollback/return semantics. SQLite local-development behavior remains unchanged.
+- [x] Added unit tests for pooled connection leasing, SQL placeholder translation and Vercel pool sizing; added them to Cloud Infrastructure CI and its PR path filters.
+- [ ] The exact Vercel PostgreSQL login role, Supabase pooler endpoint and production connection behavior remain unverified because the database URL secret was not decrypted and no live DB connection test was authorized in this turn.
+- [ ] The main Flask app pool and auxiliary module pool are separate bounded pools; total connection budget must account for both per warm Vercel instance.
