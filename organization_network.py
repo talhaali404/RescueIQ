@@ -2444,26 +2444,42 @@ def install_organization_network(
         try:
             with connect() as db:
                 begin_network_write(db)
-                lock_clause = " FOR UPDATE OF d, i, o" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
-                offer = db.execute(f"""
-                    SELECT d.id, d.organization_id, d.status, i.status AS incident_status,
-                           o.status AS organization_status
-                    FROM dispatch_requests d
-                    JOIN incidents i ON i.id=d.incident_id
-                    JOIN organizations o ON o.id=d.organization_id
-                    WHERE d.id=?{lock_clause}
-                """, (request_id,)).fetchone()
-                if not offer:
+                postgres = app.config.get("RESCUEIQ_USE_POSTGRES")
+                dispatch_ref = db.execute(
+                    "SELECT incident_id, organization_id FROM dispatch_requests WHERE id=?",
+                    (request_id,),
+                ).fetchone()
+                if not dispatch_ref:
                     return json_error("Dispatch offer not found.", 404)
+                incident_lock = " FOR UPDATE" if postgres else ""
+                incident = db.execute(
+                    f"SELECT id, status FROM incidents WHERE id=?{incident_lock}",
+                    (dispatch_ref["incident_id"],),
+                ).fetchone()
+                organization_lock = " FOR UPDATE" if postgres else ""
+                organization = db.execute(
+                    f"SELECT id, status FROM organizations WHERE id=?{organization_lock}",
+                    (dispatch_ref["organization_id"],),
+                ).fetchone()
+                dispatch_lock = " FOR UPDATE" if postgres else ""
+                offer = db.execute(
+                    f"""SELECT id, incident_id, organization_id, status
+                        FROM dispatch_requests
+                        WHERE id=? AND incident_id=? AND organization_id=?{dispatch_lock}""",
+                    (request_id, dispatch_ref["incident_id"], dispatch_ref["organization_id"]),
+                ).fetchone()
+                if not incident or not organization or not offer:
+                    return json_error("Dispatch offer or its lifecycle records no longer exist.", 404)
                 if offer["status"] != "ACCEPTED":
                     return json_error("Only an accepted organization offer can be confirmed.", 409)
-                if offer["organization_status"] != "ACTIVE":
+                if organization["status"] != "ACTIVE":
                     return json_error("The responding organization is not active and verified.", 409)
-                if str(offer["incident_status"]).casefold() in {"resolved", "closed", "cancelled"}:
+                if str(incident["status"]).casefold() in {"resolved", "closed", "cancelled"}:
                     return json_error("The incident is no longer active.", 409)
                 claimed = db.execute("""
                     UPDATE organization_units SET availability='BUSY'
                     WHERE id=? AND organization_id=? AND availability='AVAILABLE'
+                      AND latitude IS NOT NULL AND longitude IS NOT NULL
                       AND last_seen_at IS NOT NULL AND last_seen_at>=?
                 """, (unit_id, offer["organization_id"], cutoff))
                 if claimed.rowcount != 1:
@@ -2514,24 +2530,39 @@ def install_organization_network(
         try:
             with connect() as db:
                 begin_network_write(db)
-                # Match confirmation/cancellation by locking the dispatch row
-                # and lifecycle records before touching either response unit.
-                lock_clause = " FOR UPDATE OF d, i, o" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
-                offer = db.execute(f"""
-                    SELECT d.id, d.organization_id, d.status, d.unit_id,
-                           i.status AS incident_status, o.status AS organization_status
-                    FROM dispatch_requests d
-                    JOIN incidents i ON i.id=d.incident_id
-                    JOIN organizations o ON o.id=d.organization_id
-                    WHERE d.id=?{lock_clause}
-                """, (request_id,)).fetchone()
-                if not offer:
+                # Lock in the global incident -> organization -> dispatch ->
+                # unit order, matching incident resolution and offer creation.
+                postgres = app.config.get("RESCUEIQ_USE_POSTGRES")
+                dispatch_ref = db.execute(
+                    "SELECT incident_id, organization_id FROM dispatch_requests WHERE id=?",
+                    (request_id,),
+                ).fetchone()
+                if not dispatch_ref:
                     return json_error("Dispatch offer not found.", 404)
+                incident_lock = " FOR UPDATE" if postgres else ""
+                incident = db.execute(
+                    f"SELECT id, status FROM incidents WHERE id=?{incident_lock}",
+                    (dispatch_ref["incident_id"],),
+                ).fetchone()
+                organization_lock = " FOR UPDATE" if postgres else ""
+                organization = db.execute(
+                    f"SELECT id, status FROM organizations WHERE id=?{organization_lock}",
+                    (dispatch_ref["organization_id"],),
+                ).fetchone()
+                dispatch_lock = " FOR UPDATE" if postgres else ""
+                offer = db.execute(
+                    f"""SELECT id, incident_id, organization_id, status, unit_id
+                        FROM dispatch_requests
+                        WHERE id=? AND incident_id=? AND organization_id=?{dispatch_lock}""",
+                    (request_id, dispatch_ref["incident_id"], dispatch_ref["organization_id"]),
+                ).fetchone()
+                if not incident or not organization or not offer:
+                    return json_error("Dispatch offer or its lifecycle records no longer exist.", 404)
                 if offer["status"] != "CONFIRMED" or offer["unit_id"] is None:
                     return json_error("Only a confirmed assignment can be reassigned.", 409)
-                if offer["organization_status"] != "ACTIVE":
+                if organization["status"] != "ACTIVE":
                     return json_error("The responding organization is not active and verified.", 409)
-                if str(offer["incident_status"]).casefold() in {"resolved", "closed", "cancelled"}:
+                if str(incident["status"]).casefold() in {"resolved", "closed", "cancelled"}:
                     return json_error("The incident is no longer active.", 409)
                 if unit_id == offer["unit_id"]:
                     return json_error("Choose a different replacement unit.", 409)
