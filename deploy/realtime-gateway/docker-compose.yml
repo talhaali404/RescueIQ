@@ -13,6 +13,9 @@ services:
       RESCUEIQ_REALTIME_ALLOWED_ORIGINS: ${RESCUEIQ_REALTIME_ALLOWED_ORIGINS:?set exact HTTPS origins}
     expose:
       - "8080"
+    networks:
+      - default
+      - realtime
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health/ready', timeout=3)"]
       interval: 30s
@@ -34,3 +37,8 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+networks:
+  realtime:
+    name: rescueiq-realtime
+    external: true
