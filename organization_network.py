@@ -351,8 +351,26 @@ def init_organization_schema(connect, use_postgres=False):
                 conversation_id {fk} NOT NULL REFERENCES network_conversations(id) ON DELETE CASCADE,
                 sender_user_id {fk} NOT NULL REFERENCES users(id),
                 message_text TEXT NOT NULL,
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                client_request_id TEXT
             )
+        """)
+        # Optional client request IDs make message retries idempotent without
+        # changing the existing message contract for older clients.
+        if use_postgres:
+            db.execute(
+                "ALTER TABLE network_messages ADD COLUMN IF NOT EXISTS client_request_id TEXT"
+            )
+        else:
+            message_columns = {
+                row["name"] for row in db.execute("PRAGMA table_info(network_messages)").fetchall()
+            }
+            if "client_request_id" not in message_columns:
+                db.execute("ALTER TABLE network_messages ADD COLUMN client_request_id TEXT")
+        db.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_network_message_idempotency
+            ON network_messages(conversation_id, sender_user_id, client_request_id)
+            WHERE client_request_id IS NOT NULL
         """)
         db.execute(f"""
             CREATE TABLE IF NOT EXISTS organization_conversation_reads (
