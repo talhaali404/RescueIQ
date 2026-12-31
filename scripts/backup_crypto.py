@@ -308,13 +308,13 @@ def decrypt_backup(source: Path, destination: Path, key: bytes) -> Path:
 
 def generate_key(destination: Path) -> Path:
     destination = destination.expanduser().absolute()
-    destination.parent.mkdir(parents=True, exist_ok=True)
     try:
         destination.parent.resolve().relative_to(Path(__file__).resolve().parents[1])
     except ValueError:
         pass
     else:
         raise ValueError("Recovery key files must be stored outside the RescueIQ repository.")
+    destination.parent.mkdir(parents=True, exist_ok=True)
     encoded = base64.b64encode(secrets.token_bytes(32)).decode("ascii") + "\n"
     descriptor = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
@@ -322,18 +322,18 @@ def generate_key(destination: Path) -> Path:
             stream.write(encoded)
             stream.flush()
             os.fsync(stream.fileno())
-    except Exception:
-        destination.unlink(missing_ok=True)
-        raise
-    if os.name == "posix":
-        os.chmod(destination, 0o600)
-    elif os.name == "nt":
-        # Restrict the new key file to the current Windows account.
-        username = os.environ.get("USERNAME", "")
-        if username:
+        if os.name == "posix":
+            os.chmod(destination, 0o600)
+        elif os.name == "nt":
+            username = os.environ.get("USERNAME", "").strip()
+            if not username:
+                raise RuntimeError("Cannot identify the current Windows account for key ACL setup.")
             subprocess.run(["icacls", str(destination), "/inheritance:r",
                             "/grant:r", f"{username}:(R)"], capture_output=True,
                            text=True, check=True, timeout=30)
+    except Exception:
+        destination.unlink(missing_ok=True)
+        raise
     return destination
 
 
