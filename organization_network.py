@@ -2437,6 +2437,118 @@ def install_organization_network(
         return jsonify({"request_id": request_id, "unit_id": unit_id, "status": "CONFIRMED",
                         "message": "Human dispatcher confirmation recorded. No external agency dispatch was sent."})
 
+    @bp.post("/api/network/dispatch-requests/<int(min=1,max=9223372036854775807):request_id>/reassign")
+    @login_required
+    @admin_required
+    @network_limit("30 per minute")
+    def reassign_dispatch_offer(request_id):
+        data = payload()
+        raw_unit_id = data.get("unit_id")
+        if isinstance(raw_unit_id, bool) or not (
+                isinstance(raw_unit_id, int)
+                or (isinstance(raw_unit_id, str) and raw_unit_id.isascii()
+                    and raw_unit_id.isdecimal() and len(raw_unit_id) <= 19)):
+            return json_error("A valid positive 64-bit replacement unit ID is required.")
+        unit_id = int(raw_unit_id)
+        if unit_id <= 0 or unit_id > 9223372036854775807:
+            return json_error("A valid positive 64-bit replacement unit ID is required.")
+        raw_note = data.get("note", "")
+        if not isinstance(raw_note, str):
+            return json_error("Reassignment note must be text.")
+        note = raw_note.strip()
+        if len(note) > 1000:
+            return json_error("Reassignment note must not exceed 1000 characters.")
+
+        cutoff = utc_text(datetime.now(timezone.utc) - timedelta(minutes=2))
+        try:
+            with connect() as db:
+                # Match confirmation/cancellation by locking the dispatch row
+                # and lifecycle records before touching either response unit.
+                lock_clause = " FOR UPDATE OF d, i, o" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
+                offer = db.execute(f"""
+                    SELECT d.id, d.organization_id, d.status, d.unit_id,
+                           i.status AS incident_status, o.status AS organization_status
+                    FROM dispatch_requests d
+                    JOIN incidents i ON i.id=d.incident_id
+                    JOIN organizations o ON o.id=d.organization_id
+                    WHERE d.id=?{lock_clause}
+                """, (request_id,)).fetchone()
+                if not offer:
+                    return json_error("Dispatch offer not found.", 404)
+                if offer["status"] != "CONFIRMED" or offer["unit_id"] is None:
+                    return json_error("Only a confirmed assignment can be reassigned.", 409)
+                if offer["organization_status"] != "ACTIVE":
+                    return json_error("The responding organization is not active and verified.", 409)
+                if str(offer["incident_status"]).casefold() in {"resolved", "closed", "cancelled"}:
+                    return json_error("The incident is no longer active.", 409)
+                if unit_id == offer["unit_id"]:
+                    return json_error("Choose a different replacement unit.", 409)
+
+                unit_lock = " FOR UPDATE" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
+                units = db.execute(f"""
+                    SELECT id, organization_id, availability, latitude, longitude, last_seen_at
+                    FROM organization_units
+                    WHERE id IN (?, ?)
+                    ORDER BY id{unit_lock}
+                """, (offer["unit_id"], unit_id)).fetchall()
+                units_by_id = {row["id"]: row for row in units}
+                previous_unit = units_by_id.get(offer["unit_id"])
+                replacement_unit = units_by_id.get(unit_id)
+                if not previous_unit or previous_unit["organization_id"] != offer["organization_id"]:
+                    return json_error("The existing assignment no longer belongs to the responding organization.", 409)
+                if previous_unit["availability"] != "BUSY":
+                    return json_error("The currently assigned unit is not marked BUSY; reconcile its status before reassignment.", 409)
+                if not replacement_unit:
+                    return json_error("Replacement response unit not found.", 404)
+                if replacement_unit["organization_id"] != offer["organization_id"]:
+                    return json_error("Replacement unit must belong to the responding organization.", 403)
+                if (replacement_unit["availability"] != "AVAILABLE"
+                        or replacement_unit["latitude"] is None
+                        or replacement_unit["longitude"] is None
+                        or not replacement_unit["last_seen_at"]
+                        or replacement_unit["last_seen_at"] < cutoff):
+                    return json_error("Choose a fresh, available unit from the responding organization.", 409)
+
+                claimed = db.execute("""
+                    UPDATE organization_units SET availability='BUSY'
+                    WHERE id=? AND organization_id=? AND availability='AVAILABLE'
+                      AND latitude IS NOT NULL AND longitude IS NOT NULL
+                      AND last_seen_at IS NOT NULL AND last_seen_at>=?
+                """, (unit_id, offer["organization_id"], cutoff))
+                if claimed.rowcount != 1:
+                    return json_error("Replacement unit changed during reassignment. Refresh and try again.", 409)
+
+                reassigned_at = utc_text()
+                updated = db.execute("""
+                    UPDATE dispatch_requests
+                    SET unit_id=?, confirmed_by=?, confirmed_at=?, confirmation_note=?
+                    WHERE id=? AND status='CONFIRMED' AND unit_id=?
+                """, (unit_id, session["user_id"], reassigned_at, note or None,
+                      request_id, offer["unit_id"]))
+                if updated.rowcount != 1:
+                    raise DispatchConfirmationConflict()
+                released = db.execute("""
+                    UPDATE organization_units SET availability='OFFLINE'
+                    WHERE id=? AND organization_id=? AND availability='BUSY'
+                """, (offer["unit_id"], offer["organization_id"]))
+                if released.rowcount != 1:
+                    raise DispatchConfirmationConflict()
+                if record_audit_event:
+                    record_audit_event(
+                        db, "dispatch.assignment_reassigned", "dispatch_request", request_id,
+                        {"organization_id": offer["organization_id"],
+                         "previous_unit_id": offer["unit_id"], "unit_id": unit_id,
+                         "reassignment_note": note},
+                    )
+        except DispatchConfirmationConflict:
+            return json_error("Dispatch assignment changed during reassignment; no replacement was saved.", 409)
+        except Exception:
+            app.logger.exception("Dispatch reassignment failed")
+            return json_error("Dispatch reassignment could not be saved.", 500)
+        return jsonify({"request_id": request_id, "previous_unit_id": offer["unit_id"],
+                        "unit_id": unit_id, "status": "CONFIRMED",
+                        "message": "Human dispatcher reassignment recorded. No external agency dispatch was sent."})
+
     @bp.post("/api/network/dispatch-requests/<int(min=1,max=9223372036854775807):request_id>/cancel")
     @login_required
     @admin_required
