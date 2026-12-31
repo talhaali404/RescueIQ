@@ -926,3 +926,19 @@ No cloud resources, credentials, DNS, database schema/data, or deployments were 
 - [blocked] Cloud Run scanner deployment requires an approved cloud project, Artifact Registry, Secret Manager secret, runtime identity/IAM, endpoint ingress/auth decision, and explicit approval for ongoing billable min-instance/CPU/memory usage. Vercel scanner URL/token are not configured.
 - [ ] Next: continue Vercel configuration/environment matrix and Supabase least-privilege DB role review; then prepare cloud backup/export runner and KMS envelope workflow.
 - [blocked] No tests/builds/lint/security scans or container build were run in this coding increment. No database migration, cloud provisioning, deployment, or merge. PR #53 remains open/draft.
+
+
+## Cloud-only infrastructure implementation increment — 2026-12-31
+
+- [x] Added `docs/VERCEL_ENVIRONMENT_MATRIX.md`: 32 Vercel variables inventoried by scope without decrypting values. Confirmed separate Preview/Production DB URL entries, but shared SECRET_KEY/cron/base URL and shared evidence bucket/endpoint/region configuration require owner-reviewed separation.
+- [x] Added `deploy/cloud-scanner/`: Cloud Run ClamAV/FreshClam scanner container, authenticated health/scan API, private Unix socket, non-root runtime, bounded upload/concurrency, SHA-256 byte verification, signature freshness, fail-closed behavior, Cloud Run service template and deployment runbook.
+- [x] Production runtime hardening: production requires Supabase PostgreSQL on any host; production does not load developer .env; local ClamAV fallback is disabled for production and Vercel.
+- [x] Added `deploy/cloud-backup/`: Cloud Run Job for PostgreSQL 17 consistent public-schema export, shared-snapshot per-table row counts, private evidence export, streaming AES-256-GCM with fresh DEK/nonce, KMS wrapping/version metadata, GCS create-only upload, read-back authenticated verification and VALID marker.
+- [x] Added isolated restore job: source/target project separation checks, empty target guard, KMS/GCM authentication, evidence byte restoration into target bucket, pg_restore single transaction, row-count/constraint verification and audit.
+- [x] Added integrity-aware retention and independent GCS replication jobs, with shared per-backup generation-guarded operation locks across restore/retention/replication.
+- [x] Added primary/replica Cloud Run Job templates and Cloud Scheduler runbook. All resources remain templates; no GCP project, resource, secret, IAM binding, scheduler, bucket, KMS key or billable service was created.
+- [blocked] Vercel existing project is unlinked from GitHub. Owner must connect the existing `rescueiq-command-center` project to `talhaali404/RescueIQ`; available Vercel tools cannot safely re-link this existing project.
+- [blocked] Cloud Run/GCS/KMS/Secret Manager/Cloud Scheduler and an independently administered replica project require provider approval and ongoing costs.
+- [blocked] No isolated non-production Supabase target, private target evidence bucket or target DB credentials are available; no migration or restore was run.
+- [ ] Next: add CI build/import/smoke acceptance for cloud scanner and backup containers, then continue Supabase least-privilege DB/RLS design and realtime auth bridge.
+- [blocked] No test/build/lint/security scan or runtime acceptance has been performed for the new cloud service source yet. PR #53 remains open/draft; no merge/deployment.
