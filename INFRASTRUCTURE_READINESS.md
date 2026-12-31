@@ -669,3 +669,40 @@ No SQL was changed, no migration was applied, and no existing data was modified 
 The application already implements a global PostgreSQL-backed fixed-window rate limiter. In production with Supabase PostgreSQL configured, `app.py` automatically changes the default `memory://` URI to `rescueiq-postgres://`; `rescueiq_rate_limit_storage.py` stores SHA-256 hashes of limiter keys and uses atomic PostgreSQL UPSERTs. The existing Supabase project already contains `public.rate_limit_counters` and the required index. This removes the need for a separate Redis service for rate limiting.
 
 Status: IMPLEMENTED IN SOURCE / TABLE PROVISIONED / NOT OPERATIONALLY VERIFIED. The Vercel DB login role and cross-instance behavior have not been verified; no traffic/load test was run. Do not add `RESCUEIQ_RATE_LIMIT_STORAGE_URI` merely to activate this path—the production code selects it automatically when `RESCUEIQ_DATABASE_URL` is configured.
+
+
+## Vercel project and environment review — 2026-12-31
+
+### Existing project (no settings changed)
+
+- Existing project found and reused for inspection: `rescueiq-command-center` (`prj_JgawgZ2QPLyPBu3AtLe9fjibxrqA`) under the existing Hobby team. No duplicate project was created.
+- Framework is configured as Flask. Repository `vercel.json` declares Flask, a 60-second `app.py` function, Mumbai region `bom1`, and includes templates, static assets, migrations and Python modules. Project defaults also use `bom1`, 300-second default function timeout, and Fluid compute.
+- Existing project domains include `rescueiqx.vercel.app` and `rescueiq-command-center.vercel.app`; no DNS or domain records were changed.
+- Latest inspected deployment is READY but has `target=null` (not a Production target). Its Git metadata points to `talhaali404/RescueIQ`, branch `feature/national-emergency-network`, commit `de04eec554094505e2ee6cc68d9229e9cae69a2c`. This proves a Git-sourced preview deployment existed.
+- Vercel's Git deployment-context lookup returned an empty `linkedProjects` list despite that deployment metadata. The current Git connection therefore needs owner-side confirmation. No linking operation was attempted because the available linking action can create/reuse a project and may trigger a preview deployment; it does not safely reconnect an existing unlinked project by name. Avoid duplicate projects and automatic deployment until the existing association is resolved.
+- Existing project is marked `live=false` in the project API response. This is not proof of a production outage; the latest deployment is a ready preview deployment and no Production deployment was created in this review.
+
+### Environment-variable inventory (names and targets only)
+
+- `RESCUEIQ_DATABASE_URL`: separate Preview and Production entries exist; values were not decrypted. Both entries are sensitive. The actual DB login role and whether Preview uses an isolated database remain unverified.
+- `RESCUEIQ_EVIDENCE_S3_ACCESS_KEY_ID` and `RESCUEIQ_EVIDENCE_S3_SECRET_ACCESS_KEY`: separate Development, Preview and Production sensitive entries exist. Values were not decrypted.
+- `RESCUEIQ_EVIDENCE_STORAGE_PROVIDER`, `RESCUEIQ_EVIDENCE_S3_BUCKET`, `RESCUEIQ_EVIDENCE_S3_ENDPOINT_URL`, `RESCUEIQ_EVIDENCE_S3_REGION`: currently shared across Development, Preview and Production. This does not prove the underlying bucket/credentials are isolated. Confirm bucket and account separation before real evidence is accepted in Preview.
+- `SECRET_KEY`, `CRON_SECRET`, `RESCUEIQ_CRON_SECRET`, and `RESCUEIQ_ENV` currently target both Preview and Production. `RESCUEIQ_ENV` has value `production` for both environments. This appears to be an intentional safeguard to keep both hosted targets on PostgreSQL/production-mode behavior, but it also means Preview is treated as production by application runtime checks. Review and split only after defining the intended Preview security and database behavior; no value was changed.
+- `RESCUEIQ_ALLOW_EPHEMERAL_RATE_LIMIT` is set to `1` for Preview and Production. Application code only honors this for Vercel demo mode; it does not override the production shared PostgreSQL/Redis requirement when demo mode is off. Still remove or set to `0` in Production after confirming DEMO_MODE is off and production DB rate limiting is healthy.
+- Existing SMTP, Gemini, admin and gateway settings were inventoried by key/target only. Secret values were not requested, decrypted, printed, or changed. Some are Production-only and others have Preview counterparts.
+- The WIF/Cloud Run variables required by `deploy/cloud-scanner/VERCEL_GCP_WIF.md` are not present in the inventory. Vercel OIDC enablement and Google WIF bindings are not yet verified.
+
+### Current acceptance state
+
+| Item | State |
+|---|---|
+| Existing project/framework | CONFIGURED; Flask |
+| Function routing/runtime | CONFIGURED IN REPO; build/route behavior requires deployment verification |
+| Git repository association | PARTIALLY EVIDENCED; latest deployment has Git metadata, team context reports no linked project |
+| Environment variable separation | PARTIAL; DB and S3 credentials have separate targets, several shared runtime/security variables remain |
+| Secret values | NOT INSPECTED; no secrets decrypted |
+| WIF/OIDC | NOT CONFIGURED/VERIFIED |
+| Production deployment | NOT AUTHORIZED; none initiated |
+| PR #53 | OPEN; NOT MERGED |
+
+No Vercel project settings, environment variables, domains, Git associations, or deployments were changed in this review.
