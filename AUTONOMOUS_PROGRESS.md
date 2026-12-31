@@ -343,3 +343,10 @@ Desktop dispatch selector precision: the administrator's verified-organization d
 - Follow-up hardening: added a 35-minute service execution ceiling, a two-minute stop timeout and bounded retry policy; the runbook now documents journal review and host-level alerting when retries are exhausted. No runtime validation was performed.
 
 - Backup publication integrity improvement: `scripts/backup_databases.py` now rechecks every final published database archive/file for regular-file status, exact byte length and SHA-256 after copying the manifest last. A mismatch aborts publication and cleans up the incomplete destination. The runbook describes this final-copy verification. No tests or backup/restore commands were run.
+
+
+## PostgreSQL connection-pool implementation
+- Replaced per-operation direct PostgreSQL connections with a lazy, per-process `psycopg_pool.ConnectionPool`. The existing adapter now borrows a pooled connection for each context and delegates commit/rollback and return-to-pool behavior to the pool context manager.
+- Pool settings are bounded and configurable: minimum size 1–16 (default 1), maximum size 1–32 (default 8), and acquisition timeout 1–30 seconds (default 5). Minimum cannot exceed maximum. Pool construction occurs lazily so a pre-fork WSGI master does not create and share a live pool across child processes.
+- Added `psycopg-pool` to the application requirements, documented environment settings, and added per-process connection-budget guidance to the production runbook.
+- This is implementation/configuration only. No PostgreSQL service was provisioned and no pool startup, saturation, outage-recovery, concurrency or transaction tests were run. Pool sizing must be reviewed against the actual managed database connection limit before production use.
