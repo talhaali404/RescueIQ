@@ -90,7 +90,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Regression coverage was added for the above cases; tests have not been executed under the current instruction.
 
 ## Current active task
-Continue production-hardening reviews of deployment and recovery lifecycle paths. Backup manifest validation, bounded hashing, PostgreSQL TLS handling, evidence storage client cleanup and deployment documentation accuracy have been improved; no execution checks were run.
+Continue production-hardening reviews of deployment and recovery lifecycle paths. Backup manifest validation, bounded hashing, PostgreSQL TLS handling, portable SQLite URI handling, evidence storage client cleanup and deployment documentation accuracy have been improved; no execution checks were run.
 
 ## Remaining implementation tasks
 1. Finish source-level worker lifecycle review and implement any justified narrow fixes.
@@ -108,7 +108,7 @@ Continue production-hardening reviews of deployment and recovery lifecycle paths
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`eaa5e60883e7b5b99a06db0aa962002f86d611f6`
+`d83e637f7c95b26e75693a71d6660aa3f058528e`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -142,3 +142,5 @@ PostgreSQL backup hardening: TLS certificate and key settings parsed from the da
 Operational documentation reconciliation: the production runbook now accurately describes the Render web/Redis blueprint and the separate evidence-worker and realtime-gateway Docker Compose assets. It distinguishes those existing templates from infrastructure that remains unprovisioned, including the main app container, reverse proxy, private evidence services, gateway hosting, and scheduler. No deployment or validation commands were run.
 
 Backup recovery hardening: verification now validates manifest version and structure, rejects symlinked manifests and duplicate/unsafe filenames, validates SHA-256 formatting, and compares recorded sizes before hashing. Checksums remain streamed in bounded chunks. No tests or operational restore drills were run.
+
+SQLite backup portability: backup creation, backup verification, and isolated restore now construct read-only SQLite URIs with pathlib's URI-escaping `as_uri()` rather than interpolating filesystem paths. This handles spaces and reserved path characters consistently across Windows and POSIX paths. No commands or validation checks were run.
