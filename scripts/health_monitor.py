@@ -110,6 +110,7 @@ def main() -> int:
     checks = {
         "web liveness": base + "/health/live",
         "web readiness (database and Redis)": base + "/health/ready",
+        "evidence scanner and signature freshness": base + "/health/evidence",
         "escalation worker": base + "/health/worker",
     }
     gateway = os.environ.get("RESCUEIQ_MONITOR_GATEWAY_BASE_URL", "").strip()
