@@ -90,47 +90,99 @@ def rescan_one(evidence_id: int) -> str:
     # this same batch. The worker runs each batch in a short-lived subprocess,
     # so the process releases the client and its connection pool on exit.
 
-    with rescueiq.connect() as db:
-        updated = db.execute(
-            """
-            UPDATE organization_evidence
-            SET scan_status=?, scanned_at=?, scan_token=NULL, scan_claimed_at=NULL
-            WHERE id=? AND scan_token=?
-            """,
-            (status, rescueiq.utc_text(), evidence_id, scan_token),
-        )
-        if updated.rowcount != 1:
-            logger.warning("Evidence rescan claim changed before completion: id=%s", evidence_id)
-            return "CONFLICT"
-        if status == "QUARANTINED" and evidence["status"] == "APPROVED":
-            suspended = db.execute("""
-                UPDATE organizations SET status='SUSPENDED', reviewed_by=NULL,
-                    reviewed_at=?, review_note=?
-                WHERE id=? AND status='ACTIVE'
-            """, (rescueiq.utc_text(),
-                  "An approved verification document failed malware or integrity rescan.",
-                  evidence["organization_id"]))
-            if suspended.rowcount == 1:
-                db.execute("""
-                    UPDATE organization_members SET status='SUSPENDED', organization_suspension_restore=1
-                    WHERE organization_id=? AND status='ACTIVE'
-                """, (evidence["organization_id"],))
-                with rescueiq.app.test_request_context():
-                    rescueiq.record_audit_event(
-                        db, "organization.suspended_evidence_quarantine",
-                        "organization", evidence["organization_id"],
-                        {"evidence_id": evidence_id, "scan_status": status,
-                         "source": "scheduled_worker"},
-                    )
-        with rescueiq.app.test_request_context():
-            rescueiq.record_audit_event(
-                db,
-                "organization.evidence_rescanned",
-                "organization_evidence",
-                evidence_id,
-                {"organization_id": evidence["organization_id"],
-                 "scan_status": status, "source": "scheduled_worker"},
+    try:
+        with rescueiq.connect() as db:
+            updated = db.execute(
+                """
+                UPDATE organization_evidence
+                SET scan_status=?, scanned_at=?, scan_token=NULL, scan_claimed_at=NULL
+                WHERE id=? AND scan_token=?
+                """,
+                (status, rescueiq.utc_text(), evidence_id, scan_token),
             )
+            if updated.rowcount != 1:
+                logger.warning("Evidence rescan claim changed before completion: id=%s", evidence_id)
+                return "CONFLICT"
+            if status == "QUARANTINED" and evidence["status"] == "APPROVED":
+                suspended = db.execute("""
+                    UPDATE organizations SET status='SUSPENDED', reviewed_by=NULL,
+                        reviewed_at=?, review_note=?
+                    WHERE id=? AND status='ACTIVE'
+                """, (rescueiq.utc_text(),
+                      "An approved verification document failed malware or integrity rescan.",
+                      evidence["organization_id"]))
+                if suspended.rowcount == 1:
+                    organization_id = evidence["organization_id"]
+                    db.execute("""
+                        UPDATE organization_members
+                        SET status='SUSPENDED', organization_suspension_restore=1
+                        WHERE organization_id=? AND status='ACTIVE'
+                    """, (organization_id,))
+                    # Match the synchronous admin-rescan path: a quarantined
+                    # approved document suspends the organization, cancels all
+                    # live offers and takes previously BUSY units offline.
+                    dispatches = db.execute("""
+                        SELECT id, status, unit_id FROM dispatch_requests
+                        WHERE organization_id=? AND status IN ('PENDING', 'ACCEPTED', 'CONFIRMED')
+                        ORDER BY id
+                    """, (organization_id,)).fetchall()
+                    for dispatch in dispatches:
+                        cancelled = db.execute("""
+                            UPDATE dispatch_requests
+                            SET status='CANCELLED',
+                                confirmation_note=?
+                            WHERE id=? AND status IN ('PENDING', 'ACCEPTED', 'CONFIRMED')
+                        """, ("Organization suspended after an approved verification document failed malware or integrity rescan.",
+                              dispatch["id"]))
+                        if cancelled.rowcount == 1:
+                            if dispatch["unit_id"] is not None:
+                                db.execute("""
+                                    UPDATE organization_units SET availability='OFFLINE'
+                                    WHERE id=? AND organization_id=? AND availability='BUSY'
+                                """, (dispatch["unit_id"], organization_id))
+                            with rescueiq.app.test_request_context():
+                                rescueiq.record_audit_event(
+                                    db, "dispatch.offer_cancelled", "dispatch_request", dispatch["id"],
+                                    {"organization_id": organization_id,
+                                     "reason": "organization_suspended",
+                                     "previous_status": dispatch["status"],
+                                     "source": "scheduled_worker"},
+                                )
+                    with rescueiq.app.test_request_context():
+                        rescueiq.record_audit_event(
+                            db, "organization.suspended_evidence_quarantine",
+                            "organization", organization_id,
+                            {"evidence_id": evidence_id, "scan_status": status,
+                             "source": "scheduled_worker"},
+                        )
+            with rescueiq.app.test_request_context():
+                rescueiq.record_audit_event(
+                    db,
+                    "organization.evidence_rescanned",
+                    "organization_evidence",
+                    evidence_id,
+                    {"organization_id": evidence["organization_id"],
+                     "scan_status": status, "source": "scheduled_worker"},
+                )
+    except Exception:
+        # A failed persistence transaction must never leave a stale CLEAN
+        # verdict. Best-effort release the fenced claim as UNKNOWN so the
+        # next worker cycle can retry immediately instead of waiting 15 min.
+        logger.exception("Could not persist evidence rescan result: id=%s", evidence_id)
+        try:
+            with rescueiq.connect() as db:
+                db.execute(
+                    """
+                    UPDATE organization_evidence
+                    SET scan_status='UNKNOWN', scanned_at=NULL,
+                        scan_token=NULL, scan_claimed_at=NULL
+                    WHERE id=? AND scan_token=?
+                    """,
+                    (evidence_id, scan_token),
+                )
+        except Exception:
+            logger.exception("Could not release failed evidence rescan claim: id=%s", evidence_id)
+        return "UNKNOWN"
     logger.info("Evidence rescan id=%s status=%s detail=%s", evidence_id, status, detail)
     return status
 
