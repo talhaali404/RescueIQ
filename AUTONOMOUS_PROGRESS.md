@@ -1491,3 +1491,18 @@ Commits:
 
 Commits:
 - `4ecbcc292d7e8b6e4cc250cd826785321a198d39` — fix final-field triage owner filtering.
+
+## Native human dispatcher session API — initial backend implementation (2026-12-31)
+
+- [x] Added a native mobile sign-in endpoint using the existing account password verifier and signed Flask session; returns a CSRF token and marks responses no-store.
+- [x] Added authenticated session-status and logout endpoints.
+- [x] Rejected administrator password-only mobile sign-in so this route cannot bypass the existing TOTP/recovery MFA flow.
+- [x] Kept dispatch decision authorization on the existing OWNER/ADMIN/DISPATCHER membership path; device bearer credentials are not accepted as human identity.
+- [x] Wired the existing password verifier and CSRF token generator into the Network blueprint; documented cookie/CSRF handling and security boundaries.
+- [ ] Android native sign-in UI, encrypted session persistence and accept/reject controls still need integration.
+- [ ] No tests, builds, lint, QA, security scans or runtime checks were run. Source implementation is not operationally verified.
+
+Commits:
+- `6a8488b78f0f7ce25388f4f3f8da920a41e7f281` — add native human session API.
+- `a471c5f9f3d8baba938a767f4a7707fe36c2e3d1` — register session routes after limiter setup.
+- `ac0d9a202b9a6b7feae490bd76e3d47217d67956` — wire password and CSRF dependencies.
