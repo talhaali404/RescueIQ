@@ -21,7 +21,6 @@
 | Retention | Supabase-native scheduled retention only after a supported export/restore pipeline exists | Not implemented; never delete backups or evidence as a substitute for verified retention |
 | Realtime | Supabase Realtime private channels with a short-lived identity JWT bridge | Not implemented; REST polling remains fallback |
 | Monitoring | Vercel and Supabase logs/health surfaces | Basic health endpoints exist; alert routing and delivery are not verified |
-| Android | GitHub Actions cloud build; physical-device acceptance | Build workflow prepared; build pending; no physical device acceptance |
 
 ## 2. Confirmed live provider state (read-only inspection, 2026-12-31)
 
@@ -141,7 +140,7 @@ Do not declare production-ready until all of the following have actual evidence:
 9. Supabase Realtime private-channel authorization and reconnect/replay behavior are verified, or the polling fallback is explicitly accepted.
 10. Rate limiting is verified across multiple Vercel instances.
 11. Monitoring alerts are configured and actual delivery is confirmed.
-12. Android cloud build passes; physical-device acceptance is recorded separately when a device is available.
+12. Complete browser and operational acceptance for the desktop Network portal.
 13. Security and failure testing passes with no unresolved critical/high vulnerabilities.
 14. Agency identity, legal authorization, operating procedures, and emergency-service acceptance are signed off.
 
