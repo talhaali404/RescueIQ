@@ -1295,6 +1295,9 @@ def install_organization_network(
                 """, (organization_id, user["id"])).fetchone()
                 previous_role = None
                 if existing:
+                    if existing["status"] == "ACTIVE" and existing["member_role"] == role:
+                        return jsonify({"organization_id": organization_id, "user_id": user["id"],
+                                        "member_role": role, "status": "ACTIVE"}), 200
                     if existing["status"] != "REVOKED":
                         return json_error("This account already has an active or suspended membership.", 409)
                     if actor["member_role"] == "ADMIN" and existing["member_role"] == "ADMIN":
@@ -1358,6 +1361,9 @@ def install_organization_network(
                 role == "ADMIN" or target["member_role"] == "ADMIN"
             ):
                 return json_error("Only the organization owner can manage administrator roles.", 403)
+            if target["member_role"] == role:
+                return jsonify({"organization_id": organization_id, "user_id": user_id,
+                                "member_role": role, "status": "ACTIVE"}), 200
             updated = db.execute("""
                 UPDATE organization_members SET member_role=?
                 WHERE organization_id=? AND user_id=? AND status='ACTIVE' AND member_role=?
@@ -1385,8 +1391,13 @@ def install_organization_network(
                 SELECT member_role, status FROM organization_members
                 WHERE organization_id=? AND user_id=?{target_lock}
             """, (organization_id, user_id)).fetchone()
-            if not target or target["status"] != "ACTIVE":
-                return json_error("Active organization member not found.", 404)
+            if not target:
+                return json_error("Organization member not found.", 404)
+            if target["status"] == "REVOKED":
+                return jsonify({"organization_id": organization_id, "user_id": user_id,
+                                "status": "REVOKED"}), 200
+            if target["status"] != "ACTIVE":
+                return json_error("Only an active organization member can be revoked.", 409)
             if target["member_role"] == "OWNER":
                 return json_error("The organization owner cannot be removed here.", 409)
             if actor["member_role"] == "ADMIN" and target["member_role"] == "ADMIN":
