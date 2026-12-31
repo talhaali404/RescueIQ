@@ -241,3 +241,6 @@ Audit idempotency refinement: repeated dispatch-offer submissions that create no
 
 
 Desktop message retry state refinement: successful message submissions now clear the pending idempotency key even when the user has switched conversations before the response arrives. Failed/uncertain submissions retain the key for retry. This prevents both duplicate delivery and accidental suppression of a later intentional identical message. Jinja tokens remained unchanged and the syntax skeleton parsed; no UI tests were run.
+
+
+Desktop reassignment ID precision: the admin portal now sends replacement unit IDs as decimal strings rather than JavaScript numbers, preserving full 64-bit IDs without floating-point rounding. Jinja token sequence stayed unchanged; syntax skeleton and delimiter checks passed. No UI tests were run.
