@@ -408,3 +408,7 @@ Desktop dispatch selector precision: the administrator's verified-organization d
 ## Dispatch retry recovery
 - Added an administrator-only retry endpoint for terminal CANCELLED/REJECTED offers. It serializes on incident → organization → dispatch, requires the incident and organization to remain active, rejects inconsistent retained unit assignments, clears terminal response/confirmation fields, and returns idempotently when the offer is already PENDING.
 - Retry history preserves the original request creation timestamp and requester; the new retry is captured in a separate audit event. No unit is automatically reserved and human confirmation remains required. No tests or runtime dispatch operations were performed.
+
+
+- Scanner preflight alignment: added the seven-day ClamAV signature-age setting to the Render application environment template and upgraded `scripts/check_network_readiness.py` to check clamd PING/PONG plus a parseable, non-stale signature database build date. The preflight remains read-only and does not prove malware detection, storage isolation or operational availability. The Render declaration is configuration only; no service was provisioned or deployed.
+- Organization readiness: added `organization_invitations` to `/health/ready` required database tables so missing invitation schema is surfaced as not-ready rather than failing later in invitation API requests.
