@@ -115,6 +115,79 @@ def _retention_set(records: list[dict], daily_keep: int, weekly_keep: int,
     return keep
 
 
+
+
+def _daily_backup_running(bucket, project_ref: str) -> bool:
+    lock = bucket.blob(f"locks/{project_ref}/daily.json")
+    try:
+        lock.reload()
+        record = json.loads(lock.download_as_bytes().decode("utf-8"))
+        expiry = _timestamp(record["lease_expires_at"])
+        return expiry > datetime.now(timezone.utc)
+    except NotFound:
+        return False
+    except Exception:
+        # A malformed or unreadable global lock is not permission to clean up.
+        return True
+
+
+def _cleanup_unmarked_artifacts(bucket, project_ref: str, max_age_days: int) -> int:
+    if _daily_backup_running(bucket, project_ref):
+        LOG.info("Skipping orphan cleanup while the daily backup lease is active.")
+        return 0
+    cutoff = datetime.now(timezone.utc) - timedelta(days=max_age_days)
+    removed = 0
+    for listed_blob in bucket.list_blobs(prefix=f"rescueiq/{project_ref}/"):
+        if not listed_blob.name.endswith(".rqb") or not listed_blob.time_created:
+            continue
+        if listed_blob.time_created > cutoff:
+            continue
+        backup_id = Path(listed_blob.name).stem
+        marker = bucket.blob(f"valid/{project_ref}/{backup_id}.json")
+        if marker.exists():
+            continue
+        operation_lock = _acquire_operation_lock(bucket, project_ref, backup_id, "orphan-cleanup")
+        if operation_lock is None:
+            continue
+        lock_blob, lock_generation = operation_lock
+        try:
+            artifact = bucket.blob(listed_blob.name)
+            artifact.reload()
+            if artifact.generation != listed_blob.generation or marker.exists():
+                continue
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+            audit_base = {
+                "backup_id": backup_id,
+                "source_project_ref": project_ref,
+                "object_name": artifact.name,
+                "object_generation": str(artifact.generation),
+                "object_created_at": artifact.time_created.isoformat() if artifact.time_created else None,
+                "reason": "No VALID marker after configured orphan grace period.",
+            }
+            intent = bucket.blob(f"orphan-audit/{project_ref}/{stamp}/{backup_id}.intent.json")
+            intent.upload_from_string(
+                json.dumps({"action": "ORPHAN_DELETE_INTENT", **audit_base}, sort_keys=True, separators=(",", ":")),
+                content_type="application/json",
+                if_generation_match=0,
+            )
+            artifact.delete(if_generation_match=artifact.generation)
+            confirmed = bucket.blob(f"orphan-audit/{project_ref}/{stamp}/{backup_id}.confirmed.json")
+            confirmed.upload_from_string(
+                json.dumps({
+                    "action": "ORPHAN_DELETE_CONFIRMED",
+                    **audit_base,
+                    "deleted_at": datetime.now(timezone.utc).isoformat(),
+                }, sort_keys=True, separators=(",", ":")),
+                content_type="application/json",
+                if_generation_match=0,
+            )
+            removed += 1
+            LOG.info("Removed unmarked cloud backup artifact backup_id=%s", backup_id)
+        finally:
+            _release_operation_lock(lock_blob, lock_generation)
+    return removed
+
+
 def main() -> None:
     project_ref = required("RESCUEIQ_BACKUP_SOURCE_PROJECT_REF")
     bucket = storage.Client().bucket(required("RESCUEIQ_BACKUP_GCS_BUCKET"))
@@ -123,9 +196,10 @@ def main() -> None:
         weekly_keep = int(os.environ.get("RESCUEIQ_RETENTION_WEEKLY_KEEP", "4"))
         monthly_keep = int(os.environ.get("RESCUEIQ_RETENTION_MONTHLY_KEEP", "12"))
         max_age_days = int(os.environ.get("RESCUEIQ_RETENTION_MAX_AGE_DAYS", "400"))
+        orphan_max_age_days = int(os.environ.get("RESCUEIQ_BACKUP_ORPHAN_MAX_AGE_DAYS", "7"))
     except ValueError as exc:
         raise BackupFailure("Cloud backup retention configuration is invalid.") from exc
-    if not 1 <= daily_keep <= 90 or not 1 <= weekly_keep <= 52 or not 1 <= monthly_keep <= 36 or not 30 <= max_age_days <= 3650:
+    if not 1 <= daily_keep <= 90 or not 1 <= weekly_keep <= 52 or not 1 <= monthly_keep <= 36 or not 30 <= max_age_days <= 3650 or not 1 <= orphan_max_age_days <= 3650:
         raise BackupFailure("Cloud backup retention values are outside their allowed bounds.")
 
     markers = []
@@ -230,7 +304,8 @@ def main() -> None:
             LOG.info("Deleted expired verified backup_id=%s", backup_id)
         finally:
             _release_operation_lock(lock_blob, lock_generation)
-    LOG.info("Retention complete; recoverable_backups=%s deleted=%s", len(verified), deleted)
+    orphaned = _cleanup_unmarked_artifacts(bucket, project_ref, orphan_max_age_days)
+    LOG.info("Retention complete; recoverable_backups=%s deleted=%s unmarked_removed=%s", len(verified), deleted, orphaned)
 
 
 if __name__ == "__main__":
