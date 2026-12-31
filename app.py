@@ -147,7 +147,9 @@ POSTGRES_POOL_MIN_SIZE = _bounded_database_pool_setting(
     "RESCUEIQ_DB_POOL_MIN_SIZE", 1, 1, 16
 ) if USE_POSTGRES else 1
 POSTGRES_POOL_MAX_SIZE = _bounded_database_pool_setting(
-    "RESCUEIQ_DB_POOL_MAX_SIZE", 8, 1, 32
+    "RESCUEIQ_DB_POOL_MAX_SIZE",
+    1 if os.environ.get("VERCEL", "").strip() == "1" else 8,
+    1, 32
 ) if USE_POSTGRES else 8
 POSTGRES_POOL_TIMEOUT = _bounded_database_pool_setting(
     "RESCUEIQ_DB_POOL_TIMEOUT_SECONDS", 5, 1, 30
@@ -172,6 +174,13 @@ def _get_postgres_pool():
                     kwargs={
                         "row_factory": postgres_row_factory,
                         "connect_timeout": 5,
+                        # Vercel uses Supabase's shared transaction pooler:
+                        # one client connection per warm function instance,
+                        # TLS required, and server-prepared statements disabled.
+                        **({
+                            "sslmode": "require",
+                            "prepare_threshold": 0,
+                        } if os.environ.get("VERCEL", "").strip() == "1" else {}),
                     },
                     open=False,
                     name="rescueiq-web",
