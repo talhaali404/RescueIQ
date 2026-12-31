@@ -109,7 +109,7 @@ Continue the remaining source-level API and realtime authorization review. Recen
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`9f3c3a479b13d44de5a4f03b61854cf333670a75`
+`3909d1e002ce60e2c805ca13fab7230d6b5d4acb`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -277,3 +277,6 @@ Device API abuse control: telemetry batch, status and heartbeat rate limits now 
 
 
 Dispatch response messaging: exact retries and first-time responses now return distinct accurate messages for ACCEPT versus REJECT, instead of showing the acceptance/confirmation explanation for rejected offers. No checks were run.
+
+
+Reassignment retry response accuracy: an idempotent reassignment retry now reports only the current unit ID instead of falsely labeling that same unit as the previous assignment. No checks were run.
