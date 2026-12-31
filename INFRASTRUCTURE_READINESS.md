@@ -502,3 +502,11 @@ No provider resource, environment variable, database object, DNS record, deploym
 - Production with PostgreSQL now selects rescueiq-postgres:// by default; in-memory fallback is accepted only when demo mode is enabled. Existing Vercel flag alone no longer enables in-memory production limits.
 - Added migrations/postgresql/004_rate_limit_storage.sql with RLS, service_role access, expiry index, and a Supabase Cron cleanup job.
 - Migration not applied; backend not operationally verified. Apply only after the approved migration/backup staging gate.
+
+
+## Realtime authorization and escalation function hardening — 2026-12-31
+
+- Read-only auth inventory: 3 RescueIQ users in public.users and 0 Supabase Auth users in auth.users. The current application uses Flask sessions; no identity bridge exists for Supabase Realtime.
+- Supabase Realtime publication contains no tables and no Edge Functions are deployed. Keep Realtime disabled; REST polling/SSE remains authoritative until Supabase Auth/JWT and organization RLS are integrated and tested.
+- Added docs/REALTIME_AUTHORIZATION_READINESS.md documenting the staged identity migration and privacy/security requirements. No user accounts or Auth settings were changed.
+- Read-only inspection confirmed public.rescueiq_process_escalations() is not SECURITY DEFINER and has no pinned function search_path. Added migration 005_harden_escalation_search_path.sql to set search_path to pg_catalog, public. Migration is prepared only; not applied.
