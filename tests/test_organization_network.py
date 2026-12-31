@@ -126,7 +126,8 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
         content_type="multipart/form-data",
     )
     assert upload.status_code == 201
-    assert evidence_store.last_put["ServerSideEncryption"] == "AES256"
+    assert evidence_store.last_put["Bucket"] == "private-evidence-test-bucket"
+    assert "ServerSideEncryption" not in evidence_store.last_put
     assert "ACL" not in evidence_store.last_put
     evidence_id = upload.get_json()["evidence_id"]
     evidence_metadata = client.get(
@@ -1802,7 +1803,7 @@ def test_scheduled_evidence_worker_keeps_scanner_failures_blocked_and_recovers(m
         network, "_evidence_store",
         lambda: ("s3", "private-worker-test-bucket", evidence_store),
     )
-    monkeypatch.setattr(network, "_scan_evidence", lambda stream, expected_sha256=None: "CLEAN")
+    monkeypatch.setattr(network, "_scan_evidence", lambda stream, expected_sha256=None: {"verdict": "CLEAN", "provider": "test"})
 
     user_id = _create_user()
     client = rescueiq.app.test_client()
@@ -1877,7 +1878,7 @@ def test_scheduled_evidence_worker_keeps_scanner_failures_blocked_and_recovers(m
             WHERE organization_id=? AND user_id=?
         """, (organization_id, user_id))
 
-    monkeypatch.setattr(network, "_scan_evidence", lambda stream, expected_sha256=None: "INFECTED")
+    monkeypatch.setattr(network, "_scan_evidence", lambda stream, expected_sha256=None: {"verdict": "INFECTED", "provider": "test"})
     assert evidence_worker.rescan_one(evidence_id) == "QUARANTINED"
     with rescueiq.connect() as db:
         suspended_org = db.execute(
