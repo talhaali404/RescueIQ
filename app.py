@@ -3553,7 +3553,7 @@ def review_incident(incident_id):
                     "ai_confidence_snapshot": (
                         int(confidence_match.group(1))
                         if (confidence_match := re.search(
-                            r"AI confidence: category (\\d{1,3})%",
+                            r"AI confidence: category (\d{1,3})%",
                             str(incident["ai_reason"] or ""),
                         ))
                         else None
@@ -3561,7 +3561,7 @@ def review_incident(incident_id):
                     "ai_confidence_method_snapshot": (
                         method_match.group(1).strip()
                         if (method_match := re.search(
-                            r"Confidence method: ([^\\.]+)\\.",
+                            r"Confidence method: ([^\.]+)\\.",
                             str(incident["ai_reason"] or ""),
                         ))
                         else "unspecified"
@@ -3687,7 +3687,6 @@ def export_incident_calibration_labels():
         predicted_category = details.get("ai_category_snapshot")
         if true_category not in allowed_categories or predicted_category not in allowed_categories:
             continue
-        reason = str(details.get("ai_reason_snapshot") or "")
         confidence = details.get("ai_confidence_snapshot")
         if isinstance(confidence, bool) or not isinstance(confidence, int):
             continue
