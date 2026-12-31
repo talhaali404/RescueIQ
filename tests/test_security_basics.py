@@ -753,7 +753,7 @@ def test_production_uses_shared_supabase_postgres_rate_limit_storage():
     ) == "redis://managed.example.test:6379/0"
     assert rescueiq_app._resolve_rate_limit_storage_uri(
         "memory://", is_production=True, use_postgres=True, allow_ephemeral=True
-    ) == "memory://"
+    ) == "rescueiq-postgres://"
     with pytest.raises(RuntimeError, match="Production requires shared Redis or Supabase PostgreSQL"):
         rescueiq_app._resolve_rate_limit_storage_uri(
             "memory://", is_production=True, use_postgres=False, allow_ephemeral=False
