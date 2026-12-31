@@ -1,0 +1,37 @@
+apiVersion: run.googleapis.com/v1
+kind: Job
+metadata:
+  name: rescueiq-replica-backup-retention
+spec:
+  template:
+    spec:
+      taskCount: 1
+      parallelism: 1
+      template:
+        spec:
+          serviceAccountName: rescueiq-replica-retention@REPLICA_PROJECT_ID.iam.gserviceaccount.com
+          maxRetries: 1
+          timeoutSeconds: 7200s
+          containers:
+            - image: REGION-docker.pkg.dev/PROJECT_ID/ARTIFACT_REPOSITORY/rescueiq-cloud-backup:RELEASE_TAG
+              command:
+                - python
+                - -u
+                - retention.py
+              resources:
+                limits:
+                  cpu: "2"
+                  memory: 8Gi
+              env:
+                - name: RESCUEIQ_BACKUP_SOURCE_PROJECT_REF
+                  value: SUPABASE_PROJECT_REF
+                - name: RESCUEIQ_BACKUP_GCS_BUCKET
+                  value: INDEPENDENT_REPLICA_BUCKET
+                - name: RESCUEIQ_RETENTION_DAILY_KEEP
+                  value: "7"
+                - name: RESCUEIQ_RETENTION_WEEKLY_KEEP
+                  value: "4"
+                - name: RESCUEIQ_RETENTION_MONTHLY_KEEP
+                  value: "12"
+                - name: RESCUEIQ_RETENTION_MAX_AGE_DAYS
+                  value: "400"
