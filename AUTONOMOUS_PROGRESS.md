@@ -78,3 +78,5 @@ PR: #53 — keep OPEN and DRAFT.
 - Organization evidence, member, device, organization and dispatch list responses now include exact decimal-string ID aliases for browser actions. This avoids JavaScript number precision loss when records use large 64-bit database IDs.
 - Response-unit and live-unit list responses also expose exact string IDs for their UI actions.
 - Changes are source-level only; no tests, builds, lint, QA, merge or deployment were run.
+
+- Conversation list responses now include exact string aliases for conversation, incident and organization IDs so browser actions retain full 64-bit values.
