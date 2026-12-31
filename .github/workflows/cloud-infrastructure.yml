@@ -1,0 +1,131 @@
+name: RescueIQ Cloud Infrastructure
+
+on:
+  push:
+    branches:
+      - feature/national-emergency-network
+    paths:
+      - "deploy/cloud-scanner/**"
+      - "deploy/cloud-backup/**"
+      - "app.py"
+      - "organization_network.py"
+      - ".github/workflows/cloud-infrastructure.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "deploy/cloud-scanner/**"
+      - "deploy/cloud-backup/**"
+      - "app.py"
+      - "organization_network.py"
+      - ".github/workflows/cloud-infrastructure.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rescueiq-cloud-infrastructure-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cloud-scanner:
+    name: Cloud scanner container and AV smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build scanner image
+        run: docker build --pull -t rescueiq-cloud-scanner:ci deploy/cloud-scanner
+
+      - name: Start scanner
+        env:
+          SCANNER_TOKEN: ci-only-rescueiq-cloud-scanner-token-64-characters-long-not-production
+        run: |
+          docker run -d --name rescueiq-cloud-scanner-ci \
+            --memory=6g --cpus=2 \
+            -p 8080:8080 \
+            -e RESCUEIQ_CLOUD_SCANNER_TOKEN="$SCANNER_TOKEN" \
+            -e RESCUEIQ_CLOUD_SCANNER_MAX_SIGNATURE_AGE_SECONDS=604800 \
+            rescueiq-cloud-scanner:ci
+
+      - name: Wait for fresh ClamAV signatures and scanner readiness
+        env:
+          SCANNER_TOKEN: ci-only-rescueiq-cloud-scanner-token-64-characters-long-not-production
+        run: |
+          ready=0
+          for attempt in $(seq 1 120); do
+            if curl --silent --fail http://127.0.0.1:8080/startup >/tmp/scanner-startup.json; then
+              ready=1
+              break
+            fi
+            sleep 5
+          done
+          if [ "$ready" -ne 1 ]; then
+            docker logs rescueiq-cloud-scanner-ci
+            exit 1
+          fi
+          curl --silent --show-error --fail \
+            -H "Authorization: Bearer $SCANNER_TOKEN" \
+            http://127.0.0.1:8080/health | tee /tmp/scanner-health.json
+          grep -q '"status":"ready"' /tmp/scanner-health.json
+
+      - name: Scan benign and EICAR test payloads
+        env:
+          SCANNER_TOKEN: ci-only-rescueiq-cloud-scanner-token-64-characters-long-not-production
+        run: |
+          printf '%s' 'RescueIQ cloud scanner benign smoke test.' >/tmp/rescueiq-clean.txt
+          clean_sha="$(sha256sum /tmp/rescueiq-clean.txt | cut -d' ' -f1)"
+          curl --silent --show-error --fail \
+            -H "Authorization: Bearer $SCANNER_TOKEN" \
+            -H "Content-Type: application/octet-stream" \
+            -H "X-RescueIQ-SHA256: $clean_sha" \
+            --data-binary @/tmp/rescueiq-clean.txt \
+            http://127.0.0.1:8080/v1/scan | tee /tmp/rescueiq-clean-result.json
+          grep -q '"verdict":"CLEAN"' /tmp/rescueiq-clean-result.json
+
+          printf '%s' 'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' >/tmp/rescueiq-eicar.txt
+          eicar_sha="$(sha256sum /tmp/rescueiq-eicar.txt | cut -d' ' -f1)"
+          curl --silent --show-error --fail \
+            -H "Authorization: Bearer $SCANNER_TOKEN" \
+            -H "Content-Type: application/octet-stream" \
+            -H "X-RescueIQ-SHA256: $eicar_sha" \
+            --data-binary @/tmp/rescueiq-eicar.txt \
+            http://127.0.0.1:8080/v1/scan | tee /tmp/rescueiq-eicar-result.json
+          grep -q '"verdict":"INFECTED"' /tmp/rescueiq-eicar-result.json
+
+      - name: Scanner logs on failure
+        if: failure()
+        run: docker logs rescueiq-cloud-scanner-ci || true
+
+      - name: Stop scanner
+        if: always()
+        run: docker rm -f rescueiq-cloud-scanner-ci || true
+
+  cloud-backup:
+    name: Cloud backup/restore/retention/replication source validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install cloud backup dependencies
+        run: python -m pip install --upgrade pip && pip install -r deploy/cloud-backup/requirements.txt
+
+      - name: Compile and import all cloud job modules
+        env:
+          PYTHONPATH: deploy/cloud-backup
+        run: |
+          python -m compileall -q deploy/cloud-backup
+          python -c "import main, restore, retention, replicate; print('cloud backup modules imported')"
+
+      - name: Build cloud backup job image
+        run: docker build --pull -t rescueiq-cloud-backup:ci deploy/cloud-backup
