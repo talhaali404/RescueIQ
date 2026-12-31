@@ -7,17 +7,19 @@
   const buttons=[...panel.querySelectorAll("[data-review-choice]")];
   const csrf=document.querySelector('meta[name="csrf-token"]')?.content;
   const categories=["Fire","Medical","Road Accident","Security","Flood","Other"];
-  const currentCategory=document.querySelector(".detail-facts div:first-child b")?.textContent?.trim()||"";
   const categoryLabel=document.createElement("label");
   categoryLabel.htmlFor="incidentVerifiedCategory";
   categoryLabel.textContent="Human-reviewed category (required to confirm)";
   const categorySelect=document.createElement("select");
   categorySelect.id="incidentVerifiedCategory";
   categorySelect.className="incident-verified-category";
+  const promptOption=document.createElement("option");
+  promptOption.value="";promptOption.textContent="Select the category verified by the operator";
+  promptOption.disabled=true;promptOption.selected=true;
+  categorySelect.appendChild(promptOption);
   categories.forEach(category=>{
     const option=document.createElement("option");
     option.value=category;option.textContent=category;
-    option.selected=category===currentCategory;
     categorySelect.appendChild(option);
   });
   const noteLabel=note?.previousElementSibling;
