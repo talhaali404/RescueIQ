@@ -1437,3 +1437,20 @@ Commits:
 - `1d470a820d9d7d4d50e77601247918d874686dba` — open inbox from notifications.
 - `89535d1e4ab52bd1ad921fcb81e9dd330a212a86` — document Android pending-offer inbox.
 - `2e66f1e0b6a78b7be1980e2c63e19748d41981df` — document pending-offer device feed.
+
+
+## Android offer-state reconciliation follow-up (2026-12-31)
+
+- [x] Device dispatch feed now includes a bounded latest-100 organization offer status snapshot in addition to incremental pending offers.
+- [x] Android encrypted inbox reconciles cached offer status, response note, confirmation time and assigned unit from the status snapshot, so operator decisions made in the Network portal are reflected on the field device.
+- [x] Reconciliation also allows a retried existing offer ID to return to PENDING in the local view without granting the device any decision authority.
+- [x] Updated Android and Network API documentation.
+- [ ] Human mobile sign-in and native accept/reject controls remain unimplemented; pending offer decisions continue to require OWNER/ADMIN/DISPATCHER membership through the existing authorized portal.
+- [ ] Android build and physical-device acceptance remain unverified. No build, tests, lint, QA or security scan was run.
+
+Commits:
+- `96f6a3648095b1fe8492169cd9cd48ab219cd2ff` — expose recent offer status updates.
+- `61c4a3a3695ca58721ab83f0b26209e01ecd5691` — refresh Android cached offer status.
+- `315f61c0f54c7e0e27bbe1a0ebedf1bc716f6322` — display updated offer decisions in inbox.
+- `118e7e70203c9b3e1280bbd70a3b44833b40a4ee` — document Android status reconciliation.
+- `401f1a762b88cf9a44b2c2a00147518e00407137` — document device offer status API.
