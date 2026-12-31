@@ -159,3 +159,8 @@ Owners and administrators can create seven-day, role-scoped invitations for an e
 ## Organization membership recovery
 
 Organization owners and authorized administrators can reinstate a membership previously marked `REVOKED` by adding the account again. Reinstatement updates the existing membership row rather than creating a duplicate, records a distinct audit event, and applies the requested role under the same organization-first lock. An administrator cannot reinstate an administrator membership; that remains an owner-only action. Memberships in `SUSPENDED` or other non-revoked states are not silently reactivated by this path, preserving organization-level and independent suspension decisions.
+
+
+### Dispatch retry recovery
+
+Administrators can retry a previously CANCELLED or REJECTED dispatch offer through `POST /api/network/dispatch-requests/{request_id}/retry`. The endpoint locks the incident, organization and dispatch in the established order, requires an active incident and active verified organization, refuses to retry while a previous unit reference remains, and clears only terminal response/assignment fields. A PENDING retry is idempotent; every actual retry is audited. The original `created_at` and `requested_by` history is preserved. This does not automatically assign a unit or send an external agency dispatch.
