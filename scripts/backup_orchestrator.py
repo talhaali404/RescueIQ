@@ -1,6 +1,6 @@
 """Serialized, retryable encrypted RescueIQ backup job entry point."""
 from __future__ import annotations
-import argparse,json,os,shutil,socket,sys,tempfile,time,uuid
+import argparse,json,os,shutil,socket,sys,tempfile,time,uuid,signal
 from datetime import datetime,timezone
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
@@ -45,7 +45,11 @@ def run_job(backup_root,encrypted_root,key_file,attempts=3,retry_delay=60):
                 if attempt<attempts: time.sleep(retry_delay)
         raise RuntimeError(f"Backup job failed after {attempts} attempts: {last}")
     finally: lock.unlink(missing_ok=True)
+def _graceful_stop(signum,frame):
+    raise SystemExit(f"Backup interrupted by signal {signum}; partial artifacts remain unregistered for review")
 def main():
+    signal.signal(signal.SIGINT,_graceful_stop)
+    if hasattr(signal,"SIGTERM"): signal.signal(signal.SIGTERM,_graceful_stop)
     p=argparse.ArgumentParser(description="Create and authenticate one encrypted RescueIQ backup")
     p.add_argument("--backup-dir",default=os.environ.get("RESCUEIQ_BACKUP_DIR",str(Path.home()/"RescueIQBackups")))
     p.add_argument("--encrypted-dir",default=os.environ.get("RESCUEIQ_ENCRYPTED_BACKUP_DIR",str(Path.home()/"RescueIQEncryptedBackups")))
