@@ -2998,7 +2998,7 @@ def health_ready():
                 "organization_unit_devices",
                 "organization_device_telemetry_receipts",
                 "network_conversations", "network_messages",
-                "organization_conversation_reads", "organization_evidence",
+                "organization_conversation_reads", "organization_evidence", "organization_invitations",
             }
             if USE_POSTGRES:
                 required_tables = primary_required_tables | network_required_tables | {
