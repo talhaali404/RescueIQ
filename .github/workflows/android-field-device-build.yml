@@ -30,7 +30,9 @@ jobs:
 
       - name: Accept SDK licenses and install Android 35
         run: |
+          set +o pipefail
           yes | sdkmanager --licenses
+          set -o pipefail
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Set up Gradle 8.9
