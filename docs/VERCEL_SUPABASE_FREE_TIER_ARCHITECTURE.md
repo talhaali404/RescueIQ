@@ -78,3 +78,8 @@ The existing Vercel team is Hobby and the Supabase organization is Free. These t
 8. Complete Android cloud build and physical-device acceptance.
 
 PR #53 stays open and draft. No merge or deployment is authorized by this document.
+
+
+## Current cloud-native implementation update — 2026-12-31
+
+The original no-purchase Free/Hobby architecture remains unsuitable as final production infrastructure. Source templates now exist for a Cloud Run ClamAV scanner, Cloud Run backup/restore/retention/replication jobs, GCS primary and independent replica buckets, and KMS envelope encryption. These templates require a separately approved Google Cloud project and billable resources; none has been provisioned. The developer PC is not part of the production runtime. See `deploy/cloud-scanner/README.md`, `deploy/cloud-backup/README.md`, `deploy/cloud-backup/CLOUD_SCHEDULER.md`, and `docs/VERCEL_ENVIRONMENT_MATRIX.md`.
