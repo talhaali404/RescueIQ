@@ -866,3 +866,11 @@ No cloud resources, credentials, DNS, database schema/data, or deployments were 
 - [x] Performed a static column-name comparison between the original Network schema initializer and migration 003: all 12 source tables and all original columns are represented in the migration; scanner metadata/compatibility columns are additive.
 - [x] Compared index names: all 12 original indexes are present; two additional uniqueness indexes cover message idempotency and confirmed-unit uniqueness (14 total).
 - [blocked] This was source comparison only. No SQL migration was executed against Supabase and no schema/runtime validation was performed.
+
+
+## Supabase RLS and Storage inspection — 2026-12-31
+
+- [x] Read-only inventory found 16 public tables, all with RLS enabled and policies present; none use FORCE RLS.
+- [x] Existing public policies are backend service_role-only; no direct authenticated-user/organization policies exist. This matches Flask backend access but blocks private Realtime until Auth/RLS integration.
+- [x] storage.objects has RLS enabled and no policies; the evidence bucket is private and accessed by server-only S3-compatible credentials that bypass Storage RLS.
+- [blocked] Runtime database role is unknown because the Vercel DB URL was not decrypted. Verify whether it uses postgres owner and provision a dedicated least-privilege backend role before production emergency operations.
