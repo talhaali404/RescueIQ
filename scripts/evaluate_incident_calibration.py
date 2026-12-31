@@ -13,6 +13,7 @@ import argparse
 import csv
 import math
 import sys
+from datetime import datetime
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -20,17 +21,42 @@ from pathlib import Path
 REQUIRED_COLUMNS = {"true_category", "predicted_category", "confidence"}
 
 
-def load_rows(path: Path):
+def load_rows(path: Path, require_provenance: bool = False):
     with path.open("r", encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
         if not reader.fieldnames or not REQUIRED_COLUMNS.issubset(set(reader.fieldnames)):
             missing = sorted(REQUIRED_COLUMNS - set(reader.fieldnames or []))
             raise ValueError("CSV is missing required columns: " + ", ".join(missing))
+        provenance_columns = {"incident_id", "reviewer_id", "reviewed_at", "label_source"}
+        if require_provenance and not provenance_columns.issubset(set(reader.fieldnames)):
+            missing = sorted(provenance_columns - set(reader.fieldnames))
+            raise ValueError("CSV is missing required provenance columns: " + ", ".join(missing))
         rows = []
+        seen_incidents = set()
+        reviewers = set()
         for line, item in enumerate(reader, start=2):
             truth = (item.get("true_category") or "").strip()
             predicted = (item.get("predicted_category") or "").strip()
             raw = (item.get("confidence") or "").strip().replace("%", "")
+            if require_provenance:
+                incident_id = (item.get("incident_id") or "").strip()
+                reviewer_id = (item.get("reviewer_id") or "").strip()
+                reviewed_at = (item.get("reviewed_at") or "").strip()
+                label_source = (item.get("label_source") or "").strip()
+                if not incident_id or len(incident_id) > 64 or incident_id in seen_incidents:
+                    raise ValueError(f"Line {line}: incident_id must be present, at most 64 characters and unique")
+                if not reviewer_id or len(reviewer_id) > 128 or "@" in reviewer_id:
+                    raise ValueError(f"Line {line}: reviewer_id must be a non-email pseudonymous reviewer identifier")
+                if not label_source or len(label_source) > 120:
+                    raise ValueError(f"Line {line}: label_source must be present and at most 120 characters")
+                try:
+                    reviewed = datetime.fromisoformat(reviewed_at.replace("Z", "+00:00"))
+                except ValueError as exc:
+                    raise ValueError(f"Line {line}: reviewed_at must be ISO 8601 with an explicit timezone") from exc
+                if reviewed.tzinfo is None or reviewed.utcoffset() is None:
+                    raise ValueError(f"Line {line}: reviewed_at must include a timezone offset")
+                seen_incidents.add(incident_id)
+                reviewers.add(reviewer_id)
             if not truth or not predicted or not raw:
                 raise ValueError(f"Line {line}: category and confidence fields cannot be empty")
             try:
@@ -81,11 +107,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("csv_file", type=Path)
     parser.add_argument("--bins", type=int, default=10)
+    parser.add_argument(
+        "--require-provenance", action="store_true",
+        help="require unique incident_id, pseudonymous reviewer_id, timezone-aware reviewed_at and label_source columns",
+    )
     args = parser.parse_args()
     if not 2 <= args.bins <= 50:
         parser.error("--bins must be between 2 and 50")
     try:
-        result = evaluate(load_rows(args.csv_file), args.bins)
+        result = evaluate(load_rows(args.csv_file, require_provenance=args.require_provenance), args.bins)
     except (OSError, UnicodeError, ValueError) as exc:
         print(f"Calibration evaluation failed: {exc}", file=sys.stderr)
         return 2
@@ -93,6 +123,7 @@ def main():
     print("INCIDENT CATEGORY CONFIDENCE EVALUATION")
     print(f"Labelled records: {result['count']}")
     print(f"Distinct true categories: {result['classes']}")
+    print("Dataset provenance: required and validated" if args.require_provenance else "Dataset provenance: not enforced (use --require-provenance for audited imports)")
     print(f"Accuracy: {result['accuracy']:.4f}")
     print(f"Brier score (correctness): {result['brier']:.4f} (lower is better)")
     print(f"Expected calibration error: {result['ece']:.4f} (lower is better)")
