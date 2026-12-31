@@ -59,6 +59,14 @@
   </div>
   <span class="mini-pill">DEMO NETWORK SIMULATION</span>
  </div>
+ <section class="panel network-panel network-desktop-only" id="acceptInvitationPanel">
+  <div class="network-section-head"><div><div class="panel-kicker">ORGANIZATION ACCESS</div><h2>Accept an invitation</h2></div></div>
+  <form id="acceptInvitationForm" class="network-inline-form">
+   <div class="network-field"><label for="acceptInvitationToken">ONE-TIME INVITATION TOKEN</label><input id="acceptInvitationToken" type="text" minlength="32" maxlength="128" autocomplete="off" required placeholder="Paste the private invitation token"></div>
+   <button class="btn primary" type="submit">Accept invitation</button>
+  </form>
+  <p class="network-feedback" id="acceptInvitationFeedback" role="status"></p>
+ </section>
  <div class="network-showcase-note" role="note">
   <strong>SHOWCASE SCENARIO</strong>
   <span>Use sample organizations and virtual response units to demonstrate onboarding, team coordination and incident response.</span>
@@ -506,6 +514,17 @@
    $('memberInvitationFeedback').textContent='Invitation created. Copy this one-time token and share it with the invited person through a private channel: '+data.invite_token;
    await loadMemberInvitations();
   }catch(error){if(organizationId===selectedOrganizationId&&!$('memberPanel').hidden)$('memberInvitationFeedback').textContent=error.message;}
+ });
+ $('acceptInvitationForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const token=$('acceptInvitationToken').value.trim();
+  $('acceptInvitationFeedback').textContent='Validating invitation…';
+  try{
+   await api('/api/network/invitations/accept',{method:'POST',body:JSON.stringify({invite_token:token})});
+   $('acceptInvitationToken').value='';
+   $('acceptInvitationFeedback').textContent='Invitation accepted. Your organization membership is now active.';
+   await loadOrganizations();
+  }catch(error){$('acceptInvitationFeedback').textContent=error.message;}
  });
  async function openConversations(organizationId,name){
   selectedOrganizationId=organizationId;selectedOrganizationName=name;$('conversationPanel').hidden=false;
