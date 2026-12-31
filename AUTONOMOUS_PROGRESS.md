@@ -206,3 +206,6 @@ Transaction strategy documentation: the Network API guide now explains that SQLi
 
 
 Conversation delivery idempotency: added an optional canonical UUID `Idempotency-Key` to message POSTs, backed by an additive nullable column and scoped unique index. Exact retries return the original message (HTTP 200); key reuse with different text returns 409; duplicate attempts do not emit duplicate audit or Redis events. The desktop composer now retains and reuses the key after uncertain network responses. The template's Jinja token sequence was unchanged, new JavaScript introduced no Jinja delimiter collisions, and the corresponding Jinja syntax skeleton parsed successfully. No tests, builds, lint, QA, security scans, or manual UI checks were run.
+
+
+Membership information boundary: the signed-in user's organization collection no longer returns organizations where their membership has been revoked. Revoked membership rows remain retained for audit and authorized reinstatement, but former members do not receive organization profile details through the self-list endpoint. No checks were run.
