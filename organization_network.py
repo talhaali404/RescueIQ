@@ -2902,9 +2902,10 @@ def install_organization_network(
                 return json_error("Dispatch notifications are disabled while the organization is not active.", 403)
             rows = db.execute("""
                 SELECT dr.id AS dispatch_id, dr.incident_id, dr.confirmed_at,
-                       dr.confirmation_note, i.title, i.category, i.severity,
-                       i.priority, i.location, i.status AS incident_status,
-                       i.created_at
+                       dr.confirmation_note, dr.message AS dispatch_message,
+                       i.title, i.description, i.category, i.severity,
+                       i.priority, i.location, i.latitude, i.longitude,
+                       i.status AS incident_status, i.created_at
                 FROM dispatch_requests dr
                 JOIN incidents i ON i.id=dr.incident_id
                 WHERE dr.unit_id=? AND dr.status='CONFIRMED'
