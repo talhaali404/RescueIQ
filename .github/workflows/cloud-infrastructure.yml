@@ -138,7 +138,7 @@ jobs:
       - name: Test Vercel OIDC authentication helper
         run: |
           pip install Flask requests pytest
-          pytest -q tests/test_cloud_auth.py
+          python -m pytest -q tests/test_cloud_auth.py
 
       - name: Build cloud backup job image
         run: docker build --pull -t rescueiq-cloud-backup:ci deploy/cloud-backup
