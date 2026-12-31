@@ -32,6 +32,9 @@ with psycopg.connect(TEST_DSN) as db:
     db.execute("CREATE ROLE service_role NOLOGIN BYPASSRLS")
     db.execute((migration_dir / "001_initial_schema.sql").read_text(encoding="utf-8"))
     db.execute((migration_dir / "003_national_emergency_network.sql").read_text(encoding="utf-8"))
+    # Match the server-only Supabase backend role grants used by the live app.
+    db.execute("GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role")
+    db.execute("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO service_role")
     db.execute(
         """
         INSERT INTO users(name, email, password, role)
