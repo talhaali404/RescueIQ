@@ -378,3 +378,6 @@ Desktop dispatch selector precision: the administrator's verified-organization d
 - Fixed a shared-client lifecycle hazard in the scheduled rescan worker: the evidence storage factory returns a process-cached boto3 client, so closing it after each record could disrupt subsequent records in the same batch. The worker now leaves the cached client open for the lifetime of its short-lived batch subprocess; process exit releases the client resources.
 - Expanded the production runbook with ClamAV signature freshness/update ownership, private scanner connectivity, fail-closed behavior during signature/scanner outages, the cached storage-client lifecycle, scheduler single-instance guidance and provider-backed acceptance requirements.
 - No tests, builds, lint, QA, security scans, infrastructure provisioning, merge or deployment were performed.
+
+
+- Evidence worker recovery improvement: successful batches retain the configured daily interval, while failed batches and subprocess-start failures now retry on a separately bounded interval (default five minutes, configurable from 30 to 3600 seconds). The dedicated Compose template explicitly configures the five-minute retry. Evidence remains fail-closed during scanner/storage outages; retrying never marks UNKNOWN evidence clean.
