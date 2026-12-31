@@ -89,3 +89,8 @@ The secret selection also treats an explicitly empty `RESCUEIQ_CRON_SECRET` as u
 ## Cloud scheduler request contract
 
 The `/api/cron/escalations` endpoint accepts authenticated POST requests only. Supabase Cron/pg_net uses POST; GET requests are not a supported trigger path. The endpoint requires a configured 32-character-minimum server-side secret and continues to run the idempotent escalation workflow.
+
+
+### Independent risk indicators are evaluated together
+
+The bounded recent-incident scan continues after finding the first possible duplicate. Duplicate detection therefore no longer short-circuits the independent repeated-submission count or location/GPS mismatch check. The first matching duplicate remains the displayed reference, while all other configured indicators can still be emitted. This is a review-signal completeness correction; it does not change report acceptance, verification or dispatch decisions.
