@@ -743,7 +743,7 @@
    if(String($('unitDevicePanel').dataset.unitId)!==unitId||$('unitDevicePanel').hidden)return;
    latestEnrolledDeviceToken=data.device_token;
    latestEnrolledDeviceId=String(data.device_id||'');
-   $('unitDeviceToken').textContent='Copy the token or Android setup details now. The credential will not be shown again.';
+   $('unitDeviceToken').textContent='Copy the token or device integration details now. The credential will not be shown again.';
    $('copyUnitDeviceToken').hidden=false;
    $('copyUnitDeviceSetup').hidden=!latestEnrolledDeviceId;
    $('unitDeviceName').value='';
@@ -757,7 +757,7 @@
   if(!latestEnrolledDeviceToken)return;
   if(!latestEnrolledDeviceId){$('unitDeviceFeedback').textContent='Device ID was not returned. Copy the token and use the enrolled device ID from the device list.';return;}
   const setup={api_base:window.location.origin,device_id:latestEnrolledDeviceId,token:latestEnrolledDeviceToken};
-  try{await navigator.clipboard.writeText(JSON.stringify(setup,null,2));$('unitDeviceFeedback').textContent='Android setup details copied. Paste them only into the authorized RescueIQ field-device app.';}
+  try{await navigator.clipboard.writeText(JSON.stringify(setup,null,2));$('unitDeviceFeedback').textContent='Device integration details copied. Import them only into an authorized field-device integration.';}
   catch(error){$('unitDeviceFeedback').textContent='Clipboard access was blocked. Use the one-time token and device ID shown in the device list.';}
  });
  $('copyUnitDeviceToken').addEventListener('click',async()=>{
