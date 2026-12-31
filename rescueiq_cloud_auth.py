@@ -88,12 +88,6 @@ def _google_id_token(timeout: float, scanner_url: str) -> str:
         os.environ.get("VERCEL_DEPLOYMENT_ID", ""),
         os.environ.get("VERCEL_ENV", ""),
     )
-    now = time.monotonic()
-    with _TOKEN_CACHE_LOCK:
-        cached = _TOKEN_CACHE.get(cache_key)
-        if cached and cached[1] > now:
-            return cached[0]
-
     subject_token = _vercel_subject_token(timeout, vercel_audience)
     try:
         sts_response = requests.post(
@@ -116,6 +110,14 @@ def _google_id_token(timeout: float, scanner_url: str) -> str:
     access_token = sts_data.get("access_token")
     if not isinstance(access_token, str) or len(access_token) < 100:
         raise CloudIdentityUnavailable("Google STS did not return an access token.")
+
+    # Validate every request's current Vercel token with Google STS before
+    # reusing a short-lived service-account ID token from this deployment.
+    now = time.monotonic()
+    with _TOKEN_CACHE_LOCK:
+        cached = _TOKEN_CACHE.get(cache_key)
+        if cached and cached[1] > now:
+            return cached[0]
 
     service_account_path = quote(service_account, safe="@.")
     iam_url = (
