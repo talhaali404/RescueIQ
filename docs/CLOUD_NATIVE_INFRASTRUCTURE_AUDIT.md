@@ -96,3 +96,10 @@ Production must not depend on the developer's PC, Windows Task Scheduler, local 
 - The evidence upload path now rejects deferred_local mode on Vercel/production. Local ClamAV remains development-only; production upload stays fail-closed until an approved cloud scanner is connected.
 - Updated .env.example, evidence scanning README, cloud architecture, staging runbook, and legacy backup README to state the no-PC production boundary.
 - No provider resources or credentials were changed, no Supabase migration was applied, and no deployment/merge occurred.
+
+
+## Cloud scanner source implementation — 2026-12-31
+
+- Added a provider-neutral HTTPS scanner adapter in the Flask Network module. It authenticates with a server-side bearer token, rejects redirects and non-HTTPS URLs, binds the verdict to the submitted SHA-256, validates the scanner signature version/timestamp, and fails closed on invalid or stale responses.
+- The evidence health endpoint now checks the cloud scanner contract when configured. The Network migration and local SQLite compatibility schema include scanner provider/version/signature timestamp fields; upload/rescan paths persist this metadata.
+- The endpoint and token are not configured; no scanner service is deployed. The adapter is implemented in source only and is not operationally verified.
