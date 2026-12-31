@@ -1,0 +1,54 @@
+# Local-only ClamAV scanner for the Vercel + Supabase free-tier workflow.
+# Run on the developer/operator Windows PC with Docker Desktop.
+# The scanner is bound to loopback only; never expose port 3310 publicly.
+services:
+  clamav:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    init: true
+    environment:
+      CLAMAV_NO_CLAMD: "false"
+      CLAMAV_NO_FRESHCLAMD: "false"
+      CLAMAV_NO_MILTERD: "true"
+      CLAMD_STARTUP_TIMEOUT: "1800"
+      FRESHCLAM_CHECKS: "24"
+      CLAMD_CONF_TCPAddr: "0.0.0.0"
+      CLAMD_CONF_TCPSocket: "3310"
+      CLAMD_CONF_MaxThreads: "4"
+      CLAMD_CONF_MaxQueue: "32"
+      CLAMD_CONF_ReadTimeout: "120"
+      CLAMD_CONF_CommandReadTimeout: "30"
+      CLAMD_CONF_LogTime: "yes"
+      CLAMD_CONF_LogClean: "no"
+      FRESHCLAM_CONF_ConnectTimeout: "30"
+      FRESHCLAM_CONF_ReceiveTimeout: "60"
+      FRESHCLAM_CONF_Checks: "24"
+      FRESHCLAM_CONF_TestDatabases: "yes"
+    expose:
+      - "3310"
+    ports:
+      - "127.0.0.1:3310:3310"
+    volumes:
+      - clamav-signatures:/var/lib/clamav
+    healthcheck:
+      test: ["CMD-SHELL", "clamdscan --ping 5 >/dev/null 2>&1 && ps | grep -q '[f]reshclam' >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 1800s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - NET_RAW
+      - SYS_CHROOT
+    pids_limit: 128
+    mem_limit: 4g
+    cpus: 2.0
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  clamav-signatures:
