@@ -882,3 +882,21 @@ No cloud resources, credentials, DNS, database schema/data, or deployments were 
 - [x] Added field-device/android/gradle.properties with AndroidX and Gradle settings.
 - [x] Added a manual-only GitHub Actions debug APK build workflow (JDK 17, Android SDK 35, Gradle 8.9) and documented its artifact output.
 - [blocked] Workflow was not dispatched; no build, APK, emulator test, or physical-device acceptance is claimed. No production signing/distribution configured.
+
+
+## Cloud-native Vercel + Supabase reinspection — 2026-12-31
+
+- [x] Re-inspected the existing Vercel team/project, environment-variable names/scopes, Supabase organization/project, migration history, public RLS inventory, evidence bucket, Cron schedule, Realtime publication, and Supabase issue findings using read-only provider access.
+- [x] Confirmed the existing Vercel project is `rescueiq-command-center`, Flask, Mumbai `bom1`, with existing domains. No duplicate project was created.
+- [blocked] Vercel Git deployment context returns zero linked projects for the team. The existing project cannot be re-linked using the available tool. Owner must authorize GitHub integration and connect the existing project to `talhaali404/RescueIQ` in the Vercel dashboard. No deployment is authorized.
+- [x] Confirmed Supabase RescueIQ project is ACTIVE_HEALTHY, PostgreSQL 17.12, Mumbai, and the owning organization is on Free plan.
+- [x] Confirmed the existing private evidence bucket `rescueiq-organization-evidence` exists with a 10 MiB limit and PDF/JPEG/PNG allowlist; no duplicate bucket created.
+- [x] Confirmed 16 existing public tables all have RLS enabled, none FORCE RLS, and current policies are backend service_role-only. No live schema or data was changed.
+- [x] Confirmed 9 applied migrations; Network migrations 003–005 are not applied and Network tables are absent from live public inventory.
+- [x] Confirmed an active Supabase Cron escalation job runs every 30 seconds; the Realtime publication remains empty.
+- [x] Confirmed Supabase Security Advisor still reports mutable search_path on `public.rescueiq_process_escalations()`; migration 005 remains unapplied.
+- [x] Updated the cloud-native readiness tracker and architecture documentation. Historical Windows/local worker/backup instructions are explicitly superseded and are not valid production architecture.
+- [blocked] Secret values were not decrypted. Existing environment-variable names/scopes are visible, but actual DB URL identity, storage credential/bucket mapping, secret correctness, and preview/production isolation remain unverified.
+- [blocked] Supabase Free lacks automatic backups/PITR; independent cloud backup destination, managed KMS, cloud backup runner, scanner provider, and isolated restore environment are not provisioned. Billable provisioning requires owner approval.
+- [ ] Next: continue Vercel and Supabase configuration/source review; prepare least-privilege backend DB role and environment matrix. Then continue cloud-only scanner and backup job interfaces without provisioning paid resources.
+- [blocked] No tests, builds, lint, QA, security scans, runtime acceptance, migration, resource creation, deployment, or merge was performed in this reinspection cycle. PR #53 remains open/draft.
