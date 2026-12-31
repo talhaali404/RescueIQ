@@ -1008,9 +1008,19 @@ def install_organization_network(
             initial_scanned_at = utc_text()
             object_prefix = "private/organization-evidence"
         elif scan_mode == "deferred_local":
-            # Vercel cannot reach a private clamd daemon without separately
-            # purchased private compute/networking. Store only in the private
-            # pending prefix; the download and approval paths reject UNKNOWN.
+            # Local deferred scanning is a development-only compatibility path.
+            # Production and Vercel must never depend on a developer PC or a
+            # local clamd daemon. Keep the upload blocked until a cloud scanner
+            # integration is configured; do not create a pending object that
+            # requires a workstation worker to become usable.
+            if (
+                os.environ.get("VERCEL", "").strip() == "1"
+                or os.environ.get("RESCUEIQ_ENV", "").strip().lower() == "production"
+            ):
+                return json_error(
+                    "Local malware scanning is disabled in cloud production; configure an approved cloud scanner.",
+                    503,
+                )
             initial_scan_status = "UNKNOWN"
             initial_scanned_at = None
             object_prefix = "private/organization-evidence-pending"
