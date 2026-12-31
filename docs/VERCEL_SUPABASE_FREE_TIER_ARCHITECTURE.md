@@ -88,8 +88,9 @@ See docs/CLOUD_NATIVE_INFRASTRUCTURE_AUDIT.md for the full audit.
 - The current Realtime publication contains no tables and no Edge Functions are deployed.
 - Flask currently uses its own session model. Do not expose private Realtime channels until a secure Supabase Auth/JWT and organization-aware RLS bridge is implemented.
 - Existing REST polling/SSE fallback remains authoritative until then.
-- Vercel currently has RESCUEIQ_ALLOW_EPHEMERAL_RATE_LIMIT=1 configured for production/preview. This per-instance memory exception is not acceptable for real emergency operations.
-- Configure a shared managed rate limiter or implement a bounded database-backed atomic limiter before operational production. No shared limiter endpoint is currently configured.
+- The branch now includes a shared PostgreSQL fixed-window storage backend for Flask-Limiter. In production with PostgreSQL, the app selects rescueiq-postgres:// by default; increments use atomic UPSERT and limiter keys are SHA-256 hashed.
+- Migration migrations/postgresql/004_rate_limit_storage.sql creates the counter table, service-role-only RLS, and a pg_cron cleanup job. It has not been applied; the backend is source-prepared but not operationally verified.
+- RESCUEIQ_ALLOW_EPHEMERAL_RATE_LIMIT=1 in provider settings is ignored unless DEMO_MODE is also enabled. Production must use the shared Postgres backend or explicitly configured shared Redis.
 
 ## Plan and production suitability
 
