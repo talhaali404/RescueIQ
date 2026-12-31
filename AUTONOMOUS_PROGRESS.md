@@ -900,3 +900,11 @@ No cloud resources, credentials, DNS, database schema/data, or deployments were 
 - [blocked] Supabase Free lacks automatic backups/PITR; independent cloud backup destination, managed KMS, cloud backup runner, scanner provider, and isolated restore environment are not provisioned. Billable provisioning requires owner approval.
 - [ ] Next: continue Vercel and Supabase configuration/source review; prepare least-privilege backend DB role and environment matrix. Then continue cloud-only scanner and backup job interfaces without provisioning paid resources.
 - [blocked] No tests, builds, lint, QA, security scans, runtime acceptance, migration, resource creation, deployment, or merge was performed in this reinspection cycle. PR #53 remains open/draft.
+
+
+## Cloud production readiness gates — 2026-12-31
+
+- [x] Added server-side private Storage HeadBucket readiness check using configured Supabase S3 credentials; credentials remain server-only.
+- [x] Added cloud scanner readiness check requiring HTTPS, bearer auth, a ready response, and fresh signature metadata.
+- [x] Production /health/ready now requires Network schema, PostgreSQL rate-limit table, evidence bucket connectivity, and cloud scanner readiness; missing dependencies fail readiness closed.
+- [blocked] No live readiness endpoint was called. Bucket mapping/credentials were not decrypted; cloud scanner URL/token are not configured. No provider runtime verification.
