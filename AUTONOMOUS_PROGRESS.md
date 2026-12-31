@@ -35,7 +35,7 @@ PR: #53 — keep OPEN and DRAFT.
 - [x] Desktop invitation flow distinguishes successful SMTP delivery from private-token fallback.
 
 ### Evidence and intelligence
-- [x] Private S3-compatible evidence storage integration and bounded PDF/JPEG/PNG validation.
+- [x] Private Supabase Storage integration and bounded PDF/JPEG/PNG validation; the application rejects AWS S3 and Cloudflare R2 providers to preserve the approved Vercel + Supabase boundary.
 - [x] SHA-256 integrity checks, scan-state gating, quarantine and scheduled rescan source.
 - [x] Authenticated cloud-scanner adapter validates scanner readiness, signature freshness and exact uploaded-byte digest.
 - [x] GraphHopper road-distance/duration estimates with bounded provider responses.
