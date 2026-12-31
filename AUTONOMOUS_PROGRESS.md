@@ -283,3 +283,6 @@ Reassignment retry response accuracy: an idempotent reassignment retry now repor
 
 
 Realtime lease clock consistency: WebSocket connection claim/refresh Lua scripts now use Redis TIME rather than gateway process clocks, preventing clock skew between gateway instances from incorrectly expiring active leases or extending stale ones. The Network API guide documents the shared Redis clock. No tests or multi-instance load checks were run.
+
+
+WebSocket resource/keepalive hardening: Flask-Sock now enforces an 8 KiB maximum message size before application parsing and sends 25-second keepalive pings to detect dead peers and survive common proxy idle timeouts. The Network API guide records both limits. No tests or live socket checks were run.
