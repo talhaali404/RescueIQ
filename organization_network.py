@@ -1429,6 +1429,16 @@ def install_organization_network(
                     SET status='SUSPENDED', organization_suspension_restore=1
                     WHERE organization_id=? AND status='ACTIVE'
                 """, (organization_id,))
+                revoked_invitations = db.execute("""
+                    UPDATE organization_invitations SET revoked_at=?
+                    WHERE organization_id=? AND accepted_at IS NULL AND revoked_at IS NULL
+                """, (stamp, organization_id))
+                if revoked_invitations.rowcount and record_audit_event:
+                    record_audit_event(
+                        db, "organization.invitations_revoked_on_suspension",
+                        "organization", organization_id,
+                        {"count": revoked_invitations.rowcount},
+                    )
                 cancel_organization_dispatches(
                     db, organization_id, note or "Organization suspended by administrator."
                 )
