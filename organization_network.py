@@ -2542,7 +2542,9 @@ def install_organization_network(
                     )
         except DispatchConfirmationConflict:
             return json_error("Dispatch assignment changed during reassignment; no replacement was saved.", 409)
-        except Exception:
+        except Exception as exc:
+            if is_integrity_conflict(exc):
+                return json_error("Replacement unit is already assigned to another confirmed dispatch.", 409)
             app.logger.exception("Dispatch reassignment failed")
             return json_error("Dispatch reassignment could not be saved.", 500)
         return jsonify({"request_id": request_id, "previous_unit_id": offer["unit_id"],
