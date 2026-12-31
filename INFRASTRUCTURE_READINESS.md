@@ -487,3 +487,10 @@ No provider resource, environment variable, database object, DNS record, deploym
 - Added scanner provider/version/signature timestamp columns to the Network migration and local SQLite compatibility schema; upload and rescan audit metadata records the scanner identity/version where available.
 - Documented the cloud scanner HTTP contract and added placeholder environment variable names to .env.example. No endpoint or token is configured and no scanner service is deployed.
 - Existing deferred_local mode remains rejected in Vercel/production. Until a privacy-approved cloud scanner endpoint is provisioned, production evidence uploads fail closed.
+
+
+## Cloud backup and DR design — 2026-12-31
+
+- Added docs/CLOUD_BACKUP_AND_DISASTER_RECOVERY_DESIGN.md describing cloud-scheduled pg_dump, AES-256-GCM envelope encryption, KMS-wrapped DEKs, independent object storage, integrity-aware retention, replication, and isolated cloud restore.
+- The design is architecture-only. Supabase Free has no automatic backup/PITR entitlement; no cloud job platform, independent destination, KMS, or isolated restore target is provisioned.
+- No backup was created or restored. Any billable cloud runner, destination, KMS, or isolated project/branch requires explicit owner approval before provisioning.
