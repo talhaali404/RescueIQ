@@ -152,15 +152,26 @@ install_alerts(app)
 
 # Behind nginx/Cloudflare/a load balancer every visitor shares the proxy's IP.
 # Set this to the number of proxies in front of the app (never more).
-_trusted_proxies = int(os.environ.get("RESCUEIQ_TRUSTED_PROXIES", "0"))
+_raw_trusted_proxies = os.environ.get("RESCUEIQ_TRUSTED_PROXIES", "0").strip() or "0"
+if not _raw_trusted_proxies.isascii() or not _raw_trusted_proxies.isdecimal():
+    raise RuntimeError("RESCUEIQ_TRUSTED_PROXIES must be an integer from 0 to 10.")
+_trusted_proxies = int(_raw_trusted_proxies)
+if not 0 <= _trusted_proxies <= 10:
+    raise RuntimeError("RESCUEIQ_TRUSTED_PROXIES must be between 0 and 10.")
 if _trusted_proxies > 0:
     from werkzeug.middleware.proxy_fix import ProxyFix
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=_trusted_proxies, x_proto=_trusted_proxies)
 
-# Each scrypt hash uses about 32 MB. Unbounded, a signup burst exhausts memory.
-_HASH_SLOTS = threading.BoundedSemaphore(
-    int(os.environ.get("RESCUEIQ_MAX_PARALLEL_HASHES", "0")) or max(2, os.cpu_count() or 1)
-)
+# Each scrypt hash uses about 32 MB. Bound operator overrides and the
+# automatic default so a high-core host cannot multiply memory use without limit.
+_raw_hash_slots = os.environ.get("RESCUEIQ_MAX_PARALLEL_HASHES", "0").strip() or "0"
+if not _raw_hash_slots.isascii() or not _raw_hash_slots.isdecimal():
+    raise RuntimeError("RESCUEIQ_MAX_PARALLEL_HASHES must be an integer from 0 to 16.")
+_configured_hash_slots = int(_raw_hash_slots)
+if not 0 <= _configured_hash_slots <= 16:
+    raise RuntimeError("RESCUEIQ_MAX_PARALLEL_HASHES must be between 0 and 16.")
+_default_hash_slots = min(8, max(2, os.cpu_count() or 1))
+_HASH_SLOTS = threading.BoundedSemaphore(_configured_hash_slots or _default_hash_slots)
 
 
 def hash_password(password):
