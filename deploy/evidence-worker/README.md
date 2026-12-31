@@ -12,9 +12,10 @@ The existing rescan_organization_evidence.py, evidence_worker_loop.py, and Docke
 - Evidence objects use a private Supabase Storage bucket; the connected Supabase project currently has a private bucket named rescueiq-organization-evidence.
 - The application validates PDF/JPEG/PNG signatures, structure, size, and SHA-256 before storage.
 - The scan lifecycle supports UNKNOWN, CLEAN, and QUARANTINED states, claim leases, integrity checks, and fail-closed approval/download behavior.
-- The current scanner implementation speaks the ClamAV daemon protocol over TCP. No cloud scanner endpoint/provider is configured.
-- deferred_local is now rejected in Vercel and production. The default inline mode also fails closed when no scanner is reachable.
-- No cloud scanner Edge Function or dedicated cloud scanner service is deployed.
+- The current scanner implementation supports local ClamAV for development and a provider-neutral authenticated HTTPS cloud-scanner API adapter.
+- The cloud adapter requires RESCUEIQ_CLOUD_SCANNER_URL and a server-only RESCUEIQ_CLOUD_SCANNER_TOKEN. It validates HTTPS, scanner verdict, SHA-256 binding, signature version, and signature freshness.
+- deferred_local is rejected in Vercel and production. The default inline mode uses the cloud adapter when configured; otherwise it fails closed when no local scanner is reachable.
+- No cloud scanner endpoint/provider is currently configured and no scanner service is deployed.
 
 Until an approved cloud scanner is configured, production evidence uploads must fail closed with a service-unavailable response. Do not mark evidence CLEAN or allow approval/download as a workaround.
 
@@ -51,3 +52,16 @@ Do not mark cloud scanning operational until a real non-production cloud integra
 - no production evidence is sent to an unapproved external provider.
 
 No cloud scanner has been provisioned or tested. PR #53 remains open and draft; no deployment or merge was performed.
+
+
+## Cloud scanner HTTP contract
+
+The application adapter expects a private HTTPS service with a bearer token. The base URL is configured only in server-side environment variables.
+
+- GET /health returns JSON with status=ready, signature_version, and signature_updated_at.
+- POST /v1/scan accepts the raw file bytes as application/octet-stream with X-RescueIQ-SHA256 and X-RescueIQ-Content-Length headers.
+- POST returns JSON with verdict (CLEAN or INFECTED), the same sha256, signature_version, and signature_updated_at.
+- Redirects are rejected. The response must be JSON, the verdict must bind to the exact submitted SHA-256, and the signature timestamp must be within the configured freshness window.
+- The cloud scanner must independently authenticate the caller, enforce the same size ceiling, scan the exact body bytes, and never return CLEAN when the engine/signatures are unavailable or stale.
+
+This is an integration contract, not a provisioned scanner. Select a privacy-approved provider or authorize a managed container service before configuring credentials. Do not send emergency evidence to a public multi-tenant sample-sharing service without explicit privacy/security approval.
