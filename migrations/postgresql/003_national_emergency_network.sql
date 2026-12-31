@@ -256,6 +256,7 @@ DECLARE
 BEGIN
     FOREACH table_name IN ARRAY network_tables LOOP
         EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', table_name);
+        EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', table_name);
         EXECUTE format('REVOKE ALL ON TABLE public.%I FROM anon, authenticated', table_name);
         EXECUTE format('GRANT ALL ON TABLE public.%I TO service_role', table_name);
 
