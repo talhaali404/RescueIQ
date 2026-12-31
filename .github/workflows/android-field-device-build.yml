@@ -1,6 +1,18 @@
 name: Android Field Device Build
 
 on:
+  push:
+    branches:
+      - feature/national-emergency-network
+    paths:
+      - "field-device/android/**"
+      - ".github/workflows/android-field-device-build.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "field-device/android/**"
+      - ".github/workflows/android-field-device-build.yml"
   workflow_dispatch:
 
 permissions:
