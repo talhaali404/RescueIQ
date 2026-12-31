@@ -1046,6 +1046,8 @@ def vercel_cron_evidence_rescan():
 def vercel_cron_escalations():
     """Authenticated, idempotent escalation trigger for an external scheduler."""
     expected = os.environ.get("RESCUEIQ_CRON_SECRET", os.environ.get("CRON_SECRET", "")).strip()
+    if len(expected) < 32:
+        return jsonify({"error": "escalation scheduler is not configured"}), 503
     supplied = request.headers.get("X-RescueIQ-Cron-Secret", "").strip()
     if not supplied:
         supplied = request.headers.get("Authorization", "").strip()
