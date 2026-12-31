@@ -220,3 +220,6 @@ Desktop dispatch workflow integration: confirmed dispatch cards now show fresh a
 
 
 Conversation authorization race hardening: message sends and read-receipt writes now recheck and lock active organization membership on PostgreSQL, and use SQLite's immediate write reservation. This serializes communication mutations with membership revocation and organization suspension; read-only access and the 15-second SSE reauthorization behavior remain unchanged. No tests, builds, lint, QA, security scans, or manual UI checks were run.
+
+
+Communication authorization documentation: the API guide now records the membership locking applied to message sends and read-receipt writes across SQLite and PostgreSQL. No checks were run.
