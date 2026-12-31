@@ -89,3 +89,10 @@ PR: #53 — keep OPEN and DRAFT.
 - Continue the agreed showcase roadmap in order: Phase 2 AI Intelligence (Gemini-assisted classification, severity and recommendations); Phase 3 Emergency Network (organizations, teams, dispatch and simulated live tracking); Phase 4 Analytics & Security (charts, reports and demo-appropriate access controls).
 - Existing source features should be reused rather than reimplemented. The current Network branch already contains substantial organization, dispatch, communication and telemetry source; later phase work should close real showcase gaps, not create duplicate systems.
 - This handoff means development can proceed; it does not mean production readiness, operational acceptance, Phase 1 verification, merge approval or deployment approval. Keep the PR OPEN and DRAFT and preserve all existing no-tests/no-deployment controls.
+
+## Phase 1 cloud-scope consistency fixes
+
+- Updated `scripts/check_network_readiness.py` so evidence storage preflight accepts only the approved Supabase Storage provider and validates its endpoint/region rather than allowing AWS S3 or Cloudflare R2.
+- Updated the staging acceptance runbook to keep malware scanning explicitly fail-closed within the existing Vercel + Supabase boundary; it no longer instructs operators to provision a different cloud scanner provider.
+- Removed Android physical-device acceptance as a Phase 1 requirement, consistent with the explicit removal of the native Android application and its build pipeline.
+- These changes align readiness tooling and operational instructions with the agreed Phase 1 scope. They do not resolve external provider configuration or constitute operational acceptance.
