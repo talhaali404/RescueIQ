@@ -313,3 +313,6 @@ No Task Scheduler task or systemd timer was installed/enabled. No Windows ACL in
 
 
 Inventory reconciliation is available as `scripts/reconcile_backup_inventory.py --encrypted-dir <encrypted-root>`. It marks missing indexed artifacts as MISSING, flags duplicate backup IDs as DUPLICATE_ID, and discovers orphaned RIBK envelopes as ENVELOPE_PRESENT / UNVERIFIED. It does not authenticate, promote or delete discovered files. Review and separately authenticate orphaned files before any eligibility change.
+
+
+Windows ACL preparation is now included in `scripts/register_backup_task.ps1`: it disables inherited ACLs and grants full control to the registering Windows identity and SYSTEM on the key file, plaintext backup root, encrypted root and audit/state root. This is a configuration action performed only when an operator runs the registration script. It has not been run or inspected on the host; recovery operators who need access must be explicitly added by the owner after reviewing the access model.
