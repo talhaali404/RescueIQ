@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from urllib.parse import urlparse
 
 import boto3
+import psycopg
 import redis
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
@@ -40,6 +41,36 @@ def check_cloud_scanner_configuration() -> tuple[bool, str]:
         return True, "authenticated HTTPS scanner configuration present; runtime health is not verified"
     except (TypeError, ValueError):
         return False, "cloud scanner URL, timeout or signature-age setting is invalid"
+
+def check_database_security() -> tuple[bool, str]:
+    """Require the escalation function to have a pinned PostgreSQL search_path."""
+    database_url = os.environ.get("RESCUEIQ_DATABASE_URL", "").strip()
+    if not database_url.startswith(("postgresql://", "postgres://")):
+        return False, "Supabase PostgreSQL connection is not configured"
+    try:
+        with psycopg.connect(
+            database_url, connect_timeout=5, sslmode="require"
+        ) as connection:
+            row = connection.execute(
+                """
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM pg_catalog.pg_proc AS p
+                    JOIN pg_catalog.pg_namespace AS n ON n.oid = p.pronamespace
+                    WHERE n.nspname = 'public'
+                      AND p.proname = 'rescueiq_process_escalations'
+                      AND p.proconfig @> ARRAY[
+                          'search_path=pg_catalog, public'
+                      ]::text[]
+                )
+                """
+            ).fetchone()
+        if not row or not row[0]:
+            return False, "public.rescueiq_process_escalations still has a mutable search_path"
+        return True, "escalation function search_path is pinned"
+    except Exception:
+        return False, "Supabase PostgreSQL security check could not be completed"
+
 
 def check_storage() -> tuple[bool, str]:
     provider = os.environ.get("RESCUEIQ_EVIDENCE_STORAGE_PROVIDER", "").strip().lower()
@@ -156,6 +187,7 @@ def check_optional_routing() -> tuple[bool, str]:
 
 def main() -> int:
     checks = {
+        "Supabase database security": check_database_security(),
         "Evidence storage": check_storage(),
         "Cloud malware scanner configuration": check_cloud_scanner_configuration(),
         "Optional road routing": check_optional_routing(),
