@@ -737,7 +737,7 @@
    latestEnrolledDeviceId=String(data.device_id||'');
    $('unitDeviceToken').textContent='Copy the token or Android setup details now. The credential will not be shown again.';
    $('copyUnitDeviceToken').hidden=false;
-   $('copyUnitDeviceSetup').hidden=false;
+   $('copyUnitDeviceSetup').hidden=!latestEnrolledDeviceId;
    $('unitDeviceName').value='';
    $('unitDeviceFeedback').textContent='Device enrolled. Store the token securely on the field device.';
    await loadUnitDevices(unitId);
