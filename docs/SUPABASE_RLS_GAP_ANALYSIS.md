@@ -66,6 +66,18 @@ The Flask PostgreSQL connection adapter and the auxiliary PostgreSQL adapter now
 
 This is only an identity-context transport primitive. It does not itself enable tenant isolation, authenticate a database role, or prevent a caller using a BYPASSRLS role from bypassing policies. Before any tenant policies are added, the exact Vercel database login role must be verified as non-superuser and NOBYPASSRLS, every database access path must be reviewed, and policy behavior must be exercised with multiple synthetic users/organizations in an isolated project. No live database role, grants, policies, or data were changed. Runtime tests were not run under the current instruction.
 
+## Read-only role and RLS preflight added to the repository
+
+A repeatable, non-mutating SQL inventory is now available at `scripts/audit_supabase_rls.sql`. Run it only using the exact Vercel PostgreSQL login identity in an approved read-only session:
+
+```sh
+psql "$RESCUEIQ_DATABASE_URL" --set ON_ERROR_STOP=1 --file scripts/audit_supabase_rls.sql
+```
+
+The output records the login/effective role (never its password), superuser and BYPASSRLS flags, inherited role attributes, transaction-local RescueIQ identity context, effective search_path, public-table RLS/ FORCE RLS flags, effective table and sequence privileges, installed public policies, and application-function search_path settings. Capture the output in the security review; redact any unrelated environment metadata before sharing it.
+
+This preflight is intentionally read-only. It does not prove that the configured Vercel secret uses this identity unless run against the exact deployed environment connection, and it does not replace isolated multi-tenant policy acceptance. Do not run it against production without an approved read-only access window. No role, grant, policy, migration or live data was changed.
+
 ## Required next work
 
 1. Confirm the Vercel database connection role without disclosing its password. Production must not use a superuser/BYPASSRLS role for normal request handling.
