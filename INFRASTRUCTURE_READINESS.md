@@ -403,3 +403,8 @@ The Windows registration script now also applies a restrictive ACL to a regular 
 ### Recovery audit writer interruption hardening — 2026-12-31
 
 Source review found that the prior exclusive-create audit lock could remain as a stale file after a hard process/host interruption and block future audit appends. The audit writer now uses an OS advisory file lock (POSIX `flock`; Windows byte-range locking through `msvcrt`) so the operating system releases the lock when the writer process exits. The persistent lock file is expected and is not itself evidence of an active writer. This change has not been runtime-tested on Windows or Linux; platform behavior remains part of staging acceptance. Inventory and retention lock files still use exclusive-create semantics and require operator inspection after a hard interruption.
+
+
+### PostgreSQL isolated-restore guard refinement — 2026-12-31
+
+The restore helper now treats a configured live database as the same target when host, port and database name match, even if a different PostgreSQL username is supplied. Its pre-restore emptiness query also checks user relations, routines, user-defined types and non-default user schemas rather than checking only common table/view/sequence relation kinds. These are source-level safety guards, not proof of a successful restore. Host aliases, proxies or alternate endpoints can still obscure physical database identity; the operator must provision a genuinely separate isolated database/project and never rely on the script as the only production safeguard. No database was contacted and no restore was run.
