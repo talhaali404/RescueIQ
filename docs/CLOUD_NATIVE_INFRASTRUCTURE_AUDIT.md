@@ -111,3 +111,10 @@ Production must not depend on the developer's PC, Windows Task Scheduler, local 
 - Production with PostgreSQL now selects rescueiq-postgres:// by default; in-memory fallback requires both Vercel and DEMO_MODE.
 - Added migrations/postgresql/004_rate_limit_storage.sql with RLS, service_role access, expiry index, and a pg_cron cleanup job.
 - The migration has not been applied; backend is source-prepared and not operationally verified. The provider's existing RESCUEIQ_ALLOW_EPHEMERAL_RATE_LIMIT flag alone no longer enables in-memory production limits.
+
+
+## Authentication and function security follow-up — 2026-12-31
+
+- Read-only counts show 3 custom RescueIQ users in public.users and 0 Supabase Auth users in auth.users. The current app uses Flask session authentication; Realtime cannot safely authorize user subscriptions yet.
+- Supabase Realtime publication remains empty. Keep SSE/REST polling fallback and do not grant browser/mobile roles direct access.
+- The escalation function is not SECURITY DEFINER, but its search_path was unset. A reviewed migration 005_harden_escalation_search_path.sql has been prepared to pin pg_catalog, public. It has not been applied.
