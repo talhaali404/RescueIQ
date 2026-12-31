@@ -109,7 +109,7 @@ Continue the remaining source-level API and realtime authorization review. Recen
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`bec1c5885ed9fb5305d1558d31e2572d86fe1ade`
+`849fc9d90398fe2b01a0799306ba0ace150690ea`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -253,3 +253,6 @@ Desktop message double-submit protection: the conversation send button is now di
 
 
 Roadmap accuracy update: marked desktop dispatch reassignment UI wiring complete (manual UI acceptance remains prohibited), and clarified the sole permitted Jinja-only validation exception. The latest implementation commit recorded above is the desktop message double-submit protection; the progress record itself is updated in this commit.
+
+
+Read-receipt idempotency: the conversation read watermark now advances only when a submitted message ID is greater than the stored value. Repeated or older receipts return the existing watermark without rewriting timestamps or generating duplicate audit events. The conditional upsert is shared by SQLite and PostgreSQL. No checks were run.
