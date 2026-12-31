@@ -90,3 +90,8 @@ This preflight is intentionally read-only. It does not prove that the configured
 8. Implement the Supabase Realtime JWT bridge, publication tables, private-channel RLS policies, and replay/reconnect acceptance.
 
 No live changes were made. The existing RescueIQ project remains the only populated project and is not an acceptable isolated migration/restore target.
+
+
+## Network migration sequence privilege scope
+
+Migration 003 now grants `USAGE`/`SELECT` on identity sequences only for the twelve National Emergency Network tables. It explicitly revokes sequence privileges from `anon` and `authenticated` for those sequences. It no longer grants access to every sequence in the existing `public` schema as a side effect. Table grants remain service-role-only; this is still backend-only access, not tenant-aware RLS. The migration remains unapplied and must be reviewed/accepted in an isolated staging project before production use.
