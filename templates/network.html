@@ -333,7 +333,7 @@
  function connectDispatchEventStream(organizationId){
   closeDispatchEventStream();
   // Keep this new live panel behavior desktop-only; mobile workflows remain unchanged.
-  if(!window.matchMedia||!window.matchMedia('(min-width: 768px)').matches)return;
+  if(!window.matchMedia||!window.matchMedia('(min-width: 1024px)').matches)return;
   const stream=new EventSource('/api/network/organizations/'+encodeURIComponent(organizationId)+'/dispatch-events');
   dispatchEventStream=stream;
   stream.addEventListener('dispatch',event=>{
