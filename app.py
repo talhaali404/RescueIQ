@@ -309,42 +309,36 @@ app.config.update(
 
 # Login throttling must use shared storage in production so limits remain
 # effective across multiple WSGI processes and application instances.
-RATE_LIMIT_STORAGE_URI = os.environ.get(
-    "RESCUEIQ_RATE_LIMIT_STORAGE_URI", "memory://"
-).strip()
+RATE_LIMIT_STORAGE_URI = (
+    os.environ.get("RESCUEIQ_RATE_LIMIT_STORAGE_URI", "memory://").strip() or "memory://"
+)
+# The existing Supabase PostgreSQL project can provide a globally shared,
+# atomic fixed-window backend without a separate Redis service.
+if IS_PRODUCTION and USE_POSTGRES and RATE_LIMIT_STORAGE_URI == "memory://":
+    RATE_LIMIT_STORAGE_URI = "rescueiq-postgres://"
 ALLOW_EPHEMERAL_RATE_LIMIT = (
     os.environ.get("VERCEL", "").strip() == "1"
+    and DEMO_MODE
     and os.environ.get("RESCUEIQ_ALLOW_EPHEMERAL_RATE_LIMIT", "0").strip().lower()
     in {"1", "true", "yes"}
 )
-if IS_PRODUCTION and not RATE_LIMIT_STORAGE_URI.startswith(("redis://", "rediss://")) and not ALLOW_EPHEMERAL_RATE_LIMIT:
+if (
+    IS_PRODUCTION
+    and not RATE_LIMIT_STORAGE_URI.startswith(("redis://", "rediss://", "rescueiq-postgres://"))
+    and not ALLOW_EPHEMERAL_RATE_LIMIT
+):
     raise RuntimeError(
-        "Production requires RESCUEIQ_RATE_LIMIT_STORAGE_URI to point to shared Redis "
-        "storage. For a limited Vercel exhibition deployment only, explicitly set "
-        "RESCUEIQ_ALLOW_EPHEMERAL_RATE_LIMIT=1."
+        "Production requires shared Redis or Supabase PostgreSQL rate-limit storage. "
+        "In-memory limits are permitted only for an explicitly enabled Vercel demo."
     )
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
-
 
 
 def client_key():
     """Signed-in users get their own budget; anonymous traffic is per IP."""
     user_id = session.get("user_id")
     return f"user:{user_id}" if user_id else get_remote_address()
-
-
-limiter = Limiter(
-    client_key,
-    app=app,
-    application_limits=[os.environ.get("RESCUEIQ_GLOBAL_RATE_LIMIT", "600 per minute")],
-    # Never silently downgrade shared production limits to per-process memory.
-    # The only production exception is the explicitly approved exhibition mode.
-    in_memory_fallback_enabled=(not IS_PRODUCTION or ALLOW_EPHEMERAL_RATE_LIMIT),
-    storage_uri=RATE_LIMIT_STORAGE_URI,
-    strategy="fixed-window",
-    headers_enabled=True,
-)
 
 
 @app.before_request
@@ -497,6 +491,25 @@ def connect():
     conn.execute("PRAGMA busy_timeout = 15000")
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
+
+
+from rescueiq_rate_limit_storage import SupabasePostgresStorage
+
+_rate_limit_storage_options = (
+    {"connect_factory": connect}
+    if RATE_LIMIT_STORAGE_URI.startswith("rescueiq-postgres://")
+    else None
+)
+limiter = Limiter(
+    client_key,
+    app=app,
+    application_limits=[os.environ.get("RESCUEIQ_GLOBAL_RATE_LIMIT", "600 per minute")],
+    in_memory_fallback_enabled=(not IS_PRODUCTION or ALLOW_EPHEMERAL_RATE_LIMIT),
+    storage_uri=RATE_LIMIT_STORAGE_URI,
+    storage_options=_rate_limit_storage_options,
+    strategy="fixed-window",
+    headers_enabled=True,
+)
 
 
 def _totp_cipher():
