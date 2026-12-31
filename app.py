@@ -2948,6 +2948,85 @@ def update_incident(incident_id):
     return redirect(url_for("incident_detail", incident_id=incident_id))
 
 
+@app.route("/api/incidents/<int:incident_id>/review", methods=["POST"])
+@login_required
+@admin_required
+@limiter.limit("30 per hour", key_func=report_rate_limit_key, methods=["POST"])
+def review_incident(incident_id):
+    """Allow an administrator to record an explicit incident verification state."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"success": False, "message": "A JSON review decision is required."}), 400
+
+    review_state = str(data.get("review_state", "")).strip().upper()
+    if review_state not in {"SUSPECTED", "UNVERIFIED", "CONFIRMED"}:
+        return jsonify({
+            "success": False,
+            "message": "Review state must be SUSPECTED, UNVERIFIED or CONFIRMED.",
+        }), 400
+
+    note = str(data.get("note", "")).strip()
+    if len(note) > 500:
+        return jsonify({"success": False, "message": "Review note must be 500 characters or fewer."}), 400
+    if review_state == "SUSPECTED" and not note:
+        return jsonify({
+            "success": False,
+            "message": "A brief evidence-based reason is required for a suspected report.",
+        }), 400
+
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        lock_clause = " FOR UPDATE" if USE_POSTGRES else ""
+        incident = db.execute(
+            f"SELECT id FROM incidents WHERE id=?{lock_clause}",
+            (incident_id,),
+        ).fetchone()
+        if not incident:
+            return jsonify({"success": False, "message": "Incident not found."}), 404
+
+        latest = db.execute(
+            """
+            SELECT details_json FROM audit_events
+            WHERE entity_type='incident' AND entity_id=?
+              AND action='incident.review_state_changed'
+            ORDER BY id DESC LIMIT 1
+            """,
+            (incident_id,),
+        ).fetchone()
+        previous_state = "UNVERIFIED"
+        if latest:
+            try:
+                previous_details = json.loads(latest["details_json"] or "{}")
+                candidate = str(previous_details.get("review_state", "")).upper()
+                if candidate in {"SUSPECTED", "UNVERIFIED", "CONFIRMED"}:
+                    previous_state = candidate
+            except (TypeError, ValueError, AttributeError):
+                pass
+
+        if previous_state != review_state or note:
+            record_audit_event(
+                db,
+                "incident.review_state_changed",
+                "incident",
+                incident_id,
+                {
+                    "previous_state": previous_state,
+                    "review_state": review_state,
+                    "note": note or None,
+                    "decision_source": "authorized_human_operator",
+                },
+            )
+
+    response = jsonify({
+        "success": True,
+        "incident_id": incident_id,
+        "review_state": review_state,
+        "message": "Incident review decision recorded.",
+    })
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    return response
+
+
 @app.route("/api/csrf-token", methods=["GET"])
 @login_required
 def api_csrf_token():
