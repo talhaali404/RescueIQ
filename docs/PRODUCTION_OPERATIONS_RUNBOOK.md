@@ -257,3 +257,41 @@ The RIBK envelope authenticates its header as AES-GCM AAD and verifies the compl
 For PostgreSQL, create a new empty isolated recovery database and then invoke `scripts/restore_postgres_backup.py` with `--confirm-target` equal to the exact target DB name. The helper refuses the manifest's source DB and the currently configured live RescueIQ database, checks the target is empty, and restores in one transaction without `--clean` or `--create`. For SQLite, `scripts/restore_backup.py` copies all verified files into a new directory and records `restore_audit.json`; it does not switch application paths.
 
 The format, key management, rotation, recovery commands, proposed unmeasured RPO/RTO and operational blockers are tracked in `INFRASTRUCTURE_READINESS.md`. The source implementation has not been run or operationally verified. No database restore drill is claimed.
+
+
+## 8. Automated encrypted backup scheduling and retention
+
+The scheduled job entry point is `scripts/backup_orchestrator.py`. It creates the complete database backup using the existing topology-aware backup utility, verifies the manifest and database files, encrypts the set using the existing RIBK AES-256-GCM implementation, decrypts into a temporary private directory for authenticated integrity verification, registers the completed encrypted artifact in the inventory, and runs conservative retention. Database restoration is not part of this job.
+
+### Windows Task Scheduler
+
+Register a daily task (or weekly task) from an elevated/appropriately authorized PowerShell session:
+
+```powershell
+.\scripts\register_backup_task.ps1 -KeyFile "D:\RescueIQ-KeyVault\rescueiq-backup-v1.key" -Frequency Daily -StartTime "02:17" -Python "C:\Path\To\Python\python.exe"
+```
+
+The task runs as the registering Windows identity. Configure and inspect NTFS ACLs so only the backup identity and designated recovery operators can access the key, plaintext backup root, encrypted root and audit/state files. Keep the recovery key on separate protected media from the encrypted backup. The registration script is prepared but has not been executed on a host.
+
+### Server systemd
+
+The repository unit `deploy/systemd/rescueiq-backup.service` invokes the encrypted orchestrator. The persistent timer `deploy/systemd/rescueiq-backup.timer` defaults to daily 02:17 UTC and catches up after downtime. Configure `/etc/rescueiq/backup.env` with the protected key path, separate plaintext/encrypted roots and retention values, install the unit/timer, then enable the timer. Use a timer drop-in for a weekly calendar when required. Do not install overlapping schedules against the same backup roots.
+
+### Retention policy
+
+Default policy retains up to 7 recent daily-window backups, 4 weekly-window backups and 3 older monthly-window backups, with a 180-day maximum age and no storage cap unless explicitly configured. The retention worker deletes only inventory records marked COMPLETE and AUTHENTICATED and re-authenticates/decrypts each candidate before deletion. It protects the newest authenticated backup at all times. A storage cap can trigger cleanup of eligible old records but cannot override the last-known-good guard. Incomplete, untracked or merely envelope-present files are never candidates.
+
+The inventory file is `backup-inventory.json` in the encrypted backup root. A rebuild operation discovers RIBK envelopes but marks them UNVERIFIED because metadata parsing alone does not prove AES-GCM authentication. Recovery/job audit records are append-only JSONL under `RESCUEIQ_BACKUP_STATE_DIR`; protect that directory and ship records to independent controlled logging if tamper resistance is required. Local JSONL append protection is not immutable/WORM audit storage.
+
+Configuration variables:
+- `RESCUEIQ_BACKUP_ENCRYPTED_DIR` — encrypted output root (default: user home `RescueIQEncryptedBackups`).
+- `RESCUEIQ_BACKUP_KEY_FILE` — protected AES-256 key path.
+- `RESCUEIQ_BACKUP_RETRIES` — bounded retry attempts (default 3; maximum 5).
+- `RESCUEIQ_BACKUP_RETRY_DELAY_SECONDS` — delay between attempts (default 60; maximum 3600).
+- `RESCUEIQ_RETENTION_DAILY_KEEP` — daily-window count (default 7).
+- `RESCUEIQ_RETENTION_WEEKLY_KEEP` — weekly-window count (default 4).
+- `RESCUEIQ_RETENTION_MONTHLY_KEEP` — older-window count (default 3).
+- `RESCUEIQ_RETENTION_MAX_AGE_DAYS` — age threshold (default 180).
+- `RESCUEIQ_RETENTION_MAX_STORAGE_BYTES` — optional storage pressure threshold; 0 disables it.
+
+The job uses an exclusive lock to prevent concurrent backup runs. A stale lock after power loss is intentionally not removed automatically; inspect its PID/host/time and confirm no job or restore is active before removing it manually. Recovery operators should create a sibling `.use` marker for the encrypted file while reading/restoring it so retention skips that file. Partial or failed artifacts are retained for inspection and are not registered COMPLETE.
