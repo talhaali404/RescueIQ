@@ -1992,3 +1992,12 @@ Commit: `da1bb6c263f27a7878a580eec59693a3320a0a50`.
 - [ ] No tests/builds/lint/QA/security scans or runtime checks were run.
 
 Commit: `971994e6e9a4bc2006277cc5429d4a083f2e9182`.
+## Predicted-category confidence calibration breakdown — 2026-12-31
+
+- [x] Added per-predicted-category confidence calibration reporting to the labelled-data evaluator.
+- [x] Each predicted category now reports its sample count, observed correctness, Brier score and ECE, using the same configured confidence-bin count.
+- [x] This exposes category-specific overconfidence/underconfidence that can be hidden by aggregate metrics.
+- [ ] Small category samples remain statistically unstable; no category-level acceptance thresholds or operational claims are inferred.
+- [ ] No tests/builds/lint/QA/security scans or runtime checks were run.
+
+Commit: `ed72f66aa12b7493217f50b35897ef6b7addffe5`.
