@@ -793,3 +793,22 @@ A fresh Supabase Security Issues check reports one warning on public.rescueiq_pr
 - [x] The cloud replication job now reloads actual GCS bucket metadata and refuses to run unless primary and replica buckets expose distinct, non-empty GCP project numbers.
 - [x] A different bucket name in the same GCP project is no longer accepted as independent off-site replication.
 - [ ] This is source-level enforcement only. No buckets, service accounts, IAM bindings, schedules or transfers were provisioned; operational replication remains BLOCKED pending independently administered projects and owner authorization.
+## Live cloud update — 2026-12-31
+
+The following source and live Supabase actions have now been completed:
+
+- [x] Applied the National Emergency Network schema to the existing Supabase project. All twelve Network tables are present; live catalog verification confirmed FORCE RLS and a `service_role` policy on all twelve.
+- [x] Reasserted `search_path = pg_catalog, public` on `public.rescueiq_process_escalations()`. Live `pg_proc.proconfig` verification passed and Supabase Security Advisor now reports zero security findings.
+- [x] Updated both PostgreSQL connection adapters to transaction-locally assume `service_role` when the login can assume it; dedicated `rescueiq_app_runtime` connections remain unchanged. A rolled-back SQL check confirmed the existing `postgres` login can assume `service_role` and that the effective role sees all twelve Network policies.
+- [x] Updated application readiness checks to evaluate the effective transaction role and all twelve Network table RLS/policy requirements.
+
+Important: `service_role` bypasses RLS. This compatibility mode keeps all Network data access behind the trusted Flask backend; organization membership, role, ownership and device-token authorization remain enforced in application code. It is not database-enforced tenant isolation and must not be exposed to browser/mobile clients.
+
+Still blocked by platform capability or acceptance requirements:
+
+- Cloud malware scanning: no approved scanner is provisioned inside the Vercel + Supabase-only boundary. Evidence remains fail-closed; do not promote unscanned files.
+- Automated independent backup/DR: Supabase Free has no managed automatic backups/PITR, and no approved independent destination/key escrow/restore target exists. Same-project backup copies are not disaster recovery.
+- Android: source exists, but SDK build and physical-device acceptance have not been completed.
+- Vercel: the new source commits have not been deployed, and the actual deployed runtime readiness path has not been verified.
+
+No Vercel deployment or PR merge was performed. PR #53 remains open and draft.
