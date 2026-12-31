@@ -2880,17 +2880,22 @@ def install_organization_network(
         if scheme.lower() != "bearer" or not supplied_token or len(supplied_token) > 200:
             return json_error("A valid device bearer token is required.", 401)
         raw_after = request.args.get("after_id", "0")
-        if not raw_after.isascii() or not raw_after.isdecimal() or len(raw_after) > 19:
-            return json_error("after_id must be a non-negative 64-bit decimal integer.")
+        raw_offer_after = request.args.get("after_offer_id", "0")
+        if (not raw_after.isascii() or not raw_after.isdecimal() or len(raw_after) > 19
+                or not raw_offer_after.isascii() or not raw_offer_after.isdecimal()
+                or len(raw_offer_after) > 19):
+            return json_error("Dispatch and offer cursors must be non-negative 64-bit decimal integers.")
         after_id = int(raw_after)
-        if after_id > 9223372036854775807:
-            return json_error("after_id exceeds the supported 64-bit range.")
+        after_offer_id = int(raw_offer_after)
+        if after_id > 9223372036854775807 or after_offer_id > 9223372036854775807:
+            return json_error("Dispatch or offer cursor exceeds the supported 64-bit range.")
         token_hash = hashlib.sha256(supplied_token.encode("utf-8")).hexdigest()
         with connect() as db:
             if not lock_device_scope(db, device_id, token_hash):
                 return json_error("Device credential is invalid or revoked.", 401)
             device = db.execute("""
-                SELECT d.id, d.unit_id, d.status, o.status AS organization_status
+                SELECT d.id, d.unit_id, u.organization_id, d.status,
+                       o.status AS organization_status
                 FROM organization_unit_devices d
                 JOIN organization_units u ON u.id=d.unit_id
                 JOIN organizations o ON o.id=u.organization_id
@@ -2912,16 +2917,34 @@ def install_organization_network(
                   AND dr.id>? AND i.status<>'Resolved'
                 ORDER BY dr.id ASC LIMIT 21
             """, (device["unit_id"], after_id)).fetchall()
+            offer_rows = db.execute("""
+                SELECT dr.id AS offer_id, dr.incident_id, dr.created_at AS offered_at,
+                       dr.message AS dispatch_message, i.title, i.description,
+                       i.category, i.severity, i.priority, i.location,
+                       i.latitude, i.longitude, i.status AS incident_status
+                FROM dispatch_requests dr
+                JOIN incidents i ON i.id=dr.incident_id
+                WHERE dr.organization_id=? AND dr.status='PENDING'
+                  AND dr.id>? AND i.status NOT IN ('Resolved','Closed','Cancelled')
+                ORDER BY dr.id ASC LIMIT 21
+            """, (device["organization_id"], after_offer_id)).fetchall()
         has_more = len(rows) > 20
         selected = rows[:20]
         next_after = selected[-1]["dispatch_id"] if selected else after_id
+        has_more_offers = len(offer_rows) > 20
+        selected_offers = offer_rows[:20]
+        next_offer_after = selected_offers[-1]["offer_id"] if selected_offers else after_offer_id
         response = jsonify({
             "device_id": device_id,
             "unit_id": device["unit_id"],
             "dispatches": [dict(row) for row in selected],
             "next_after_id": next_after,
             "has_more": has_more,
+            "pending_offers": [dict(row) for row in selected_offers],
+            "next_offer_after_id": next_offer_after,
+            "has_more_offers": has_more_offers,
             "dispatch_acceptance_required": "human_dispatcher_confirmation_already_recorded",
+            "offer_decision_required": "authorized_human_organization_membership",
         })
         response.headers["Cache-Control"] = "no-store, private"
         response.headers["Pragma"] = "no-cache"
