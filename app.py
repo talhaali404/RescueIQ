@@ -2739,6 +2739,7 @@ def incident_detail(incident_id):
 
     audit_events = []
     review_state = "UNVERIFIED"
+    review_state_loaded = False
     audit_labels = {
         "incident.created": "Incident created",
         "incident.updated": "Incident updated",
@@ -2761,10 +2762,15 @@ def incident_detail(incident_id):
             details = json.loads(row["details_json"] or "{}")
         except (TypeError, ValueError):
             details = {}
-        if row["action"] == "incident.review_state_changed" and isinstance(details, dict):
+        if (
+            not review_state_loaded
+            and row["action"] == "incident.review_state_changed"
+            and isinstance(details, dict)
+        ):
             candidate_state = str(details.get("review_state", "")).upper()
             if candidate_state in {"SUSPECTED", "UNVERIFIED", "CONFIRMED"}:
                 review_state = candidate_state
+                review_state_loaded = True
         changes = []
         before = details.get("before") if isinstance(details, dict) else None
         after = details.get("after") if isinstance(details, dict) else None
