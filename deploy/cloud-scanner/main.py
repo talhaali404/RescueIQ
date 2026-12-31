@@ -96,6 +96,10 @@ class ScannerHandler(BaseHTTPRequestHandler):
     server_version = "RescueIQCloudScanner"
     sys_version = ""
 
+    def setup(self) -> None:
+        super().setup()
+        self.connection.settimeout(30)
+
     def log_message(self, fmt: str, *args: Any) -> None:
         # Do not log authorization headers, file names, file contents, or hashes.
         print("scanner_http " + (fmt % args), flush=True)
