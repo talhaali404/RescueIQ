@@ -24,6 +24,9 @@ from pathlib import Path, PurePosixPath
 from urllib.parse import parse_qs, unquote, urlsplit
 
 import boto3
+import psycopg
+from psycopg import sql
+from psycopg.conninfo import conninfo_to_dict
 from botocore.config import Config
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from google.cloud import kms, storage
@@ -87,15 +90,34 @@ def parse_database_url(value: str) -> tuple[list[str], dict[str, str]]:
     return args, env
 
 
-def run_pg_dump(destination: Path) -> None:
+def run_pg_dump(destination: Path) -> dict[str, int]:
     database_url = required("RESCUEIQ_BACKUP_DATABASE_URL")
+    conninfo = conninfo_to_dict(database_url)
+    conninfo.setdefault("sslmode", "require")
+    conninfo.setdefault("connect_timeout", "10")
     args, env = parse_database_url(database_url)
-    args.extend(["--file", str(destination)])
-    LOG.info("Starting PostgreSQL public-schema export.")
-    result = subprocess.run(args, env=env, capture_output=True, text=True, timeout=7200)
-    if result.returncode != 0:
-        detail = (result.stderr or "pg_dump failed").strip()[-2000:]
-        raise BackupFailure(f"PostgreSQL export failed: {detail}")
+    LOG.info("Starting PostgreSQL public-schema export with a shared snapshot.")
+    # Export row counts and pg_dump from one REPEATABLE READ snapshot so the
+    # recovery drill can compare exact table counts without race conditions.
+    with psycopg.connect(**conninfo) as connection:
+        connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        snapshot = connection.execute("SELECT pg_export_snapshot()").fetchone()[0]
+        table_names = [
+            row[0] for row in connection.execute(
+                "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename"
+            ).fetchall()
+        ]
+        row_counts: dict[str, int] = {}
+        for table_name in table_names:
+            count = connection.execute(
+                sql.SQL("SELECT count(*) FROM public.{}").format(sql.Identifier(table_name))
+            ).fetchone()[0]
+            row_counts[table_name] = int(count)
+        args.extend(["--snapshot", snapshot, "--file", str(destination)])
+        result = subprocess.run(args, env=env, capture_output=True, text=True, timeout=7200)
+        if result.returncode != 0:
+            detail = (result.stderr or "pg_dump failed").strip()[-2000:]
+            raise BackupFailure(f"PostgreSQL export failed: {detail}")
     if not destination.is_file() or destination.stat().st_size == 0:
         raise BackupFailure("PostgreSQL export produced an empty archive.")
     check = subprocess.run(
@@ -104,7 +126,8 @@ def run_pg_dump(destination: Path) -> None:
     )
     if check.returncode != 0:
         raise BackupFailure("PostgreSQL archive validation failed.")
-    LOG.info("PostgreSQL archive created; bytes=%s", destination.stat().st_size)
+    LOG.info("PostgreSQL archive created; tables=%s bytes=%s", len(row_counts), destination.stat().st_size)
+    return row_counts
 
 
 def s3_client():
@@ -181,7 +204,7 @@ def build_archive(work: Path, evidence_entries: list[dict[str, object]],
     dump_path = work / "database.dump"
     evidence_path = work / "evidence"
     evidence_path.mkdir(exist_ok=True)
-    run_pg_dump(dump_path)
+    row_counts = run_pg_dump(dump_path)
     manifest = {
         "format_version": FORMAT_VERSION,
         "backup_id": backup_id,
@@ -193,6 +216,7 @@ def build_archive(work: Path, evidence_entries: list[dict[str, object]],
             "file": "database.dump",
             "size": dump_path.stat().st_size,
             "sha256": sha256_file(dump_path),
+            "row_counts": row_counts,
         },
         "evidence": evidence_entries,
         "evidence_count": len(evidence_entries),
@@ -354,6 +378,8 @@ def verify_artifact(path: Path, kms_client, expected_project_ref: str,
             dump_digest.hexdigest(), database_manifest.get("sha256", "")
         ):
             raise BackupFailure("Database dump does not match the encrypted manifest.")
+        if not isinstance(database_manifest.get("row_counts"), dict):
+            raise BackupFailure("Database table-count inventory is missing.")
         evidence_entries = manifest.get("evidence")
         if not isinstance(evidence_entries, list) or manifest.get("evidence_count") != len(evidence_entries):
             raise BackupFailure("Evidence inventory is missing or inconsistent.")
