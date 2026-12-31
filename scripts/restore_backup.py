@@ -62,7 +62,7 @@ def restore_sqlite_backup(backup_dir: Path, destination: Path) -> Path:
             with staged_file.open("rb") as stream:
                 for chunk in iter(lambda: stream.read(1024 * 1024), b""):
                     digest.update(chunk)
-            if digest.hexdigest() != entry["sha256"]:
+            if digest.hexdigest() != entry["sha256"].lower():
                 raise RuntimeError(f"Staged SQLite backup checksum mismatch: {target_name}")
             with sqlite3.connect(staged_file.resolve().as_uri() + "?mode=ro", uri=True) as db:
                 integrity = db.execute("PRAGMA integrity_check").fetchone()
