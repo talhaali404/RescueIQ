@@ -6,7 +6,7 @@
 # the Compose-only service name "clamav".
 #
 # Required variables are loaded from the operator-managed .env file:
-# DATABASE_URL (or the app's supported PostgreSQL settings),
+# RESCUEIQ_DATABASE_URL (or the app's supported SQLite settings),
 # RESCUEIQ_EVIDENCE_STORAGE_PROVIDER, RESCUEIQ_EVIDENCE_S3_BUCKET,
 # RESCUEIQ_EVIDENCE_S3_REGION, RESCUEIQ_EVIDENCE_S3_ENDPOINT_URL,
 # RESCUEIQ_EVIDENCE_S3_ACCESS_KEY_ID, RESCUEIQ_EVIDENCE_S3_SECRET_ACCESS_KEY.
