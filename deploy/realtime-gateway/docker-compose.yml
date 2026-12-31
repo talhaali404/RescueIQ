@@ -13,8 +13,10 @@ services:
       RESCUEIQ_REALTIME_ALLOWED_ORIGINS: ${RESCUEIQ_REALTIME_ALLOWED_ORIGINS:?set exact HTTPS origins}
     expose:
       - "8080"
+    # Host Nginx terminates TLS and proxies through loopback only.
+    ports:
+      - "127.0.0.1:8080:8080"
     networks:
-      - default
       - realtime
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health/ready', timeout=3)"]
