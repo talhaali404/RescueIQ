@@ -288,6 +288,10 @@ DO $$
 DECLARE
     table_name TEXT;
     network_tables TEXT[] := ARRAY[
+        'butterfly_runs',
+        'drone_missions',
+        'rescue_drones',
+        'simulated_victims',
         'organizations',
         'organization_members',
         'organization_invitations',
@@ -330,6 +334,10 @@ DECLARE
     table_name TEXT;
     sequence_name TEXT;
     network_tables TEXT[] := ARRAY[
+        'butterfly_runs',
+        'drone_missions',
+        'rescue_drones',
+        'simulated_victims',
         'organizations',
         'organization_members',
         'organization_invitations',
