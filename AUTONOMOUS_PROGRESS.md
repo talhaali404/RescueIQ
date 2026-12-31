@@ -319,3 +319,6 @@ Read-receipt identifier validation: decimal-string message IDs are now required 
 
 
 Mobile-scope preservation: restored the pre-existing numeric-ID behavior for the mobile-visible dispatch inbox and organization verification approve/reject controls. String-ID handling remains in desktop-only panels; no mobile layout or action behavior change is retained. Jinja statement/expression sequence remains unchanged.
+
+
+Desktop dispatch selector precision: the administrator's verified-organization dropdown and checkbox list now use decimal-string organization IDs, completing the 64-bit-safe dispatch creation path. Mobile-visible organization/dispatch controls remain unchanged.
