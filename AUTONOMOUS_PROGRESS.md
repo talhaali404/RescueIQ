@@ -1650,3 +1650,14 @@ Commits:
 Commits:
 - `45fff0d4d98e9cebf1f8580d38a1ba8ae2e85795` — store structured confidence evidence in review audit.
 - `9b4a9d0d4479dadf9788a4b41e7ed7d9dd9b3628` — document structured calibration confidence snapshots.
+
+
+## Calibration snapshot parser correction — 2026-12-31
+
+- [x] Corrected the raw regular-expression escapes used when capturing category confidence and confidence-method metadata into the review audit snapshot.
+- [x] Removed the now-unneeded free-form reason local from the CSV export path; export consumes structured snapshot fields.
+- [ ] No tests, builds, lint, QA, security scans or runtime checks were run. This is source inspection only; merge and deployment remain unauthorized.
+
+Commits:
+- `614151d04b1593cbf358fc6ea8c9f10796716eeb` — correct category confidence extraction pattern.
+- `1507a0bfc66ad3d5160c5ecea92bffed251fe466` — correct confidence-method extraction pattern.
