@@ -866,7 +866,9 @@ def install_organization_network(
                     json.dumps({
                         "event_id": uuid.uuid4().hex,
                         "organization_id": int(organization_id),
+                        "organization_id_string": str(organization_id),
                         "dispatch_id": int(request_id),
+                        "dispatch_id_string": str(request_id),
                         "status": status,
                         "updated_at": utc_text(),
                     }, separators=(",", ":")),
