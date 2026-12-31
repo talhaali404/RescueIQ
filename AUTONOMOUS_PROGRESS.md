@@ -1672,3 +1672,14 @@ Commits:
 Commits:
 - `221276334d8cc2e721bd3c92cbd397e0cecdfc9d` — limit calibration export to latest review event per incident.
 - `f862c997ffb7377dabad0c720666044acfaeffb9` — document latest-review calibration export query.
+
+
+## Calibration export response protections — 2026-12-31
+
+- [x] Added nosniff, restrictive sandbox Content-Security-Policy and no-referrer response headers to the administrator-only CSV attachment, alongside existing no-store/no-cache headers.
+- [x] No templates or mobile UI were changed.
+- [ ] No tests, builds, lint, QA, security scans or runtime checks were run. No merge or deployment was performed.
+
+Commits:
+- `6e1de166366445d48501619e59b43abab4985255` — harden calibration CSV download response headers.
+- `f9b5031da31b948e3c5e59b24cfc4ecaec3d6542` — document calibration export response protections.
