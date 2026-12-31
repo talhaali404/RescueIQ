@@ -24,16 +24,30 @@ WHERE r.rolname IN (session_user, current_user)
 ORDER BY r.rolname;
 
 \echo '=== Roles inherited by the login role ==='
-SELECT parent.rolname AS granted_role,
-       membership.admin_option,
-       parent.rolbypassrls AS granted_role_bypasses_rls,
-       parent.rolsuper AS granted_role_is_superuser
-FROM pg_catalog.pg_auth_members AS membership
-JOIN pg_catalog.pg_roles AS member
-  ON member.oid = membership.member
-JOIN pg_catalog.pg_roles AS parent
-  ON parent.oid = membership.roleid
-WHERE member.rolname = session_user
+WITH RECURSIVE inherited_roles(role_oid, depth, path) AS (
+    SELECT membership.roleid,
+           1,
+           ARRAY[membership.member, membership.roleid]
+    FROM pg_catalog.pg_auth_members AS membership
+    JOIN pg_catalog.pg_roles AS member
+      ON member.oid = membership.member
+    WHERE member.rolname = session_user
+    UNION ALL
+    SELECT membership.roleid,
+           inherited.depth + 1,
+           inherited.path || membership.roleid
+    FROM inherited_roles AS inherited
+    JOIN pg_catalog.pg_auth_members AS membership
+      ON membership.member = inherited.role_oid
+    WHERE NOT membership.roleid = ANY(inherited.path)
+)
+SELECT DISTINCT parent.rolname AS inherited_role,
+       parent.rolbypassrls AS inherited_role_bypasses_rls,
+       parent.rolsuper AS inherited_role_is_superuser,
+       MIN(inherited.depth) AS membership_depth
+FROM inherited_roles AS inherited
+JOIN pg_catalog.pg_roles AS parent ON parent.oid = inherited.role_oid
+GROUP BY parent.rolname, parent.rolbypassrls, parent.rolsuper
 ORDER BY parent.rolname;
 
 \echo '=== Public table RLS and effective privileges ==='
