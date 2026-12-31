@@ -52,6 +52,10 @@ class DispatchConfirmationConflict(RuntimeError):
     """Raised to roll back a partial assignment after a concurrent change."""
 
 
+class InvitationAcceptanceConflict(RuntimeError):
+    """Raised to roll back membership changes if an invitation claim is lost."""
+
+
 def _evidence_storage_config():
     provider = os.environ.get("RESCUEIQ_EVIDENCE_STORAGE_PROVIDER", "").strip().lower()
     bucket = os.environ.get("RESCUEIQ_EVIDENCE_S3_BUCKET", "").strip()
@@ -1758,7 +1762,7 @@ def install_organization_network(
                     WHERE id=? AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at>?
                 """, (now, session["user_id"], invitation["id"], now))
                 if accepted.rowcount != 1:
-                    return json_error("Invitation changed while being accepted. Retry.", 409)
+                    raise InvitationAcceptanceConflict()
                 if record_audit_event:
                     record_audit_event(
                         db, "organization.invitation_accepted", "organization_invitation",
@@ -1766,6 +1770,8 @@ def install_organization_network(
                         {"organization_id": invitation["organization_id"],
                          "user_id": session["user_id"], "member_role": invitation["member_role"]},
                     )
+        except InvitationAcceptanceConflict:
+            return json_error("Invitation changed while being accepted. Retry.", 409)
         except Exception as exc:
             if is_integrity_conflict(exc):
                 return json_error("Invitation acceptance conflicted with an existing membership.", 409)
