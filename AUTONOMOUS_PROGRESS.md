@@ -232,3 +232,6 @@ Organization suspension dispatch synchronization: administrator suspension and e
 
 
 Incident resolution cleanup idempotency: the core incident update workflow now repeats Network dispatch cleanup whenever an incident is saved as Resolved, even if it was already Resolved. This repairs any legacy/stale active offers on a subsequent save without affecting already-cancelled records. No checks were run.
+
+
+Dispatch idempotency completion: exact retries of organization ACCEPT/REJECT decisions, administrator confirmation, reassignment and cancellation now return the persisted state with HTTP 200 when the unit/decision and note match. Conflicting actions remain HTTP 409. Dispatch decision acquires the organization authorization lock before the dispatch row lock to preserve the organization → dispatch order used by suspension cleanup. The API guide documents retry semantics. No tests, builds, lint, QA, security scans, or manual UI checks were run.
