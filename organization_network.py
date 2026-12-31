@@ -3713,9 +3713,11 @@ def install_organization_network(
         limit, offset = page
         with connect() as db:
             rows = db.execute("""
-                SELECT d.id, d.incident_id, d.status, d.message, d.response_note,
-                       d.created_at, d.responded_at, d.unit_id, d.confirmed_at,
-                       d.confirmation_note, i.title, i.category,
+                SELECT d.id, CAST(d.id AS TEXT) AS id_string,
+                       d.incident_id, CAST(d.incident_id AS TEXT) AS incident_id_string,
+                       d.status, d.message, d.response_note, d.created_at,
+                       d.responded_at, d.unit_id, CAST(d.unit_id AS TEXT) AS unit_id_string,
+                       d.confirmed_at, d.confirmation_note, i.title, i.category,
                        i.severity, i.location
                 FROM dispatch_requests d JOIN incidents i ON i.id=d.incident_id
                 WHERE d.organization_id=? ORDER BY d.id DESC LIMIT ? OFFSET ?
@@ -3736,11 +3738,14 @@ def install_organization_network(
         limit, offset = page
         with connect() as db:
             rows = db.execute("""
-                SELECT d.id, d.incident_id, d.organization_id, d.status, d.message,
-                       d.response_note, d.unit_id, d.created_at, d.responded_at,
-                       d.confirmed_at, d.confirmation_note, i.title AS incident_title,
-                       i.location AS incident_location, o.name AS organization_name,
-                       u.unit_name
+                SELECT d.id, CAST(d.id AS TEXT) AS id_string,
+                       d.incident_id, CAST(d.incident_id AS TEXT) AS incident_id_string,
+                       d.organization_id, CAST(d.organization_id AS TEXT) AS organization_id_string,
+                       d.status, d.message, d.response_note, d.unit_id,
+                       CAST(d.unit_id AS TEXT) AS unit_id_string,
+                       d.created_at, d.responded_at, d.confirmed_at, d.confirmation_note,
+                       i.title AS incident_title, i.location AS incident_location,
+                       o.name AS organization_name, u.unit_name
                 FROM dispatch_requests d
                 JOIN incidents i ON i.id=d.incident_id
                 JOIN organizations o ON o.id=d.organization_id
