@@ -109,7 +109,7 @@ Continue the remaining source-level API and realtime authorization review. Recen
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`52dfd2aa480e03895a67e89bc48f2496dcf90984`
+`bf7f56d66c0bdb5400409dd5b9f617c92f02a1e9`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -268,3 +268,6 @@ Backup destination safety: the backup utility now defaults to `~/RescueIQBackups
 
 
 Backup encryption guidance: the production runbook now explicitly requires provider-managed or volume-level encryption at rest in addition to POSIX permissions/Windows ACLs, and restricts backup access to recovery operators. No tests or restore drills were run.
+
+
+Production administrator MFA: when `RESCUEIQ_ENV=production`, administrator MFA now defaults to required (TOTP enrollment/challenge), while development remains optional. The production runbook documents the requirement and advises verifying enrollment readiness before public access. No tests or manual authentication checks were run.
