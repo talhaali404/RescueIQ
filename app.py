@@ -2605,7 +2605,9 @@ def triage_queue():
                     ORDER BY own.id DESC LIMIT 1) AS owner_details
             FROM incidents i
         """ + where + " ORDER BY " + order_by + " LIMIT ? OFFSET ?", params + [page_size, offset]).fetchall()
+        sla_policies = load_triage_sla_policies(db)
 
+    now_utc = datetime.now(timezone.utc)
     rows = []
     for incident in incidents:
         review_state = "UNVERIFIED"
@@ -2622,7 +2624,42 @@ def triage_queue():
                 owner_name = json.loads(incident["owner_details"] or "{}").get("assigned_user_name") or ""
         except (TypeError, ValueError, AttributeError):
             pass
-        rows.append({"incident": incident, "review_state": review_state, "owner_name": owner_name})
+        review_sla = response_sla = "unknown"
+        review_deadline = response_deadline = None
+        try:
+            created = datetime.fromisoformat(str(incident["created_at"]).replace("Z", "+00:00"))
+            if created.tzinfo is None:
+                created = created.replace(tzinfo=timezone.utc)
+            created = created.astimezone(timezone.utc)
+            policy = sla_policies.get(incident["severity"], DEFAULT_TRIAGE_SLA_MINUTES["Low"])
+            review_due = created + timedelta(minutes=policy["review"])
+            response_due = created + timedelta(minutes=policy["response"])
+            review_deadline = review_due.isoformat()
+            response_deadline = response_due.isoformat()
+            if incident["status"] == "Resolved" or review_state == "CONFIRMED":
+                review_sla = "resolved"
+            elif now_utc >= review_due:
+                review_sla = "breached"
+            elif now_utc >= created + (review_due - created) * 0.8:
+                review_sla = "approaching"
+            else:
+                review_sla = "pending"
+            if incident["status"] == "Resolved":
+                response_sla = "resolved"
+            elif now_utc >= response_due:
+                response_sla = "breached"
+            elif now_utc >= created + (response_due - created) * 0.8:
+                response_sla = "approaching"
+            else:
+                response_sla = "pending"
+        except (TypeError, ValueError, OverflowError):
+            pass
+        rows.append({
+            "incident": incident, "review_state": review_state,
+            "owner_name": owner_name, "review_sla": review_sla,
+            "response_sla": response_sla, "review_deadline": review_deadline,
+            "response_deadline": response_deadline,
+        })
 
     return render_template(
         "triage_queue.html", rows=rows, total=total, page=page, pages=pages,
