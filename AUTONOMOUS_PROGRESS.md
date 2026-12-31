@@ -771,3 +771,19 @@ PR #53 remains open and draft, unmerged and undeployed.
 - Source inspection found that the recovery audit writer contained over-escaped Python string literals: records would append the two literal characters `\\n` instead of a newline, and the Windows lock-file initializer wrote a literal backslash-zero sequence rather than a NUL byte.
 - Corrected both literals so audit records are newline-delimited JSONL and the Windows advisory lock file is initialized with the intended single-byte NUL.
 - This is a source correction only. Existing audit files, if any, have not been inspected or migrated; no audit event was written and no Windows locking behavior was executed. Tests and runtime checks remain intentionally unrun.
+
+
+## Cloud-native infrastructure review — 2026-12-31
+
+- [x] Read-only inspection of the existing Vercel Hobby team and project; confirmed `rescueiq-command-center` exists, Flask framework and Mumbai region are configured, and no duplicate project is needed.
+- [blocked] Existing Vercel project is not linked to `talhaali404/RescueIQ`; connected Vercel Git integration returned no GitHub namespace/repositories. The available integration cannot attach this existing unlinked project. Owner must authorize/connect GitHub in Vercel before automatic branch previews can work.
+- [x] Read-only inspection of existing Supabase RescueIQ project; confirmed active/healthy, populated PostgreSQL 17 database, 9 applied migration records, private evidence bucket, Vault, pg_cron, pg_net and pgcrypto.
+- [x] Confirmed the existing escalation schedule is cloud-side Supabase Cron (every 30 seconds); five latest recorded executions succeeded.
+- [x] Confirmed no Supabase Edge Functions are deployed, no tables are in the Supabase Realtime publication, and no National Emergency Network tables exist in the current live public schema.
+- [x] Confirmed the branch currently creates Network schema at application initialization; a formal additive PostgreSQL migration is required before production use.
+- [x] Inspected Vercel environment variable names/scopes only. Values were not decrypted. Existing production and preview DB URL entries and evidence storage settings exist, but connection details and bucket mapping remain unverified. Per-instance memory rate limiting is enabled in production and must be removed for operational production.
+- [x] Recorded the audit and cloud-only blockers in `docs/CLOUD_NATIVE_INFRASTRUCTURE_AUDIT.md` and superseded the previous PC-dependent tracker instructions in `INFRASTRUCTURE_READINESS.md`.
+- [ ] Next: inspect and extract the Network schema into version-controlled additive PostgreSQL migrations, then design cloud-only malware scanning and backup workflows. Do not apply migrations to the existing populated Supabase project without explicit staging/production authorization.
+- [blocked] Do not run tests, builds, lint, QA, security scans, or deployment checks under the current workflow constraint. Do not merge or deploy. Keep PR #53 open/draft.
+
+No cloud resources, credentials, DNS, database schema/data, or deployments were changed during this inspection. Only documentation commits were pushed to the authorized feature branch.
