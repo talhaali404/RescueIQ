@@ -842,3 +842,12 @@ No cloud resources, credentials, DNS, database schema/data, or deployments were 
 - [x] Added migrations/postgresql/004_rate_limit_storage.sql. It is source-prepared only and has not been applied.
 - [ ] Next: inspect custom Flask authentication and Supabase Auth readiness; define a secure path to private Realtime without exposing service-role credentials.
 - [blocked] No tests/builds/lint/security scans or runtime acceptance were run. Migration not applied; no deployment/merge.
+
+
+## Realtime authorization review and escalation hardening — 2026-12-31
+
+- [x] Read-only identity inventory shows 3 custom RescueIQ users and 0 Supabase Auth users. The Flask session model has no Supabase JWT bridge.
+- [x] Added docs/REALTIME_AUTHORIZATION_READINESS.md. Realtime remains disabled; keep SSE/REST polling fallback and do not publish sensitive tables or grant authenticated access prematurely.
+- [x] Inspected escalation function definition: it is not SECURITY DEFINER, but has no pinned search_path. Added migrations/postgresql/005_harden_escalation_search_path.sql setting pg_catalog, public.
+- [blocked] No account migration, Auth provider, JWT signing configuration, or Realtime RLS bridge is authorized/configured. No user accounts or auth settings changed.
+- [blocked] Migration 005 is prepared only; no live DB DDL applied. No tests/builds/lint/security scans/runtime acceptance.
