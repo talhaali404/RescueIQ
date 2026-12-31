@@ -104,3 +104,12 @@ container image, build arguments, command history, or GitHub Actions logs.
 The restore job has `maxRetries: 0` to avoid an automatic second attempt against a partially restored target. A failed restore target must be discarded and reprovisioned empty before a deliberate retry. The job must use a dedicated target-project secret and service account with read-only access to the backup bucket, KMS decrypt permission, and access only to the isolated target DB secret. Never configure the live RescueIQ database as the restore target.
 
 This is source-prepared only. No backup object exists yet, no isolated target project was selected, and no restore has been executed. The target must be a separately provisioned non-production project and its exact project reference must be checked before the operator starts the job.
+
+
+## Integrity-aware cloud retention
+
+`retention.py` and `retention-job.yaml` provide a separate Cloud Run Job. Defaults retain the newest seven backups, four weekly recovery points, twelve monthly recovery points, and apply a 400-day maximum age. Before deleting any candidate, the job checks the per-backup operation lock, verifies the GCS generation and encrypted digest, unwraps the DEK, authenticates AES-256-GCM, verifies the manifest/evidence objects and runs `pg_restore --list`. Invalid or unverified artifacts are preserved. The newest verified recovery point is always protected. A GCS audit intent is written before deletion and a confirmation record after both the artifact and VALID marker are removed.
+
+Restore and retention share the same per-backup operation-lock namespace with generation-guarded leases. A running restore blocks deletion; a hard-interrupted operation leaves a three-hour lease that can be safely reclaimed after expiry. Unmarked partial artifacts are never considered for deletion.
+
+Schedule this job from Cloud Scheduler in the cloud (for example, once daily after the backup window) using OIDC to invoke the Cloud Run Jobs API. The job template and code are source-only; no Cloud Scheduler job, Cloud Run Job, GCS bucket, KMS key, IAM binding or paid resource has been created. Configure bucket versioning/retention and audit access controls before enabling automated deletion.
