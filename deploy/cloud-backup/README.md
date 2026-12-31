@@ -122,3 +122,6 @@ Schedule this job from Cloud Scheduler in the cloud (for example, once daily aft
 Give the replication service account object read access to the primary backup bucket plus narrowly conditioned create/delete access to the shared per-backup `operation-locks/` prefix. Give it create/read access only to the replica bucket. The shared lock is required so retention cannot delete a source object while it is being replicated; do not grant bucket administration. Configure object versioning and retention on the replica bucket independently. Schedule replication after the backup job using Cloud Scheduler. The replica bucket must not share the primary bucket's project-level administrator credentials.
 
 This is source-prepared only. No replica bucket, service account, IAM grant, scheduler, or transfer has been created or executed.
+
+
+The independent replica bucket needs its own retention run, using `replica-retention-job.yaml` and a separately controlled service account in the replica project. Schedule it independently after replication. It must retain the newest verified replica and validate its KMS-wrapped artifact before deletion; do not reuse the primary bucket's retention schedule or project administrator identity. Keep old KMS key versions enabled for as long as any retained backup references them.
