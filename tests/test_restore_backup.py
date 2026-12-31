@@ -20,6 +20,7 @@ def _backup_set(tmp_path: Path) -> Path:
         entries.append({
             "backend": "sqlite",
             "file": name,
+            "size_bytes": path.stat().st_size,
             "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
         })
     (backup / "manifest.json").write_text(
@@ -55,6 +56,10 @@ def test_restore_fails_on_tampered_backup_before_writing(tmp_path):
     backup = _backup_set(tmp_path)
     with (backup / "primary.sqlite3").open("ab") as stream:
         stream.write(b"tamper")
+    manifest_path = backup / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["files"][0]["size_bytes"] = (backup / "primary.sqlite3").stat().st_size
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     destination = tmp_path / "restore-drill"
     with pytest.raises(ValueError, match="Checksum mismatch"):
         restore_sqlite_backup(backup, destination)
