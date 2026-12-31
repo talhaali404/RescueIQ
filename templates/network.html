@@ -157,7 +157,7 @@
     <div class="network-field"><label for="unitDeviceName">DEVICE NAME</label><input id="unitDeviceName" maxlength="100" required placeholder="Ambulance tablet 01"></div>
     <button class="btn primary" type="submit">Enroll device</button>
    </form>
-   <p class="network-feedback" id="unitDeviceToken" role="status"></p><div class="network-actions"><button class="btn secondary" type="button" id="copyUnitDeviceToken" hidden>Copy device token</button><button class="btn secondary" type="button" id="copyUnitDeviceSetup" hidden>Copy Android setup details</button></div>
+   <p class="network-feedback" id="unitDeviceToken" role="status"></p><img id="unitDeviceSetupQr" alt="One-time Android device setup QR code" hidden style="width:220px;height:220px;max-width:100%;background:#fff;padding:10px;border-radius:12px"><div class="network-actions"><button class="btn secondary" type="button" id="copyUnitDeviceToken" hidden>Copy device token</button><button class="btn secondary" type="button" id="copyUnitDeviceSetup" hidden>Copy Android setup details</button></div>
    <div class="network-list" id="unitDeviceList"><div class="network-empty">Select a response unit to manage devices.</div></div>
    <p class="network-feedback" id="unitDeviceFeedback" role="status"></p>
   </section>
@@ -352,6 +352,7 @@
      if(String($('unitDevicePanel').dataset.unitId)!==unitId)return;
      latestEnrolledDeviceToken=result.device_token||'';
      latestEnrolledDeviceId=String(button.dataset.rotateDevice||'');
+     $('unitDeviceSetupQr').src=result.setup_qr_data_url||'';$('unitDeviceSetupQr').hidden=!result.setup_qr_data_url;
      $('copyUnitDeviceSetup').hidden=!latestEnrolledDeviceToken||!latestEnrolledDeviceId;
      $('unitDeviceToken').textContent='NEW DEVICE TOKEN — copy it now. It will not be shown again: '+latestEnrolledDeviceToken;
      $('copyUnitDeviceToken').hidden=!latestEnrolledDeviceToken;
@@ -743,6 +744,7 @@
    if(String($('unitDevicePanel').dataset.unitId)!==unitId||$('unitDevicePanel').hidden)return;
    latestEnrolledDeviceToken=data.device_token;
    latestEnrolledDeviceId=String(data.device_id||'');
+   $('unitDeviceSetupQr').src=data.setup_qr_data_url||'';$('unitDeviceSetupQr').hidden=!data.setup_qr_data_url;
    $('unitDeviceToken').textContent='Copy the token or Android setup details now. The credential will not be shown again.';
    $('copyUnitDeviceToken').hidden=false;
    $('copyUnitDeviceSetup').hidden=!latestEnrolledDeviceId;
@@ -765,7 +767,7 @@
   try{await navigator.clipboard.writeText(latestEnrolledDeviceToken);$('unitDeviceFeedback').textContent='Device token copied. Store it securely; it cannot be viewed again.';}
   catch(error){$('unitDeviceFeedback').textContent='Clipboard access was blocked. Copy the token from the one-time display above.';}
  });
- $('closeUnitDevices').addEventListener('click',()=>{if(unitDeviceCredentialRequestPending){$('unitDeviceFeedback').textContent='Please wait for the credential operation to finish before closing this panel.';return;}$('unitDevicePanel').hidden=true;$('unitDeviceToken').textContent='';$('copyUnitDeviceToken').hidden=true;$('copyUnitDeviceSetup').hidden=true;latestEnrolledDeviceToken='';latestEnrolledDeviceId='';});
+ $('closeUnitDevices').addEventListener('click',()=>{if(unitDeviceCredentialRequestPending){$('unitDeviceFeedback').textContent='Please wait for the credential operation to finish before closing this panel.';return;}$('unitDevicePanel').hidden=true;$('unitDeviceSetupQr').hidden=true;$('unitDeviceSetupQr').removeAttribute('src');$('unitDeviceToken').textContent='';$('copyUnitDeviceToken').hidden=true;$('copyUnitDeviceSetup').hidden=true;latestEnrolledDeviceToken='';latestEnrolledDeviceId='';});
  $('unitForm').addEventListener('submit',async event=>{
   event.preventDefault();const unitOrganizationId=selectedOrganizationId;if(!unitOrganizationId)return;
   const form=new FormData(event.currentTarget);const data=Object.fromEntries(form.entries());
