@@ -4056,29 +4056,70 @@ def health_ready():
                 # dedicated NOLOGIN/BYPASSRLS=false owner and a separate
                 # least-privilege LOGIN runtime role before production use.
                 runtime_role = db.execute("""
+                    WITH RECURSIVE inherited_roles(role_oid, path) AS (
+                        SELECT membership.roleid,
+                               ARRAY[membership.member, membership.roleid]
+                        FROM pg_catalog.pg_auth_members AS membership
+                        JOIN pg_catalog.pg_roles AS member
+                          ON member.oid = membership.member
+                        WHERE member.rolname = session_user
+                        UNION ALL
+                        SELECT membership.roleid,
+                               inherited.path || membership.roleid
+                        FROM inherited_roles AS inherited
+                        JOIN pg_catalog.pg_auth_members AS membership
+                          ON membership.member = inherited.role_oid
+                        WHERE NOT membership.roleid = ANY(inherited.path)
+                    ),
+                    effective_roles AS (
+                        SELECT role.rolname, role.rolsuper, role.rolbypassrls
+                        FROM pg_catalog.pg_roles AS role
+                        WHERE role.rolname = session_user
+                        UNION ALL
+                        SELECT role.rolname, role.rolsuper, role.rolbypassrls
+                        FROM inherited_roles AS inherited
+                        JOIN pg_catalog.pg_roles AS role
+                          ON role.oid = inherited.role_oid
+                    )
                     SELECT current_user AS role_name,
-                           rolsuper AS is_superuser,
-                           rolbypassrls AS bypasses_rls
-                    FROM pg_roles
-                    WHERE rolname = current_user
+                           NOT EXISTS (
+                               SELECT 1 FROM effective_roles
+                               WHERE rolsuper OR rolbypassrls
+                           ) AS roles_do_not_bypass_rls
                 """).fetchone()
                 if (
                     not runtime_role
-                    or runtime_role["is_superuser"]
-                    or runtime_role["bypasses_rls"]
+                    or runtime_role["role_name"] != "rescueiq_app_runtime"
+                    or not runtime_role["roles_do_not_bypass_rls"]
                 ):
                     raise RuntimeError(
-                        "Database runtime role is privileged and bypasses the "
-                        "Network tenant-isolation boundary."
+                        "The application must connect directly as the dedicated "
+                        "rescueiq_app_runtime role without inherited superuser "
+                        "or BYPASSRLS privileges."
                     )
 
                 network_rls = db.execute("""
-                    SELECT COUNT(*) AS protected_tables
-                    FROM pg_class c
-                    JOIN pg_namespace n ON n.oid = c.relnamespace
-                    WHERE n.nspname = 'public'
-                      AND c.relkind IN ('r', 'p')
-                      AND c.relname IN (
+                    SELECT
+                        COUNT(*) FILTER (
+                            WHERE relation.relrowsecurity
+                              AND relation.relforcerowsecurity
+                        ) AS protected_tables,
+                        COUNT(*) FILTER (WHERE runtime_policy.present) AS policy_tables
+                    FROM pg_catalog.pg_class AS relation
+                    JOIN pg_catalog.pg_namespace AS namespace
+                      ON namespace.oid = relation.relnamespace
+                    LEFT JOIN LATERAL (
+                        SELECT EXISTS (
+                            SELECT 1
+                            FROM pg_catalog.pg_policies AS policy
+                            WHERE policy.schemaname = 'public'
+                              AND policy.tablename = relation.relname
+                              AND 'rescueiq_app_runtime' = ANY(policy.roles)
+                        ) AS present
+                    ) AS runtime_policy ON true
+                    WHERE namespace.nspname = 'public'
+                      AND relation.relkind IN ('r', 'p')
+                      AND relation.relname IN (
                           'organizations', 'organization_members',
                           'organization_invitations', 'organization_units',
                           'dispatch_requests', 'vehicle_location_history',
@@ -4087,13 +4128,15 @@ def health_ready():
                           'network_conversations', 'network_messages',
                           'organization_conversation_reads', 'organization_evidence'
                       )
-                      AND c.relrowsecurity
-                      AND c.relforcerowsecurity
                 """).fetchone()
-                if not network_rls or network_rls["protected_tables"] != 12:
+                if (
+                    not network_rls
+                    or network_rls["protected_tables"] != 12
+                    or network_rls["policy_tables"] != 12
+                ):
                     raise RuntimeError(
-                        "Network tenant-isolation RLS is not FORCE-enabled "
-                        "on all 12 Network tables."
+                        "All 12 Network tables require FORCE RLS and an explicit "
+                        "runtime-role policy before application readiness."
                     )
             else:
                 existing_tables = {
