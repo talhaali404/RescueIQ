@@ -1110,3 +1110,13 @@ Commits in this increment:
 - `a18274ec538223976842748041a1357b31f38e5b` — integrate AI confidence and report-risk review into intake.
 - `c74e350a830e0d24cc0edd16df2469ce8418c496` — expand explainable incident review indicators.
 - `aadf4128beaf98e7be1658390d011647979a1653` — document AI confidence and report-risk indicators.
+
+
+## Priority 1 follow-up — human incident verification states (2026-12-31)
+
+- [x] Added an administrator-only, authenticated and CSRF-protected incident review endpoint supporting SUSPECTED, UNVERIFIED and CONFIRMED.
+- [x] SUSPECTED decisions require a short evidence-based operator note; all state changes are recorded as append-only incident audit events.
+- [x] Added audit labels/field labels so review decisions appear in the existing incident audit history.
+- [x] Kept the initial state UNVERIFIED; AI confidence and automated indicators cannot promote an incident to SUSPECTED or CONFIRMED.
+- [ ] A dedicated operator-facing review control is still pending; the backend endpoint and audit trail are present, but the desktop incident-detail UI does not yet expose a review form.
+- [ ] Priority 1 remains in progress. No tests, builds, lint, QA, security scans or runtime checks were run.
