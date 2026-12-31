@@ -107,7 +107,7 @@ Continue API workflow hardening after the latest source review. Organization rev
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`e0d42a023521da6fec66fab023b80caf2b9d008d`
+`fdaff981fe345ace3f9ea805d89f3b573c9cbb23`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -179,3 +179,6 @@ Dispatch authorization race hardening: ACCEPT/REJECT decisions now acquire the o
 
 
 Permission documentation update: clarified that device revocation during organization suspension is limited to operators whose active memberships were suspended as part of that same organization suspension; independently suspended members are excluded. Documented the organization-first authorization lock for dispatch decisions. No checks were run.
+
+
+Final payload-coercion sweep: the remaining organization member-role update and dispatch-cancellation note fields now require JSON strings and enforce the 1,000-character note bound. This closes the remaining arbitrary-object-to-text coercion paths found in the Network API module. No tests, builds, lint, QA, security scans, or manual checks were run.
