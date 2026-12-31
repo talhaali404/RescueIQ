@@ -111,6 +111,16 @@ def _evidence_store():
     return provider, bucket, _s3_client(provider, endpoint, region, access_key, secret_key)
 
 
+def cloud_evidence_storage_ready():
+    """Verify the configured private cloud bucket is reachable with server credentials."""
+    try:
+        _provider, bucket, client = _evidence_store()
+        client.head_bucket(Bucket=bucket)
+    except Exception as exc:
+        raise EvidenceStorageUnavailable("Private cloud evidence storage is not ready.") from exc
+    return True
+
+
 def _detected_document(stream):
     stream.seek(0)
     prefix = stream.read(16)
@@ -281,6 +291,13 @@ def _cloud_scanner_health():
         raise EvidenceMalwareScanUnavailable("Cloud malware scanner is not ready.")
     _cloud_scanner_signature(data, max_age)
     return True
+
+
+def cloud_scanner_ready():
+    """Require a configured, authenticated cloud scanner with fresh signatures."""
+    if not os.environ.get("RESCUEIQ_CLOUD_SCANNER_URL", "").strip():
+        raise EvidenceMalwareScanUnavailable("Cloud malware scanner is not configured.")
+    return _cloud_scanner_health()
 
 
 def _scan_evidence_cloud(stream, expected_sha256=None):
