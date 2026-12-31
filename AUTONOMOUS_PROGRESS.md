@@ -90,7 +90,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Regression coverage was added for the above cases; tests have not been executed under the current instruction.
 
 ## Current active task
-Continue source-level review of background-worker, realtime-gateway and API lifecycle paths. Backup manifest parsing is now size-bounded and accepts only a small set of safe, portable archive filenames; no execution checks were run.
+Continue source-level review of realtime-gateway and API lifecycle paths. Evidence worker shutdown, scan-claim cleanup, storage-client cleanup and retry behavior were reviewed; backup restore now binds copy paths to the filenames returned by verification. No execution checks were run.
 
 ## Remaining implementation tasks
 1. Finish the source-level evidence-worker and realtime-gateway lifecycle review; make only justified narrow fixes.
@@ -107,7 +107,7 @@ Continue source-level review of background-worker, realtime-gateway and API life
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`2b6032da46360c8c24d2b27dd4c6d540a0e1dd1c`
+`2064fa57e506f350385c5eb31fb5c76bd2338434`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -146,3 +146,6 @@ SQLite backup portability: backup creation, backup verification, and isolated re
 
 
 Manifest resource-boundary hardening: backup verification now caps manifest reads at 1 MiB, rejects more than 16 database entries, requires an integer format version (not a boolean), and permits only short portable ASCII filenames that cannot contain path separators or alternate data-stream syntax. Backend identifiers are validated before archive processing. No tests, builds, lint, QA, security scans, or manual checks were run.
+
+
+Restore manifest consistency hardening: the isolated SQLite restore now requires every restore entry to be a unique SQLite filename from the just-verified backup set, and rejects changed, duplicated, missing or unverified entries before staging any file. This prevents a second manifest read from introducing a new filesystem path after verification. No tests or restore drills were run.
