@@ -363,3 +363,5 @@ Desktop dispatch selector precision: the administrator's verified-organization d
 - Added a hardened `deploy/systemd/rescueiq-escalation-worker.service` template for the existing standalone worker. It runs as the dedicated `rescueiq` account, restarts on failure, forwards SIGTERM for graceful shutdown, and restricts writable paths to `/var/lib/rescueiq`.
 - Documented persistent SQLite side-database paths, protected environment-file permissions, installation commands, worker-count constraints and the distinction between process liveness and the worker heartbeat.
 - The unit is not installed or started on any host. Account, persistent storage, secrets, host supervision and live heartbeat/dispatch acceptance remain operator tasks. No tests or worker execution were performed.
+
+- Documentation reconciliation: the runbook deployment inventory now lists the escalation-worker, backup and external health-monitor systemd service/timer templates together with the existing Render and Docker Compose assets. These remain templates only; no host services have been installed or started.
