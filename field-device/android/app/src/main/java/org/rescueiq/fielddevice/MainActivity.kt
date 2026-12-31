@@ -211,8 +211,9 @@ class MainActivity : AppCompatActivity() {
         val details = StringBuilder()
         for (index in offers.length() - 1 downTo 0) {
             val offer = offers.optJSONObject(index) ?: continue
-            details.append("INCOMING ORGANIZATION OFFER #")
-                .append(offer.optLong("offer_id", 0L)).append(" · PENDING\n")
+            details.append("ORGANIZATION OFFER #")
+                .append(offer.optLong("offer_id", 0L)).append(" · ")
+                .append(offer.optString("status", "PENDING")).append("\n")
                 .append("Incident #").append(offer.optLong("incident_id", 0L)).append("\n")
                 .append(offer.optString("title", "Emergency incident")).append("\n")
                 .append(offer.optString("severity")).append(" · ")
@@ -223,7 +224,15 @@ class MainActivity : AppCompatActivity() {
             if (offer.optString("dispatch_message").isNotBlank()) {
                 details.append("Dispatcher: ").append(offer.optString("dispatch_message")).append("\n")
             }
-            details.append("Decision required from an authorized organization dispatcher in the Network portal.\n")
+            if (offer.optString("response_note").isNotBlank()) {
+                details.append("Organization response: ").append(offer.optString("response_note")).append("\n")
+            }
+            if (offer.optString("unit_id").isNotBlank() && offer.optString("unit_id") != "null") {
+                details.append("Assigned unit: ").append(offer.optString("unit_id")).append("\n")
+            }
+            if (offer.optString("status", "PENDING") == "PENDING") {
+                details.append("Decision required from an authorized organization dispatcher in the Network portal.\n")
+            }
                 .append("\n────────────────────────\n\n")
         }
         for (index in inbox.length() - 1 downTo 0) {
