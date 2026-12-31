@@ -620,3 +620,30 @@ The owner clarified that RescueIQ must run on the existing Vercel and Supabase a
 
 - Final hardening: recovery key paths are rejected when they overlap source/encrypted backup media, generated key ACL setup fails closed, and the PowerShell authenticated verification directory is isolated under the current user's temporary directory. Stale temp directories after a hard interruption still require operator cleanup.
 - Latest additional commits: 195cd7a and 557f72d. All commits were written directly to the authorized feature branch; no merge or deployment was triggered.
+ 
+
+## Backup automation and recovery finalization — source implementation checkpoint
+
+Current phase: Backup Encryption, Scheduling, Retention and Recovery.
+
+- [x] Add a single-job encrypted backup orchestrator with exclusive lock creation, bounded retry count/delay, durable job/audit identifiers and explicit failed-attempt records.
+- [x] Sequence database snapshot creation, manifest/database verification, AES-256-GCM encryption, authenticated decrypt-to-temporary verification, inventory registration and retention invocation.
+- [x] Add a rebuildable encrypted-backup inventory. Discovered envelope files are marked UNVERIFIED; only the orchestrator can register a completed/authenticated record after decryption and manifest verification.
+- [x] Add inventory fields for backup ID, DB identities, creation time, format version, encryption/key-version ID, size, completion, integrity status, storage location and recovery status.
+- [x] Add conservative daily/weekly/monthly count retention, maximum-age and storage-pressure controls. Deletion requires an authenticated inventory record and a fresh decrypt/manifest verification; the newest known-good backup is always protected. Unknown/incomplete records are never candidates.
+- [x] Add append-only JSONL recovery/job audit records with operation IDs, timestamps, outcome, failure reason, integrity/decryption/restoration state and operator label where available. Secret-like fields are filtered; audit files use restrictive creation mode on POSIX.
+- [x] Add Windows Task Scheduler registration for daily or weekly execution, start-when-available, duplicate-instance suppression and bounded restart attempts.
+- [x] Update the systemd daily persistent timer/service to call the encrypted orchestrator rather than the plaintext-only backup script.
+- [ ] Configure actual host paths, protected key, account ACLs and schedule on the Windows/server host.
+- [ ] Inspect Windows NTFS ACLs and verify interruption, low-disk, file-lock and process-exit behavior (not performed; operational checks remain prohibited).
+- [ ] Run an authorized real encrypted backup and isolated DB restore drill (not performed; explicitly prohibited in this phase).
+
+Operational status: IMPLEMENTED / READY FOR OPERATIONAL VERIFICATION. No test suite, build, lint, QA, security scan, encryption command, decryption command, or restoration drill was run. No successful host backup or restore is claimed. The systemd timer and Windows Task Scheduler registration are repository assets only; neither schedule was installed or enabled on a host.
+
+Commits in this phase:
+- `af032b6843b0736f9cf871af69d81eea6d76b097` — Windows Task Scheduler registration.
+- `55b4fbeaa0c5e4ba98d6a734ff83056ea9fbd2bd` — systemd encrypted orchestrator service.
+- `a239b7a234249b29e191dcd7c968ff5d3552bcce` — persistent daily systemd timer.
+- `83f66c8dd4e695cf564ab6377f5caaaa9b90425e` — inventory, audit and guarded retention.
+- `9c0a4fc52cc349c3abd4325ddab79646ca13b97c` — serialized encrypted backup orchestrator.
+- `224821c7bcdfde34edd3f2df36647d752141728c` — coordinate retention with active backup lock.
