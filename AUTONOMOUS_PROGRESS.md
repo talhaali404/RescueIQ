@@ -1829,3 +1829,14 @@ Commits:
 
 Commit:
 - `02d3f0ad18bc726fc1d38a81a620f4436b1109b6` — restrict SLA escalation trigger to POST.
+
+
+## Cloud scheduler heartbeat health endpoint — 2026-12-31
+
+- [x] Added `GET /health/schedulers` to report minimal evidence-rescan and SLA-escalation heartbeat health without exposing timestamps or secret material.
+- [x] Added a bounded configurable stale threshold (`RESCUEIQ_SCHEDULER_STALE_SECONDS`, default 180 seconds; range 60–86400); missing/stale heartbeats and DB/configuration errors return HTTP 503.
+- [ ] This source endpoint has not been runtime-verified. Supabase migrations 007/008, Vault values and Vercel deployment remain pending; external alert delivery is not established.
+- [ ] No tests, builds, lint, QA, security scans or runtime checks were run. No migration, merge or deployment was performed.
+
+Commit:
+- `b0719f56d6ae4ca1308e8ae532e176425f438a48` — add cloud scheduler heartbeat health endpoint.
