@@ -3,7 +3,7 @@
 Repository: talhaali404/RescueIQ  
 PR: #53 — feature/national-emergency-network (keep open and draft; no merge/deploy)
 
-This tracker separates repository-side preparation from actual staging operations. A committed configuration file is not proof that an external service has been provisioned or verified.
+This tracker separates repository-side preparation from actual staging operations. A committed configuration file is not proof that an external service has been provisioned or verified. The ordered staging sequence is documented in deploy/STAGING_INFRASTRUCTURE_RUNBOOK.md.
 
 ## Status definitions
 
