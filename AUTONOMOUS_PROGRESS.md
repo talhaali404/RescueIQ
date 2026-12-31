@@ -1661,3 +1661,14 @@ Commits:
 Commits:
 - `614151d04b1593cbf358fc6ea8c9f10796716eeb` — correct category confidence extraction pattern.
 - `1507a0bfc66ad3d5160c5ecea92bffed251fe466` — correct confidence-method extraction pattern.
+
+
+## Calibration export latest-event query — 2026-12-31
+
+- [x] Moved latest-review-event selection into the database query using a correlated MAX(audit id) predicate; older review history is no longer fetched and discarded in Python.
+- [x] Export semantics remain latest-decision-wins: an incident whose latest review is not CONFIRMED or lacks complete immutable AI evidence is excluded.
+- [ ] No tests, builds, lint, QA, security scans or runtime checks were run. No merge or deployment was performed.
+
+Commits:
+- `221276334d8cc2e721bd3c92cbd397e0cecdfc9d` — limit calibration export to latest review event per incident.
+- `f862c997ffb7377dabad0c720666044acfaeffb9` — document latest-review calibration export query.
