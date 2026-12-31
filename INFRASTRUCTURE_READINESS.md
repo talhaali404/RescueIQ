@@ -172,7 +172,7 @@ No acceptance tests were run. Do not mark OPERATIONALLY VERIFIED without evidenc
 
 ## 9. Final production acceptance
 
-NOT STARTED. Requires a funded/approved always-on malware scanning design, global rate limiting, secure private realtime, automated off-site backups, independent monitoring, full tests/security/performance work, Android physical-device acceptance, agency identity/legal approvals and a separate production release decision.
+NOT STARTED. Requires a funded/approved always-on malware scanning design, global rate limiting, secure private realtime, automated off-site backups, independent monitoring, full tests/security/performance work, agency identity/legal approvals and a separate production release decision.
 
 ## Current execution boundary
 
@@ -800,7 +800,6 @@ Still blocked by platform capability or acceptance requirements:
 
 - Cloud malware scanning: no approved scanner is provisioned inside the Vercel + Supabase-only boundary. Evidence remains fail-closed; do not promote unscanned files.
 - Automated independent backup/DR: Supabase Free has no managed automatic backups/PITR, and no approved independent destination/key escrow/restore target exists. Same-project backup copies are not disaster recovery.
-- Native Android client and Android build acceptance are removed from Phase 1 scope.
 - Vercel: the new source commits have not been deployed, and the actual deployed runtime readiness path has not been verified.
 
 No Vercel deployment or PR merge was performed. PR #53 remains open and draft.
