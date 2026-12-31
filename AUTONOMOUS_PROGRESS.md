@@ -737,3 +737,14 @@ PR #53 remains open and draft, unmerged and undeployed.
 - Expanded the empty-target check to include user relations, routines, user-defined types and non-default user schemas.
 - Host aliases/proxies can still obscure physical database identity; the operator must use a genuinely separate isolated staging database. The script is defense-in-depth, not authorization to restore into production.
 - No database was contacted, no restore was executed and no tests/QA were run.
+
+
+### Environment inspection and Task Scheduler identity hardening — 2026-12-31
+
+- Inspected the execution environment available to this session. It is an isolated Linux container (root inside the container), not the user's Windows host; Windows PowerShell, Task Scheduler and NTFS ACL tools are unavailable. No user Windows filesystem or RescueIQ working tree is mounted.
+- Read-only Supabase project listing shows the existing RescueIQ project is ACTIVE_HEALTHY in ap-south-1, but it is not designated as a staging project. It was not queried for tables or data and will not be used for backup/restore without explicit staging designation and authorization. A separate unrelated project is inactive.
+- Reconfirmed PR #53 is OPEN, DRAFT and UNMERGED on `feature/national-emergency-network`. No deployment was started.
+- Source review found the Windows scheduler registration script previously inherited the identity of the person running registration. Updated it to require an explicit dedicated `-RunAsUser`, support either an interactively credentialed account or pre-provisioned gMSA, set limited run level, grant named-root/key ACLs to that task identity plus SYSTEM, and refuse same-name task replacement unless `-ReplaceExisting` is supplied.
+- Updated `INFRASTRUCTURE_READINESS.md` with exact regular-account and gMSA registration examples, environment inspection results and the distinction between source preparation and host provisioning.
+- Status: Task Scheduler script = IMPLEMENTED / CONFIGURATION PREPARED; actual task = BLOCKED pending authorized Windows host and pre-provisioned task identity. Actual NTFS ACLs = BLOCKED pending host access. Actual backup/encryption/inventory/audit/restore evidence = BLOCKED pending approved staging DB, protected key, separate backup destination and isolated restore target.
+- Not performed: no PowerShell execution, task registration, account creation, ACL query/change on a user host, tests, lint, build, QA, security scan, database connection, backup, encryption/decryption, inventory execution, interruption simulation or restore. No secrets were read.
