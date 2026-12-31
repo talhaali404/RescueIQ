@@ -107,7 +107,7 @@ Continue API workflow hardening after the latest source review. Organization rev
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`513e34658f14895c5df188380672116c93cbe471`
+`cb9653e1a527fb1180a18a6bd3f2d85e56d514a7`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -191,3 +191,6 @@ Dispatch lifecycle integration: the existing administrator incident-update workf
 
 
 Dispatch reassignment implementation: added an administrator-only endpoint for reassigning a confirmed offer to another fresh AVAILABLE unit belonging to the same organization. The transaction locks the offer, incident, organization and both unit rows in stable order, claims the replacement, updates the confirmed assignment, releases the prior BUSY unit to OFFLINE, and records an audit event. Integrity conflicts return 409. The API guide documents the workflow. No tests, builds, lint, QA, security scans, or manual checks were run.
+
+
+Idempotent create semantics: repeated dispatch-offer submissions and incident/organization conversation creation continue reusing their unique existing records, but now return HTTP 200 when no new resource was inserted and HTTP 201 when creation actually occurred. The API guide records the dispatch-offer behavior. No tests, builds, lint, QA, security scans, or manual checks were run.
