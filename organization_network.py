@@ -1076,7 +1076,8 @@ def install_organization_network(
                        o.status, m.member_role, m.status AS membership_status
                 FROM organizations o
                 JOIN organization_members m ON m.organization_id=o.id
-                WHERE m.user_id=? ORDER BY o.id DESC LIMIT ? OFFSET ?
+                WHERE m.user_id=? AND m.status<>'REVOKED'
+                ORDER BY o.id DESC LIMIT ? OFFSET ?
             """, (session["user_id"], limit + 1, offset)).fetchall()
         return page_response("organizations", rows, limit, offset)
 
