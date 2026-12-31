@@ -35,7 +35,7 @@ BEGIN
             'Evidence rescan schedule requires both endpoint URL and secret in Supabase Vault';
     END IF;
 
-    IF endpoint_url !~ '^https://[^/]+/api/cron/evidence-rescan$'
+    IF endpoint_url !~ '^https://[A-Za-z0-9.-]+/api/cron/evidence-rescan$'
        OR length(endpoint_secret) < 32 THEN
         RAISE EXCEPTION
             'Evidence rescan Vault configuration is invalid';
