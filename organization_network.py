@@ -2699,16 +2699,19 @@ def install_organization_network(
             """, (status, status, limit + 1, offset)).fetchall()
         return page_response("dispatch_requests", rows, limit, offset)
 
-    def conversation_access(db, conversation_id):
+    def conversation_access(db, conversation_id, lock_member=False):
         row = db.execute("""
             SELECT id, organization_id, incident_id, created_by FROM network_conversations WHERE id=?
         """, (conversation_id,)).fetchone()
         if not row:
             return None
-        if (session.get("role") == "admin"
-                or organization_member(row["organization_id"], db=db)):
+        if session.get("role") == "admin":
             return row
-        return None
+        member = (
+            lock_organization_member(db, row["organization_id"])
+            if lock_member else organization_member(row["organization_id"], db=db)
+        )
+        return row if member else None
 
     @bp.get("/api/network/admin/conversations")
     @login_required
@@ -2927,7 +2930,7 @@ def install_organization_network(
                 idempotency_key = str(parsed_key)
             with connect() as db:
                 begin_network_write(db)
-                if not conversation_access(db, conversation_id):
+                if not conversation_access(db, conversation_id, lock_member=True):
                     return json_error("You do not have access to this incident conversation.", 403)
                 data = payload()
                 raw_message = data.get("message", "")
@@ -3023,7 +3026,9 @@ def install_organization_network(
         with connect() as db:
             if request.method == "POST":
                 begin_network_write(db)
-            if not conversation_access(db, conversation_id):
+            if not conversation_access(
+                db, conversation_id, lock_member=request.method == "POST"
+            ):
                 return json_error("You do not have access to this incident conversation.", 403)
             user_id = session["user_id"]
             if request.method == "POST":
