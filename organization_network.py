@@ -73,12 +73,15 @@ def _evidence_storage_config():
     region = os.environ.get("RESCUEIQ_EVIDENCE_S3_REGION", "").strip()
     access_key = os.environ.get("RESCUEIQ_EVIDENCE_S3_ACCESS_KEY_ID", "").strip() or None
     secret_key = os.environ.get("RESCUEIQ_EVIDENCE_S3_SECRET_ACCESS_KEY", "") or None
-    if provider not in {"s3", "r2", "supabase"} or not bucket:
-        raise EvidenceStorageUnavailable("Private evidence storage is not configured.")
-    if provider in {"r2", "supabase"} and not endpoint:
-        raise EvidenceStorageUnavailable("The configured S3-compatible storage endpoint is missing.")
-    if provider == "supabase" and not region:
-        raise EvidenceStorageUnavailable("The Supabase Storage project region is not configured.")
+    # Phase 1 production is intentionally restricted to the existing Supabase
+    # project. Do not silently accept AWS S3 or Cloudflare R2 credentials: those
+    # providers are outside the approved Vercel + Supabase infrastructure scope.
+    if provider != "supabase" or not bucket:
+        raise EvidenceStorageUnavailable(
+            "Evidence storage must use the configured private bucket in the existing Supabase project."
+        )
+    if not endpoint or not region:
+        raise EvidenceStorageUnavailable("The Supabase Storage endpoint and project region are required.")
     if endpoint and not endpoint.lower().startswith("https://"):
         raise EvidenceStorageUnavailable("The S3-compatible endpoint must use HTTPS.")
     if bool(access_key) != bool(secret_key):
