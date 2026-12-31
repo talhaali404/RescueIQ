@@ -2572,6 +2572,7 @@ def report():
                 reporter_id=session.get("user_id"),
                 created_at=created_at,
                 category=ai_category,
+                reported_category=reported_category or None,
                 severity=severity,
                 priority=score,
                 classifier=classifier,
