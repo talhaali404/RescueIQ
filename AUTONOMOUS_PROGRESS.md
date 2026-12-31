@@ -109,7 +109,7 @@ Continue the remaining source-level API and realtime authorization review. Recen
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`bf7f56d66c0bdb5400409dd5b9f617c92f02a1e9`
+`3e1077852ae304d1d4c989cc0f111f68c49806b1`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -271,3 +271,6 @@ Backup encryption guidance: the production runbook now explicitly requires provi
 
 
 Production administrator MFA: when `RESCUEIQ_ENV=production`, administrator MFA now defaults to required (TOTP enrollment/challenge), while development remains optional. The production runbook documents the requirement and advises verifying enrollment readiness before public access. No tests or manual authentication checks were run.
+
+
+Device API abuse control: telemetry batch, status and heartbeat rate limits now key on a SHA-256 digest of the bearer device credential, preventing the same valid device token from bypassing quotas by changing source IPs. The status GET route now explicitly applies its GET limit (previously the generic POST default would not limit GET). A source-level route review found all GET routes with explicit GET limits. The API guide records per-device limiting. No tests or load checks were run.
