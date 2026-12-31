@@ -30,6 +30,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from flask_wtf.csrf import CSRFProtect, CSRFError, generate_csrf
 from dotenv import load_dotenv
 from incident_intelligence import build_incident_assessment, format_assessment_reason
+from rescueiq_db import apply_request_identity
 from organization_network import (
     MAX_EVIDENCE_BYTES,
     cloud_evidence_storage_ready,
@@ -101,28 +102,11 @@ class PostgresConnection:
             self.connection = None
             raise
 
-    @staticmethod
-    def _request_user_id():
-        """Return the signed Flask-session BIGINT identity for transaction-local RLS context."""
-        if not has_request_context():
-            return ""
-        value = session.get("user_id")
-        if isinstance(value, bool):
-            return ""
-        raw = str(value) if isinstance(value, (int, str)) else ""
-        if not raw.isascii() or not raw.isdecimal():
-            return ""
-        number = int(raw)
-        return raw if 0 < number <= 9223372036854775807 else ""
-
     def _apply_request_identity(self):
-        # Transaction-local context cannot leak when the pooled connection is
-        # returned to another request. Policies must still require a verified
-        # non-BYPASSRLS runtime role before they provide database isolation.
-        self.connection.execute(
-            "SELECT pg_catalog.set_config('rescueiq.user_id', %s, true)",
-            (self._request_user_id(),),
-        )
+        # Shared with auxiliary pooled connections to prevent identity parsing
+        # drift between database access paths. Policies still require a verified
+        # non-BYPASSRLS runtime role before they provide tenant isolation.
+        apply_request_identity(self.connection)
 
     def __enter__(self):
         return self
