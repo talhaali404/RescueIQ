@@ -21,7 +21,7 @@ def test_ticket_accepts_scoped_unexpired_claims(monkeypatch):
     monkeypatch.setenv("RESCUEIQ_REALTIME_TICKET_SECRET", secret)
     monkeypatch.setattr(gateway.time, "time", lambda: 1000)
     ticket = make_ticket(secret, {"sub": 7, "conversations": [12, 13], "exp": 1050})
-    assert gateway._verify_ticket(ticket) == {"sub": 7, "conversations": [12, 13], "exp": 1050}
+    assert gateway._verify_ticket(ticket) == {"sub": 7, "conversations": [12, 13], "exp": 1050, "jti": "ticket-identifier-123456789"}
 
 
 @pytest.mark.parametrize("claims", [
@@ -93,7 +93,9 @@ def test_connection_claim_uses_expiring_unique_leases(monkeypatch):
             self.members = {}
             self.expiry = {}
         def eval(self, script, key_count, key, *args):
-            now_ms, expiry_ms, connection_id, ttl_ms, maximum = args
+            connection_id, lease_ms, ttl_ms, maximum = args
+            now_ms = 1_000_000
+            expiry_ms = now_ms + int(lease_ms)
             self.members.setdefault(key, {})
             self.members[key] = {member: score for member, score in self.members[key].items() if score > int(now_ms)}
             self.members[key][connection_id] = int(expiry_ms)
@@ -121,7 +123,9 @@ def test_connection_claim_rejects_over_limit_without_leaking_lease(monkeypatch):
         def __init__(self):
             self.members = {}
         def eval(self, script, key_count, key, *args):
-            now_ms, expiry_ms, connection_id, ttl_ms, maximum = args
+            connection_id, lease_ms, ttl_ms, maximum = args
+            now_ms = 1_000_000
+            expiry_ms = now_ms + int(lease_ms)
             members = self.members.setdefault(key, {})
             members.update({member: score for member, score in list(members.items()) if score > int(now_ms)})
             members[connection_id] = int(expiry_ms)
@@ -215,8 +219,8 @@ def test_websocket_closes_cleanly_when_redis_url_cannot_be_parsed(monkeypatch):
 
 def test_connection_refresh_rejects_expired_lease(monkeypatch):
     class FakeRedis:
-        def eval(self, script, key_count, key, connection_id, now_ms, expiry_ms, ttl_ms):
-            assert "tonumber(score) > tonumber(ARGV[2])" in script
+        def eval(self, script, key_count, key, connection_id, expiry_ms, ttl_ms):
+            assert "redis.call('TIME')" in script and "ZSCORE" in script
             return 0
 
     monkeypatch.setattr(gateway.time, "time", lambda: 1000)
