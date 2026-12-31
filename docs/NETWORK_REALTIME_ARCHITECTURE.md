@@ -83,3 +83,8 @@ Required gateway environment:
 - `RESCUEIQ_REALTIME_ALLOWED_ORIGINS`: comma-separated exact HTTPS origins, without paths.
 
 The gateway is an initial runtime foundation, not a completed production service. Browser client integration is present in the Network portal with SSE fallback. It still needs deployment to a persistent host, load/abuse testing, metrics and operational review. Do not expose the gateway until its secret, Redis access and exact trusted origins are configured.
+
+
+## Organization dispatch event stream
+
+Organization members can subscribe to the authenticated `GET /api/network/organizations/{organization_id}/dispatch-events` SSE endpoint. The server checks active membership before subscribing and rechecks it every 15 seconds. Redis events contain only an event ID, organization ID, dispatch ID, status and update time; the browser re-fetches the authoritative dispatch list through the access-controlled REST endpoint. Dispatch offer creation, accept/reject, human confirmation, reassignment, cancellation and retry publish only after their database transaction commits. Failed or missed Pub/Sub hints are recovered by the desktop portal's 15-second REST refresh; mobile UI behavior is unchanged. Organization suspension/revocation terminates the stream on its next authorization check.
