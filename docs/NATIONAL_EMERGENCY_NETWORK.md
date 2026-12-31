@@ -83,7 +83,7 @@ Authenticated network read endpoints are rate limited as well as mutation endpoi
 
 ### Dispatch and communication
 
-- `POST /api/network/incidents/<id>/dispatch-offers` — administrator sends offers to selected approved organizations.
+- `POST /api/network/incidents/<id>/dispatch-offers` — administrator sends offers to selected approved organizations. Repeated requests do not create duplicate incident/organization offers; the response is `201` when at least one offer is new and `200` when all selected offers already exist.
 - `GET /api/network/dispatch-requests?organization_id=<id>` — organization reviews its offers.
 - `POST /api/network/dispatch-requests/<id>/decision` — organization accepts or rejects an offer only while its incident remains active; the conditional update rejects an incident closed concurrently, and an organization-first lock serializes the decision with membership revocation and organization suspension.
 - `POST /api/network/dispatch-requests/<id>/confirm` - administrator confirms an accepted offer against a fresh available unit. PostgreSQL confirmation locks the offer, incident and organization rows while validating/claiming the unit, serializing confirmation against concurrent cancellation, incident closure and organization suspension.
