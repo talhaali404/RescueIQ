@@ -347,7 +347,7 @@ Desktop dispatch selector precision: the administrator's verified-organization d
 
 ## PostgreSQL connection-pool implementation
 - Replaced per-operation direct PostgreSQL connections with a lazy, per-process `psycopg_pool.ConnectionPool`. The existing adapter now borrows a pooled connection for each context and delegates commit/rollback and return-to-pool behavior to the pool context manager. An interpreter-shutdown hook closes the process-local pool during graceful shutdown.
-- Pool settings are bounded and configurable: minimum size 1–16 (default 1), maximum size 1–32 (default 8), and acquisition timeout 1–30 seconds (default 5). Minimum cannot exceed maximum. Pool construction occurs lazily so a pre-fork WSGI master does not create and share a live pool across child processes.
+- Pool settings are bounded and configurable: minimum size 1–16 (default 1), maximum size 1–32 (default 8), and acquisition timeout 1–30 seconds (default 5). Minimum cannot exceed maximum. Pool construction occurs lazily so a pre-fork WSGI master does not create and share a live pool across child processes; its connection manager starts without blocking application import, while connection acquisition remains bounded and the pool can retry after a database outage.
 - Added `psycopg-pool` to the application requirements, documented environment settings, and added per-process connection-budget guidance to the production runbook.
 - This is implementation/configuration only. No PostgreSQL service was provisioned and no pool startup, saturation, outage-recovery, concurrency or transaction tests were run. Pool sizing must be reviewed against the actual managed database connection limit before production use.
 
