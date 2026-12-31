@@ -172,3 +172,11 @@ Inspection was read-only through the connected Vercel, Supabase, and GitHub acco
 ### Immediate Vercel owner action
 
 Connect the existing Vercel project to the GitHub repository in the Vercel dashboard. This is an account-level integration action not exposed by the available connection tools. After the owner completes it, re-read project Git linkage, configure branch/environment separation, and verify preview deployment wiring. No deployment is authorized by this step.
+
+
+## Monitoring and alert destination inspection — 2026-12-31
+
+- The repository has application error logging and an alerts.py helper supporting Telegram/Slack/Discord webhooks.
+- The Vercel environment inventory contains no RESCUEIQ_ALERT_WEBHOOK_URL, Telegram token/chat ID, or monitoring webhook destination. No alert recipient is configured.
+- Vercel and Supabase dashboards provide basic platform visibility, but no independent 24/7 cloud monitor or verified alert delivery is configured.
+- Do not claim alert delivery or create a webhook without an owner-approved destination. Cloud job, scanner, backup, and recovery alerts remain blocked until a destination is configured and delivery is verified.
