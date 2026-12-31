@@ -493,7 +493,7 @@ def connect():
     return conn
 
 
-from rescueiq_rate_limit_storage import SupabasePostgresStorage
+import rescueiq_rate_limit_storage  # noqa: F401 - registers the custom limits storage scheme
 
 _rate_limit_storage_options = (
     {"connect_factory": connect}
