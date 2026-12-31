@@ -39,6 +39,8 @@ def _read_key(key_file: Path | None) -> bytes:
             raise ValueError("Use either the key environment variable or --key-file, not both.")
         if key_file.is_symlink() or not key_file.is_file():
             raise FileNotFoundError("Encryption key file is missing or unsafe.")
+        if os.name == "posix" and stat.S_IMODE(key_file.stat().st_mode) & 0o077:
+            raise PermissionError("Encryption key file must not be accessible by group or other users.")
         raw = key_file.read_text(encoding="ascii").strip()
     if not raw:
         raise ValueError("Set RESCUEIQ_BACKUP_ENCRYPTION_KEY or provide --key-file.")
