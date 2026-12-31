@@ -70,12 +70,28 @@ def _google_id_token(timeout: float, scanner_url: str) -> str:
     id_token_audience = os.environ.get("RESCUEIQ_CLOUD_SCANNER_IAM_AUDIENCE", "").strip() or scanner_url
     if not wif_audience.startswith("//iam.googleapis.com/projects/"):
         raise CloudIdentityUnavailable("Google Workload Identity Provider audience is invalid.")
-    if not vercel_audience.startswith("https://") or "vercel.com" in (urlsplit(vercel_audience).hostname or ""):
+    parsed_vercel_audience = urlsplit(vercel_audience)
+    if (
+        parsed_vercel_audience.scheme != "https"
+        or not parsed_vercel_audience.hostname
+        or "vercel.com" in parsed_vercel_audience.hostname
+        or parsed_vercel_audience.path not in {"", "/"}
+        or parsed_vercel_audience.query
+        or parsed_vercel_audience.fragment
+        or parsed_vercel_audience.username
+        or parsed_vercel_audience.password
+    ):
         raise CloudIdentityUnavailable("Vercel OIDC custom audience is invalid.")
     if not service_account.endswith(".iam.gserviceaccount.com"):
         raise CloudIdentityUnavailable("Google scanner invoker service account is invalid.")
     parsed_audience = urlsplit(id_token_audience)
-    if parsed_audience.scheme != "https" or not parsed_audience.hostname or parsed_audience.query or parsed_audience.fragment:
+    if (
+        parsed_audience.scheme != "https"
+        or not parsed_audience.hostname
+        or parsed_audience.path not in {"", "/"}
+        or parsed_audience.query
+        or parsed_audience.fragment
+    ):
         raise CloudIdentityUnavailable("Cloud Run ID-token audience is invalid.")
 
     cache_key = (
