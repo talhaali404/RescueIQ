@@ -30,7 +30,29 @@ if USE_POSTGRES and (psycopg is None or ConnectionPool is None):
 
 
 def apply_request_identity(connection):
-    """Set the validated Flask-session BIGINT ID as transaction-local RLS context."""
+    """Select a server-only backend role and set transaction-local session identity.
+
+    Supabase's service_role is intentionally privileged and bypasses RLS. It is
+    used only inside the trusted Flask server process; browser and Android
+    clients never receive its credentials. Organization-level authorization
+    remains enforced by the Flask Network access helpers. A dedicated
+    non-BYPASSRLS rescueiq_app_runtime role is preferred when provisioned.
+    """
+    # Supabase's standard direct database login is commonly postgres. When
+    # that login can assume service_role, switch the current transaction into
+    # the server-only role so Network table grants/policies match the actual
+    # backend access model. A dedicated runtime role is left unchanged.
+    connection.execute(
+        """
+        SELECT pg_catalog.set_config('role', backend_role.rolname, true)
+        FROM pg_catalog.pg_roles AS backend_role
+        WHERE backend_role.rolname = 'service_role'
+          AND pg_catalog.pg_has_role(
+              session_user, backend_role.oid, 'MEMBER'
+          )
+        """
+    )
+
     value = ""
     if has_request_context():
         raw = session.get("user_id")
