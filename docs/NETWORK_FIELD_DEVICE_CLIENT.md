@@ -50,11 +50,11 @@ Do not claim end-to-end encryption for location telemetry unless transport, devi
 
 The Android field-device client can establish a separate human session through the existing Flask signed-session mechanism:
 
-- `POST /api/network/mobile/session` accepts an email/password JSON body and returns the signed session cookie through the normal secure `Set-Cookie` response, plus a CSRF token for subsequent state-changing requests. The response is `no-store`.
+- `POST /api/network/mobile/session` accepts an email/password JSON body and returns either a signed session cookie plus CSRF token, or a short-lived MFA-pending cookie when the account has TOTP enabled. The response is `no-store`.
 - `GET /api/network/mobile/session` reports the current signed-in human identity.
 - `POST /api/network/mobile/session/logout` clears the signed session.
 - Store the session cookie and CSRF token only in the Android Keystore-protected encrypted state. Send the cookie on human API calls and `X-CSRFToken` on POST decisions. Never send the human cookie as a device bearer credential or vice versa.
-- Mobile sign-in rejects administrator accounts because the current administrator sign-in requires the existing TOTP/recovery MFA flow. It does not provide a password-only administrator bypass.
+- Accounts with TOTP enabled receive a separate five-minute mobile MFA challenge after password verification. The Android client submits either a six-digit authenticator code or a one-time recovery code to POST /api/network/mobile/session/mfa. TOTP verification enforces a monotonic last-used counter, and recovery-code verification consumes the matching hashed code atomically. Administrator accounts without an enrolled factor are directed to the established web MFA enrollment flow when administrator MFA is required; password-only administrator sessions are never issued.
 - Dispatch decisions still pass through the existing `OWNER`/`ADMIN`/`DISPATCHER` membership check, active-organization check, incident lifecycle check and audit path. A driver/viewer membership or device bearer token cannot accept or reject an offer.
 - Session expiry or CSRF rejection requires the human operator to sign in again. The device GPS credential and telemetry queue are independent and remain usable without a human session.
 
@@ -62,7 +62,7 @@ This API is implemented in source and wired to the existing password verifier an
 
 ### Android implementation status
 
-The Android starter now includes a separate human dispatcher sign-in form, stores the returned signed session cookie and CSRF token inside the existing Android Keystore-backed encrypted state, and exposes an organization-offer workflow. It loads only ACTIVE organizations with ACTIVE OWNER/ADMIN/DISPATCHER membership, lists pending offers, and submits ACCEPT/REJECT decisions using the human session cookie plus CSRF header. The existing device bearer token remains isolated for telemetry and inbox polling. The sign-out action clears the human session state separately; the full credential-erasure action clears both human and device state.
+The Android starter now includes a separate human dispatcher sign-in form, supports TOTP and one-time recovery-code challenges, stores active and pending signed session cookies plus the CSRF token only inside the existing Android Keystore-backed encrypted state, and exposes an organization-offer workflow. It loads only ACTIVE organizations with ACTIVE OWNER/ADMIN/DISPATCHER membership, lists pending offers, and submits ACCEPT/REJECT decisions using the human session cookie plus CSRF header. The existing device bearer token remains isolated for telemetry and inbox polling. The sign-out action clears the human session state separately; the full credential-erasure action clears both human and device state.
 
 This is source implementation only. Android SDK compilation, session expiry/CSRF behavior, server integration and physical-device acceptance have not been run.
 
