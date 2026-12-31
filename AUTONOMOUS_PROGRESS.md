@@ -90,7 +90,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Regression coverage was added for the above cases; tests have not been executed under the current instruction.
 
 ## Current active task
-Continue source-level review of realtime-gateway and API lifecycle paths. Evidence worker shutdown, scan-claim cleanup, storage-client cleanup and retry behavior were reviewed. The standalone escalation worker now suppresses the optional embedded WSGI poller to avoid running two escalation loops in the same process. No execution checks were run.
+Continue API workflow hardening after the latest source review. Organization review, membership invitation, unit/device naming, dispatch offer/decision/confirmation, and conversation message endpoints now reject non-string payload values and over-limit text instead of coercing arbitrary JSON values into strings. Continue reviewing resource bounds, transaction/error handling, and desktop workflow integration. No execution checks were run.
 
 ## Remaining implementation tasks
 1. Finish the source-level evidence-worker and realtime-gateway lifecycle review; make only justified narrow fixes.
@@ -107,7 +107,7 @@ Continue source-level review of realtime-gateway and API lifecycle paths. Eviden
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`9529b7cc1f8005dddba181c5b68945c743f55ebc`
+`a42802dd96cc4241b7058a90bbb581b2c6572da4`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -152,3 +152,6 @@ Restore manifest consistency hardening: the isolated SQLite restore now requires
 
 
 Escalation worker lifecycle hardening: importing the Flask application from the standalone `worker.py` previously could also start the production WSGI module's embedded daemon escalation thread, causing two escalation loops in the dedicated worker process. The standalone worker now sets an explicit suppression flag before importing the app, and app startup honors that flag while preserving the WSGI embedded-worker path. No tests, builds, lint, QA, security scans, or manual checks were run.
+
+
+API payload validation hardening: mutating Network endpoints now enforce text types for organization review notes, member email/roles, unit and device names, registration codes, dispatch messages/decisions/notes, and conversation messages. Overlong notes/messages/codes are rejected instead of silently truncated. This prevents malformed JSON objects, arrays, numbers, booleans and nulls from being coerced into operator-facing text. No tests, builds, lint, QA, security scans, or manual checks were run.
