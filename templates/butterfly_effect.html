@@ -7,15 +7,15 @@
 
 <div class="butterfly-container">
 
-    <h1>🦋 Disaster Butterfly Effect Engine</h1>
+    <h1>🦋 Disaster Cascade Showcase</h1>
 
     <p class="subtitle">
-        See how one disaster can trigger multiple emergencies.
+        Explore an illustrative chain reaction showing how one disaster scenario may lead to secondary risks. This is a training simulation, not a forecast.
     </p>
 
     <!-- Disaster Selection -->
     <div class="butterfly-panel scenario-selector-panel">
-        <h2>Select Disaster Scenario</h2>
+        <h2>Choose a Demo Disaster Scenario</h2>
 
         <select id="scenario">
             <option value="">Choose a disaster</option>
@@ -27,7 +27,7 @@
         </select>
 
         <button id="analyzeBtn" onclick="analyzeScenario()">
-            Analyze Disaster Impact
+            Simulate Scenario Impact
         </button>
 
         <p id="message"></p>
@@ -76,7 +76,7 @@
 
         <!-- Impact Score -->
         <div id="impactScore" class="butterfly-panel">
-            <h2>📊 Disaster Impact Score</h2>
+            <h2>📊 Illustrative Impact Score</h2>
             <div id="scoreValue">0/100</div>
             <p id="scoreLevel">Waiting for analysis...</p>
         </div>
@@ -100,7 +100,7 @@
         <!-- Resource Impact Analysis -->
         <div class="butterfly-panel" id="resourceImpactPanel">
 
-            <h2>🚑 Resource Impact Analysis</h2>
+            <h2>🚑 Simulated Resource Impact</h2>
 
             <p>
                 Estimated emergency resource demand based on the selected disaster.
@@ -113,12 +113,12 @@
             </p>
 
         </div>
-        <div class="butterfly-panel"><h2>⚠️ Early Warning System</h2><div id="earlyWarnings" class="feature-grid"></div><h2>🛡️ Prevention Recommendations</h2><div id="preventionList" class="feature-grid"></div></div>
+        <div class="butterfly-panel"><h2>⚠️ Illustrative Early-Warning Signals</h2><div id="earlyWarnings" class="feature-grid"></div><h2>🛡️ Preparedness Recommendations</h2><div id="preventionList" class="feature-grid"></div></div>
         <div class="butterfly-panel"><h2>🔗 Risk Dependency Graph</h2><p>Simulated sequence of cascading events.</p><div id="dependencyGraph" class="dependency-graph"></div></div>
         <div class="butterfly-panel" id="exportPanel"><h2>📄 Simulation Report</h2><p>Print or save the report as PDF.</p><button type="button" onclick="exportButterflyPDF()">Export / Save as PDF</button></div>
     </div>
     <div class="butterfly-panel"><h2>⚖️ Compare Two Disasters</h2><div class="compare-controls"><select id="compareA"><option value="">First disaster</option></select><select id="compareB"><option value="">Second disaster</option></select><button type="button" onclick="compareScenarios()">Compare</button></div><div id="comparisonResults" class="feature-grid"></div></div>
-    <div class="butterfly-panel" id="analyticsPanel"><div class="history-header"><div><span class="history-label">ENGINE OVERVIEW</span><h2>📈 Admin Analytics</h2></div><button type="button" onclick="loadAnalytics()">Refresh Analytics</button></div><div id="analyticsSummary" class="feature-grid"></div><div id="analyticsBreakdown"></div></div>
+    <div class="butterfly-panel" id="analyticsPanel"><div class="history-header"><div><span class="history-label">ENGINE OVERVIEW</span><h2>📈 Showcase Simulation Analytics</h2></div><button type="button" onclick="loadAnalytics()">Refresh Analytics</button></div><div id="analyticsSummary" class="feature-grid"></div><div id="analyticsBreakdown"></div></div>
     <!-- Previous Simulations -->
     
 <div class="butterfly-panel history-panel">
