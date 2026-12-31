@@ -90,7 +90,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Regression coverage was added for the above cases; tests have not been executed under the current instruction.
 
 ## Current active task
-Continue API workflow hardening after the latest source review. Organization review, membership invitation, unit/device naming, dispatch offer/decision/confirmation, and conversation message endpoints now reject non-string payload values and over-limit text instead of coercing arbitrary JSON values into strings. Dispatch-offer creation now serializes incident/organization lifecycle checks, and conversation creation locks its incident and organization records before insertion. Continue reviewing resource bounds, transaction/error handling, and desktop workflow integration. Membership and response-unit creation now distinguish database constraint conflicts from unexpected persistence/audit failures. Collection endpoints now use bounded limit/offset pagination with stable ordering and continuation metadata. The National Emergency Network API guide documents the pagination contract, strict text validation, and transaction locking behavior. Organization registration, evidence review and unit availability now also enforce strict payload types and explicit length bounds. Device revocation during organization suspension now distinguishes organization-suspended members from independently suspended memberships. No execution checks were run.
+Continue API workflow hardening after the latest source review. Organization review, membership invitation, unit/device naming, dispatch offer/decision/confirmation, and conversation message endpoints now reject non-string payload values and over-limit text instead of coercing arbitrary JSON values into strings. Dispatch-offer creation now serializes incident/organization lifecycle checks, and conversation creation locks its incident and organization records before insertion. Continue reviewing resource bounds, transaction/error handling, and desktop workflow integration. Membership and response-unit creation now distinguish database constraint conflicts from unexpected persistence/audit failures. Collection endpoints now use bounded limit/offset pagination with stable ordering and continuation metadata. The National Emergency Network API guide documents the pagination contract, strict text validation, and transaction locking behavior. Organization registration, evidence review and unit availability now also enforce strict payload types and explicit length bounds. Device revocation during organization suspension now distinguishes organization-suspended members from independently suspended memberships. Dispatch decisions now serialize membership authorization against organization suspension and membership revocation. No execution checks were run.
 
 ## Remaining implementation tasks
 1. Finish the source-level evidence-worker and realtime-gateway lifecycle review; make only justified narrow fixes.
@@ -107,7 +107,7 @@ Continue API workflow hardening after the latest source review. Organization rev
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`9965ee2c208c2ef9e9a3f6fc665ae2648bbc5082`
+`3b26dda1cb11874c2e081249dcaf1e5583f450bc`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -173,3 +173,6 @@ Additional API schema hardening: organization registration now requires all text
 
 
 Multi-tenant permission correction: the device-revocation exception for a suspended organization now requires the membership restoration marker that proves the operator was active when the organization was suspended. Independently suspended members (including those in an otherwise active organization) no longer inherit this emergency revocation privilege. The organization → unit → device lock order remains unchanged. No tests, builds, lint, QA, security scans, or manual checks were run.
+
+
+Dispatch authorization race hardening: ACCEPT/REJECT decisions now acquire the organization-first lock and re-evaluate active membership/role before changing offer state. This serializes decisions with organization suspension and membership revocation instead of relying on a pre-lock authorization read. Incident activity remains rechecked in the conditional update. No tests, builds, lint, QA, security scans, or manual checks were run.
