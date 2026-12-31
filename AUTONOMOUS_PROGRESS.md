@@ -1820,3 +1820,12 @@ Commits:
 - `db75e4722db1a77033cba4a0cd1fb188413def09` — restrict evidence cron URL to HTTPS hostname.
 - `a253604ffb4718669ed172b5200c59f42ba21297` — restrict escalation cron URL to HTTPS hostname.
 - `8e41b217c2e7d8d6db19fcc03b4cfca850065df6` — document strict scheduler URL validation.
+
+
+## Escalation trigger method restriction — 2026-12-31
+
+- [x] Restricted the authenticated Flask `/api/cron/escalations` route to POST only, matching the configured Supabase pg_net scheduler and removing an unnecessary GET-trigger surface.
+- [ ] No tests, builds, lint, QA, security scans or runtime checks were run. No migration, deployment or merge was performed.
+
+Commit:
+- `02d3f0ad18bc726fc1d38a81a620f4436b1109b6` — restrict SLA escalation trigger to POST.
