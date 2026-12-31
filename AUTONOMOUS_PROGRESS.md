@@ -101,13 +101,13 @@ Final source-level reconciliation of organization, dispatch and conversation wor
 8. [x] Update this file after each milestone and record the latest implementation commit.
 
 ## Blocked / external acceptance tasks
-- ClamAV/clamd and freshclam provisioning, private scanner connectivity and real infected/clean/corrupt file acceptance.
-- Private evidence bucket provisioning, ACL/policy validation, encryption-at-rest verification and provider-backed upload/download acceptance.
+- Approved authenticated cloud-scanner provisioning, private scanner connectivity and real infected/clean/corrupt file acceptance. Local ClamAV is development-only and not a production dependency.
+- Private evidence bucket ACL/policy validation, encryption-at-rest verification and provider-backed upload/download acceptance.
 - Persistent Redis and WebSocket gateway hosting, network ACLs, TLS/origin/secrets and live concurrency/recovery acceptance.
 - ~~Off-site backup replication and an actual isolated database restoration drill.~~ Removed from Phase 1 scope; deferred to a separately approved future phase.
 - Separate external monitoring host installation and real alert-delivery verification.
 - Production security acceptance, performance/capacity validation, browser end-to-end acceptance, tests/builds/QA (not run under the current instruction) and production deployment.
-- SMTP invitation delivery is not integrated; invitation tokens are returned once for approved private manual sharing.
+- Cloud malware scanner provisioning and provider-backed evidence acceptance remain blocked; production evidence uploads fail closed until an approved scanner is available.
 - Real agency agreements/integrations, mobile push and voice calling remain outside current source scope.
 
 ## Latest implementation checkpoint
