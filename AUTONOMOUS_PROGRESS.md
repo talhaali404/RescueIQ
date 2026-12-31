@@ -109,7 +109,7 @@ Continue the remaining source-level API and realtime authorization review. Recen
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`7213535dfd1269a8b4fa5d3b8fb16fe48eb28a51`
+`950193187359f04022d48b58b1cb4973957c6946`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -262,3 +262,6 @@ Application resource-boundary hardening: trusted proxy hop configuration now rej
 
 
 Backup confidentiality hardening: the backup utility now restricts POSIX backup directories to 0700 and database/manifest files to 0600, applying permissions to both staged and published copies. The production runbook now requires service-account/operator-only ACLs on Windows and forbids web-served backup paths. No tests or restore drills were run.
+
+
+Backup destination safety: the backup utility now defaults to `~/RescueIQBackups` and refuses any destination that resolves inside the source repository, including symlinked paths. `RESCUEIQ_BACKUP_DIR` is documented in the environment example and the runbook now describes the external-only destination rule alongside POSIX modes/Windows ACLs. No tests or restore drills were run.
