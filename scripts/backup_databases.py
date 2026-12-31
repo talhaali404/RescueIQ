@@ -176,6 +176,18 @@ def create_backup(output_root: Path) -> Path:
                 restrict_backup_permissions(final / item.name)
         shutil.copy2(staging / "manifest.json", final / "manifest.json")
         restrict_backup_permissions(final / "manifest.json")
+
+        # Verify the published copies, not only the staging artifacts. The
+        # manifest is published last so consumers never see a partial backup.
+        for entry in manifest["files"]:
+            published = final / entry["file"]
+            if published.is_symlink() or not published.is_file():
+                raise RuntimeError(f"Published backup file is missing or unsafe: {entry['file']}")
+            if published.stat().st_size != entry["size_bytes"]:
+                raise RuntimeError(f"Published backup size mismatch: {entry['file']}")
+            if sha256_file(published) != entry["sha256"]:
+                raise RuntimeError(f"Published backup checksum mismatch: {entry['file']}")
+
         shutil.rmtree(staging, ignore_errors=True)
         return final
     except Exception:
