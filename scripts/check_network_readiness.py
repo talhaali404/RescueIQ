@@ -54,8 +54,22 @@ def check_storage() -> tuple[bool, str]:
         return False, "S3-compatible storage endpoint is missing"
     if not region:
         return False, "Supabase Storage project region is missing"
-    if endpoint and not endpoint.lower().startswith("https://"):
-        return False, "S3-compatible endpoint must use HTTPS"
+    try:
+        parsed_endpoint = urlparse(endpoint or "")
+        if (
+            parsed_endpoint.scheme != "https"
+            or not parsed_endpoint.hostname
+            or not parsed_endpoint.hostname.endswith(".storage.supabase.co")
+            or parsed_endpoint.netloc != parsed_endpoint.hostname
+            or parsed_endpoint.path != "/storage/v1/s3"
+            or parsed_endpoint.query
+            or parsed_endpoint.fragment
+            or parsed_endpoint.username
+            or parsed_endpoint.password
+        ):
+            return False, "storage endpoint must be the canonical HTTPS Supabase Storage S3 endpoint"
+    except ValueError:
+        return False, "Supabase Storage endpoint is invalid"
     if not access or not secret:
         return False, "dedicated server-side Supabase Storage access keys are required"
     try:
