@@ -1840,3 +1840,13 @@ Commit:
 
 Commit:
 - `b0719f56d6ae4ca1308e8ae532e176425f438a48` — add cloud scheduler heartbeat health endpoint.
+
+
+## Cloud scheduler migration duplicate-job hardening — 2026-12-31
+
+- [x] Updated migrations 007 and 008 to unschedule all existing jobs matching each migration-owned job name before creating the replacement schedule, preventing duplicate same-name invocations on rerun or after historical duplication.
+- [ ] Migrations remain unapplied; no live cron jobs were inspected or modified as part of this source change. No tests, builds, lint, QA, security scans or runtime checks were run.
+
+Commits:
+- `890e2e81852a36a63b35494827c763c7e55d2725` — make evidence scheduler migration remove duplicate jobs.
+- `9e1ac8726ac6d125781c7c33d92c45af3ac06f30` — make escalation scheduler migration remove duplicate jobs.
