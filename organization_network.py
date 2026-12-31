@@ -7,20 +7,19 @@ autonomous vehicle dispatch.
 """
 from __future__ import annotations
 
-import json
 import base64
-import hmac
-import math
-import logging
 import hashlib
+import hmac
+import io
 import json
-import secrets
+import logging
+import math
 import os
+import secrets
 import socket
 import struct
 import time
 import uuid
-import io
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache, wraps
 from urllib.parse import urlsplit
