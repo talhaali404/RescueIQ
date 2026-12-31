@@ -310,3 +310,6 @@ Desktop dispatch form reliability: the form now sends incident/organization IDs 
 
 
 Network identifier precision across collections: the shared paginated response builder now adds backward-compatible decimal-string companions for every integer `id` and `*_id` field. The desktop portal consumes those fields for organization, membership, unit, device, evidence, dispatch and route actions, avoiding JavaScript Number precision loss. Message pages/read receipts also preserve string cursors. Existing numeric API fields remain for compatibility; the API guide documents the additive fields. Jinja token sequence and syntax skeleton were validated; no manual UI checks were run.
+
+
+Mobile-scope guard: the shared mobile-visible organization Manage control was restored to its prior numeric-ID behavior. 64-bit string-ID handling remains limited to desktop-only Network panels/workflows; the API's additive string fields do not alter mobile rendering. No mobile layout or behavior change is retained.
