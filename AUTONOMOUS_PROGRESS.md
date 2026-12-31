@@ -109,7 +109,7 @@ Continue the remaining source-level API and realtime authorization review. Recen
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`849fc9d90398fe2b01a0799306ba0ace150690ea`
+`dec456cdd086a453da6960d383b628710a40b0c7`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -256,3 +256,6 @@ Roadmap accuracy update: marked desktop dispatch reassignment UI wiring complete
 
 
 Read-receipt idempotency: the conversation read watermark now advances only when a submitted message ID is greater than the stored value. Repeated or older receipts return the existing watermark without rewriting timestamps or generating duplicate audit events. The conditional upsert is shared by SQLite and PostgreSQL. No checks were run.
+
+
+Application resource-boundary hardening: trusted proxy hop configuration now rejects malformed values and is capped at 10; password-hash concurrency accepts 0–16, with automatic mode capped at 8 to bound scrypt memory pressure on high-core hosts. The example environment file and production runbook document the limits and sizing guidance. No tests, builds, lint, QA, security scans, or manual checks were run.
