@@ -1961,3 +1961,7 @@ Commits:
 
 Commit:
 - `0f684dd60bfc1127cef414a3639e1d5681d1664c` — add labelled dataset acceptance gates to AI calibration evaluator.
+- [x] Extended the calibration evaluator with optional minimum distinct pseudonymous reviewer and minimum review-date-span gates; both require provenance validation and fail the acceptance gate when unmet.
+
+Commit:
+- `9eb70097d791a5286eccc201aeb17e6d60f4c9da` — add reviewer diversity and time-span gates to AI calibration acceptance.
