@@ -2676,9 +2676,13 @@ def triage_queue():
                   AND own.id=(SELECT MAX(own2.id) FROM audit_events own2
                     WHERE own2.entity_type='incident' AND own2.entity_id=i.id
                       AND own2.action='incident.triage_owner_changed')
-                  AND own.details_json LIKE ?
+                  AND (
+                      own.details_json LIKE ?
+                      OR own.details_json LIKE ?
+                  )
             )""")
-            params.append('%"assigned_user_id":' + str(owner_id) + ',%')
+            owner_json_prefix = '%"assigned_user_id":' + str(owner_id)
+            params.extend((owner_json_prefix + ',%', owner_json_prefix + '}%'))
         else:
             owner_filter = ""
     elif owner_filter != "unassigned":
