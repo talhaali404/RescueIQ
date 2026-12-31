@@ -33,6 +33,10 @@ NEGATION_PATTERNS = (
     r"\bfalse alarm\b",
     r"\bthere is no emergency\b",
 )
+HISTORICAL_REFERENCES = (
+    "yesterday", "last week", "last month", "last year",
+    "kal", "pichlay haftay", "pichlay mahine", "purana waqia",
+)
 
 
 def _normalise(value: str) -> str:
@@ -84,11 +88,18 @@ def detect_report_risks(db, title, description, location, reporter_id, created_a
     normal_description = _normalise(description)
     normal_location = _normalise(location)
 
-    if any(re.search(pattern, f"{title} {description}".casefold()) for pattern in NEGATION_PATTERNS):
+    combined_text = f"{title} {description}".casefold()
+    if any(re.search(pattern, combined_text) for pattern in NEGATION_PATTERNS):
         indicators.append({
             "code": "contradictory_or_negated_emergency_terms",
             "label": "Potentially contradictory wording",
             "detail": "The report contains negated emergency wording; an operator should confirm the intended meaning.",
+        })
+    if any(term in combined_text for term in HISTORICAL_REFERENCES):
+        indicators.append({
+            "code": "historical_time_reference",
+            "label": "Past-event wording",
+            "detail": "The report refers to a past time; confirm whether the emergency is still active before dispatch.",
         })
 
     try:
@@ -183,6 +194,7 @@ def format_assessment_reason(reason, assessment):
     ]
     if assessment["uncertain"]:
         lines.append("Uncertain prediction: operator confirmation is especially important.")
+    lines.append(f"Review state: {assessment['review_state'].replace('_', ' ')}.")
     if assessment["risk_indicators"]:
         labels = ", ".join(item["label"] for item in assessment["risk_indicators"])
         lines.append(f"Report review indicators (not a fraud finding): {labels}.")
