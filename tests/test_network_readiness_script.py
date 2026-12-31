@@ -8,6 +8,61 @@ readiness = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(readiness)
 
 
+def test_database_security_preflight_requires_database_url(monkeypatch):
+    monkeypatch.delenv("RESCUEIQ_DATABASE_URL", raising=False)
+    ok, detail = readiness.check_database_security()
+    assert not ok
+    assert "not configured" in detail
+
+
+def test_database_security_preflight_detects_mutable_search_path(monkeypatch):
+    class FakeCursor:
+        def fetchone(self):
+            return (False,)
+
+    class FakeConnection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def execute(self, *_args):
+            return FakeCursor()
+
+    monkeypatch.setenv("RESCUEIQ_DATABASE_URL", "postgresql://test")
+    monkeypatch.setattr(
+        readiness.psycopg, "connect", lambda *args, **kwargs: FakeConnection()
+    )
+    ok, detail = readiness.check_database_security()
+    assert not ok
+    assert "mutable search_path" in detail
+
+
+def test_database_security_preflight_accepts_pinned_search_path(monkeypatch):
+    class FakeCursor:
+        def fetchone(self):
+            return (True,)
+
+    class FakeConnection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def execute(self, *_args):
+            return FakeCursor()
+
+    monkeypatch.setenv("RESCUEIQ_DATABASE_URL", "postgresql://test")
+    monkeypatch.setattr(
+        readiness.psycopg, "connect", lambda *args, **kwargs: FakeConnection()
+    )
+    ok, detail = readiness.check_database_security()
+    assert ok
+    assert "pinned" in detail
+
+
 def test_supabase_storage_preflight_uses_project_region_and_path_style(monkeypatch):
     called = {}
 
