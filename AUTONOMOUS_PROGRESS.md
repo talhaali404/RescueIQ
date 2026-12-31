@@ -90,7 +90,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Regression coverage was added for the above cases; tests have not been executed under the current instruction.
 
 ## Current active task
-Continue API workflow hardening after the latest source review. Organization review, membership invitation, unit/device naming, dispatch offer/decision/confirmation, and conversation message endpoints now reject non-string payload values and over-limit text instead of coercing arbitrary JSON values into strings. Dispatch-offer creation now serializes incident/organization lifecycle checks, and conversation creation locks its incident and organization records before insertion. Continue reviewing resource bounds, transaction/error handling, and desktop workflow integration. Membership and response-unit creation now distinguish database constraint conflicts from unexpected persistence/audit failures. No execution checks were run.
+Continue API workflow hardening after the latest source review. Organization review, membership invitation, unit/device naming, dispatch offer/decision/confirmation, and conversation message endpoints now reject non-string payload values and over-limit text instead of coercing arbitrary JSON values into strings. Dispatch-offer creation now serializes incident/organization lifecycle checks, and conversation creation locks its incident and organization records before insertion. Continue reviewing resource bounds, transaction/error handling, and desktop workflow integration. Membership and response-unit creation now distinguish database constraint conflicts from unexpected persistence/audit failures. Collection endpoints now use bounded limit/offset pagination with stable ordering and continuation metadata. No execution checks were run.
 
 ## Remaining implementation tasks
 1. Finish the source-level evidence-worker and realtime-gateway lifecycle review; make only justified narrow fixes.
@@ -107,7 +107,7 @@ Continue API workflow hardening after the latest source review. Organization rev
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`70c4e54b60f33f9737693e2026da4e0c74e7946d`
+`22d0c298c4b1369184e7fe9d51ec085778449f04`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -161,3 +161,6 @@ Concurrent lifecycle hardening: dispatch-offer creation now locks the incident a
 
 
 Database error semantics: organization member invitation and response-unit creation now map actual integrity/constraint conflicts to HTTP 409, while unexpected database or audit failures are logged and return HTTP 500. Previously, all exceptions in these workflows were incorrectly presented as duplicate conflicts. No tests, builds, lint, QA, security scans, or manual checks were run.
+
+
+API response-bound hardening: evidence, organization, membership, response-unit, device, live-unit and available-unit collection endpoints now enforce a maximum page size of 500, validate limit/offset query values, use deterministic ordering and return has_more/next_offset metadata while preserving the existing collection keys. No templates were changed; the desktop portal continues using the default first page. No tests, builds, lint, QA, security scans, or manual checks were run.
