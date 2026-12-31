@@ -31,10 +31,16 @@ def _target(text):
         try:
             parsed = urlsplit(url)
             _ = parsed.port
-            if (parsed.scheme != "https" or not parsed.hostname
-                    or parsed.username or parsed.password or parsed.fragment):
+            local_test_webhook = (
+                parsed.scheme == "http"
+                and parsed.hostname in {"127.0.0.1", "localhost", "::1"}
+                and os.environ.get("RESCUEIQ_ENV", "").strip().lower() in {"development", "test"}
+            )
+            if ((parsed.scheme != "https" and not local_test_webhook)
+                    or not parsed.hostname or parsed.username or parsed.password
+                    or parsed.fragment):
                 logging.getLogger("rescueiq.alerts").error(
-                    "Alert webhook must be an HTTPS URL without credentials or fragment")
+                    "Alert webhook must use HTTPS (HTTP is allowed only for loopback development tests)")
                 return None
         except ValueError:
             logging.getLogger("rescueiq.alerts").error(
