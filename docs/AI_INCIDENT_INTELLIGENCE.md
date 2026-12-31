@@ -94,3 +94,8 @@ The `/api/cron/escalations` endpoint accepts authenticated POST requests only. S
 ### Independent risk indicators are evaluated together
 
 The bounded recent-incident scan continues after finding the first possible duplicate. Duplicate detection therefore no longer short-circuits the independent repeated-submission count or location/GPS mismatch check. The first matching duplicate remains the displayed reference, while all other configured indicators can still be emitted. This is a review-signal completeness correction; it does not change report acceptance, verification or dispatch decisions.
+
+
+### Bounded SLA escalation scan
+
+The Python SLA escalation worker processes at most 250 active incidents per invocation using a persistent, rotating incident-ID cursor stored in the existing `app_settings` table. The cursor advances with the batch and wraps to the beginning after the end of the active-ID range, preventing a permanently busy oldest page from starving later incidents. SLA event creation remains idempotent through `escalation_history`; the cursor is scheduling progress only and is not evidence that every incident was processed in a given invocation. With more than 250 active incidents, an incident may wait for a later scheduler cycle. This source change has not been load-tested or runtime-verified.
