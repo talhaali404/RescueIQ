@@ -86,8 +86,11 @@ def check_realtime() -> tuple[bool, str]:
     secret = os.environ.get("RESCUEIQ_REALTIME_TICKET_SECRET", "")
     raw_origins = os.environ.get("RESCUEIQ_REALTIME_ALLOWED_ORIGINS", "")
     origins = [item.strip() for item in raw_origins.split(",") if item.strip()]
+    gateway_url = os.environ.get("RESCUEIQ_REALTIME_WS_URL", "").strip()
+    if not redis_url and not gateway_url:
+        return True, "optional Redis/WebSocket gateway is not configured; REST polling fallback remains active"
     if not redis_url.startswith(("redis://", "rediss://")):
-        return False, "RESCUEIQ_REALTIME_REDIS_URL must use redis:// or rediss://"
+        return False, "RESCUEIQ_REALTIME_REDIS_URL must use redis:// or rediss:// when the optional gateway is enabled"
     if len(secret) < 32:
         return False, "RESCUEIQ_REALTIME_TICKET_SECRET must contain at least 32 characters"
     if not 1 <= len(origins) <= 20 or len(set(origins)) != len(origins):
@@ -103,7 +106,6 @@ def check_realtime() -> tuple[bool, str]:
         except ValueError:
             return False, "Allowed origins contain an invalid port or URL"
 
-    gateway_url = os.environ.get("RESCUEIQ_REALTIME_WS_URL", "").strip()
     if gateway_url:
         try:
             parsed_gateway = urlparse(gateway_url)
