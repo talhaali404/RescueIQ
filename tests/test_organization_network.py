@@ -1914,24 +1914,24 @@ def test_scheduled_evidence_worker_keeps_scanner_failures_blocked_and_recovers(m
     assert suspended_member["status"] == "SUSPENDED"
     assert suspended_member["organization_suspension_restore"] == 1
 
-    # A clean follow-up rescan permits reactivation and restores only members
-    # that were active when the organization was suspended.
-    monkeypatch.setattr(network, "_scan_evidence", lambda stream, expected_sha256=None: {"verdict": "CLEAN", "provider": "test"})
-    assert evidence_worker.rescan_one(evidence_id) == "CLEAN"
-    admin = rescueiq.app.test_client()
-    _session(admin, 1, "admin", "Test Admin")
-    reactivated = admin.post(
-        f"/api/network/admin/organizations/{organization_id}/review",
-        json={"decision": "REACTIVATE", "note": "Clean verification rescan"},
-    )
-    assert reactivated.status_code == 200
+    # Automated workers must never clear a quarantine. Recovery requires
+    # the explicit administrator rescan endpoint, which owns its own claim.
+    assert evidence_worker.rescan_one(evidence_id) == "SKIPPED"
     with rescueiq.connect() as db:
-        restored_member = db.execute("""
+        quarantined = db.execute("""
+            SELECT scan_status FROM organization_evidence WHERE id=?
+        """, (evidence_id,)).fetchone()
+        still_suspended = db.execute("""
+            SELECT status FROM organizations WHERE id=?
+        """, (organization_id,)).fetchone()
+        suspended_member = db.execute("""
             SELECT status, organization_suspension_restore FROM organization_members
             WHERE organization_id=? AND user_id=?
         """, (organization_id, user_id)).fetchone()
-    assert restored_member["status"] == "ACTIVE"
-    assert restored_member["organization_suspension_restore"] == 0
+    assert quarantined["scan_status"] == "QUARANTINED"
+    assert still_suspended["status"] == "SUSPENDED"
+    assert suspended_member["status"] == "SUSPENDED"
+    assert suspended_member["organization_suspension_restore"] == 1
 
 
 def test_sse_notification_parser_rejects_unscoped_or_oversized_payloads():
