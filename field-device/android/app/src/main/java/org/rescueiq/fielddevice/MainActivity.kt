@@ -116,7 +116,11 @@ class MainActivity : AppCompatActivity() {
         }
         token.text.clear()
         schedulePeriodicSync(base, true)
-        status.text = "Credentials saved encrypted. Token input cleared from the screen."
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 43)
+        }
+        status.text = "Credentials saved encrypted. Token input cleared from the screen. Allow notifications to receive confirmed dispatch alerts."
     }
     private fun startTracking() {
         val permissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
