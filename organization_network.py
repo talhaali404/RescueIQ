@@ -113,11 +113,43 @@ def _detected_document(stream):
             break
     if not content_type or size <= 0 or size > MAX_EVIDENCE_BYTES:
         return None
+    if not _validate_document_structure(stream, content_type):
+        return None
     digest = hashlib.sha256()
     while chunk := stream.read(64 * 1024):
         digest.update(chunk)
     stream.seek(0)
     return content_type, extension, size, digest.hexdigest()
+
+
+def _validate_document_structure(stream, content_type):
+    """Reject malformed/encrypted documents before malware scanning or storage."""
+    stream.seek(0)
+    try:
+        if content_type == "application/pdf":
+            from pypdf import PdfReader
+            reader = PdfReader(stream, strict=True)
+            if reader.is_encrypted:
+                return False
+            page_count = len(reader.pages)
+            return 1 <= page_count <= 500
+        if content_type in {"image/jpeg", "image/png"}:
+            from PIL import Image
+            with Image.open(stream) as image:
+                expected = "JPEG" if content_type == "image/jpeg" else "PNG"
+                if image.format != expected:
+                    return False
+                width, height = image.size
+                if width <= 0 or height <= 0 or width * height > 16_000_000:
+                    return False
+                image.load()
+            return True
+        return False
+    except Exception:
+        return False
+    finally:
+        stream.seek(0)
+
 
 
 def _clamav_signature_freshness(host, port, timeout):
