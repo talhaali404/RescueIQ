@@ -350,3 +350,10 @@ Desktop dispatch selector precision: the administrator's verified-organization d
 - Pool settings are bounded and configurable: minimum size 1–16 (default 1), maximum size 1–32 (default 8), and acquisition timeout 1–30 seconds (default 5). Minimum cannot exceed maximum. Pool construction occurs lazily so a pre-fork WSGI master does not create and share a live pool across child processes.
 - Added `psycopg-pool` to the application requirements, documented environment settings, and added per-process connection-budget guidance to the production runbook.
 - This is implementation/configuration only. No PostgreSQL service was provisioned and no pool startup, saturation, outage-recovery, concurrency or transaction tests were run. Pool sizing must be reviewed against the actual managed database connection limit before production use.
+
+
+## External health-monitoring foundation
+- Added `scripts/health_monitor.py` with HTTPS-only canonical-origin validation, redirect rejection, bounded HTTP timeouts, and checks for web liveness, application readiness (including database/Redis), escalation-worker heartbeat and optional realtime-gateway readiness.
+- The monitor records health transitions in a private systemd-managed state directory and sends transition alerts through the existing Telegram or Slack/Discord-compatible webhook integration. Failed alert delivery leaves the prior state unchanged so the next run retries.
+- Added hardened systemd oneshot/timer templates for approximately one-minute checks and documented installation on a separate monitoring host, protected alert credentials, and controlled alert-delivery verification.
+- The monitor is not installed or running. It does not provision the monitoring host, external alert destination or independent monitoring provider, and does not replace storage/ClamAV, backup, performance or physical-device acceptance. No tests or live probes were run.
