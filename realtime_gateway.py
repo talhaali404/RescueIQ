@@ -169,7 +169,6 @@ def _refresh_connection(client, user_id: int, connection_id: str) -> bool:
     ))
 
 
-@sock.route("/ws")
 def notifications(ws):
     if not _origin_allowed(request.headers.get("Origin")):
         ws.close(reason="origin not allowed")
@@ -282,6 +281,10 @@ def notifications(ws):
             if client is not None:
                 client.close()
 
+
+# Register the handler without replacing its Python name; this also keeps the
+# request handler directly testable without a live WebSocket transport.
+sock.route("/ws")(notifications)
 
 @app.get("/health/live")
 def live():
