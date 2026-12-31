@@ -49,7 +49,7 @@ Set these values in the hosting provider's secret/configuration manager, not in 
 
 The app intentionally refuses production startup when the demo mode is enabled, the signing key is missing/too short, or shared Redis rate-limit storage is not configured. Do not reuse the README's exhibition admin credentials. A pre-existing demo account in a database is not removed merely by changing environment variables; use a fresh production database and verify the admin account list before opening access.
 
-The primary application database can use PostgreSQL. The Butterfly Effect and Drone Rescue modules use separate SQLite files. Their paths can be configured with `RESCUEIQ_BUTTERFLY_DB_PATH` and `RESCUEIQ_DRONE_DB_PATH`; the primary SQLite path is `RESCUEIQ_DB_PATH`. Do not assume a primary PostgreSQL backup includes these simulation databases.
+The core app, Butterfly Effect and Drone Rescue use the same PostgreSQL database when `RESCUEIQ_DATABASE_URL` is configured. In SQLite mode they use three separate files: `RESCUEIQ_DB_PATH`, `RESCUEIQ_BUTTERFLY_DB_PATH` and `RESCUEIQ_DRONE_DB_PATH`. The current backup utility follows this topology: one full PostgreSQL dump or all three SQLite files. Missing configured SQLite files fail the backup.
 
 ## 3. Backup policy and commands
 
@@ -216,3 +216,44 @@ For this profile:
 - This profile is for a demo/controlled staging environment, not real emergency operations or an uptime/security SLA.
 
 The Render blueprint and the private-host Redis, gateway and evidence-worker Compose stacks remain optional alternative deployment assets. They are not prerequisites for the current no-purchase target.
+
+## 7. AES-256-GCM backup encryption and Windows recovery
+
+The repository now includes:
+- `scripts/backup_crypto.py` — RIBK v1 AES-256-GCM encryption/decryption and exclusive 256-bit key generation.
+- `scripts/backup_and_encrypt.ps1` — Windows backup, manifest verification, encryption, authenticated decrypt verification and optional plaintext directory removal.
+- `scripts/decrypt_backup.ps1` — Windows authenticated recovery to a new isolated directory.
+- `scripts/restore_postgres_backup.py` — guarded PostgreSQL restore into a pre-created empty isolated database.
+- `scripts/restore_backup.py` — SQLite restore into a new isolated directory with audit metadata.
+
+Generate the recovery key once, in a protected location outside the repository and backup destination:
+
+```powershell
+python scripts/backup_crypto.py generate-key --output "D:\RescueIQ-KeyVault\rescueiq-backup-v1.key"
+```
+
+Create and encrypt a complete backup:
+
+```powershell
+.\scripts\backup_and_encrypt.ps1 -KeyFile "D:\RescueIQ-KeyVault\rescueiq-backup-v1.key"
+```
+
+After the wrapper has authenticated a temporary decrypted copy and verified the contained backup, it can remove the ordinary plaintext directory:
+
+```powershell
+.\scripts\backup_and_encrypt.ps1 -KeyFile "D:\RescueIQ-KeyVault\rescueiq-backup-v1.key" -RemovePlaintextAfterEncryption
+```
+
+This is filesystem deletion, not guaranteed secure erasure on SSDs, snapshots, journals or synchronized folders. Ensure backup directories and key files are on ACL-restricted storage. Keep a separate offline recovery-key copy; a lost key cannot be recovered.
+
+Decrypt to an isolated directory:
+
+```powershell
+.\scripts\decrypt_backup.ps1 -EncryptedFile "D:\RescueIQEncryptedBackups\rescueiq-<timestamp>.ribk" -KeyFile "D:\RescueIQ-KeyVault\rescueiq-backup-v1.key" -RestoreDirectory "D:\RescueIQRecovery\restore-01"
+```
+
+The RIBK envelope authenticates its header as AES-GCM AAD and verifies the complete ciphertext before extraction. The extracted backup manifest, checksums and database integrity are verified before the restore directory is published. Never point this process at a live database.
+
+For PostgreSQL, create a new empty isolated recovery database and then invoke `scripts/restore_postgres_backup.py` with `--confirm-target` equal to the exact target DB name. The helper refuses the manifest's source DB and the currently configured live RescueIQ database, checks the target is empty, and restores in one transaction without `--clean` or `--create`. For SQLite, `scripts/restore_backup.py` copies all verified files into a new directory and records `restore_audit.json`; it does not switch application paths.
+
+The format, key management, rotation, recovery commands, proposed unmeasured RPO/RTO and operational blockers are tracked in `INFRASTRUCTURE_READINESS.md`. The source implementation has not been run or operationally verified. No database restore drill is claimed.
