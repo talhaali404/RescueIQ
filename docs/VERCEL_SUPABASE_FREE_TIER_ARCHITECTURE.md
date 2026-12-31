@@ -51,7 +51,6 @@ Production must run independently of the developer's personal computer. Windows 
 | Rate limiting | Shared PostgreSQL counters or managed distributed service | No per-instance memory-only production counters |
 | Realtime | Supabase Realtime private channels after Auth/JWT bridge | Organization-scoped RLS; REST/SSE fallback during rollout |
 | Monitoring | Vercel/Supabase logs plus cloud alerting | Confirmed alert delivery and actionable runbooks |
-| Android | Cloud CI/build + real device acceptance | Secure credentials, GPS permissions, offline replay and device trust |
 
 ## Important implementation boundaries
 
@@ -77,7 +76,7 @@ The existing Vercel team is Hobby and the Supabase organization is Free. These t
 5. Implement and verify cloud job orchestration, retention, replication, and isolated restore.
 6. Implement Supabase Auth/JWT tenant bridge before private Realtime.
 7. Configure cloud monitoring and perform non-production security/failure acceptance.
-8. Complete Android cloud build and physical-device acceptance.
+8. Complete browser and operational acceptance for the desktop Network portal.
 
 PR #53 stays open and draft. No merge or deployment is authorized by this document.
 
