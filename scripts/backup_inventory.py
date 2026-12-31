@@ -19,7 +19,7 @@ def _audit_file_lock(path):
             import msvcrt
             stream.seek(0,os.SEEK_END)
             if stream.tell()==0:
-                stream.write(b"\\0"); stream.flush()
+                stream.write(b"\0"); stream.flush()
             stream.seek(0)
             msvcrt.locking(stream.fileno(),msvcrt.LK_LOCK,1)
             try:
@@ -41,7 +41,7 @@ def append_recovery_audit(event,state_root=None):
     safe={k:v for k,v in event.items() if k.lower() not in {"password","credential","secret","key","key_bytes","database_url"}}
     with _audit_file_lock(lock):
         fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_APPEND,0o600)
-        with os.fdopen(fd,"a",encoding="utf-8") as f: f.write(json.dumps(safe,sort_keys=True,separators=(",",":"))+"\\n"); f.flush(); os.fsync(f.fileno())
+        with os.fdopen(fd,"a",encoding="utf-8") as f: f.write(json.dumps(safe,sort_keys=True,separators=(",",":"))+"\n"); f.flush(); os.fsync(f.fileno())
 def register_backup(encrypted,plain,integrity_status="UNVERIFIED"):
     if integrity_status!="AUTHENTICATED": raise ValueError("Only authenticated backup may be registered complete")
     h=_header(encrypted); m=json.loads((plain/"manifest.json").read_text(encoding="utf-8")); entries=m.get("files",[])
