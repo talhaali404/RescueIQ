@@ -16,13 +16,34 @@ services:
   clamav:
     image: clamav/clamav:stable
     restart: unless-stopped
+    environment:
+      # The official image runs clamd and FreshClam together. Keep both enabled.
+      CLAMAV_NO_CLAMD: "false"
+      CLAMAV_NO_FRESHCLAMD: "false"
+      CLAMAV_NO_MILTERD: "true"
+      CLAMD_STARTUP_TIMEOUT: "1800"
+      FRESHCLAM_CHECKS: "24"
+      # The official entrypoint applies these to /etc/clamav/clamd.conf.
+      CLAMD_CONF_TCPAddr: "0.0.0.0"
+      CLAMD_CONF_TCPSocket: "3310"
+      CLAMD_CONF_MaxThreads: "8"
+      CLAMD_CONF_MaxQueue: "64"
+      CLAMD_CONF_ReadTimeout: "120"
+      CLAMD_CONF_CommandReadTimeout: "30"
+      CLAMD_CONF_LogTime: "yes"
+      CLAMD_CONF_LogClean: "no"
+      # FreshClam config is applied by the same official entrypoint.
+      FRESHCLAM_CONF_ConnectTimeout: "30"
+      FRESHCLAM_CONF_ReceiveTimeout: "60"
+      FRESHCLAM_CONF_Checks: "24"
+      FRESHCLAM_CONF_TestDatabases: "yes"
     init: true
     expose:
       - "3310"
     volumes:
       - clamav-signatures:/var/lib/clamav
     healthcheck:
-      test: ["CMD-SHELL", "clamdscan --ping 5 || exit 1"]
+      test: ["CMD-SHELL", "clamdscan --ping 5 >/dev/null 2>&1 && pgrep -x freshclam >/dev/null || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 10
