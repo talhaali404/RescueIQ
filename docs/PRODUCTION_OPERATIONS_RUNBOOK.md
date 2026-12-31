@@ -173,3 +173,14 @@ Do not treat the system as production-ready until an operator has completed and 
 - [ ] Human dispatcher oversight and non-operational/academic limitations clearly communicated.
 
 Even after these checks, this runbook does not establish safety certification, agency integration, disaster recovery certification, or suitability for real emergency dispatch.
+
+
+## Evidence scanner operations and worker lifecycle
+
+The evidence worker and ClamAV Compose definition are deployment templates, not proof that a scanner is reachable or current. Before enabling evidence uploads, provision the Compose stack on a private host, keep ClamAV port 3310 unpublished, restrict access to the private worker network, and configure the web application to reach the same scanner through a private network or authenticated tunnel. The Compose file uses the application's actual `RESCUEIQ_DATABASE_URL` setting for PostgreSQL; do not substitute a generic `DATABASE_URL`.
+
+The official ClamAV container maintains its signature database in the persistent `clamav-signatures` volume. Confirm that freshclam can reach its configured update mirrors, monitor signature freshness and update failures, and define an operator-owned alert/escalation process. A healthy clamd ping alone does not prove that signatures are current. Do not manually edit the signature volume while clamd is running. If signature updates are stale or unavailable, treat scanning as unavailable: uploads must remain blocked and existing evidence must not be served unless its persisted scan state is CLEAN and integrity checks pass.
+
+The rescan worker obtains the storage client through the application's process-level client cache. It deliberately does not close that shared client after each record; the dedicated worker subprocess exits after a batch and releases its connection resources at process shutdown. Keep the worker as a single scheduler instance unless a separately reviewed distributed scheduler/claim strategy is introduced. Database scan claims are lease-based, so abandoned work can be reclaimed after the configured 15-minute lease expires.
+
+Operational acceptance must verify scanner reachability from both the web application and worker, signature-update freshness, infected-file quarantine, clean-file access, storage outage behavior, and recovery after scanner restart. These checks require provisioned private infrastructure and are not claimed as completed by repository configuration alone.
