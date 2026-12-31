@@ -59,7 +59,7 @@
  <div class="table-wrap"><table><thead><tr><th>INCIDENT</th><th>CATEGORY</th><th>PRIORITY</th><th>STATUS</th><th>REPORTED</th><th>ACTIONS</th></tr></thead><tbody id="recentIncidentsBody">
  {% for i in incidents %}
  <tr data-review-state="{{ review_states.get(i.id, 'UNVERIFIED') }}">
-  <td><b>{{ i.title }}</b><small>#{{ i.id }} · {{ i.location }}</small><span class="desktop-review-state review-state-pill review-state-{{ review_states.get(i.id, "UNVERIFIED")|lower }}">{{ review_states.get(i.id, "UNVERIFIED") }}</span></td>
+  <td><b>{{ i.title }}</b><small>#{{ i.id }} · {{ i.location }}</small><span class="desktop-review-state review-state-pill review-state-{{ review_states.get(i.id, 'UNVERIFIED')|lower }}">{{ review_states.get(i.id, 'UNVERIFIED') }}</span></td>
   <td>{{ i.category }}</td>
   <td><span class="severity {{ i.severity|lower }}">{{ i.severity }} · {{ i.priority }}</span></td>
   <td><span class="status">{{ i.status }}</span></td>
