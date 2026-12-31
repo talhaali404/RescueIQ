@@ -200,3 +200,19 @@ The ordered non-production provisioning sequence is documented in deploy/STAGING
 - Encrypted Restic off-site backup replication and a daily systemd timer. See deploy/offsite-backup/README.md. The remote repository is not initialized by the application and must be provisioned separately.
 
 These assets are configuration preparation only. No external staging VM, bucket, Redis endpoint, gateway host, TLS certificate, Restic repository, secret or monitoring destination is provisioned by the repository. Track exact state and verification evidence in INFRASTRUCTURE_READINESS.md. Do not mark a component PROVISIONED or OPERATIONALLY VERIFIED without external evidence.
+
+
+## No-purchase Vercel + Supabase deployment profile
+
+The primary deployment target for the current project is the existing Vercel Hobby team and existing Supabase RescueIQ project. The detailed no-purchase profile, exact environment variables, Transaction Pooler guidance, private Storage setup, deferred local malware scanning, REST polling, manual backups and free-tier limits are documented in docs/VERCEL_SUPABASE_FREE_TIER_ARCHITECTURE.md.
+
+For this profile:
+- Do not provision Render, a VPS, paid Redis, a separate WebSocket host or a paid backup destination.
+- Keep Redis and the separate gateway disabled; REST polling remains authoritative.
+- Use Supabase shared Transaction Pooler from Vercel with one Psycopg connection per warm instance, TLS and prepared statements disabled.
+- Set RESCUEIQ_EVIDENCE_SCAN_MODE=deferred_local. Evidence stays private and UNKNOWN until the local ClamAV worker scans and promotes CLEAN objects.
+- Set the explicit Vercel exhibition rate-limit exception only with the understanding that memory counters are per warm function instance and are not global.
+- Supabase Free has no automatic database backups/PITR; use the documented manual verified backup process and an encrypted copy to an already-owned destination.
+- This profile is for a demo/controlled staging environment, not real emergency operations or an uptime/security SLA.
+
+The Render blueprint and the private-host Redis, gateway and evidence-worker Compose stacks remain optional alternative deployment assets. They are not prerequisites for the current no-purchase target.
