@@ -3510,7 +3510,7 @@ def review_incident(incident_id):
         db.execute("BEGIN IMMEDIATE")
         lock_clause = " FOR UPDATE" if USE_POSTGRES else ""
         incident = db.execute(
-            f"SELECT id FROM incidents WHERE id=?{lock_clause}",
+            f"SELECT id, ai_category, ai_reason FROM incidents WHERE id=?{lock_clause}",
             (incident_id,),
         ).fetchone()
         if not incident:
@@ -3546,6 +3546,10 @@ def review_incident(incident_id):
                     "review_state": review_state,
                     "note": note or None,
                     "verified_category": verified_category or None,
+                    # Preserve the model output at decision time. Later incident
+                    # edits must not rewrite the evidence used by calibration.
+                    "ai_category_snapshot": incident["ai_category"],
+                    "ai_reason_snapshot": incident["ai_reason"],
                     "operator_user_id": session.get("user_id"),
                     "decision_source": "authorized_human_operator",
                 },
@@ -3638,10 +3642,8 @@ def export_incident_calibration_labels():
     allowed_categories = {"Fire", "Medical", "Road Accident", "Security", "Flood", "Other"}
     with connect() as db:
         events = db.execute("""
-            SELECT ae.entity_id, ae.details_json, ae.created_at,
-                   i.ai_category, i.ai_reason
+            SELECT ae.entity_id, ae.details_json, ae.created_at
             FROM audit_events ae
-            JOIN incidents i ON i.id=ae.entity_id
             WHERE ae.entity_type='incident'
               AND ae.action='incident.review_state_changed'
             ORDER BY ae.id DESC
@@ -3666,10 +3668,10 @@ def export_incident_calibration_labels():
         if not isinstance(details, dict) or details.get("review_state") != "CONFIRMED":
             continue
         true_category = details.get("verified_category")
-        predicted_category = event["ai_category"]
+        predicted_category = details.get("ai_category_snapshot")
         if true_category not in allowed_categories or predicted_category not in allowed_categories:
             continue
-        reason = str(event["ai_reason"] or "")
+        reason = str(details.get("ai_reason_snapshot") or "")
         confidence_match = re.search(r"AI confidence: category (\d{1,3})%", reason)
         method_match = re.search(r"Confidence method: ([^\.]+)\.", reason)
         if not confidence_match:
