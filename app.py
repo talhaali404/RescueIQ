@@ -29,6 +29,7 @@ from flask import (
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_wtf.csrf import CSRFProtect, CSRFError, generate_csrf
 from dotenv import load_dotenv
+from incident_intelligence import build_incident_assessment, format_assessment_reason
 from organization_network import (
     MAX_EVIDENCE_BYTES,
     cloud_evidence_storage_ready,
@@ -2544,6 +2545,20 @@ def report():
 
         with connect() as db:
             db.execute("BEGIN IMMEDIATE")
+            intelligence = build_incident_assessment(
+                db=db,
+                title=title,
+                description=description,
+                location=location,
+                reporter_id=session.get("user_id"),
+                created_at=created_at,
+                category=ai_category,
+                severity=severity,
+                priority=score,
+                classifier=classifier,
+                use_model=not cloud_ai_consent,
+            )
+            reason = format_assessment_reason(reason, intelligence)
             team = (
                 find_nearest_available_team(db, latitude, longitude, category)
                 if latitude is not None and longitude is not None
@@ -2596,6 +2611,14 @@ def report():
                     "status": incident_status,
                     "assigned_team": assigned_team,
                     "reporter_user_id": session.get("user_id"),
+                    "ai_confidence": {
+                        "category": intelligence["category_confidence"],
+                        "severity": intelligence["severity_confidence"],
+                        "method": intelligence["method"],
+                        "uncertain": intelligence["uncertain"],
+                    },
+                    "report_risk_indicators": intelligence["risk_indicators"],
+                    "review_state": intelligence["review_state"],
                 },
             )
 
