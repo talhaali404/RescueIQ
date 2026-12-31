@@ -1965,3 +1965,14 @@ Commit:
 
 Commit:
 - `9eb70097d791a5286eccc201aeb17e6d60f4c9da` — add reviewer diversity and time-span gates to AI calibration acceptance.
+## Shared database identity context — 2026-12-31
+
+- [x] Centralized validation and transaction-local application of the Flask-session BIGINT identity in `rescueiq_db.apply_request_identity`.
+- [x] Updated both the primary Flask PostgreSQL adapter and the auxiliary pooled adapter to call the same helper on connection entry and after explicit commit.
+- [x] This reduces identity-validation drift between the two reviewed pooled access paths. It does not establish that the live Vercel login role is NOBYPASSRLS, and it does not enable tenant isolation.
+- [ ] Direct connection paths, background jobs and all module-specific DB access still require a complete repository-wide review; runtime multi-tenant acceptance remains pending.
+- [ ] No tests, builds, lint, QA, security scans, database changes, merge or deployment were performed.
+
+Commits:
+- `c6871c385b4290d6fe336afc333e4b651be6905e` — centralize transaction-local identity context.
+- `9d06eacc3442bc6a539b2207725848f32e26d19c` — use shared helper in primary database pool.
