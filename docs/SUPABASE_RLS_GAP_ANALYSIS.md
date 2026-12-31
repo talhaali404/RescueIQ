@@ -111,3 +111,13 @@ The gate is intentionally expected to report **BLOCKED** until the dedicated run
 A manual, non-startup SQL artifact now exists at `scripts/provision_rescueiq_runtime_role.sql`. It creates or hardens `rescueiq_app_runtime` as a LOGIN role with NOLOGIN-independent least-privilege attributes (NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOINHERIT, NOBYPASSRLS), grants only the Network table DML privileges and sequence usage, and does not set or contain a password.
 
 The script is deliberately not applied to the live project. It must be reviewed and executed by the database owner in an approved maintenance session. The password must be provisioned out-of-band. The application must not switch to this role until a separate tenant-aware policy migration is reviewed and multi-organization acceptance is complete. Without policies, PostgreSQL RLS denies row access by default. The artifact does not claim tenant isolation or live provisioning.
+## Supported backend-only deployment mode — 2026-12-31
+
+To avoid making the optional dedicated database role a hard deployment prerequisite, the Flask readiness gate now supports either:
+
+- `rescueiq_app_runtime` with explicit policies and `FORCE ROW LEVEL SECURITY`; or
+- Supabase's `service_role` used exclusively by the trusted server-side Flask runtime.
+
+The second mode matches the existing Network migration, which grants access only to `service_role` and revokes direct `anon`/`authenticated` access. Because `service_role` bypasses RLS, this mode does **not** provide database-enforced tenant isolation. The effective tenant boundary remains the existing Flask session, organization-membership and resource-authorization checks in `organization_network.py`. The service key/database credentials must remain server-only and must never be sent to browser or Android clients.
+
+This is a supported prototype/controlled-staging compatibility mode, not a production security certification. A non-BYPASSRLS role with tenant-aware policies remains the preferred production hardening path. The readiness check rejects superuser connections and still requires all twelve Network tables to have FORCE RLS enabled plus an explicit policy for the configured backend role. No live database role, policy, migration, secret or data was changed.
