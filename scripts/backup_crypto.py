@@ -189,7 +189,7 @@ def _safe_extract_verified_tar(archive_path: Path, destination: Path) -> None:
         raise FileExistsError("Restore destination already exists; refusing to overwrite.")
     destination.parent.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix=".rescueiq-decrypted-", dir=destination.parent))
-    published = False
+    destination_created = False
     try:
         with tarfile.open(archive_path, "r:") as archive:
             members = archive.getmembers()
@@ -211,12 +211,21 @@ def _safe_extract_verified_tar(archive_path: Path, destination: Path) -> None:
                 with target.open("xb") as output:
                     shutil.copyfileobj(extracted, output, CHUNK_SIZE)
             verify_backup(staging)
-        # Create the destination only after authenticated decryption and full
-        # manifest/database integrity validation have succeeded.
-        staging.rename(destination)
-        published = True
+        # Publish only after authentication and full verification. Copy the
+        # manifest last so incomplete directories are not mistaken for backups;
+        # avoid directory rename for Windows security-filter compatibility.
+        destination.mkdir()
+        destination_created = True
+        for item in staging.iterdir():
+            if item.name != "manifest.json":
+                shutil.copy2(item, destination / item.name)
+        shutil.copy2(staging / "manifest.json", destination / "manifest.json")
+    except Exception:
+        if destination_created:
+            shutil.rmtree(destination, ignore_errors=True)
+        raise
     finally:
-        if not published and staging.exists():
+        if staging.exists():
             shutil.rmtree(staging, ignore_errors=True)
 
 
