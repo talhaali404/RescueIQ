@@ -178,14 +178,20 @@ CREATE TABLE IF NOT EXISTS public.organization_evidence (
     scan_status TEXT NOT NULL DEFAULT 'UNKNOWN',
     scanned_at TEXT,
     scan_token TEXT,
-    scan_claimed_at TEXT
+    scan_claimed_at TEXT,
+    scan_provider TEXT,
+    scan_signature_version TEXT,
+    scan_signature_updated_at TEXT
 );
 
 ALTER TABLE public.organization_evidence
     ADD COLUMN IF NOT EXISTS scan_status TEXT NOT NULL DEFAULT 'UNKNOWN',
     ADD COLUMN IF NOT EXISTS scanned_at TEXT,
     ADD COLUMN IF NOT EXISTS scan_token TEXT,
-    ADD COLUMN IF NOT EXISTS scan_claimed_at TEXT;
+    ADD COLUMN IF NOT EXISTS scan_claimed_at TEXT,
+    ADD COLUMN IF NOT EXISTS scan_provider TEXT,
+    ADD COLUMN IF NOT EXISTS scan_signature_version TEXT,
+    ADD COLUMN IF NOT EXISTS scan_signature_updated_at TEXT;
 
 -- Existing evidence without a successful scan timestamp must remain blocked.
 UPDATE public.organization_evidence
