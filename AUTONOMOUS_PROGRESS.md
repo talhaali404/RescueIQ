@@ -1734,3 +1734,24 @@ Commits:
 - `363e1fc348bf4ec86ff18fb046cd15bf05760895` — add read-only Supabase RLS preflight.
 - `6afbaf603a1b9af1e348a52ee633247e94598f54` — document RLS preflight.
 - `9737626789739ad8fdc9bae31b8a99a6ff38c4dc` — include transitive role memberships.
+
+
+## Cloud-only evidence rescan orchestration — 2026-12-31
+
+- [x] Added a dedicated-secret-authenticated `POST /api/cron/evidence-rescan` Vercel endpoint. It processes at most one due evidence record per invocation, returns retryable errors for unavailable scanning/conflicting claims, and updates the evidence-rescan heartbeat only after a completed/no-work cycle.
+- [x] Reused the existing claim-fenced `rescan_one` implementation: exact object byte-length/SHA-256 verification, authenticated cloud scan, CLEAN-only promotion, quarantine handling and audit events remain centralized.
+- [x] Added `scripts/**` to the Vercel Function bundle so the shared rescan module is available to the endpoint.
+- [x] Added PostgreSQL migration 007 to schedule the endpoint once per minute through Supabase Cron/pg_net, retrieving the endpoint URL and dedicated secret from Vault at execution time. The migration refuses to schedule without valid Vault prerequisites and does not embed secret material.
+- [x] Documented the new Vercel environment contract, Supabase Vault entry names, bounded throughput, monitoring and deployment prerequisites.
+- [ ] Migration 007 is not applied. Vault entries and Vercel environment variables are not provisioned; no deployment, cloud scanner provisioning or scan execution occurred.
+- [ ] A privacy-approved cloud scanner endpoint/token and signature-freshness acceptance remain external prerequisites. Throughput and runtime behavior have not been measured.
+- [ ] No tests, builds, lint, QA or security scans were run. No merge or deployment was performed.
+
+Commits:
+- `cdc518538f4737ce6d970ce8da8d3a295c22f204` — add authenticated one-object evidence rescan endpoint.
+- `f46b6adff386fecbe2d0a36cd87e9b0d3341fc82` — include worker package in Vercel bundle.
+- `806f39cbd2d20d835dea627500f7ee4c4dd9db7e` — add Supabase Cron migration 007.
+- `c18aeca2bdbe6eac0f8b5ba84c4b2d5bfccfa1a0` — document cloud-only scheduler path.
+- `b2bc3c00a88af0f2cc283c15372d9c333d697007` — document evidence cron variables.
+- `540b3a1bc4fddf27d400ba8d2c9ffb8a10c48415` — record cloud scheduler source status.
+- `d2859fd7b023a0efb4d718d8bbf15c04acf11394` — clarify shared worker execution model.
