@@ -73,3 +73,7 @@ The native app now lists response units only from organizations where the signed
 Human mobile sessions have a server-enforced one-hour lifetime aligned with the default CSRF token time limit. Expired mobile sessions are rejected by the Network blueprint and require a fresh password sign-in; the longer-lived Flask cookie by itself does not extend this authorization window.
 
 The Android encrypted-state validator now checks the human session cookie, CSRF token and account metadata for type/length/line-break consistency before those values can be used. Incomplete or malformed human-session state is rejected and requires sign-in again.
+
+### Offline human dispatch decision retry
+
+Android now writes each ACCEPT/REJECT choice and its exact response note to a bounded encrypted queue before sending it. A network failure or expired session leaves the exact decision queued. After reconnecting and signing in again, the operator can manually retry the queue; the server's existing exact-decision idempotency returns the original result for an identical decision/note. Conflicting decisions and server-side 409 responses remain queued for operator reconciliation rather than being silently rewritten or discarded. The queue is capped at 50 and is removed only after a successful server acknowledgement or explicit full local credential erasure.
