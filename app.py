@@ -2484,6 +2484,139 @@ def dashboard():
     )
 
 
+@app.route("/admin/triage")
+@login_required
+@admin_required
+def triage_queue():
+    """Paginated administrator triage queue with database-side incident filters."""
+    raw_page = request.args.get("page", "1")
+    try:
+        page = max(1, min(1000000, int(raw_page)))
+    except (TypeError, ValueError):
+        page = 1
+    page_size = 25
+    query = request.args.get("q", "").strip()[:120]
+    severity = request.args.get("severity", "").strip()
+    category = request.args.get("category", "").strip()
+    status = request.args.get("status", "").strip()
+    review = request.args.get("review", "").strip().upper()
+    confidence = request.args.get("confidence", "").strip().lower()
+    sort = request.args.get("sort", "priority").strip().lower()
+
+    allowed_severity = {"Critical", "High", "Medium", "Low"}
+    allowed_category = {"Fire", "Medical", "Road Accident", "Security", "Flood", "Other"}
+    allowed_status = {"Pending", "Assigned", "In Progress", "Resolved"}
+    allowed_review = {"UNVERIFIED", "SUSPECTED", "CONFIRMED"}
+    allowed_confidence = {"uncertain", "model", "heuristic"}
+    if severity not in allowed_severity:
+        severity = ""
+    if category not in allowed_category:
+        category = ""
+    if status not in allowed_status:
+        status = ""
+    if review not in allowed_review:
+        review = ""
+    if confidence not in allowed_confidence:
+        confidence = ""
+
+    clauses = []
+    params = []
+    if query:
+        if query.isdecimal():
+            clauses.append("(CAST(i.id AS TEXT)=? OR i.title LIKE ? OR i.category LIKE ? OR i.location LIKE ?)")
+            params.extend((query, "%" + query + "%", "%" + query + "%", "%" + query + "%"))
+        else:
+            clauses.append("(i.title LIKE ? OR i.category LIKE ? OR i.location LIKE ?)")
+            params.extend(("%" + query + "%", "%" + query + "%", "%" + query + "%"))
+    if severity:
+        clauses.append("i.severity=?")
+        params.append(severity)
+    if category:
+        clauses.append("i.category=?")
+        params.append(category)
+    if status:
+        clauses.append("i.status=?")
+        params.append(status)
+    if review:
+        if review == "UNVERIFIED":
+            clauses.append("""NOT EXISTS (
+                SELECT 1 FROM audit_events rv
+                WHERE rv.entity_type='incident' AND rv.entity_id=i.id
+                  AND rv.action='incident.review_state_changed'
+            )""")
+        else:
+            clauses.append("""EXISTS (
+                SELECT 1 FROM audit_events rv
+                WHERE rv.entity_type='incident' AND rv.entity_id=i.id
+                  AND rv.action='incident.review_state_changed'
+                  AND rv.id=(SELECT MAX(rv2.id) FROM audit_events rv2
+                    WHERE rv2.entity_type='incident' AND rv2.entity_id=i.id
+                      AND rv2.action='incident.review_state_changed')
+                  AND rv.details_json LIKE ?
+            )""")
+            params.append('%"review_state":"' + review + '"%')
+    if confidence == "uncertain":
+        clauses.append("i.ai_reason LIKE ?")
+        params.append("%Uncertain prediction:%")
+    elif confidence == "model":
+        clauses.append("i.ai_reason LIKE ?")
+        params.append("%Confidence method: uncalibrated model probability.%")
+    elif confidence == "heuristic":
+        clauses.append("i.ai_reason LIKE ?")
+        params.append("%Confidence method: rule based heuristic not calibrated.%")
+
+    where = " WHERE " + " AND ".join(clauses) if clauses else ""
+    order_by = {
+        "priority": "i.priority DESC, i.created_at ASC, i.id ASC",
+        "oldest": "i.created_at ASC, i.id ASC",
+        "newest": "i.created_at DESC, i.id DESC",
+        "sla": "CASE WHEN i.status='Resolved' THEN 2 ELSE 0 END ASC, i.created_at ASC, i.id ASC",
+    }.get(sort, "i.priority DESC, i.created_at ASC, i.id ASC")
+
+    with connect() as db:
+        total = db.execute("SELECT COUNT(*) FROM incidents i" + where, params).fetchone()[0]
+        pages = max(1, (int(total) + page_size - 1) // page_size)
+        page = min(page, pages)
+        offset = (page - 1) * page_size
+        incidents = db.execute("""
+            SELECT i.id, i.title, i.category, i.severity, i.priority,
+                   i.location, i.status, i.created_at, i.ai_reason,
+                   (SELECT rv.details_json FROM audit_events rv
+                    WHERE rv.entity_type='incident' AND rv.entity_id=i.id
+                      AND rv.action='incident.review_state_changed'
+                    ORDER BY rv.id DESC LIMIT 1) AS review_details,
+                   (SELECT own.details_json FROM audit_events own
+                    WHERE own.entity_type='incident' AND own.entity_id=i.id
+                      AND own.action='incident.triage_owner_changed'
+                    ORDER BY own.id DESC LIMIT 1) AS owner_details
+            FROM incidents i
+        """ + where + " ORDER BY " + order_by + " LIMIT ? OFFSET ?", params + [page_size, offset]).fetchall()
+
+    rows = []
+    for incident in incidents:
+        review_state = "UNVERIFIED"
+        owner_name = ""
+        try:
+            if incident["review_details"]:
+                value = json.loads(incident["review_details"] or "{}").get("review_state")
+                if value in {"UNVERIFIED", "SUSPECTED", "CONFIRMED"}:
+                    review_state = value
+        except (TypeError, ValueError, AttributeError):
+            pass
+        try:
+            if incident["owner_details"]:
+                owner_name = json.loads(incident["owner_details"] or "{}").get("assigned_user_name") or ""
+        except (TypeError, ValueError, AttributeError):
+            pass
+        rows.append({"incident": incident, "review_state": review_state, "owner_name": owner_name})
+
+    return render_template(
+        "triage_queue.html", rows=rows, total=total, page=page, pages=pages,
+        query=query, severity=severity, category=category, status=status,
+        review=review, confidence=confidence, sort=sort,
+    )
+
+
 # ==========================================
 # REPORT INCIDENT
 # ==========================================
