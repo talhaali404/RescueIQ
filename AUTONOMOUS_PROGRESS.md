@@ -574,3 +574,36 @@ The owner clarified that RescueIQ must run on the existing Vercel and Supabase a
 
 - Vercel evidence compatibility refinement: the upload validation message now reports the runtime-specific cap (3 MiB on Vercel, 10 MiB on self-hosted/local). The local PowerShell scan launcher now requires Supabase DB and S3 Storage settings in its .env, clears the Vercel runtime marker, forces a development-only local worker context, waits up to 30 minutes for ClamAV/FreshClam health, and aborts without changing evidence if scanner health is not reached.
 - Reconciled Network and production runbooks to identify Vercel + Supabase as the no-purchase primary profile, with Render/Redis/gateway/full-host scanner stacks explicitly optional. Added Supabase Free backup limitations and manual encrypted-backup guidance.
+
+ 
+## Backup encryption and disaster recovery implementation — 2026-12-31
+
+### Source inspection and database topology
+- Inspected the existing backup, verification, isolated SQLite restore, off-site replication scripts, PostgreSQL connection adapter, core app database selection, Butterfly module, Drone module, Windows scanner launcher and systemd backup service.
+- Confirmed PostgreSQL mode uses one shared `RESCUEIQ_DATABASE_URL` database for core, Butterfly and Drone via `rescueiq_db.connect_database`; one full custom-format pg_dump is the correct coverage unit.
+- Confirmed SQLite mode uses three distinct files: core `rescueiq.db`, Butterfly `butterfly_effect.db`, Drone `drone_rescue.db`, each with an environment override. Missing configured SQLite files now fail instead of being silently skipped.
+- Documented that SQLite's three independent online backups do not form a cross-database atomic snapshot; per-database timestamps are recorded.
+
+### Implemented repository changes
+- Updated `scripts/backup_databases.py` to emit manifest v2 with database identity, backend, schema/data coverage, snapshot start/completion timestamps, byte size and SHA-256. PostgreSQL mode captures the shared database once; SQLite mode requires and backs up all three configured files.
+- Updated `scripts/verify_backups.py` to preserve manifest v1 compatibility, validate v2 metadata and enforce the expected complete database identity set for each backend.
+- Added `scripts/backup_crypto.py`: RIBK v1 authenticated envelope using AES-256-GCM, 32-byte key, CSPRNG 12-byte nonce, 16-byte tag, canonical JSON header as AAD, key ID, plaintext size and SHA-256. Encryption verifies source backups first; decryption authenticates before extraction, rejects unsafe TAR entries, validates manifest/database integrity, and refuses output replacement.
+- Added exclusive key generation with Windows current-account ACL restriction and POSIX mode 0600 checks. Key rotation uses separate key files/key IDs; old keys must remain protected while matching backups are retained.
+- Added `scripts/backup_and_encrypt.ps1` for Windows backup, manifest verification, encryption, authenticated decrypt/verify and opt-in plaintext directory removal after successful verification.
+- Added `scripts/decrypt_backup.ps1` for authenticated isolated recovery without changing live database paths.
+- Added `scripts/restore_postgres_backup.py` for explicit PostgreSQL recovery into a pre-created empty isolated database. It checks the exact target name, refuses the manifest source DB and configured live DB, checks target emptiness, uses a single-transaction restore without --clean/--create, and writes a recovery audit JSON file.
+- Existing `scripts/restore_backup.py` remains the SQLite isolated-directory copy workflow; it does not attach or overwrite a live database.
+
+### Documentation and operational boundaries
+- Updated `INFRASTRUCTURE_READINESS.md` with actual coverage, RIBK format, key generation/storage/rotation, Windows commands, isolated recovery commands, proposed (unmeasured) RPO/RTO, retention and unverified status.
+- Existing Restic remains an optional separately encrypted off-site replication path when an already-owned repository is available; no new paid destination is assumed.
+- Plaintext cleanup is opt-in and is not claimed as secure erasure on SSDs, snapshots, journals or cloud-sync systems. Temporary archive cleanup is best-effort; interrupted host/power operations may require operator cleanup of hidden partial files.
+- No key, credential, backup, encrypted artifact or restore database was created. No encryption/decryption command was executed.
+
+### Remaining work / blockers
+- Add Windows operator runbook details and key/recovery guidance to the off-site backup README and production operations docs.
+- Reconcile the old generic backup instructions with the new manifest v2/encryption workflow.
+- Inspect/adjust restore audit behavior for SQLite and ensure backup workflow's success reporting is consistent.
+- Operator must generate and securely escrow a key, install PostgreSQL client tools where needed, execute a backup, store encrypted output on separate owned media, and confirm retention destination.
+- No encryption/decryption verification, automated tests, builds, lint, QA, security scans or database restore drills were run. No external resources were provisioned, no live DB changed, no PR merge or deployment performed.
+- Current state: implementation in progress; repository-side code and core recovery path are added, documentation reconciliation and final source-only refinements remain.
