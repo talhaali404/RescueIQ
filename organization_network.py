@@ -1604,16 +1604,27 @@ def install_organization_network(
             if not device:
                 return json_error("Device not found.", 404)
             member = db.execute("""
-                SELECT m.member_role, m.status, o.status AS organization_status
+                SELECT m.member_role, m.status, m.organization_suspension_restore,
+                       o.status AS organization_status
                 FROM organization_members m
                 JOIN organizations o ON o.id=m.organization_id
                 WHERE m.organization_id=? AND m.user_id=?
             """, (device["organization_id"], session.get("user_id"))).fetchone()
+            can_revoke_while_suspended = bool(
+                member
+                and member["organization_status"] == "SUSPENDED"
+                and member["status"] == "SUSPENDED"
+                and member["organization_suspension_restore"] == 1
+            )
+            can_revoke_while_active = bool(
+                member
+                and member["organization_status"] == "ACTIVE"
+                and member["status"] == "ACTIVE"
+            )
             if (not member
                     or member["member_role"] not in {"OWNER", "ADMIN", "DISPATCHER"}
-                    or member["status"] not in {"ACTIVE", "SUSPENDED"}
-                    or member["organization_status"] not in {"ACTIVE", "SUSPENDED"}):
-                return json_error("You cannot revoke this device.", 403)
+                    or not (can_revoke_while_active or can_revoke_while_suspended)):
+                return json_error("Only an active operator, or an operator suspended with the organization, can revoke this device.", 403)
             if device["status"] == "REVOKED":
                 return jsonify({"device_id": device_id, "status": "REVOKED"})
             updated = db.execute("""
