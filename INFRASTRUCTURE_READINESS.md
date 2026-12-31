@@ -467,3 +467,14 @@ No provider resource, environment variable, database object, DNS record, deploym
 - Updated `app.py:init_db()` so PostgreSQL/Vercel startup performs no schema DDL. Local SQLite development continues to initialize its local schema.
 - The SQL file is prepared only. It has not been applied to any Supabase project. The current connected RescueIQ database is populated and has no confirmed isolated staging target; do not apply the migration there until the target is explicitly designated and backed up.
 - No tests, builds, lint, security scans, migration dry-run, or runtime verification were run. No database objects or records were changed.
+
+
+## Cloud-only enforcement and plan confirmation — 2026-12-31
+
+- The connected Supabase organization plan is confirmed as Free. Provider-managed automatic database backups/PITR must not be assumed. No independent backup destination or KMS/key escrow is provisioned.
+- The existing Vercel team is Hobby. This is a personal/non-commercial tier and is not an accepted production plan for real emergency organizations.
+- Updated the evidence-worker README, cloud architecture document, and staging runbook to prohibit PC-dependent production scanning/backup and describe cloud-only requirements.
+- Updated .env.example so local ClamAV settings are development-only; production requires an approved cloud scanner.
+- Updated the upload path so deferred_local is rejected in Vercel and production. Inline scanning remains fail-closed when no scanner is configured.
+- No cloud scanner provider or endpoint is configured. Production evidence uploads remain unavailable until a privacy-approved cloud scanner is implemented and provisioned.
+- No provider resources, credentials, DNS, database schema/data, or deployments were changed.
