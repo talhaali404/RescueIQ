@@ -1088,3 +1088,25 @@ No production migration, cloud resource provisioning, secret replacement, merge,
 - [x] Added forward migration migrations/postgresql/006_reassert_escalation_search_path.sql, which reapplies the pinned path and contains an in-migration catalog assertion that fails if PostgreSQL does not persist the setting.
 - [blocked] No approved isolated staging database exists and the active populated RescueIQ project is not an approved migration target. Migration 006 has NOT been applied; the live warning remains unresolved pending an approved non-production target and later owner-authorized migration execution.
 - [ ] After migration execution in approved staging, verify pg_proc.proconfig and rerun Supabase Security Issues; do not mark the warning fixed based only on the SQL file.
+
+
+## National Emergency Network — Priority 1 development increment (2026-12-31)
+
+- [x] Inspected the current branch ref and confirmed it points to commit `3ee05fc20d8699aeb7c9c60be8ee7af69e6a4846` before this increment. PR #53 remains OPEN and DRAFT.
+- [x] Reviewed the existing AI classifier, Gemini/local fallback, incident intake transaction, incident audit event and incident-detail explanation flow before modifying code.
+- [x] Added `incident_intelligence.py` with category confidence reporting, separate severity-strength heuristic, uncertainty handling and explainable report-risk indicators.
+- [x] Added bounded recent-incident similarity checks, repeated same-account submission indicators, contradictory/negated wording indicators and past-event time-reference indicators.
+- [x] Integrated the assessment into the existing incident-creation transaction and persisted the metadata in the existing audit event and AI explanation field. No new database schema or migration was introduced.
+- [x] Preserved human control: confidence and risk indicators never reject a report or automatically declare it fake.
+- [x] Added `docs/AI_INCIDENT_INTELLIGENCE.md` describing behavior, safety boundaries and limitations.
+- [ ] Remaining within Priority 1: structured operator review states/actions for suspected, unverified and confirmed incidents; broader location-consistency evidence; representative labelled data and confidence calibration. These require further development and later acceptance.
+- [ ] Testing and calibration are not performed in this increment. No pytest, build, lint, QA, security scan or runtime check was run.
+- [ ] Priority 1 is NOT complete; continue with its remaining development before moving to Priority 2.
+- [x] No templates, CSS, JavaScript or mobile layouts were changed.
+- [x] No merge, deployment, production database change, paid service purchase or government data transmission was performed.
+
+Commits in this increment:
+- `51e80fff00f61ed4e64c31690519556d3dc2cf92` — explainable incident confidence and report-risk indicators.
+- `a18274ec538223976842748041a1357b31f38e5b` — integrate AI confidence and report-risk review into intake.
+- `c74e350a830e0d24cc0edd16df2469ce8418c496` — expand explainable incident review indicators.
+- `aadf4128beaf98e7be1658390d011647979a1653` — document AI confidence and report-risk indicators.
