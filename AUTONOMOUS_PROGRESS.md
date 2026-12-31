@@ -874,3 +874,11 @@ No cloud resources, credentials, DNS, database schema/data, or deployments were 
 - [x] Existing public policies are backend service_role-only; no direct authenticated-user/organization policies exist. This matches Flask backend access but blocks private Realtime until Auth/RLS integration.
 - [x] storage.objects has RLS enabled and no policies; the evidence bucket is private and accessed by server-only S3-compatible credentials that bypass Storage RLS.
 - [blocked] Runtime database role is unknown because the Vercel DB URL was not decrypted. Verify whether it uses postgres owner and provision a dedicated least-privilege backend role before production emergency operations.
+
+
+## Android cloud build preparation — 2026-12-31
+
+- [x] Inspected Android module configuration: AGP 8.7.3, Kotlin 2.0.21, compile/target SDK 35, min SDK 26, foreground location service permissions, and existing Keystore/offline telemetry implementation.
+- [x] Added field-device/android/gradle.properties with AndroidX and Gradle settings.
+- [x] Added a manual-only GitHub Actions debug APK build workflow (JDK 17, Android SDK 35, Gradle 8.9) and documented its artifact output.
+- [blocked] Workflow was not dispatched; no build, APK, emulator test, or physical-device acceptance is claimed. No production signing/distribution configured.
