@@ -54,6 +54,15 @@ Vercel's per-request OIDC token is supplied in the `x-vercel-oidc-token` request
 
 No placeholder values were inserted. The cloud scanner is source-prepared but not provisioned; the shared PostgreSQL rate-limit migration is not applied.
 
+## Evidence rescan scheduler variables (new source contract)
+
+| Variable | Required scope | Purpose |
+|---|---|---|
+| `RESCUEIQ_EVIDENCE_CRON_SECRET` | Vercel Production (and a separately isolated Preview value if Preview scanning is enabled) | Dedicated 32+ character secret for the authenticated one-object evidence rescan endpoint |
+| `RESCUEIQ_EVIDENCE_RESCAN_STALE_DAYS` | Vercel Production | Optional integer 1–3650; defaults to 30 days |
+
+Supabase Vault must separately contain `rescueiq_evidence_cron_url` and `rescueiq_evidence_cron_secret` before migration 007 is applied. The Vault secret must match the Vercel server-side secret. Do not reuse the general escalation cron secret. These entries and environment variables have not been provisioned or modified.
+
 ## Required environment separation
 
 Before any preview or production deployment:
