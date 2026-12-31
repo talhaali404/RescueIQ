@@ -16,7 +16,7 @@ RUN python3 -m venv /opt/venv \
     && /opt/venv/bin/pip install --no-cache-dir --requirement requirements.txt
 ENV PATH="/opt/venv/bin:$PATH"
 
-COPY main.py restore.py ./
+COPY main.py restore.py retention.py ./
 RUN chown -R rescueiq:rescueiq /opt/rescueiq-backup
 USER rescueiq
 ENTRYPOINT ["python", "-u", "main.py"]
