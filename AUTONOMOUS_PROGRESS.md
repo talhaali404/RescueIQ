@@ -90,7 +90,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Regression coverage was added for the above cases; tests have not been executed under the current instruction.
 
 ## Current active task
-Continue API workflow hardening after the latest source review. Organization review, membership invitation, unit/device naming, dispatch offer/decision/confirmation, and conversation message endpoints now reject non-string payload values and over-limit text instead of coercing arbitrary JSON values into strings. Dispatch-offer creation now serializes incident/organization lifecycle checks, and conversation creation locks its incident and organization records before insertion. Continue reviewing resource bounds, transaction/error handling, and desktop workflow integration. Membership and response-unit creation now distinguish database constraint conflicts from unexpected persistence/audit failures. Collection endpoints now use bounded limit/offset pagination with stable ordering and continuation metadata. No execution checks were run.
+Continue API workflow hardening after the latest source review. Organization review, membership invitation, unit/device naming, dispatch offer/decision/confirmation, and conversation message endpoints now reject non-string payload values and over-limit text instead of coercing arbitrary JSON values into strings. Dispatch-offer creation now serializes incident/organization lifecycle checks, and conversation creation locks its incident and organization records before insertion. Continue reviewing resource bounds, transaction/error handling, and desktop workflow integration. Membership and response-unit creation now distinguish database constraint conflicts from unexpected persistence/audit failures. Collection endpoints now use bounded limit/offset pagination with stable ordering and continuation metadata. The National Emergency Network API guide documents the pagination contract, strict text validation, and transaction locking behavior. No execution checks were run.
 
 ## Remaining implementation tasks
 1. Finish the source-level evidence-worker and realtime-gateway lifecycle review; make only justified narrow fixes.
@@ -107,7 +107,7 @@ Continue API workflow hardening after the latest source review. Organization rev
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`22d0c298c4b1369184e7fe9d51ec085778449f04`
+`2b8dc59945b34e1a361c8a935daa73580a695ca9`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -164,3 +164,6 @@ Database error semantics: organization member invitation and response-unit creat
 
 
 API response-bound hardening: evidence, organization, membership, response-unit, device, live-unit and available-unit collection endpoints now enforce a maximum page size of 500, validate limit/offset query values, use deterministic ordering and return has_more/next_offset metadata while preserving the existing collection keys. No templates were changed; the desktop portal continues using the default first page. No tests, builds, lint, QA, security scans, or manual checks were run.
+
+
+API documentation update: documented the collection pagination contract (including page-size and offset bounds), continuation metadata, strict text payload validation, and transaction locking for dispatch-offer and conversation creation. No tests, builds, lint, QA, security scans, or manual checks were run.
