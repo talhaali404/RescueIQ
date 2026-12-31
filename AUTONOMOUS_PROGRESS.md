@@ -1937,4 +1937,4 @@ Commits:
 
 Commits:
 - `70dec784bb8c75eae249c17ab4fd993045532a65` — preserve independent incident risk indicators after duplicate match.
-- `DOCUMENTATION_COMMIT` — document complete risk-indicator evaluation.
+- Updated `docs/AI_INCIDENT_INTELLIGENCE.md` to document complete risk-indicator evaluation.
