@@ -69,6 +69,7 @@ class MainActivity : AppCompatActivity() {
         humanPassword = field("Account password", "", true)
         status = TextView(this).apply { text = state.optString("sync_error").ifBlank { "Device credentials and human sessions are stored encrypted." }; root.addView(this) }
         root.addView(Button(this).apply { text = "Sign in as organization dispatcher"; setOnClickListener { signInHuman() } })
+        root.addView(Button(this).apply { text = "Review & respond to organization offers"; setOnClickListener { openHumanOffers() } })
         root.addView(Button(this).apply { text = "Sign out human session"; setOnClickListener { signOutHuman() } })
         root.addView(Button(this).apply { text = "Save secure device credentials"; setOnClickListener { saveCredentials() } })
         root.addView(Button(this).apply { text = "Start continuous GPS sharing"; setOnClickListener { startTracking() } })
@@ -190,6 +191,130 @@ class MainActivity : AppCompatActivity() {
             }
         }.onSuccess { runOnUiThread { status.text = "Human session cleared from this device." } }
             .onFailure { runOnUiThread { status.text = "Could not clear encrypted human session." } }
+    }
+
+    private data class HumanOffer(val id: String, val title: String, val organization: String)
+
+    private fun openHumanOffers() {
+        val state = runCatching { store.read() }.getOrElse {
+            status.text = "Encrypted state unavailable."
+            return
+        }
+        val cookie = state.optString("human_session_cookie")
+        val base = api.text.toString().trim().trimEnd('/')
+        if (cookie.isBlank() || base.isBlank()) {
+            status.text = "Sign in as an organization dispatcher first."
+            return
+        }
+        status.text = "Loading offers for your active organizations…"
+        Thread {
+            try {
+                val orgRequest = Request.Builder().url(base + "/api/network/organizations?limit=500")
+                    .header("Cookie", cookie).header("Accept", "application/json").build()
+                val orgResponse = httpClient.newCall(orgRequest).execute()
+                val orgBody = orgResponse.use {
+                    if (!it.isSuccessful) throw IOException("Organization access denied (" + it.code + ").")
+                    it.body?.string().orEmpty()
+                }
+                val orgs = JSONObject(orgBody).optJSONArray("organizations") ?: JSONArray()
+                val offers = mutableListOf<HumanOffer>()
+                for (index in 0 until orgs.length()) {
+                    val org = orgs.optJSONObject(index) ?: continue
+                    val role = org.optString("member_role").uppercase()
+                    if (org.optString("status") != "ACTIVE" ||
+                        org.optString("membership_status") != "ACTIVE" ||
+                        role !in setOf("OWNER", "ADMIN", "DISPATCHER")) continue
+                    val orgId = org.optString("id_string").ifBlank { org.optString("id") }
+                    if (orgId.isBlank()) continue
+                    val request = Request.Builder()
+                        .url(base + "/api/network/dispatch-requests?organization_id=" + orgId + "&limit=500")
+                        .header("Cookie", cookie).header("Accept", "application/json").build()
+                    val response = httpClient.newCall(request).execute()
+                    val body = response.use {
+                        if (!it.isSuccessful) throw IOException("Offer access denied (" + it.code + ").")
+                        it.body?.string().orEmpty()
+                    }
+                    val rows = JSONObject(body).optJSONArray("dispatch_requests") ?: JSONArray()
+                    for (rowIndex in 0 until rows.length()) {
+                        val offer = rows.optJSONObject(rowIndex) ?: continue
+                        if (offer.optString("status") == "PENDING") {
+                            val id = offer.optString("id_string").ifBlank { offer.optString("id") }
+                            if (id.isNotBlank()) {
+                                offers.add(HumanOffer(
+                                    id,
+                                    "Offer #" + id + " · " + offer.optString("severity") + " · " + offer.optString("title"),
+                                    org.optString("name")
+                                ))
+                            }
+                        }
+                    }
+                }
+                runOnUiThread {
+                    if (offers.isEmpty()) {
+                        status.text = "No pending offers are available to your active dispatcher memberships."
+                    } else {
+                        val labels = offers.map { offer -> offer.title + "\n" + offer.organization }.toTypedArray()
+                        AlertDialog.Builder(this).setTitle("Pending organization offers")
+                            .setItems(labels) { _, which -> showHumanOfferDecision(offers[which]) }
+                            .setNegativeButton("Close", null).show()
+                        status.text = offers.size.toString() + " pending offer(s) loaded."
+                    }
+                }
+            } catch (error: Exception) {
+                val message = error.message ?: "Could not load organization offers."
+                runOnUiThread { status.text = message }
+            }
+        }.start()
+    }
+
+    private fun showHumanOfferDecision(offer: HumanOffer) {
+        val note = EditText(this).apply { hint = "Response note (optional)" }
+        AlertDialog.Builder(this).setTitle(offer.title).setMessage(offer.organization)
+            .setView(note)
+            .setPositiveButton("Accept") { _, _ -> submitHumanOfferDecision(offer, "ACCEPT", note.text.toString()) }
+            .setNegativeButton("Reject") { _, _ -> submitHumanOfferDecision(offer, "REJECT", note.text.toString()) }
+            .setNeutralButton("Cancel", null).show()
+    }
+
+    private fun submitHumanOfferDecision(offer: HumanOffer, decision: String, note: String) {
+        val state = runCatching { store.read() }.getOrElse {
+            status.text = "Encrypted state unavailable."
+            return
+        }
+        val cookie = state.optString("human_session_cookie")
+        val csrf = state.optString("human_csrf_token")
+        val base = api.text.toString().trim().trimEnd('/')
+        if (cookie.isBlank() || csrf.isBlank()) {
+            status.text = "Human session expired. Sign in again."
+            return
+        }
+        val body = JSONObject().put("decision", decision).put("note", note.take(1000))
+            .toString().toRequestBody("application/json".toMediaType())
+        val request = Request.Builder()
+            .url(base + "/api/network/dispatch-requests/" + offer.id + "/decision")
+            .post(body).header("Cookie", cookie).header("X-CSRFToken", csrf)
+            .header("Accept", "application/json").build()
+        status.text = "Submitting " + decision + " for offer #" + offer.id + "…"
+        httpClient.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, error: IOException) {
+                runOnUiThread { status.text = "Decision network error. Refresh offers before retrying." }
+            }
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    val responseText = it.body?.string().orEmpty()
+                    val result = runCatching { JSONObject(responseText) }.getOrNull()
+                    val code = it.code
+                    val success = it.isSuccessful
+                    val message = result?.optString("error").orEmpty()
+                    runOnUiThread {
+                        status.text = if (success) {
+                            "Offer #" + offer.id + ": " + decision + " recorded. Human administrator confirmation is still required."
+                        } else if (message.isNotBlank()) message
+                        else "Decision failed (" + code + "). Sign in again if the session expired."
+                    }
+                }
+            }
+        })
     }
 
     private fun saveCredentials() {
