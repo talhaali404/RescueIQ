@@ -276,6 +276,18 @@ if IS_PRODUCTION and (not _secret_key or len(_secret_key) < 32):
     )
 app.secret_key = _secret_key or secrets.token_hex(32)
 
+if IS_PRODUCTION and __name__ == "__main__":
+    raise RuntimeError(
+        "Do not use Flask's development server in production. "
+        "Serve the app through a production WSGI server."
+    )
+
+if IS_PRODUCTION_RUNTIME and not USE_POSTGRES:
+    raise RuntimeError(
+        "Production requires RESCUEIQ_DATABASE_URL to point to Supabase PostgreSQL. "
+        "SQLite is supported only for local development and tests."
+    )
+
 # Administrator MFA and password-reset email configuration.
 # Set RESCUEIQ_ADMIN_MFA_REQUIRED=1 to enforce enrollment for every admin.
 # Otherwise, admins can manage MFA themselves from Account Settings.
@@ -294,6 +306,9 @@ TEST_EMAIL_OTP_FILE = os.environ.get("RESCUEIQ_TEST_EMAIL_OTP_FILE", "").strip()
 if IS_PRODUCTION and TEST_EMAIL_OTP_FILE:
     raise RuntimeError("RESCUEIQ_TEST_EMAIL_OTP_FILE is not permitted in production.")
 PUBLIC_BASE_URL = os.environ.get("RESCUEIQ_PUBLIC_BASE_URL", "").strip().rstrip("/")
+
+if IS_PRODUCTION and PUBLIC_BASE_URL and urlparse(PUBLIC_BASE_URL).scheme != "https":
+    raise RuntimeError("RESCUEIQ_PUBLIC_BASE_URL must use HTTPS in production.")
 
 if not 1 <= SMTP_PORT <= 65535:
     raise RuntimeError("RESCUEIQ_SMTP_PORT must be between 1 and 65535.")
@@ -315,28 +330,38 @@ app.config.update(
 
 # Login throttling must use shared storage in production so limits remain
 # effective across multiple WSGI processes and application instances.
-RATE_LIMIT_STORAGE_URI = (
-    os.environ.get("RESCUEIQ_RATE_LIMIT_STORAGE_URI", "memory://").strip() or "memory://"
-)
-# The existing Supabase PostgreSQL project can provide a globally shared,
-# atomic fixed-window backend without a separate Redis service.
-if IS_PRODUCTION and USE_POSTGRES and RATE_LIMIT_STORAGE_URI == "memory://":
-    RATE_LIMIT_STORAGE_URI = "rescueiq-postgres://"
 ALLOW_EPHEMERAL_RATE_LIMIT = (
     os.environ.get("VERCEL", "").strip() == "1"
     and DEMO_MODE
     and os.environ.get("RESCUEIQ_ALLOW_EPHEMERAL_RATE_LIMIT", "0").strip().lower()
     in {"1", "true", "yes"}
 )
-if (
-    IS_PRODUCTION
-    and not RATE_LIMIT_STORAGE_URI.startswith(("redis://", "rediss://", "rescueiq-postgres://"))
-    and not ALLOW_EPHEMERAL_RATE_LIMIT
-):
-    raise RuntimeError(
-        "Production requires shared Redis or Supabase PostgreSQL rate-limit storage. "
-        "In-memory limits are permitted only for an explicitly enabled Vercel demo."
-    )
+
+
+def _resolve_rate_limit_storage_uri(configured_uri, is_production, use_postgres, allow_ephemeral):
+    uri = (configured_uri or "memory://").strip() or "memory://"
+    # Supabase PostgreSQL is the shared, atomic serverless backend; no separate
+    # Redis service is required for the Vercel production profile.
+    if is_production and use_postgres and uri == "memory://":
+        return "rescueiq-postgres://"
+    if (
+        is_production
+        and not uri.startswith(("redis://", "rediss://", "rescueiq-postgres://"))
+        and not allow_ephemeral
+    ):
+        raise RuntimeError(
+            "Production requires shared Redis or Supabase PostgreSQL rate-limit storage. "
+            "In-memory limits are permitted only for an explicitly enabled Vercel demo."
+        )
+    return uri
+
+
+RATE_LIMIT_STORAGE_URI = _resolve_rate_limit_storage_uri(
+    os.environ.get("RESCUEIQ_RATE_LIMIT_STORAGE_URI"),
+    IS_PRODUCTION,
+    USE_POSTGRES,
+    ALLOW_EPHEMERAL_RATE_LIMIT,
+)
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 
@@ -497,6 +522,24 @@ def connect():
     conn.execute("PRAGMA busy_timeout = 15000")
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
+
+
+def _require_production_admin_account():
+    if not IS_PRODUCTION_RUNTIME:
+        return
+    with connect() as db:
+        demo_admin = db.execute(
+            "SELECT id FROM users WHERE lower(email)=?",
+            ("admin@rescueiq.local",),
+        ).fetchone()
+        if demo_admin:
+            raise RuntimeError(
+                "The demo administrator account must be removed before production startup."
+            )
+        row = db.execute("SELECT COUNT(*) FROM users WHERE role='admin'").fetchone()
+        admin_count = int(row[0]) if row else 0
+    if admin_count < 1:
+        raise RuntimeError("Production requires at least one administrator account.")
 
 
 import rescueiq_rate_limit_storage  # noqa: F401 - registers the custom limits storage scheme
@@ -4003,6 +4046,7 @@ def delete_team(team_id):
 # ==========================================
 
 init_db()
+_require_production_admin_account()
 
 # Gunicorn imports this module as WSGI (not as __main__). Start the
 # escalation poller in the single configured production worker as well.
@@ -4010,15 +4054,6 @@ if (IS_PRODUCTION and __name__ != "__main__"
         and os.environ.get("VERCEL", "").strip() != "1"
         and os.environ.get("RESCUEIQ_DISABLE_EMBEDDED_ESCALATION_WORKER", "").strip() != "1"):
     start_escalation_worker()
-
-if __name__ == "__main__" and IS_PRODUCTION:
-    raise RuntimeError(
-        "Do not use Flask's development server in production. "
-        "Serve the app through a production WSGI server and run worker.py separately."
-    )
-
-if IS_PRODUCTION and PUBLIC_BASE_URL and urlparse(PUBLIC_BASE_URL).scheme != "https":
-    raise RuntimeError("RESCUEIQ_PUBLIC_BASE_URL must use HTTPS in production.")
 
 if __name__ == "__main__":
     start_escalation_worker()
