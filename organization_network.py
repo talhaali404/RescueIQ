@@ -3141,24 +3141,23 @@ def install_organization_network(
                     """, (raw_message_id, conversation_id)).fetchone()
                     if not exists:
                         return json_error("Message does not belong to this conversation.", 400)
-                db.execute("""
+                advanced_receipt = db.execute("""
                     INSERT INTO organization_conversation_reads(
                         conversation_id, user_id, last_read_message_id, updated_at
                     ) VALUES (?, ?, ?, ?)
                     ON CONFLICT(conversation_id, user_id) DO UPDATE SET
-                        last_read_message_id=CASE
-                            WHEN excluded.last_read_message_id > organization_conversation_reads.last_read_message_id
-                            THEN excluded.last_read_message_id
-                            ELSE organization_conversation_reads.last_read_message_id
-                        END,
+                        last_read_message_id=excluded.last_read_message_id,
                         updated_at=excluded.updated_at
-                """, (conversation_id, user_id, raw_message_id, utc_text()))
-                receipt = db.execute("""
+                    WHERE excluded.last_read_message_id >
+                          organization_conversation_reads.last_read_message_id
+                    RETURNING last_read_message_id, updated_at
+                """, (conversation_id, user_id, raw_message_id, utc_text())).fetchone()
+                receipt = advanced_receipt or db.execute("""
                     SELECT last_read_message_id, updated_at
                     FROM organization_conversation_reads
                     WHERE conversation_id=? AND user_id=?
                 """, (conversation_id, user_id)).fetchone()
-                if record_audit_event:
+                if advanced_receipt and record_audit_event:
                     record_audit_event(db, "network.conversation_read", "network_conversation",
                                        conversation_id, {"last_read_message_id": receipt["last_read_message_id"]})
                 return jsonify({"conversation_id": conversation_id,
