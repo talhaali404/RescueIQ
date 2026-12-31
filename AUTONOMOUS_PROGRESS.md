@@ -1600,3 +1600,15 @@ Commits:
 - Added transaction-local `rescueiq.user_id` propagation from the signed Flask session to both the main and auxiliary PostgreSQL connection adapters. Values are bounded to positive signed BIGINT IDs; unauthenticated/background connections receive an empty context, and explicit adapter commits re-establish context for the next transaction.
 - This is a prerequisite only, not tenant isolation. No RLS policies or database roles were changed. The exact Vercel login role remains unverified; tenant policies stay blocked until a non-superuser, NOBYPASSRLS role and every DB access path are verified.
 - No tests, builds, lint, QA, security scans, live migrations, merge, or deployment were performed.
+
+
+## Evidence-backed incident review hardening — 2026-12-31
+
+- [x] The review API now requires a non-empty evidence-based operator note when an administrator changes an incident to SUSPECTED or CONFIRMED; UNVERIFIED remains available without a note.
+- [x] The same validation is enforced server-side and in the existing desktop review interaction. The existing audit event continues to preserve the previous/new state, operator note and human decision source.
+- [x] Updated AI incident-intelligence documentation to clarify that human confirmation is not AI calibration and automated indicators never make fraud/authenticity decisions.
+- [ ] Priority 1 still requires representative human-labelled category data, confidence calibration, stronger geospatial consistency evidence and later acceptance. No tests, builds, lint, QA, security scans or runtime checks were run.
+
+Commits:
+- `0c3bec02fb99f17e7e45f344bbc27aa428041c91` — require evidence note for suspected/confirmed decisions.
+- `c5dd361a93010fc2be47d18e710c52f5d3e9c7c6` — mirror review-note validation in the desktop interaction.
