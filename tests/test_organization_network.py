@@ -512,6 +512,28 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     )
     assert boolean_unit_id.status_code == 400
 
+    # Suspension cancels outstanding offers and takes units offline. After
+    # reactivation, a dispatcher must explicitly restore fresh unit telemetry,
+    # make the unit available, and retry/re-accept the cancelled offer.
+    retried_after_reactivation = admin.post(
+        f"/api/network/dispatch-requests/{request_id}/retry", json={}
+    )
+    assert retried_after_reactivation.status_code == 200
+    reaccepted_after_reactivation = client.post(
+        f"/api/network/dispatch-requests/{request_id}/decision",
+        json={"decision": "ACCEPT", "note": "Reconfirmed after organization reactivation."},
+    )
+    assert reaccepted_after_reactivation.status_code == 200
+    refreshed_location = driver.post(
+        f"/api/network/units/{unit_id}/location",
+        json={"latitude": 25.3960, "longitude": 68.3578, "accuracy": 10},
+    )
+    assert refreshed_location.status_code == 200
+    restored_availability = client.post(
+        f"/api/network/units/{unit_id}/availability", json={"availability": "AVAILABLE"}
+    )
+    assert restored_availability.status_code == 200
+
     confirmed = admin.post(
         f"/api/network/dispatch-requests/{request_id}/confirm",
         json={"unit_id": unit_id, "note": "Dispatcher confirmed response unit."},
