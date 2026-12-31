@@ -172,6 +172,16 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     assert downloaded.data.startswith(b"%PDF-")
     assert downloaded.headers["X-Content-Type-Options"] == "nosniff"
 
+    # Evidence IDs are not authorization tokens: a user with no active
+    # membership in this organization must not retrieve another tenant's file.
+    unrelated_user_id = _create_user()
+    unrelated_client = rescueiq.app.test_client()
+    _session(unrelated_client, unrelated_user_id, "user", "Unrelated Network User")
+    cross_organization_download = unrelated_client.get(
+        f"/api/network/evidence/{evidence_id}/download"
+    )
+    assert cross_organization_download.status_code == 404
+
     # Object metadata can remain unchanged even if stored bytes are altered.
     # Downloads must verify the actual content hash, not trust metadata alone.
     object_key = evidence_store.last_put["Key"]
