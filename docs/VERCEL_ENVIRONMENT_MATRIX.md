@@ -42,6 +42,13 @@ The current environment-name inventory does not include:
 - `RESCUEIQ_CLOUD_SCANNER_TOKEN`
 - `RESCUEIQ_CLOUD_SCANNER_TIMEOUT`
 - `RESCUEIQ_CLOUD_SCANNER_MAX_SIGNATURE_AGE_SECONDS`
+- `RESCUEIQ_CLOUD_SCANNER_AUTH_MODE`
+- `RESCUEIQ_GOOGLE_WIF_AUDIENCE`
+- `RESCUEIQ_VERCEL_OIDC_AUDIENCE`
+- `RESCUEIQ_GOOGLE_SERVICE_ACCOUNT_EMAIL`
+- `RESCUEIQ_CLOUD_SCANNER_IAM_AUDIENCE`
+
+Vercel's per-request OIDC token is supplied in the `x-vercel-oidc-token` request header after enabling OIDC in project Security settings; do not create a `VERCEL_OIDC_TOKEN` environment variable.
 - `RESCUEIQ_RATE_LIMIT_STORAGE_URI`
 - Cloud backup/replication/KMS configuration (these belong in Secret Manager for Cloud Run Jobs, not Vercel request functions)
 
