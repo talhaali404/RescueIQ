@@ -809,7 +809,8 @@
       }catch(error){unitSelect='<small>'+esc(error.message)+'</small>';}
      }
      const cancelAction=['PENDING','ACCEPTED','CONFIRMED'].includes(item.status)?'<button class="btn secondary" type="button" data-cancel-dispatch="'+(item.id_string||item.id)+'">Cancel offer</button>':'';
-     return '<article class="network-item"><div class="network-item-main"><strong>#'+(item.incident_id_string||item.incident_id)+' · '+esc(item.incident_title)+' — '+esc(item.organization_name)+'</strong><small>'+esc(item.incident_location)+' · '+esc(item.message||'No dispatch note')+'</small><small>'+(item.unit_name?'Assigned unit: '+esc(item.unit_name)+' · ':'')+esc(item.created_at)+'</small></div>'+statusPill(item.status)+unitSelect+cancelAction+'</article>';
+     const retryAction=['CANCELLED','REJECTED'].includes(item.status)?'<button class="btn primary" type="button" data-retry-dispatch="'+(item.id_string||item.id)+'">Retry offer</button>':'';
+     return '<article class="network-item"><div class="network-item-main"><strong>#'+(item.incident_id_string||item.incident_id)+' · '+esc(item.incident_title)+' — '+esc(item.organization_name)+'</strong><small>'+esc(item.incident_location)+' · '+esc(item.message||'No dispatch note')+'</small><small>'+(item.unit_name?'Assigned unit: '+esc(item.unit_name)+' · ':'')+esc(item.created_at)+'</small></div>'+statusPill(item.status)+unitSelect+cancelAction+retryAction+'</article>';
     }));
     if(loadVersion!==adminDispatchLoadVersion)return;
     $('adminDispatchList').innerHTML=rows.length?rows.join(''):'<div class="network-empty">No dispatch offers have been created.</div>';
@@ -833,6 +834,22 @@
       if(dispatchLoadAtAction!==adminDispatchLoadVersion||!button.isConnected)return;
       $('adminDispatchFeedback').textContent='Confirmed dispatch reassigned; the previous unit is offline for operator review.';await loadAdminDispatch();await loadLiveUnits();
      }catch(error){if(dispatchLoadAtAction===adminDispatchLoadVersion&&button.isConnected)$('adminDispatchFeedback').textContent=error.message;}
+    }));
+    $('adminDispatchList').querySelectorAll('[data-retry-dispatch]').forEach(button=>button.addEventListener('click',async()=>{
+     if(!window.confirm('Retry this dispatch offer to the same organization?'))return;
+     const dispatchLoadAtAction=loadVersion;
+     button.disabled=true;
+     try{
+      await api('/api/network/dispatch-requests/'+button.dataset.retryDispatch+'/retry',{method:'POST',body:JSON.stringify({})});
+      if(dispatchLoadAtAction!==adminDispatchLoadVersion||!button.isConnected)return;
+      $('adminDispatchFeedback').textContent='Dispatch offer returned to PENDING. The organization must respond before any unit can be assigned.';
+      await loadAdminDispatch();
+     }catch(error){
+      if(dispatchLoadAtAction===adminDispatchLoadVersion&&button.isConnected){
+       $('adminDispatchFeedback').textContent=error.message;
+       button.disabled=false;
+      }
+     }
     }));
     $('adminDispatchList').querySelectorAll('[data-cancel-dispatch]').forEach(button=>button.addEventListener('click',async()=>{
      const note=window.prompt('Reason for cancelling this offer or assignment (optional):');if(note===null)return;
