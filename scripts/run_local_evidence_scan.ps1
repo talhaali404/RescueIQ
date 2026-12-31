@@ -28,6 +28,24 @@ if ($LASTEXITCODE -ne 0) {
     throw "ClamAV container could not be started. Evidence will remain blocked."
 }
 
+$containerId = (docker compose -f "deploy/evidence-worker/docker-compose.vercel-local.yml" ps -q clamav).Trim()
+if (-not $containerId) {
+    throw "ClamAV container ID was not returned. Evidence will remain blocked."
+}
+$deadline = (Get-Date).AddMinutes(30)
+$health = "starting"
+while ((Get-Date) -lt $deadline) {
+    $health = (docker inspect --format='{{.State.Health.Status}}' $containerId 2>$null).Trim()
+    if ($health -eq "healthy") { break }
+    if ($health -eq "unhealthy") {
+        throw "ClamAV health check failed. Evidence will remain blocked."
+    }
+    Start-Sleep -Seconds 10
+}
+if ($health -ne "healthy") {
+    throw "ClamAV did not become healthy within 30 minutes. Evidence will remain blocked."
+}
+
 Write-Host "Scanning pending private evidence from Supabase..."
 python "scripts/rescan_organization_evidence.py" --limit $Limit --stale-days 0
 if ($LASTEXITCODE -ne 0) {
