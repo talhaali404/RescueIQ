@@ -676,3 +676,37 @@ Inventory reconciliation follow-up: `scripts/reconcile_backup_inventory.py` now 
 
 
 Windows ACL preparation and scheduler state-path alignment: the Task Scheduler registration script now applies restrictive NTFS ACLs to the recovery key, plaintext backup root, encrypted root and audit/state root (registering identity plus SYSTEM), and passes the selected state directory to the orchestrator. This is prepared code only; the script was not executed and Windows ACLs were not inspected. Commits: `f46f25342569244f9eea6f941785f37bcf9693c0`, `f9f3148b63e1a54eaf9317a5346e3704e5622e80`, `dc6f86cd6337ac23c95afc0cda269cae2ea6d310`.
+
+
+## Operational backup and disaster-recovery acceptance — 2026-12-31
+
+### Inspection checkpoint
+- Inspected PR #53 head `d1bd444b6f1cc0addce8679584875954d92a0106` on `feature/national-emergency-network`.
+- Reviewed database backup/manifest verification, RIBK AES-256-GCM encryption/decryption and key handling, orchestrator locking/retries, inventory/reconciliation/retention, recovery audit, Windows Task Scheduler PowerShell, systemd service/timer, SQLite and PostgreSQL restore utilities, `INFRASTRUCTURE_READINESS.md` and this progress file.
+- Confirmed that scheduler and recovery scripts are repository-side assets, not proof of host configuration or successful execution.
+- Confirmed the active deployment constraint remains the no-purchase Vercel + Supabase profile. Windows local/owned staging is the practical backup operator path; systemd is only for an already-owned authorized Linux host.
+
+### Actual operational status
+- Windows Task Scheduler: CONFIGURATION PREPARED; not registered on a host.
+- systemd: CONFIGURATION PREPARED; service/timer not installed or enabled.
+- Windows execution account and effective NTFS ACLs: BLOCKED pending access to an authorized staging Windows host and confirmation of the approved task identity/logon model.
+- Interruption handling: source guards IMPLEMENTED; process interruption, restart, low-disk and file-lock behavior NOT VERIFIED.
+- AES-256-GCM backup: source implementation PRESENT; actual key provisioning and encrypted backup execution BLOCKED.
+- Inventory and recovery audit: source implementation PRESENT; no actual backup inventory/audit evidence exists.
+- Isolated restoration drill: BLOCKED pending an actual encrypted artifact, matching protected key, synthetic staging data and a new empty isolated restore target.
+- RPO/RTO: not measured; current targets remain proposals only.
+
+### Work performed in this checkpoint
+- Reconciled the readiness matrix with the actual difference between implemented source, prepared configuration, host provisioning, execution and verification.
+- Added exact Windows Task Scheduler registration inputs and Linux systemd preparation commands, with explicit non-production and no-purchase boundaries.
+- Documented the Windows task-account/logon and effective-ACL checks that cannot be established from repository source alone.
+- Added a concrete interruption and restore-drill evidence sequence, with a clear prohibition on production restoration.
+- Corrected malformed Windows PowerShell command examples in the readiness document.
+
+### Not performed
+No test, build, lint, QA, security scan, runtime check, Windows ACL query, Task Scheduler registration, systemd installation/enablement, backup command, encryption/decryption command, database connection, interruption simulation, inventory reconciliation, retention run or restoration drill was executed. No credentials or keys were available in this session. No production service, database, schedule, backup, DNS or provider resource was modified.
+
+### Current blocker
+The remaining acceptance steps require an authorized non-production Windows or already-owned Linux host, a protected recovery key, approved staging database access, separate owned backup storage and an empty isolated recovery target with synthetic expected records. Continue source/document preparation independently, but do not fabricate evidence or mark operational acceptance complete.
+
+PR #53 remains open and draft, unmerged and undeployed.
