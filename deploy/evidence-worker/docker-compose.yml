@@ -40,6 +40,9 @@ services:
     init: true
     expose:
       - "3310"
+    # Host Flask processes may connect locally; never bind this to 0.0.0.0.
+    ports:
+      - "127.0.0.1:3310:3310"
     volumes:
       - clamav-signatures:/var/lib/clamav
     healthcheck:
