@@ -381,7 +381,7 @@
    if(String(organizationId)!==String(selectedOrganizationId)||dispatchEventStream!==stream)return;
    try{
     const notice=JSON.parse(event.data);
-    if(String(notice.organization_id)===String(organizationId))void loadDispatch();
+    if(String(notice.organization_id_string||notice.organization_id)===String(organizationId))void loadDispatch();
    }catch(_){}
   });
   stream.addEventListener('access_revoked',()=>{
