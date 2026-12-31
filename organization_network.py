@@ -996,8 +996,14 @@ def install_organization_network(
     @network_limit("30 per minute")
     def review_organization(organization_id):
         data = payload()
-        decision = str(data.get("decision", "")).upper()
-        note = str(data.get("note", "")).strip()[:1000]
+        raw_decision = data.get("decision", "")
+        raw_note = data.get("note", "")
+        if not isinstance(raw_decision, str) or not isinstance(raw_note, str):
+            return json_error("Decision and review note must be text.")
+        decision = raw_decision.strip().upper()
+        note = raw_note.strip()
+        if len(note) > 1000:
+            return json_error("Review note must not exceed 1000 characters.")
         if decision not in {"APPROVE", "REJECT", "SUSPEND", "REACTIVATE"}:
             return json_error("Decision must be APPROVE, REJECT, SUSPEND or REACTIVATE.")
         stamp = utc_text()
@@ -1086,8 +1092,12 @@ def install_organization_network(
     @network_limit("30 per hour")
     def add_organization_member(organization_id):
         data = payload()
-        email = str(data.get("email", "")).strip().lower()
-        role = str(data.get("member_role", "VIEWER")).upper()
+        raw_email = data.get("email", "")
+        raw_role = data.get("member_role", "VIEWER")
+        if not isinstance(raw_email, str) or not isinstance(raw_role, str):
+            return json_error("Email and member role must be text.")
+        email = raw_email.strip().lower()
+        role = raw_role.strip().upper()
         if not email or len(email) > 254 or "@" not in email:
             return json_error("A valid existing RescueIQ account email is required.")
         if role not in {"ADMIN", "DISPATCHER", "DRIVER", "VIEWER"}:
@@ -1221,9 +1231,16 @@ def install_organization_network(
     @network_limit("30 per hour")
     def create_unit(organization_id):
         data = payload()
-        name = str(data.get("unit_name", "")).strip()
-        kind = str(data.get("unit_type", "")).strip().upper()
-        code = str(data.get("registration_code", "")).strip()[:100]
+        raw_name = data.get("unit_name", "")
+        raw_kind = data.get("unit_type", "")
+        raw_code = data.get("registration_code", "")
+        if not all(isinstance(value, str) for value in (raw_name, raw_kind, raw_code)):
+            return json_error("Unit name, type and registration code must be text.")
+        name = raw_name.strip()
+        kind = raw_kind.strip().upper()
+        code = raw_code.strip()
+        if len(code) > 100:
+            return json_error("Registration code must not exceed 100 characters.")
         if not name or len(name) > 120 or kind not in unit_types:
             return json_error("Provide a valid unit name and unit type.")
         try:
@@ -1314,7 +1331,10 @@ def install_organization_network(
     @network_limit("10 per hour")
     def enroll_unit_device(unit_id):
         data = payload()
-        device_name = str(data.get("device_name", "")).strip()
+        raw_device_name = data.get("device_name", "")
+        if not isinstance(raw_device_name, str):
+            return json_error("Device name must be text.")
+        device_name = raw_device_name.strip()
         if not device_name or len(device_name) > 100:
             return json_error("A device name between 1 and 100 characters is required.")
         token = secrets.token_urlsafe(32)
@@ -1372,7 +1392,10 @@ def install_organization_network(
     def update_unit_device(device_id):
         """Update the operator-facing name of an enrolled field device."""
         data = payload()
-        device_name = str(data.get("device_name", "")).strip()
+        raw_device_name = data.get("device_name", "")
+        if not isinstance(raw_device_name, str):
+            return json_error("Device name must be text.")
+        device_name = raw_device_name.strip()
         if not device_name or len(device_name) > 100:
             return json_error("A device name between 1 and 100 characters is required.")
         with connect() as db:
@@ -2108,7 +2131,12 @@ def install_organization_network(
     def create_dispatch_offers(incident_id):
         data = payload()
         raw_ids = data.get("organization_ids")
-        message = str(data.get("message", "")).strip()[:1000]
+        raw_message = data.get("message", "")
+        if not isinstance(raw_message, str):
+            return json_error("Dispatch message must be text.")
+        message = raw_message.strip()
+        if len(message) > 1000:
+            return json_error("Dispatch message must not exceed 1000 characters.")
         if not isinstance(raw_ids, list) or not raw_ids or len(raw_ids) > 30:
             return json_error("Provide between 1 and 30 organization IDs.")
         organization_ids = []
@@ -2154,8 +2182,14 @@ def install_organization_network(
     @network_limit("60 per minute")
     def decide_dispatch_offer(request_id):
         data = payload()
-        decision = str(data.get("decision", "")).upper()
-        note = str(data.get("note", "")).strip()[:1000]
+        raw_decision = data.get("decision", "")
+        raw_note = data.get("note", "")
+        if not isinstance(raw_decision, str) or not isinstance(raw_note, str):
+            return json_error("Decision and response note must be text.")
+        decision = raw_decision.strip().upper()
+        note = raw_note.strip()
+        if len(note) > 1000:
+            return json_error("Response note must not exceed 1000 characters.")
         if decision not in {"ACCEPT", "REJECT"}:
             return json_error("Decision must be ACCEPT or REJECT.")
         with connect() as db:
@@ -2208,7 +2242,12 @@ def install_organization_network(
         unit_id = int(raw_unit_id)
         if unit_id <= 0 or unit_id > 9223372036854775807:
             return json_error("A valid positive 64-bit response unit ID is required.")
-        note = str(data.get("note", "")).strip()[:1000]
+        raw_note = data.get("note", "")
+        if not isinstance(raw_note, str):
+            return json_error("Confirmation note must be text.")
+        note = raw_note.strip()
+        if len(note) > 1000:
+            return json_error("Confirmation note must not exceed 1000 characters.")
         cutoff = utc_text(datetime.now(timezone.utc) - timedelta(minutes=2))
         try:
             with connect() as db:
@@ -2541,7 +2580,10 @@ def install_organization_network(
                 if not conversation_access(db, conversation_id):
                     return json_error("You do not have access to this incident conversation.", 403)
                 data = payload()
-                message = str(data.get("message", "")).strip()
+                raw_message = data.get("message", "")
+                if not isinstance(raw_message, str):
+                    return json_error("Message must be text.")
+                message = raw_message.strip()
                 if not message or len(message) > 4000:
                     return json_error("Message must contain 1–4000 characters.")
                 row = db.execute("""
