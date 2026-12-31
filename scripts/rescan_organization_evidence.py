@@ -1,10 +1,12 @@
-"""Scheduled malware rescan worker for organization evidence.
+"""Shared claim-fenced evidence rescan implementation and bounded CLI batch.
 
-Run as a dedicated cron/worker process, never inside a web request:
+The CLI supports operator-controlled development/staging batches:
     python scripts/rescan_organization_evidence.py --limit 50 --stale-days 30
 
-The worker only rechecks UNKNOWN evidence and CLEAN evidence whose scan is old.
-QUARANTINED files remain blocked and require an explicit administrator rescan.
+The Vercel cloud scheduler imports rescan_one() and invokes at most one record
+per request to remain within the serverless execution budget. The worker only
+rechecks UNKNOWN evidence and stale CLEAN evidence. QUARANTINED files remain
+blocked and require an explicit administrator rescan.
 """
 from __future__ import annotations
 
