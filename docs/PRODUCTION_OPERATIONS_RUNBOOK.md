@@ -304,3 +304,6 @@ python scripts/reconcile_backup_inventory.py --encrypted-dir "D:\RescueIQEncrypt
 ```
 
 The command is read-only with respect to backup artifacts and updates only the inventory: missing files are marked MISSING, duplicate IDs become ineligible, and orphaned envelopes are recorded UNVERIFIED. It never deletes files or treats an envelope header as authenticated backup proof. Review the reconciliation output before any manual repair.
+
+
+The Windows registration script also disables inherited ACLs and grants full control to the registering identity and SYSTEM on the key file, plaintext root, encrypted root and audit/state root. This does not prove the resulting ACL is correct on a particular PC. Review the ACLs after registration and explicitly grant access to designated recovery operators only if required by the approved access model.
