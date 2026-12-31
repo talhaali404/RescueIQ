@@ -1,0 +1,89 @@
+# RescueIQ Cloud-Native Infrastructure Audit
+
+Date: 2026-12-31
+Repository: `talhaali404/RescueIQ`
+PR: #53 — `feature/national-emergency-network`
+Status: Read-only provider inspection; no deployment, merge, migration, credential read, or resource creation performed.
+
+## Non-negotiable runtime boundary
+
+Production must not depend on the developer's PC, Windows Task Scheduler, local background processes, local database files, local Redis, or local evidence storage. Local tools may remain for development only. All production jobs must execute on managed cloud infrastructure.
+
+## Vercel inspection
+
+- Existing team: Hobby plan.
+- Existing project: `rescueiq-command-center`; do not create a duplicate.
+- Framework: Flask.
+- Default Function region: `bom1` (Mumbai).
+- Project-level default Function timeout: 300 seconds; repository `vercel.json` sets the Flask Function maximum to 60 seconds.
+- Existing project domains are attached. No domain or DNS change was made.
+- The project has a READY latest deployment, but the project is not linked to `talhaali404/RescueIQ`; Vercel's Git deployment context reports no linked projects. GitHub namespace discovery and repository search through the connected Vercel account returned no GitHub namespaces/repositories.
+- The current Vercel integration exposes no supported action to attach this existing unlinked project to GitHub. Do not create a second project. Blocker: the owner must connect/authorize the GitHub integration in Vercel and attach this existing project to `talhaali404/RescueIQ`.
+- No preview deployment exists for `feature/national-emergency-network` because there is no repository link.
+
+### Environment variable inventory (names/scopes only; values were not read)
+
+- Existing production/preview configuration includes `RESCUEIQ_DATABASE_URL`, `SECRET_KEY`, `RESCUEIQ_ENV`, `RESCUEIQ_DEMO_MODE`, `CRON_SECRET`, `RESCUEIQ_CRON_SECRET`, SMTP settings, Gemini, admin bootstrap settings, and evidence S3-compatible storage settings.
+- Evidence storage key/endpoint/bucket/region variables exist across environments, but their values were not decrypted; the configured bucket/endpoint/region cannot yet be matched to the existing Supabase bucket.
+- `RESCUEIQ_EVIDENCE_SCAN_MODE` is not present in the inventory. The code defaults to inline scanning, which fails closed if the scanner is unavailable; there is no cloud scanner integration configured.
+- `RESCUEIQ_RATE_LIMIT_STORAGE_URI` is not present. `RESCUEIQ_ALLOW_EPHEMERAL_RATE_LIMIT=1` is configured for production and preview. This is per-instance memory limiting and is not acceptable for real production emergency operations.
+- Database URL values were not read, so the exact pooler hostname, TLS settings, database identity, and preview/production separation remain unverified.
+- Do not print, decrypt, rotate, or replace secrets during inspection.
+
+## Supabase inspection
+
+- Existing project `RescueIQ` is `ACTIVE_HEALTHY`, region `ap-south-1` (Mumbai), PostgreSQL 17.12.
+- Existing database is populated. No rows, schema, settings, credentials, or buckets were modified.
+- Migration history contains 9 applied migrations.
+- Public application tables are present and RLS is enabled on the inspected tables.
+- Existing RLS policies found in the public schema grant backend `service_role` access. No organization/network tables were found in the live public schema.
+- Existing private Storage bucket `rescueiq-organization-evidence` exists with a configured 10 MiB limit. Its bucket is not public. Storage access is performed by server-side S3-compatible credentials; those credentials bypass Storage RLS and must remain server-only. Bucket/environment-variable correspondence has not been verified.
+- `pg_cron`, `pg_net`, `pgcrypto`, and Supabase Vault are installed.
+- An existing active Supabase Cron job invokes `public.rescueiq_process_escalations()` every 30 seconds. The five most recent recorded runs succeeded. This is actual provider-side scheduled execution.
+- No Supabase Edge Functions are deployed.
+- The `supabase_realtime` publication currently contains no tables.
+- Supabase Security Advisor reports a mutable `search_path` warning for `public.rescueiq_process_escalations()`. This must be fixed in a reviewed versioned migration and then rechecked; do not patch the live function outside the approved migration workflow.
+- Performance Advisor reports two unused-index informational findings; do not drop indexes without workload evidence.
+
+## Repository source findings
+
+- `vercel.json` already declares the Flask framework, Mumbai region, and a 60-second Function limit.
+- `app.py` supports PostgreSQL through `RESCUEIQ_DATABASE_URL`, with one connection per warm Vercel instance and TLS/prepared-statement handling for Vercel. It retains SQLite for local development.
+- National Emergency Network tables are currently created by `init_organization_schema()` at application initialization using runtime DDL. The live Supabase database has none of these tables. This must be converted into reviewed, version-controlled PostgreSQL migration(s), with production startup no longer attempting schema mutation.
+- The repository currently has only two files under `migrations/postgresql/`; they describe the primary schema and escalation function, not the full National Emergency Network schema.
+- Existing evidence scanning supports inline ClamAV and `deferred_local`. The latter requires a developer/operator PC and is prohibited for production. There is no cloud malware scanner provider configured.
+- Existing backup scripts are host/filesystem-oriented and require local paths/key files; they are not a cloud backup service.
+- Existing long-running worker scripts, Docker Compose stacks, systemd units, and Windows scripts may remain as local development/self-hosting artifacts only. They must not be a production dependency.
+
+## Cloud-native target design
+
+1. **Vercel**: Flask request/response runtime only; existing project, linked to the GitHub repository after owner authorization; separate preview and production settings; no deploy during this phase.
+2. **Supabase PostgreSQL**: the one existing application database; formal additive migrations; preserve current data; runtime DB access through the shared Transaction Pooler and bounded connection pool.
+3. **Supabase Storage**: retain the existing private evidence bucket; server-only access; tenant/organization authorization before every operation; short-lived signed downloads only after CLEAN scan status.
+4. **Malware scanning**: private quarantine upload, managed cloud scanner endpoint or isolated cloud scanning service, asynchronous job/queue, idempotent scan claims, signature freshness, retries, audit history, and fail-closed promotion. A privacy-approved provider and credentials are not currently available; do not upload emergency evidence to a public multi-tenant scanning service without explicit privacy/security approval.
+5. **Scheduled jobs**: use Supabase Cron/pg_cron and managed Edge Functions or another approved cloud job runner. Supabase docs support pg_cron invoking Edge Functions via pg_net; store service credentials in Vault, and account for pg_net's queued-request visibility caveat. Do not introduce local schedulers/workers.
+6. **Backups**: first verify the Supabase subscription and provider backup entitlement. If provider backups do not meet recovery objectives, use an independent managed backup/export destination. No independent destination or KMS is currently provisioned.
+7. **Encryption/key custody**: AES-256-GCM envelope encryption with unique nonce, versioned keys, authenticated manifests, and recovery-tested key retrieval. Supabase Vault is installed but is not an independent disaster-recovery key escrow by itself. A separately controlled managed KMS or protected key escrow is required for independent recovery.
+8. **Retention/replication**: cloud scheduled job, integrity-aware deletion, last-known-good protection, separate destination credentials, and independently verified replica checks.
+9. **Rate limiting**: replace per-instance memory counters with a shared managed limiter or a carefully bounded PostgreSQL-backed atomic limiter. No shared limiter endpoint is configured.
+10. **Realtime**: keep REST polling/SSE fallback until a secure Supabase Auth/JWT and RLS authorization bridge is implemented. Do not publish sensitive tables or enable public channels as a shortcut.
+11. **Monitoring**: Vercel/Supabase observability plus cloud job/scanner/backup failure alerts with verified destinations.
+
+## Current blockers
+
+- Owner action: connect the existing Vercel project to the GitHub repository; current connected Vercel Git integration exposes no GitHub namespace/repository.
+- Provider action/confirmation: verify Supabase plan, quotas, backup entitlement, and project recovery options.
+- Secret configuration: confirm environment values/scopes without exposing them; ensure preview and production use the intended separate databases/projects before migration.
+- Privacy/provider decision: approve a cloud malware-scanning provider or cloud runtime and provide authorized credentials.
+- Independent backup destination and managed KMS/key escrow are not configured.
+- Network migration is not present in the live database and must be generated/reviewed from the branch's schema before application.
+- Realtime authorization is not integrated; no tables are published.
+- Production global rate limiting and independent monitoring/alerts are not configured.
+
+## Change and safety log
+
+- Inspection used read-only Vercel project/environment metadata, Supabase project/table/migration/extension/cron/advisor queries, and GitHub branch files.
+- Environment variable values and credentials were not decrypted or printed.
+- No Vercel or Supabase resources were created, modified, paused, deleted, or deployed.
+- No database migration was applied; no existing records were changed.
+- PR #53 remains open and draft. No merge or deployment was performed.
