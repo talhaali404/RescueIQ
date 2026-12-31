@@ -19,6 +19,16 @@ Set-RestrictedAcl $key $false
 Set-RestrictedAcl ([IO.Path]::GetFullPath($BackupRoot)) $true
 Set-RestrictedAcl ([IO.Path]::GetFullPath($EncryptedRoot)) $true
 Set-RestrictedAcl ([IO.Path]::GetFullPath($StateRoot)) $true
+# The backup entry point may read DB configuration from the repository-local
+# .env when Task Scheduler starts without an interactive shell environment.
+$envFile=Join-Path $repo ".env"
+if (Test-Path -LiteralPath $envFile -PathType Leaf) {
+    $envItem=Get-Item -LiteralPath $envFile -Force
+    if (($envItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+        throw "Repository .env must be a regular file, not a reparse point."
+    }
+    Set-RestrictedAcl ([IO.Path]::GetFullPath($envFile)) $false
+}
 $script=Join-Path $repo "scripts\backup_orchestrator.py"
 $q=[string][char]34
 $argument=$q+$script+$q+" --backup-dir "+$q+$BackupRoot+$q+" --encrypted-dir "+$q+$EncryptedRoot+$q+" --key-file "+$q+$key+$q+" --state-dir "+$q+$StateRoot+$q
