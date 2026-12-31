@@ -104,7 +104,7 @@ ORDER BY c.relname;
 
 \echo '=== End of read-only preflight ==='
 
-\\echo '=== National Emergency Network tenant-isolation release gate ==='
+\echo '=== National Emergency Network tenant-isolation release gate ==='
 WITH RECURSIVE inherited_roles(role_oid, path) AS (
     SELECT membership.roleid,
            ARRAY[membership.member, membership.roleid]
@@ -196,7 +196,7 @@ SELECT session_user AS inspected_login_role,
        END AS tenant_isolation_release_gate
 FROM role_gate CROSS JOIN network_gate;
 
-\\echo '=== Per-table Network policy gaps ==='
+\echo '=== Per-table Network policy gaps ==='
 WITH expected_tables(table_name) AS (
     VALUES
         ('organizations'),
@@ -230,4 +230,4 @@ LEFT JOIN pg_catalog.pg_class AS relation
  AND relation.relkind IN ('r', 'p')
 ORDER BY expected.table_name;
 
-\\echo '=== End of tenant-isolation release gate ==='
+\echo '=== End of tenant-isolation release gate ==='
