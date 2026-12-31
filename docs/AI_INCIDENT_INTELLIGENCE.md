@@ -1,0 +1,33 @@
+# RescueIQ AI Incident Confidence & Report-Risk Indicators
+
+## Scope
+
+This is the first development increment for Priority 1 of the National Emergency Network roadmap. It adds explainable confidence and report-review signals to the existing incident intake path without replacing Gemini, the local classifier, the current severity rules, or the human operator workflow.
+
+## Implemented
+
+- Category confidence is derived from the fitted local classifier's predict_proba output when the local ML path is used. It is explicitly labelled an **uncalibrated model probability**; it must not be represented as a statistically calibrated probability.
+- When cloud AI is selected, or the local classifier probability is unavailable, RescueIQ emits a bounded rule-based heuristic score rather than fabricating a model probability.
+- Severity confidence is shown as a separate heuristic strength indicator. It is not a probability.
+- Uncertain assessments are explicitly marked for additional operator confirmation.
+- Explainable report-risk indicators include similar recent reports, repeated recent submissions by the same account, negated/contradictory wording, and past-event time references that require confirmation that the emergency is still active.
+- The assessment and indicator details are written to the existing incident audit event in the same transaction as incident creation.
+- The existing incident detail view displays the confidence method, uncertainty and review indicators through the existing AI assessment explanation field.
+
+## Safety properties
+
+- No report is rejected or labelled fake because of low confidence or a risk indicator.
+- Indicators are review prompts, not fraud findings.
+- Existing emergency intake, classification, severity, dispatch and incident records are preserved.
+- Human administrators remain responsible for verification and dispatch decisions.
+- No new database table or migration is required for this increment; assessment metadata is stored in the existing audit event and ai_reason field.
+- No template or mobile layout was changed.
+
+## Known limitations / next work
+
+- Confidence values are not calibrated against a representative labelled dataset. Calibration and model-quality evaluation belong in the later testing/acceptance phase.
+- Duplicate detection is a bounded recent-record similarity check, not a trained fraud model.
+- Location and temporal checks are limited to evidence present in the submitted text and existing incident records; no external geocoding or identity-risk inference is performed.
+- The review state is explanatory metadata, not a replacement for the incident lifecycle status.
+- Operator-facing structured filters/actions for suspected, unverified and confirmed incident review remain to be integrated in a later increment.
+- No tests, builds, lint, QA, security scans or runtime checks were run as part of this development increment.
