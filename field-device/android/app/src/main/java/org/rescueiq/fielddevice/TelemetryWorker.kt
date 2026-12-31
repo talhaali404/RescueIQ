@@ -152,9 +152,9 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
         } catch (_: Exception) { return retry() }
     }
     private fun pollConfirmedDispatches(store: SecureStore, initialState: JSONObject, token: String, deviceId: String, base: String) {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-        if (!NotificationManagerCompat.from(applicationContext).areNotificationsEnabled()) return
+        val canNotify = (Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
+            NotificationManagerCompat.from(applicationContext).areNotificationsEnabled()
         try {
             val cursor = initialState.optLong("last_dispatch_id", 0L)
             if (cursor < 0) return
@@ -197,7 +197,9 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                         .setPriority(NotificationCompat.PRIORITY_HIGH)
                         .setAutoCancel(true)
                         .build()
-                    notifications.notify((dispatchId % Int.MAX_VALUE).toInt(), notification)
+                    if (canNotify) {
+                        notifications.notify((dispatchId % Int.MAX_VALUE).toInt(), notification)
+                    }
                     latestId = dispatchId
                 }
                 if (latestId > cursor) {
