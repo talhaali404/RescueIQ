@@ -23,23 +23,38 @@ def sha256_file(path: Path) -> str:
 def verify_backup(backup_dir: Path) -> list[str]:
     backup_dir = backup_dir.expanduser().resolve()
     manifest_path = backup_dir / "manifest.json"
-    if not manifest_path.is_file():
-        raise FileNotFoundError("Backup manifest is missing.")
+    if manifest_path.is_symlink() or not manifest_path.is_file():
+        raise FileNotFoundError("Backup manifest is missing or is not a regular file.")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict) or manifest.get("format_version") != 1:
+        raise ValueError("Backup manifest format is invalid or unsupported.")
     entries = manifest.get("files")
     if not isinstance(entries, list) or not entries:
         raise ValueError("Backup manifest contains no database files.")
 
     verified = []
+    seen_filenames = set()
     for entry in entries:
+        if not isinstance(entry, dict):
+            raise ValueError("Backup manifest contains an invalid file entry.")
         filename = entry.get("file")
-        if not isinstance(filename, str) or Path(filename).name != filename:
-            raise ValueError("Manifest contains an invalid backup filename.")
+        if (not isinstance(filename, str) or not filename or Path(filename).name != filename
+                or filename in seen_filenames):
+            raise ValueError("Manifest contains an invalid or duplicate backup filename.")
+        seen_filenames.add(filename)
         path = backup_dir / filename
         if path.is_symlink() or not path.is_file():
             raise FileNotFoundError(f"Backup file is missing or is not a regular file: {filename}")
+        expected_size = entry.get("size_bytes")
+        if (not isinstance(expected_size, int) or isinstance(expected_size, bool)
+                or expected_size < 0 or path.stat().st_size != expected_size):
+            raise ValueError(f"Backup size mismatch: {filename}")
+        expected_digest = entry.get("sha256")
+        if (not isinstance(expected_digest, str) or len(expected_digest) != 64
+                or any(char not in "0123456789abcdef" for char in expected_digest.lower())):
+            raise ValueError(f"Manifest contains an invalid SHA-256 digest: {filename}")
         digest = sha256_file(path)
-        if digest != entry.get("sha256"):
+        if digest != expected_digest.lower():
             raise ValueError(f"Checksum mismatch: {filename}")
 
         backend = entry.get("backend")
