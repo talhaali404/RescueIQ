@@ -68,3 +68,6 @@ The administrator-only `/admin/triage/calibration.csv` export emits only the lat
 ## Calibration evidence snapshot integrity
 
 The human-review audit event now snapshots the AI category and full assessment explanation at the moment the administrator records the decision. The calibration CSV reads those immutable audit details rather than joining the incident's current AI fields, so a later reassessment or edit cannot silently rewrite the prediction/confidence paired with an earlier human label. Older review events without snapshots are intentionally excluded from the export instead of being paired with potentially changed current incident data.
+
+
+The review audit also stores the parsed category-confidence integer and confidence-method label as separate structured snapshot fields. The CSV exporter validates and reads these fields directly; it does not need to re-parse the free-form assessment explanation. This preserves the original confidence/method pair and makes malformed or legacy records fail closed.
