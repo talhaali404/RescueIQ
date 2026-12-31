@@ -2314,7 +2314,7 @@ def install_organization_network(
                 record_audit_event(db, "dispatch.offers_created", "incident", incident_id,
                                    {"dispatch_request_ids": created})
         return jsonify({"incident_id": incident_id, "created_request_ids": created,
-                        "created_count": len(created)}), 201
+                        "created_count": len(created)}), 201 if created else 200
 
     @bp.post("/api/network/dispatch-requests/<int(min=1,max=9223372036854775807):request_id>/decision")
     @login_required
@@ -2747,7 +2747,7 @@ def install_organization_network(
                 record_audit_event(db, "network.conversation_created", "network_conversation", conversation_id,
                                    {"incident_id": incident_id, "organization_id": organization_id})
         return jsonify({"conversation_id": conversation_id, "incident_id": incident_id,
-                        "organization_id": organization_id}), 201
+                        "organization_id": organization_id}), 201 if row else 200
 
     @bp.post("/api/network/realtime-ticket")
     @login_required
