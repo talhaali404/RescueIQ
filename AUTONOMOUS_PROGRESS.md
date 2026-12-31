@@ -511,3 +511,62 @@ The infrastructure preparation roadmap was started from the existing PR #53 stat
 
 
 - Evidence recovery follow-up: added deploy/evidence-storage/aws-evidence-replication-config.json for approved cross-account/region replication of new private evidence object versions. Documented versioning prerequisites, dedicated replication role, existing-object Batch Replication as a separate controlled operation, disabled delete-marker replication and checksum-based restore acceptance. No bucket, replication role or live evidence was changed.
+
+
+## Deployment architecture correction — Vercel + Supabase, no-purchase constraint
+
+The owner clarified that RescueIQ must run on the existing Vercel and Supabase accounts and no hosting/subscription purchases are possible. This instruction supersedes the earlier generic private-VM/Redis/gateway/Restic provisioning plan. The primary profile is now Vercel Hobby + the existing Supabase RescueIQ project; no paid infrastructure should be proposed or provisioned.
+
+### Account/project context inspected read-only
+- Connected Vercel team reports the Hobby plan. Its team lookup did not list a Git-linked project for this repository; no project was created or deployed.
+- Existing Supabase project named RescueIQ is ACTIVE_HEALTHY in ap-south-1 (Mumbai). The project listing did not expose its subscription tier, so the architecture plans against Free quotas until the owner confirms the dashboard tier.
+- The existing Supabase project contains application data. Public table inventory at inspection time did not show National Emergency Network tables. No database schema, data, credentials, bucket or project setting was changed.
+- No Vercel/Supabase deployment, project creation, database migration or paid resource provisioning was performed.
+
+### Vercel serverless and Supabase database adaptation
+- Added docs/VERCEL_SUPABASE_FREE_TIER_ARCHITECTURE.md with the primary topology, exact environment variables, free quotas, project safety, provisioning and acceptance gates.
+- Tuned app.py for Vercel serverless: PostgreSQL pool defaults to one connection per warm function instance, requires TLS and disables Psycopg prepared statements for Supabase shared Transaction Pooler mode.
+- organization_network.py now caps evidence request bodies at 3 MiB when VERCEL=1 (Vercel Function body limit is 4.5 MiB); local/self-hosted mode retains the 10 MiB cap.
+- .env.example now documents Vercel's explicit ephemeral rate-limit exhibition exception, deferred scanning, one-connection pool and disabled Redis/WebSocket URLs. The memory rate limiter is per warm function instance and is not global production abuse protection.
+
+### Zero-cost evidence malware scanning workflow
+- Added RESCUEIQ_EVIDENCE_SCAN_MODE=deferred_local for Vercel. The upload route still validates type/signature/structure/size/SHA-256 but stores the object only in the private pending prefix and records scan_status=UNKNOWN with no scan timestamp.
+- Approval and download remain blocked unless scan_status=CLEAN. Vercel is not configured to reach an external ClamAV endpoint.
+- Added deploy/evidence-worker/docker-compose.vercel-local.yml: ClamAV + FreshClam run on the operator's local PC, port 3310 bound only to 127.0.0.1, with persistent local signature storage.
+- Added scripts/run_local_evidence_scan.ps1 to start the local scanner, wait for health readiness, then run the existing bounded evidence scan worker.
+- Updated scripts/rescan_organization_evidence.py: a successfully scanned pending object is copied to the normal private evidence prefix; the database object key/status are updated under the existing fenced scan claim; the pending object is deleted only after the DB transaction commits. If promotion or persistence fails, the evidence remains UNKNOWN and unapproved.
+- Infected, corrupt, malformed, stale-signature or scanner-unavailable objects remain blocked/quarantined. If the operator PC is offline, pending evidence remains unavailable. This is safe but not an always-on scanner.
+- Rewrote deploy/evidence-worker/README.md and the staging runbook for this workflow. The original full-host Compose scanner/worker stack remains an optional self-hosted alternative, not the Vercel profile.
+
+### Redis, gateway and realtime
+- No Redis or separate WebSocket gateway is required for the no-purchase Vercel/Supabase profile. Leave Redis and WebSocket environment variables unset.
+- Existing REST polling remains authoritative and provides fallback for conversations/dispatch. Supabase Realtime Broadcast is documented as a future managed option only after implementing a secure JWT bridge for Flask's custom session auth and organization-scoped RLS policies.
+- Updated realtime architecture and Redis/gateway runbooks to mark self-hosted Redis/gateway as optional alternatives, not prerequisites.
+
+### Backups and free-tier limitations
+- Supabase Free has no automatic database backups/PITR. Existing backup scripts create checksummed database backups but do not encrypt output.
+- The free profile uses manual Windows pg_dump/pg_restore plus manifest verification and an encrypted copy to an already-owned separate drive/cloud destination. No destination is assumed or purchased.
+- Existing Restic off-site replication remains optional only if an already-owned approved remote repository exists.
+- Vercel Hobby memory rate limiting is per instance and resets across cold starts/scale-out. Supabase Free storage/database/egress quotas and project pause behavior apply. This profile is for demo/controlled staging only, not real emergency operations.
+
+### Files updated
+- app.py
+- organization_network.py
+- scripts/rescan_organization_evidence.py
+- scripts/run_local_evidence_scan.ps1
+- deploy/evidence-worker/docker-compose.vercel-local.yml
+- deploy/evidence-worker/README.md
+- docs/VERCEL_SUPABASE_FREE_TIER_ARCHITECTURE.md
+- deploy/STAGING_INFRASTRUCTURE_RUNBOOK.md
+- INFRASTRUCTURE_READINESS.md
+- .env.example
+- docs/NATIONAL_EMERGENCY_NETWORK.md
+- docs/NETWORK_REALTIME_ARCHITECTURE.md
+- deploy/realtime-infrastructure/README.md
+- deploy/realtime-gateway/README.md
+- render.yaml (marked optional alternative)
+
+### Current verification and safety boundary
+- No tests, builds, lint, QA, manual runtime checks, security scans or staging acceptance were run.
+- No Vercel deployment, Supabase migration, storage bucket creation, secret changes, DNS changes, data migration or purchase was performed.
+- PR #53 remains open and draft, unmerged and undeployed.
