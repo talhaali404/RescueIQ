@@ -59,7 +59,7 @@ def verify_backup(backup_dir: Path) -> list[str]:
 
         backend = entry.get("backend")
         if backend == "sqlite":
-            with sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True) as db:
+            with sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True) as db:
                 result = db.execute("PRAGMA integrity_check").fetchone()
             if not result or result[0] != "ok":
                 raise ValueError(f"SQLite integrity check failed: {filename}")
