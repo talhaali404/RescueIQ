@@ -751,7 +751,7 @@ No Vercel project settings, environment variables, domains, Git associations, or
 
 ### CI status
 
-The previous Production Hardening run found 27 failures, 168 passes and 5 skips. Source/test fixes have been pushed for the identified issues, including the AES-GCM InvalidTag handling, production startup checks, Postgres-backed rate-limit expectations, SSE JSON import, realtime handler registration, valid PDF test fixtures, ClamAV signature-version preflight, backup manifest size assertions, and dependency audit upgrade to `pypdf>=7.4.2,<8`. Latest GitHub Actions runs are queued/pending; no new passing result is claimed yet. The Android workflow was removed with the native client; no mobile build is part of Phase 1.
+The previous Production Hardening run found 27 failures, 168 passes and 5 skips. Source/test fixes have been pushed for the identified issues, including the AES-GCM InvalidTag handling, production startup checks, Postgres-backed rate-limit expectations, SSE JSON import, realtime handler registration, valid PDF test fixtures, ClamAV signature-version preflight, backup manifest size assertions, and dependency audit upgrade to `pypdf>=7.4.2,<8`. Latest GitHub Actions runs are queued/pending; no new passing result is claimed yet.
 
 No production migration, cloud resource provisioning, secret replacement, merge, or deployment was performed.
 
