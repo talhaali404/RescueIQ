@@ -35,3 +35,6 @@ Notification permission is not required to synchronize the encrypted in-app inbo
 
 
 The device dispatch feed includes a separate monotonic `after_offer_id` cursor and returns a bounded page of pending offers for the enrolled unit's active organization. The Android worker stores each received offer in a separate bounded encrypted list and may post an informational notification. The offer notification does not grant or perform an organization decision.
+
+
+The device feed also returns a bounded snapshot of the latest 100 organization offer statuses. The Android worker reconciles status, response note, confirmation time and assigned unit for offers already stored locally, so the read-only inbox can reflect decisions made by an authorized human in the Network portal and detect a retry of an existing offer ID. This status snapshot is informational and does not permit a device to make the decision.
