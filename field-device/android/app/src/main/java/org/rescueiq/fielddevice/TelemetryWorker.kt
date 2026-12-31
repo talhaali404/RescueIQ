@@ -159,9 +159,10 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
             NotificationManagerCompat.from(applicationContext).areNotificationsEnabled()
         try {
             val cursor = initialState.optLong("last_dispatch_id", 0L)
-            if (cursor < 0) return
+            val offerCursor = initialState.optLong("last_offer_id", 0L)
+            if (cursor < 0 || offerCursor < 0) return
             val request = Request.Builder()
-                .url("$base/api/network/devices/$deviceId/dispatches?after_id=$cursor")
+                .url("$base/api/network/devices/$deviceId/dispatches?after_id=$cursor&after_offer_id=$offerCursor")
                 .header("Authorization", "Bearer $token")
                 .header("Accept", "application/json")
                 .get().build()
@@ -170,10 +171,13 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 val body = JSONObject(readBoundedBody(response))
                 if (exactLong(body.opt("device_id")) != deviceId.toLongOrNull() ||
                     exactLong(body.opt("unit_id")) == null ||
-                    body.opt("dispatch_acceptance_required") != "human_dispatcher_confirmation_already_recorded") return
+                    body.opt("dispatch_acceptance_required") != "human_dispatcher_confirmation_already_recorded" ||
+                    body.opt("offer_decision_required") != "authorized_human_organization_membership") return
                 val items = body.optJSONArray("dispatches") ?: return
-                if (items.length() > 20) return
+                val offers = body.optJSONArray("pending_offers") ?: return
+                if (items.length() > 20 || offers.length() > 20) return
                 var latestId = cursor
+                var latestOfferId = offerCursor
                 val notifications = NotificationManagerCompat.from(applicationContext)
                 val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -213,7 +217,37 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                     }
                     latestId = dispatchId
                 }
-                if (latestId > cursor) {
+                for (index in 0 until offers.length()) {
+                    val offer = offers.optJSONObject(index) ?: return
+                    val offerId = exactLong(offer.opt("offer_id")) ?: return
+                    val incidentId = exactLong(offer.opt("incident_id")) ?: return
+                    if (offerId <= latestOfferId || incidentId <= 0) return
+                    val title = offer.optString("title").take(160)
+                    val location = offer.optString("location").take(180)
+                    if (title.isBlank() || location.isBlank()) return
+                    val offerIntent = Intent(applicationContext, MainActivity::class.java)
+                        .putExtra(MainActivity.EXTRA_OPEN_DISPATCH_INBOX, true)
+                    val offerPendingIntent = PendingIntent.getActivity(
+                        applicationContext,
+                        ((offerId + 1) % Int.MAX_VALUE).toInt(),
+                        offerIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    val notification = NotificationCompat.Builder(applicationContext, DISPATCH_CHANNEL)
+                        .setContentIntent(offerPendingIntent)
+                        .setSmallIcon(android.R.drawable.ic_dialog_info)
+                        .setContentTitle("Incoming RescueIQ offer · #$incidentId")
+                        .setContentText("Organization dispatcher response required · $location")
+                        .setStyle(NotificationCompat.BigTextStyle().bigText(
+                            "$title\n${offer.optString("severity")} ${offer.optString("category")}\n$location\nReview and accept/reject through an authorized organization dispatcher in the Network portal."
+                        ))
+                        .setPriority(NotificationCompat.PRIORITY_HIGH)
+                        .setAutoCancel(true)
+                        .build()
+                    if (canNotify) notifications.notify(((offerId + 1) % Int.MAX_VALUE).toInt(), notification)
+                    latestOfferId = offerId
+                }
+                if (latestId > cursor || latestOfferId > offerCursor) {
                     store.updateIf(
                         { latest -> latest.optString("token") == token && latest.optString("device_id") == deviceId },
                         { latest ->
@@ -247,7 +281,37 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                                 inbox.put(saved)
                                 while (inbox.length() > 100) inbox.remove(0)
                             }
-                            latest.put("dispatch_inbox", inbox).put("last_dispatch_id", latestId)
+                            val offerInbox = latest.optJSONArray("offer_inbox") ?: JSONArray()
+                            val knownOfferIds = mutableSetOf<Long>()
+                            for (savedIndex in 0 until offerInbox.length()) {
+                                offerInbox.optJSONObject(savedIndex)?.let { saved ->
+                                    exactLong(saved.opt("offer_id"))?.let { knownOfferIds.add(it) }
+                                }
+                            }
+                            for (offerIndex in 0 until offers.length()) {
+                                val offer = offers.getJSONObject(offerIndex)
+                                val id = exactLong(offer.opt("offer_id")) ?: continue
+                                val incidentId = exactLong(offer.opt("incident_id")) ?: continue
+                                if (!knownOfferIds.add(id)) continue
+                                offerInbox.put(JSONObject()
+                                    .put("offer_id", id)
+                                    .put("incident_id", incidentId)
+                                    .put("title", offer.optString("title").take(160))
+                                    .put("description", offer.optString("description").take(4000))
+                                    .put("category", offer.optString("category").take(80))
+                                    .put("severity", offer.optString("severity").take(40))
+                                    .put("location", offer.optString("location").take(180))
+                                    .put("latitude", offer.opt("latitude"))
+                                    .put("longitude", offer.opt("longitude"))
+                                    .put("offered_at", offer.optString("offered_at").take(40))
+                                    .put("dispatch_message", offer.optString("dispatch_message").take(500))
+                                    .put("status", "PENDING"))
+                                while (offerInbox.length() > 100) offerInbox.remove(0)
+                            }
+                            latest.put("dispatch_inbox", inbox)
+                                .put("offer_inbox", offerInbox)
+                                .put("last_dispatch_id", latestId)
+                                .put("last_offer_id", latestOfferId)
                             latest
                         }
                     )
