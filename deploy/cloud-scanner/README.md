@@ -34,11 +34,15 @@ The template intentionally requests:
 
 This profile incurs ongoing Cloud Run/Artifact Registry/Secret Manager costs.
 Do not deploy or provision it until the owner approves the provider and cost.
-The endpoint is internet-reachable in this template and relies on a high-entropy
-server-only bearer token; before real emergency use, add a reviewed ingress
-control/rate-limiting strategy (prefer Vercel OIDC to Cloud Run IAM if the
-application is updated to mint and send the corresponding Google identity
-token). Never expose the token to browsers or Android clients.
+Cloud Run IAM authentication must remain enabled; do not grant `allUsers` the
+Invoker role for production. The current Flask scanner adapter sends the
+application bearer token but does not yet mint a Google ID token using Vercel
+Workload Identity Federation. Therefore the service is not yet callable from
+Vercel under Cloud Run IAM. Implement and verify Vercel OIDC → Google STS →
+service-account ID-token exchange, and grant the dedicated Vercel federated
+identity only `roles/run.invoker` on this scanner service. Keep the scanner
+bearer token as a second application-layer secret if retained. Never expose
+either token to browsers or Android clients.
 
 ## Build and release
 
@@ -54,7 +58,9 @@ secret through an approved infrastructure change. Grant the Cloud Run runtime
 service account access only to that secret. Do not put the token in a Docker
 build argument, image layer, YAML literal, source file, or command history.
 
-After deployment, configure Vercel server-side environment variables:
+Create the dedicated Cloud Run runtime service account and grant it Secret Manager Secret Accessor only on the scanner token secret. Configure Cloud Run IAM so only the Vercel federated service identity can invoke the service; the OIDC/WIF adapter is a required implementation blocker before this service can be enabled.
+
+After deployment and WIF integration, configure Vercel server-side environment variables:
 
 - `RESCUEIQ_CLOUD_SCANNER_URL=https://YOUR_CLOUD_RUN_SERVICE_URL`
 - `RESCUEIQ_CLOUD_SCANNER_TOKEN` — same high-entropy token, stored as a Vercel secret.
