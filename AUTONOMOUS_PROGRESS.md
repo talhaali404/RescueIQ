@@ -289,3 +289,6 @@ WebSocket resource/keepalive hardening: Flask-Sock now enforces an 8 KiB maximum
 
 
 Realtime and collection review milestone: source-level review of all Network API route rate-limit decorators found and fixed the device-status GET limit mismatch; device telemetry quotas now key by hashed bearer credential. Desktop collection consumers retain their existing response keys and default pages. WebSocket lifecycle protections and the relevant deployment/operations documentation have been updated. No tests, live socket checks, or manual UI acceptance were run.
+
+
+Membership action idempotency: repeating an add for an already-active member with the same role, assigning a member's current role, or revoking an already-revoked membership now returns the persisted state with HTTP 200 and avoids duplicate audit writes. Conflicting roles and suspended memberships remain protected. Device revocation already had equivalent retry behavior. No checks were run.
