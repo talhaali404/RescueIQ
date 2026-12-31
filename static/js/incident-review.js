@@ -10,7 +10,7 @@
   buttons.forEach(button=>button.addEventListener("click",async()=>{
     const state=button.dataset.reviewChoice;
     const operatorNote=(note?.value||"").trim();
-    if(state==="SUSPECTED"&&!operatorNote){feedback.textContent="Add a brief evidence-based operator note before marking this report suspected.";feedback.className="review-feedback is-error";note?.focus();return;}
+    if((state==="SUSPECTED"||state==="CONFIRMED")&&!operatorNote){feedback.textContent="Add an evidence-based operator note before marking this report suspected or confirmed.";feedback.className="review-feedback is-error";note?.focus();return;}
     buttons.forEach(item=>item.disabled=true);
     feedback.textContent="Saving the human verification decision…";feedback.className="review-feedback";
     try{
