@@ -316,3 +316,6 @@ Mobile-scope guard: the shared mobile-visible organization Manage control was re
 
 
 Read-receipt identifier validation: decimal-string message IDs are now required to be canonical (no leading zeros), ASCII-only, and within signed 64-bit range before they are converted to database integers. No tests were run.
+
+
+Mobile-scope preservation: restored the pre-existing numeric-ID behavior for the mobile-visible dispatch inbox and organization verification approve/reject controls. String-ID handling remains in desktop-only panels; no mobile layout or action behavior change is retained. Jinja statement/expression sequence remains unchanged.
