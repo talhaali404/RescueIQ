@@ -412,3 +412,6 @@ Desktop dispatch selector precision: the administrator's verified-organization d
 
 - Scanner preflight alignment: added the seven-day ClamAV signature-age setting to the Render application environment template and upgraded `scripts/check_network_readiness.py` to check clamd PING/PONG plus a parseable, non-stale signature database build date. The preflight remains read-only and does not prove malware detection, storage isolation or operational availability. The Render declaration is configuration only; no service was provisioned or deployed.
 - Organization readiness: added `organization_invitations` to `/health/ready` required database tables so missing invitation schema is surfaced as not-ready rather than failing later in invitation API requests.
+
+
+- Evidence monitoring: added a public, rate-limited `/health/evidence` probe that checks ClamAV reachability/signature freshness and returns only generic readiness state. The external health-monitor now probes it alongside web/database/Redis readiness, worker heartbeat and optional gateway readiness, so scanner/signature outages can generate monitored state transitions. The monitor remains a template and was not installed or run; no scanner infrastructure was provisioned.
