@@ -147,15 +147,18 @@ def check_realtime() -> tuple[bool, str]:
     return True, "Shared Redis reachable; ticket secret, HTTPS origins and optional WebSocket URL configured"
 
 
+def check_optional_routing() -> tuple[bool, str]:
+    """GraphHopper is an optional integration, not a Phase 1 readiness blocker."""
+    if not os.environ.get("RESCUEIQ_GRAPHHOPPER_API_KEY", "").strip():
+        return True, "optional GraphHopper routing is disabled; road-route requests remain unavailable"
+    return True, "GraphHopper API key configured; provider connectivity is not verified"
+
+
 def main() -> int:
     checks = {
         "Evidence storage": check_storage(),
         "Cloud malware scanner configuration": check_cloud_scanner_configuration(),
-        "GraphHopper routing": (
-            bool(os.environ.get("RESCUEIQ_GRAPHHOPPER_API_KEY", "").strip()),
-            "API key configured" if os.environ.get("RESCUEIQ_GRAPHHOPPER_API_KEY", "").strip()
-            else "RESCUEIQ_GRAPHHOPPER_API_KEY is missing",
-        ),
+        "Optional road routing": check_optional_routing(),
         "Realtime gateway configuration": check_realtime(),
     }
     failed = False
