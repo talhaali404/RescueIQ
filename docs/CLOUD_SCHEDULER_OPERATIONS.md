@@ -60,3 +60,11 @@ A fresh heartbeat is the application completion signal used by the current desig
 ## Current rollout boundary
 
 Migration `009_audit_cloud_scheduler_requests.sql` creates the request ledger and replaces the two named cron schedules. It is source-only and has not been applied. Vault URL/secret values, endpoint deployment, pg_net delivery, scanner connectivity, and application heartbeat freshness still require separately authorized operational acceptance. PR #53 remains open and draft; no merge or deployment is authorized.
+
+## Escalation query indexes
+
+Migration `010_escalation_scheduler_indexes.sql` adds two supporting indexes:
+- A partial index on `incidents(escalation_started_at, id)` for Critical, Pending incidents that have not yet been escalated. This supports the due-critical scan without indexing resolved or already-escalated incidents.
+- A composite index on `escalation_history(incident_id, event_type)` for the idempotency existence checks used by critical escalation, SLA approaching/breach and cleared-event processing.
+
+The indexes are additive and do not alter incident or audit rows. Migration 010 is source-only and has not been applied. Index build impact on the populated database must be considered during the separately approved migration window.
