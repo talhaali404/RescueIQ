@@ -42,7 +42,7 @@ No Vercel project, Supabase project, bucket, credential, DNS record or paid reso
 | Redis | NOT REQUIRED for free profile | REST polling remains authoritative; Redis integration remains optional | Do not provision. Consider only if a free managed endpoint already exists and is approved |
 | Separate WebSocket gateway | NOT REQUIRED for free profile | WebSocket URL remains unset; REST polling fallback retained | Do not provision. Future Supabase Realtime requires secure auth/JWT/RLS integration |
 | Rate limiting | CONFIGURATION PREPARED with limitation | Existing explicit Vercel memory:// exception | Set RESCUEIQ_ALLOW_EPHEMERAL_RATE_LIMIT=1 for exhibition only; per-instance counters are not global |
-| Database backup and AES-256-GCM encryption | IMPLEMENTED IN REPOSITORY / NOT OPERATIONALLY VERIFIED | Version-2 database coverage manifest; backup_crypto.py; Windows backup/encrypt/decrypt wrappers; guarded PostgreSQL restore helper | Provision protected key file, run authorized backup and recovery verification, confirm external destination/retention |
+| Database backup and AES-256-GCM encryption | OPTIONAL / OUTSIDE PHASE 1 | Existing repository-side backup and encryption utilities remain available as operator tooling | No Phase 1 action; independent automated cloud backup/DR deferred to a separately approved future phase |
 | Off-site Restic replication | BLOCKED / OPTIONAL | Existing Restic replication and repository check scripts remain | Requires an already-owned remote repository and Restic; no paid destination will be created |
 | Monitoring | CONFIGURATION PREPARED / LIMITED | Vercel and Supabase dashboards; application health endpoints | No independent 24/7 monitor/alert service in the no-purchase profile |
 | Operational verification | BLOCKED | Acceptance checklist documented | Staging environment configuration and safe synthetic evidence required |
@@ -812,3 +812,7 @@ Still blocked by platform capability or acceptance requirements:
 - Vercel: the new source commits have not been deployed, and the actual deployed runtime readiness path has not been verified.
 
 No Vercel deployment or PR merge was performed. PR #53 remains open and draft.
+
+## Phase 1 scope correction — 2026-12-31
+
+Independent automated cloud backup, off-site replication, managed key escrow and disaster-recovery drills are outside Phase 1. Do not treat the Vercel Hobby + Supabase Free limitation as a Phase 1 blocker. Existing local/operator backup utilities are optional and are not an operational cloud backup service. No plan upgrade, paid service, new provider or destination is authorized by this decision.
