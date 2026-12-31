@@ -135,3 +135,40 @@ Production must not depend on the developer's PC, Windows Task Scheduler, local 
 - Existing public policies are backend service_role policies; there are no organization-aware authenticated-user policies. This is consistent with the current Flask-session/backend-only access model but does not enable direct browser/mobile access or Supabase Realtime.
 - storage.objects has RLS enabled; no Storage object or bucket policies are present. The existing evidence bucket is private and accessed through server-side S3-compatible credentials, which bypass Storage RLS. Never expose those credentials to clients.
 - No direct client-role access was added. The database connection role in Vercel was not inspected because the connection string was not decrypted. Review and replace any broad postgres-owner runtime credential with a dedicated least-privilege backend role before real emergency operations.
+
+
+## Cloud-only provider reinspection — 2026-12-31 (supersedes earlier host-based status)
+
+Inspection was read-only through the connected Vercel, Supabase, and GitHub accounts. No secrets were decrypted, no database DDL/data was changed, no Storage bucket or provider resource was created, no DNS changed, and no deployment or merge was performed.
+
+### Vercel
+
+- Existing project: `rescueiq-command-center` (ID `prj_JgawgZ2QPLyPBu3AtLe9fjibxrqA`) in the existing Hobby team. Do not create a duplicate.
+- Framework is `flask`; project Function default region is `bom1` (Mumbai). Repository `vercel.json` sets the Flask Function maximum duration to 60 seconds and includes templates, static assets, migrations, and Python files.
+- Existing project domains are attached. The latest observed deployment is READY, but its target is null; this is not evidence of a production deployment from this branch.
+- Vercel Git deployment context reports zero linked Git projects for the team. The existing project is therefore not linked to `talhaali404/RescueIQ`; no PR preview automation is available. The connected tools can create a new linked project but explicitly cannot reconnect this existing unlinked project. Do not create a duplicate. Owner action required: in Vercel, authorize/install the GitHub integration and connect the existing `rescueiq-command-center` project to `talhaali404/RescueIQ`, preserving this project and its domains.
+- 32 environment-variable entries are present across development, preview, and production. Names/scopes were inspected only; secret values were not decrypted. Existing names include `RESCUEIQ_DATABASE_URL`, `SECRET_KEY`, `CRON_SECRET`, `RESCUEIQ_CRON_SECRET`, Gemini, SMTP, admin bootstrap, and evidence S3 settings. Values, preview/production database identity separation, secret correctness, and actual bucket mapping remain unverified.
+- `RESCUEIQ_EVIDENCE_SCAN_MODE` and `RESCUEIQ_RATE_LIMIT_STORAGE_URI` were not present in the environment-variable name inventory. `RESCUEIQ_ALLOW_EPHEMERAL_RATE_LIMIT` exists but its value was not read. Do not enable production until the PostgreSQL shared rate-limit backend is configured and verified.
+- Project framework and region align with the source configuration. No project setting was changed.
+
+### Supabase
+
+- Existing project `RescueIQ` (`gacxujtqebnqhdrrmorm`) is ACTIVE_HEALTHY, PostgreSQL 17.12, region `ap-south-1` (Mumbai).
+- Owning organization plan is Free. This does not include automatic provider database backups/PITR. This is a production-readiness blocker for the stated emergency-service objective unless a separate approved cloud backup solution is provisioned.
+- The public schema currently contains 16 application tables. All 16 have RLS enabled; none has FORCE ROW LEVEL SECURITY. The inspected policies are backend `service_role`-only. These policies do not provide organization-aware direct-client authorization, and a service-role connection bypasses RLS. The runtime DB identity has not been inspected because the Vercel database secret was not decrypted.
+- Applied migration history contains 9 entries through the existing RescueIQ core schema/security/evidence-bucket migrations. Network migrations `003`, `004`, and `005` are not recorded as applied. The live database has no Network tables in its public-table inventory. Do not apply these migrations to the populated project without an approved isolated staging target and verified backup.
+- Existing bucket `rescueiq-organization-evidence` is private, has a 10 MiB size limit, and permits PDF/JPEG/PNG. It exists already; do not create a duplicate. The current app's Vercel upload limit is 3 MiB. Storage S3 credentials bypass Storage RLS and must remain server-only. Bucket/endpoint/credential correspondence in Vercel remains unverified because secret values were not read.
+- An active provider-side Supabase Cron job named `rescueiq-escalation-db` runs `public.rescueiq_process_escalations()` every 30 seconds. This is an existing cloud scheduler and does not require the developer PC.
+- The `supabase_realtime` publication currently contains no tables. Keep sensitive Realtime disabled until a verified Supabase Auth/JWT identity bridge and organization-scoped RLS policies exist.
+- Supabase issues include a warning that `public.rescueiq_process_escalations()` has mutable `search_path`. Migration `005_harden_escalation_search_path.sql` is prepared in the feature branch but not applied. Two unused-index findings are informational; do not remove indexes without workload evidence.
+
+### Cloud-only architecture decisions
+
+- Windows Task Scheduler, local background workers, local ClamAV, local database backup execution, local Redis, and developer-PC filesystem paths are not production dependencies. Existing scripts/containers may remain development-only and must be clearly marked as such.
+- Production malware scanning must use an approved HTTPS cloud scanner or isolated cloud scanning service. Until provisioned, uploads remain fail-closed; no evidence is approved when scanning is missing, stale, or failed.
+- Production backup/export, AES-256-GCM envelope encryption, KMS key wrapping, off-site replication, retention, and isolated restore require a managed cloud job runner, independent object-storage destination, and managed KMS. None is currently provisioned. Do not implement `pg_dump` inside a Vercel request function or rely on Supabase Vault in the same project as independent disaster-recovery key escrow.
+- The Supabase Free plan and Vercel Hobby plan are not accepted as the final tier for real emergency organizations or an uptime/security SLA. Any upgrade or billable third-party service requires explicit owner approval.
+
+### Immediate Vercel owner action
+
+Connect the existing Vercel project to the GitHub repository in the Vercel dashboard. This is an account-level integration action not exposed by the available connection tools. After the owner completes it, re-read project Git linkage, configure branch/environment separation, and verify preview deployment wiring. No deployment is authorized by this step.
