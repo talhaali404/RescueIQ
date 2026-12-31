@@ -2863,7 +2863,7 @@ def install_organization_network(
         limit, offset = page
         with connect() as db:
             rows = db.execute("""
-                SELECT c.id, c.incident_id, c.organization_id, c.created_by, c.created_at,
+                SELECT c.id, CAST(c.id AS TEXT) AS id_string, c.incident_id, c.organization_id, c.created_by, c.created_at,
                        i.title AS incident_title, o.name AS organization_name,
                        (SELECT MAX(m.id) FROM network_messages m WHERE m.conversation_id=c.id) AS last_message_id,
                        (SELECT MAX(m.created_at) FROM network_messages m WHERE m.conversation_id=c.id) AS last_message_at
@@ -2885,7 +2885,7 @@ def install_organization_network(
         limit, offset = page
         with connect() as db:
             rows = db.execute("""
-                SELECT c.id, c.incident_id, c.organization_id, c.created_by, c.created_at,
+                SELECT c.id, CAST(c.id AS TEXT) AS id_string, c.incident_id, c.organization_id, c.created_by, c.created_at,
                        i.title AS incident_title,
                        (SELECT MAX(m.id) FROM network_messages m WHERE m.conversation_id=c.id) AS last_message_id,
                        (SELECT MAX(m.created_at) FROM network_messages m WHERE m.conversation_id=c.id) AS last_message_at
@@ -3126,7 +3126,8 @@ def install_organization_network(
                         publisher.close()
                 except Exception:
                     app.logger.exception("Network message saved but live notification publish failed")
-            return jsonify({"message_id": message_id, "conversation_id": conversation_id}), 201 if created else 200
+            return jsonify({"message_id": message_id, "message_id_string": str(message_id),
+                            "conversation_id": conversation_id}), 201 if created else 200
 
         with connect() as db:
             if not conversation_access(db, conversation_id):
@@ -3138,7 +3139,7 @@ def install_organization_network(
                 return json_error("after_id must be a non-negative 64-bit integer.")
             if raw_after_id is None:
                 rows = db.execute("""
-                    SELECT m.id, m.sender_user_id, u.name AS sender_name,
+                    SELECT m.id, CAST(m.id AS TEXT) AS id_string, m.sender_user_id, u.name AS sender_name,
                            m.message_text, m.created_at
                     FROM network_messages m JOIN users u ON u.id=m.sender_user_id
                     WHERE m.conversation_id=? ORDER BY m.id DESC LIMIT 100
@@ -3146,15 +3147,16 @@ def install_organization_network(
                 rows = list(reversed(rows))
             else:
                 rows = db.execute("""
-                    SELECT m.id, m.sender_user_id, u.name AS sender_name,
+                    SELECT m.id, CAST(m.id AS TEXT) AS id_string, m.sender_user_id, u.name AS sender_name,
                            m.message_text, m.created_at
                     FROM network_messages m JOIN users u ON u.id=m.sender_user_id
                     WHERE m.conversation_id=? AND m.id>?
                     ORDER BY m.id ASC LIMIT 100
                 """, (conversation_id, after_id)).fetchall()
         messages = [dict(row) for row in rows]
-        return jsonify({"messages": messages,
-                        "next_after_id": messages[-1]["id"] if messages else after_id,
+        next_after_id = messages[-1]["id"] if messages else after_id
+        return jsonify({"messages": messages, "next_after_id": next_after_id,
+                        "next_after_id_string": str(next_after_id),
                         "has_more": raw_after_id is not None and len(messages) == 100})
 
     @bp.route("/api/network/conversations/<int(min=1,max=9223372036854775807):conversation_id>/read", methods=["GET", "POST"])
@@ -3173,8 +3175,14 @@ def install_organization_network(
             if request.method == "POST":
                 data = payload()
                 raw_message_id = data.get("message_id")
-                if (isinstance(raw_message_id, bool) or not isinstance(raw_message_id, int)
-                        or raw_message_id < 0 or raw_message_id > 9223372036854775807):
+                if isinstance(raw_message_id, bool) or not isinstance(raw_message_id, (int, str)):
+                    return json_error("message_id must be a non-negative 64-bit integer.")
+                if isinstance(raw_message_id, str) and (
+                        not raw_message_id.isascii() or not raw_message_id.isdecimal()
+                        or len(raw_message_id) > 19):
+                    return json_error("message_id must be a non-negative 64-bit integer.")
+                raw_message_id = int(raw_message_id)
+                if raw_message_id < 0 or raw_message_id > 9223372036854775807:
                     return json_error("message_id must be a non-negative 64-bit integer.")
                 if raw_message_id:
                     exists = db.execute("""
@@ -3204,14 +3212,17 @@ def install_organization_network(
                                        conversation_id, {"last_read_message_id": receipt["last_read_message_id"]})
                 return jsonify({"conversation_id": conversation_id,
                                 "last_read_message_id": receipt["last_read_message_id"],
+                                "last_read_message_id_string": str(receipt["last_read_message_id"]),
                                 "updated_at": receipt["updated_at"]})
             receipt = db.execute("""
                 SELECT last_read_message_id, updated_at
                 FROM organization_conversation_reads
                 WHERE conversation_id=? AND user_id=?
             """, (conversation_id, user_id)).fetchone()
+        last_read_message_id = receipt["last_read_message_id"] if receipt else 0
         return jsonify({"conversation_id": conversation_id,
-                        "last_read_message_id": receipt["last_read_message_id"] if receipt else 0,
+                        "last_read_message_id": last_read_message_id,
+                        "last_read_message_id_string": str(last_read_message_id),
                         "updated_at": receipt["updated_at"] if receipt else None})
 
     app.register_blueprint(bp)
