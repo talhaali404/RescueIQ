@@ -84,3 +84,8 @@ The administrator-only calibration CSV response is marked no-store, served as an
 The Vercel `/api/cron/escalations` endpoint now rejects scheduler configuration unless the selected `RESCUEIQ_CRON_SECRET` (or fallback `CRON_SECRET`) contains at least 32 characters, matching migration 008's Vault preflight. Missing or undersized configuration returns 503 before request authentication; the endpoint continues to use constant-time comparison for supplied credentials. Existing Vercel and Vault values were not read or changed, and the migration was not applied. No tests, builds, lint, QA, security scans or runtime checks were run.
 
 The secret selection also treats an explicitly empty `RESCUEIQ_CRON_SECRET` as unset and falls back to `CRON_SECRET`, avoiding an accidental 503 when a blank primary variable coexists with a valid legacy fallback. A non-empty primary value still takes precedence and must meet the 32-character minimum.
+
+
+## Cloud scheduler request contract
+
+The `/api/cron/escalations` endpoint accepts authenticated POST requests only. Supabase Cron/pg_net uses POST; GET requests are not a supported trigger path. The endpoint requires a configured 32-character-minimum server-side secret and continues to run the idempotent escalation workflow.
