@@ -22,6 +22,9 @@ DB_PATH = os.environ.get(
 # simulation history in the same persistent Supabase database as the app.
 def init_butterfly_db():
     if USE_POSTGRES:
+        # PostgreSQL schema is migration-managed; serverless imports must not run DDL.
+        return
+    else:
         with connect_database(DB_PATH) as db:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS butterfly_runs (
