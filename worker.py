@@ -4,8 +4,13 @@ Run one worker for a SQLite deployment. PostgreSQL deployments may run more
 than one worker because due incidents are claimed with row-level locking.
 The web application must be served separately through a production WSGI server.
 """
+import os
 import signal
 import threading
+
+# This process owns its own escalation loop; do not also start the WSGI
+# module's optional embedded daemon thread during import.
+os.environ["RESCUEIQ_DISABLE_EMBEDDED_ESCALATION_WORKER"] = "1"
 
 from app import app, process_escalations, ESCALATION_POLL_SECONDS, USE_POSTGRES, connect, utc_text
 
