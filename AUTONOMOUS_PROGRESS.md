@@ -90,7 +90,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Regression coverage was added for the above cases; tests have not been executed under the current instruction.
 
 ## Current active task
-Continue API workflow hardening after the latest source review. Organization review, membership invitation, unit/device naming, dispatch offer/decision/confirmation, and conversation message endpoints now reject non-string payload values and over-limit text instead of coercing arbitrary JSON values into strings. Continue reviewing resource bounds, transaction/error handling, and desktop workflow integration. No execution checks were run.
+Continue API workflow hardening after the latest source review. Organization review, membership invitation, unit/device naming, dispatch offer/decision/confirmation, and conversation message endpoints now reject non-string payload values and over-limit text instead of coercing arbitrary JSON values into strings. Dispatch-offer creation now serializes incident/organization lifecycle checks, and conversation creation locks its incident and organization records before insertion. Continue reviewing resource bounds, transaction/error handling, and desktop workflow integration. No execution checks were run.
 
 ## Remaining implementation tasks
 1. Finish the source-level evidence-worker and realtime-gateway lifecycle review; make only justified narrow fixes.
@@ -107,7 +107,7 @@ Continue API workflow hardening after the latest source review. Organization rev
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`a42802dd96cc4241b7058a90bbb581b2c6572da4`
+`6790d2880e66c5ca699304419f9d518924c2dcd5`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -155,3 +155,6 @@ Escalation worker lifecycle hardening: importing the Flask application from the 
 
 
 API payload validation hardening: mutating Network endpoints now enforce text types for organization review notes, member email/roles, unit and device names, registration codes, dispatch messages/decisions/notes, and conversation messages. Overlong notes/messages/codes are rejected instead of silently truncated. This prevents malformed JSON objects, arrays, numbers, booleans and nulls from being coerced into operator-facing text. No tests, builds, lint, QA, security scans, or manual checks were run.
+
+
+Concurrent lifecycle hardening: dispatch-offer creation now locks the incident against closure and locks eligible organizations in stable ID order before inserting offers, preventing stale active-state decisions and reducing multi-organization lock-order deadlocks. Conversation creation now locks the incident and active organization before insertion on PostgreSQL. No tests, builds, lint, QA, security scans, or manual checks were run.
