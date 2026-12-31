@@ -1771,3 +1771,13 @@ Commits:
 - `2389e1906c8fa20a568b5fe711e5fa9ac8e7338b` — document cloud SLA scheduler in AI/SLA notes.
 - `9e4fe74519c0e6b55efe47d6d8eb5de927b262dd` — document Vault prerequisites.
 - `99e94dda7f80ce947632f214ddea9b74b48228a6` — record cloud SLA scheduler status.
+
+
+## Cloud escalation trigger secret-strength alignment — 2026-12-31
+
+- [x] The authenticated Vercel escalation endpoint now requires the configured `RESCUEIQ_CRON_SECRET` (or `CRON_SECRET` fallback) to be at least 32 characters before accepting scheduler requests, matching migration 008's Vault validation.
+- [x] Documented the configuration requirement and 503 behavior for missing/undersized secrets.
+- [ ] Existing Vercel/Vault secret values remain uninspected and unchanged; migration 008 remains unapplied. No tests, builds, lint, QA, security scans or runtime checks were run. No merge or deployment was performed.
+
+Commits:
+- `8cceae9b75e8dfd1ec0aaa2fcbd3380dd9acfd2d` — require high-entropy secret for cloud escalation trigger.
