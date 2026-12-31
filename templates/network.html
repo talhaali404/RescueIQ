@@ -659,8 +659,8 @@
    try{
     const data=await api('/api/network/admin/organizations?status=ACTIVE');
     if(loadVersion!==adminOrganizationsLoadVersion)return;
-    $('conversationOrganizationId').innerHTML='<option value="">Select organization</option>'+data.organizations.map(org=>'<option value="'+org.id+'">'+esc(org.name)+'</option>').join('');
-    $('dispatchOrganizationChoices').innerHTML=data.organizations.length?data.organizations.map(org=>'<label class="network-item"><span><input type="checkbox" name="dispatchOrganizationId" value="'+org.id+'"> '+esc(org.name)+' · '+esc(org.district)+', '+esc(org.province)+'</span></label>').join(''):'<div class="network-empty">No verified organizations are available.</div>';
+    $('conversationOrganizationId').innerHTML='<option value="">Select organization</option>'+data.organizations.map(org=>'<option value="'+(org.id_string||org.id)+'">'+esc(org.name)+'</option>').join('');
+    $('dispatchOrganizationChoices').innerHTML=data.organizations.length?data.organizations.map(org=>'<label class="network-item"><span><input type="checkbox" name="dispatchOrganizationId" value="'+(org.id_string||org.id)+'"> '+esc(org.name)+' · '+esc(org.district)+', '+esc(org.province)+'</span></label>').join(''):'<div class="network-empty">No verified organizations are available.</div>';
    }catch(error){if(loadVersion===adminOrganizationsLoadVersion)$('dispatchOrganizationChoices').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
   }
   let adminDispatchLoadVersion=0;
