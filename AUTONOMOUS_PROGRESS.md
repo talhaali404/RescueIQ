@@ -756,3 +756,11 @@ PR #53 remains open and draft, unmerged and undeployed.
 - The script checks sensitive directory trees for reparse points and fails closed rather than applying recursive ACL changes through an unexpected link. The key and repository `.env` remain individually restricted.
 - Updated `INFRASTRUCTURE_READINESS.md` to remove the outdated statement that the task runs as the registering account and to describe the dedicated account and recursive ACL behavior accurately.
 - This remains source preparation only. The recursive ACL behavior has not been executed or verified on Windows; effective access paths and permissions must still be inspected on the authorized staging host. No tests or runtime checks were run.
+
+
+### NTFS explicit-ACE removal refinement — 2026-12-31
+
+- Source review identified that removing inherited permissions alone does not necessarily remove pre-existing explicit ACEs for other principals.
+- Updated the Windows ACL preparation routine to reset existing ACL entries on each protected file/tree first, then remove inherited permissions and grant access to only the selected task identity and SYSTEM. Directory trees are processed recursively; reparse points cause a fail-closed stop.
+- Updated readiness documentation to describe the stronger ACL sequence accurately.
+- This is not evidence of effective Windows ACL security: the commands have not been executed on an authorized host and must be inspected there. No unrelated directories are targeted by the script. No tests/runtime checks were run.
