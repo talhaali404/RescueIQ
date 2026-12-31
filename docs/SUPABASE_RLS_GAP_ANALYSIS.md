@@ -121,3 +121,15 @@ To avoid making the optional dedicated database role a hard deployment prerequis
 The second mode matches the existing Network migration, which grants access only to `service_role` and revokes direct `anon`/`authenticated` access. Because `service_role` bypasses RLS, this mode does **not** provide database-enforced tenant isolation. The effective tenant boundary remains the existing Flask session, organization-membership and resource-authorization checks in `organization_network.py`. The service key/database credentials must remain server-only and must never be sent to browser or Android clients.
 
 This is a supported prototype/controlled-staging compatibility mode, not a production security certification. A non-BYPASSRLS role with tenant-aware policies remains the preferred production hardening path. The readiness check rejects superuser connections and still requires all twelve Network tables to have FORCE RLS enabled plus an explicit policy for the configured backend role. No live database role, policy, migration, secret or data was changed.
+
+## Live Network schema and backend role update — 2026-12-31
+
+Migration 003 was applied to the existing RescueIQ Supabase project after the owner requested removal of Phase 1 blockers. All twelve Network tables are now present. A live catalog query confirmed `relrowsecurity=true`, `relforcerowsecurity=true`, and the explicit `service_role` policy on every Network table. The migration is recorded in Supabase migration history as `national_emergency_network_schema`.
+
+The Flask and auxiliary PostgreSQL connection adapters now transaction-locally assume `service_role` when the login role is permitted to do so. A rolled-back SQL verification confirmed the current Supabase `postgres` login can assume `service_role`; the role switch is transaction-local and does not persist across pooled requests. The readiness check evaluates the effective transaction role, not the original login role.
+
+Security boundary: Supabase `service_role` has `BYPASSRLS`. The above is a backend-only compatibility mode and is **not** database-enforced tenant isolation. The Flask backend remains the only Network data client and must enforce session authentication, active organization membership, resource ownership, role checks and device-token authorization on every route. Never expose the database URL or service-role credentials to browser or Android clients. A dedicated non-BYPASSRLS role with tenant-aware policies remains a stronger future hardening option.
+
+The live escalation function was also re-hardened using a forward migration. `pg_proc.proconfig` now contains `search_path=pg_catalog, public`, and the Supabase Security Advisor security check returns no findings. The previous mutable-search-path warning is resolved.
+
+Vercel has not been deployed after these source changes. The Vercel runtime role and readiness behavior remain unverified until an approved deployment.
