@@ -1399,3 +1399,20 @@ This checkpoint records source implementation only; Android build/physical-devic
 Commits:
 - `b3f590b0f9b0b8db6cfe20f95ac28d2e8a5bb5b2` — add provenance-validated human label dataset import.
 - `e397e30efd07ce3ab2716154218869508ab16d60` — document audited dataset import.
+
+
+## Follow-up corrections — SLA filters and notification-independent inbox sync (2026-12-31)
+
+- [x] Added database-side filters for approaching/breached review and response SLAs, using each severity's current policy; pagination preserves the selected SLA filter.
+- [x] Changed Android dispatch polling so notification permission is no longer a prerequisite for inbox synchronization. Validated confirmed assignments are persisted to encrypted state and the cursor advances even when OS notifications are disabled; OS notification delivery is conditional on permission and app notification settings.
+- [x] Updated Android documentation to state that already-cursored items remain available in the in-app inbox but are not replayed as OS notifications if permission is granted later.
+- [x] Refreshed AI intelligence documentation to remove the stale statement that the dedicated triage queue/SLA workflow is not yet implemented.
+- [ ] Pending-offer accept/reject still requires secure human mobile authentication; unit device credentials are not treated as organization membership credentials.
+- [ ] Android SDK build/physical-device acceptance and scheduler notification delivery remain unverified. No tests/builds/QA/security scans were run.
+
+Commits:
+- `30efc022488f751412eef61220a375581f5432f9` — add server-side triage SLA status filters.
+- `0b8ecb40e979b7b20057701a2e06944328f63308` — expose SLA status filters.
+- `66892a787f3a01dffb3f6fd335028c99bf39e83d` — keep encrypted inbox sync independent of notification permission.
+- `9c1810b6c4e9d556c70eccf012c6b8668aa29042` — clarify notification-disabled inbox behavior.
+- `bfe2b65c395d67cb18fc664cc09d0b355a97c4d8` — refresh AI triage documentation.
