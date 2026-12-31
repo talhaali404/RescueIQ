@@ -280,3 +280,6 @@ Dispatch response messaging: exact retries and first-time responses now return d
 
 
 Reassignment retry response accuracy: an idempotent reassignment retry now reports only the current unit ID instead of falsely labeling that same unit as the previous assignment. No checks were run.
+
+
+Realtime lease clock consistency: WebSocket connection claim/refresh Lua scripts now use Redis TIME rather than gateway process clocks, preventing clock skew between gateway instances from incorrectly expiring active leases or extending stale ones. The Network API guide documents the shared Redis clock. No tests or multi-instance load checks were run.
