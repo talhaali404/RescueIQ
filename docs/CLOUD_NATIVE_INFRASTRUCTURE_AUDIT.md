@@ -127,3 +127,11 @@ Production must not depend on the developer's PC, Windows Task Scheduler, local 
 - SECRET_KEY, CRON_SECRET, and RESCUEIQ_CRON_SECRET are each configured as one secret entry targeting both preview and production. Separate preview credentials should be created/rotated before untrusted feature-branch previews are enabled. No secret was decrypted, rotated, or changed.
 - Supabase S3 access-key and secret-key entries are separately scoped to development, preview, and production; bucket and endpoint config values are shared across those scopes. Actual bucket mapping remains unverified.
 - RESCUEIQ_ALLOW_EPHEMERAL_RATE_LIMIT=1 is present in both scopes, but the new code accepts this exception only when DEMO_MODE is enabled. Both scopes currently have DEMO_MODE=0, so production/preview use shared PostgreSQL storage by default when their database URL is configured.
+
+
+## RLS and Storage policy audit — 2026-12-31
+
+- Read-only inventory: 16 public tables; all 16 have RLS enabled, all have at least one policy, and none have FORCE ROW LEVEL SECURITY enabled.
+- Existing public policies are backend service_role policies; there are no organization-aware authenticated-user policies. This is consistent with the current Flask-session/backend-only access model but does not enable direct browser/mobile access or Supabase Realtime.
+- storage.objects has RLS enabled; no Storage object or bucket policies are present. The existing evidence bucket is private and accessed through server-side S3-compatible credentials, which bypass Storage RLS. Never expose those credentials to clients.
+- No direct client-role access was added. The database connection role in Vercel was not inspected because the connection string was not decrypted. Review and replace any broad postgres-owner runtime credential with a dedicated least-privilege backend role before real emergency operations.
