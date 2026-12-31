@@ -22,6 +22,7 @@ import uuid
 import io
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache, wraps
+from urllib.parse import urlsplit
 
 import boto3
 import requests
@@ -211,8 +212,120 @@ def _clamav_signature_freshness(host, port, timeout):
     return {"database_version": parts[1], "signature_age_seconds": int(max(0, age_seconds))}
 
 
+def _cloud_scanner_config():
+    """Return validated credentials and limits for the private cloud scanner API."""
+    base_url = os.environ.get("RESCUEIQ_CLOUD_SCANNER_URL", "").strip().rstrip("/")
+    token = os.environ.get("RESCUEIQ_CLOUD_SCANNER_TOKEN", "").strip()
+    try:
+        timeout = float(os.environ.get("RESCUEIQ_CLOUD_SCANNER_TIMEOUT", "20"))
+        max_age = int(os.environ.get("RESCUEIQ_CLOUD_SCANNER_MAX_SIGNATURE_AGE_SECONDS", "604800"))
+    except (TypeError, ValueError) as exc:
+        raise EvidenceMalwareScanUnavailable("Cloud malware scanner settings are invalid.") from exc
+    parsed = urlsplit(base_url)
+    if (
+        parsed.scheme != "https" or not parsed.hostname or parsed.username
+        or parsed.password or parsed.query or parsed.fragment
+        or not token or len(token) < 32
+        or not 1 <= timeout <= 60
+        or not 3600 <= max_age <= 2592000
+    ):
+        raise EvidenceMalwareScanUnavailable("Cloud malware scanner settings are invalid.")
+    return base_url, token, timeout, max_age
+
+
+def _cloud_scanner_signature(data, max_age):
+    """Validate a cloud scanner signature timestamp and version."""
+    if not isinstance(data, dict):
+        raise EvidenceMalwareScanUnavailable("Cloud malware scanner returned an invalid response.")
+    version = data.get("signature_version")
+    raw_updated = data.get("signature_updated_at")
+    if not isinstance(version, str) or not version.strip() or len(version) > 128:
+        raise EvidenceMalwareScanUnavailable("Cloud malware scanner signature version is missing.")
+    if not isinstance(raw_updated, str) or len(raw_updated) > 64:
+        raise EvidenceMalwareScanUnavailable("Cloud malware scanner signature timestamp is missing.")
+    try:
+        updated_at = datetime.fromisoformat(raw_updated.replace("Z", "+00:00"))
+        if updated_at.tzinfo is None:
+            raise ValueError("timezone is required")
+        age = (datetime.now(timezone.utc) - updated_at.astimezone(timezone.utc)).total_seconds()
+    except (TypeError, ValueError) as exc:
+        raise EvidenceMalwareScanUnavailable("Cloud malware scanner signature timestamp is invalid.") from exc
+    if age < -300 or age > max_age:
+        raise EvidenceMalwareScanUnavailable("Cloud malware scanner signatures are stale or invalid.")
+    return version.strip(), updated_at.astimezone(timezone.utc)
+
+
+def _cloud_scanner_health():
+    """Check authenticated cloud scanner readiness and signature freshness."""
+    base_url, token, timeout, max_age = _cloud_scanner_config()
+    try:
+        response = requests.get(
+            f"{base_url}/health",
+            headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+            timeout=(3, timeout),
+            allow_redirects=False,
+        )
+    except requests.RequestException as exc:
+        raise EvidenceMalwareScanUnavailable("Cloud malware scanner is unreachable.") from exc
+    if response.status_code != 200 or len(response.content) > 16384:
+        raise EvidenceMalwareScanUnavailable("Cloud malware scanner is not ready.")
+    try:
+        data = response.json()
+    except ValueError as exc:
+        raise EvidenceMalwareScanUnavailable("Cloud malware scanner health response is invalid.") from exc
+    if not isinstance(data, dict) or data.get("status") != "ready":
+        raise EvidenceMalwareScanUnavailable("Cloud malware scanner is not ready.")
+    _cloud_scanner_signature(data, max_age)
+    return True
+
+
+def _scan_evidence_cloud(stream):
+    """Scan exact evidence bytes through the authenticated cloud scanner contract."""
+    base_url, token, timeout, max_age = _cloud_scanner_config()
+    stream.seek(0)
+    try:
+        raw = stream.read(MAX_EVIDENCE_BYTES + 1)
+        if not raw or len(raw) > MAX_EVIDENCE_BYTES:
+            raise EvidenceMalwareScanUnavailable("Evidence exceeds the cloud scanner size limit.")
+        digest = hashlib.sha256(raw).hexdigest()
+        response = requests.post(
+            f"{base_url}/v1/scan",
+            data=raw,
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Content-Type": "application/octet-stream",
+                "Accept": "application/json",
+                "X-RescueIQ-SHA256": digest,
+                "X-RescueIQ-Content-Length": str(len(raw)),
+            },
+            timeout=(3, timeout),
+            allow_redirects=False,
+        )
+    except requests.RequestException as exc:
+        raise EvidenceMalwareScanUnavailable("Cloud malware scanner is unreachable.") from exc
+    finally:
+        stream.seek(0)
+    if response.status_code != 200 or len(response.content) > 16384:
+        raise EvidenceMalwareScanUnavailable("Cloud malware scanner did not return an accepted verdict.")
+    if not response.headers.get("Content-Type", "").lower().startswith("application/json"):
+        raise EvidenceMalwareScanUnavailable("Cloud malware scanner response type is invalid.")
+    try:
+        data = response.json()
+    except ValueError as exc:
+        raise EvidenceMalwareScanUnavailable("Cloud malware scanner response is invalid.") from exc
+    _cloud_scanner_signature(data, max_age)
+    verdict = data.get("verdict") if isinstance(data, dict) else None
+    if verdict not in {"CLEAN", "INFECTED"}:
+        raise EvidenceMalwareScanUnavailable("Cloud malware scanner returned an unknown verdict.")
+    if data.get("sha256") != digest:
+        raise EvidenceMalwareScanUnavailable("Cloud malware scanner verdict does not match the uploaded bytes.")
+    return verdict
+
+
 def _scan_evidence(stream):
-    """Scan an evidence stream through a private ClamAV daemon (INSTREAM)."""
+    """Scan through the configured cloud scanner, or local ClamAV in development."""
+    if os.environ.get("RESCUEIQ_CLOUD_SCANNER_URL", "").strip():
+        return _scan_evidence_cloud(stream)
     host = os.environ.get("RESCUEIQ_CLAMAV_HOST", "").strip()
     if not host:
         raise EvidenceMalwareScanUnavailable("Evidence malware scanning is not configured.")
