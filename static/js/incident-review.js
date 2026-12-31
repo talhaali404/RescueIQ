@@ -6,15 +6,32 @@
   const label=panel.querySelector("[data-review-state-label]");
   const buttons=[...panel.querySelectorAll("[data-review-choice]")];
   const csrf=document.querySelector('meta[name="csrf-token"]')?.content;
+  const categories=["Fire","Medical","Road Accident","Security","Flood","Other"];
+  const currentCategory=document.querySelector(".detail-facts div:first-child b")?.textContent?.trim()||"";
+  const categoryLabel=document.createElement("label");
+  categoryLabel.htmlFor="incidentVerifiedCategory";
+  categoryLabel.textContent="Human-reviewed category (required to confirm)";
+  const categorySelect=document.createElement("select");
+  categorySelect.id="incidentVerifiedCategory";
+  categorySelect.className="incident-verified-category";
+  categories.forEach(category=>{
+    const option=document.createElement("option");
+    option.value=category;option.textContent=category;
+    option.selected=category===currentCategory;
+    categorySelect.appendChild(option);
+  });
+  const noteLabel=note?.previousElementSibling;
+  if(noteLabel){noteLabel.before(categoryLabel,categorySelect);}
   if(!csrf){feedback.textContent="Security token is unavailable. Refresh this page and try again.";feedback.classList.add("is-error");return;}
   buttons.forEach(button=>button.addEventListener("click",async()=>{
     const state=button.dataset.reviewChoice;
     const operatorNote=(note?.value||"").trim();
     if((state==="SUSPECTED"||state==="CONFIRMED")&&!operatorNote){feedback.textContent="Add an evidence-based operator note before marking this report suspected or confirmed.";feedback.className="review-feedback is-error";note?.focus();return;}
+    if(state==="CONFIRMED"&&!categorySelect.value){feedback.textContent="Choose the category verified by the human operator before confirming this report.";feedback.className="review-feedback is-error";categorySelect.focus();return;}
     buttons.forEach(item=>item.disabled=true);
     feedback.textContent="Saving the human verification decision…";feedback.className="review-feedback";
     try{
-      const response=await fetch("/api/incidents/"+encodeURIComponent(panel.dataset.incidentId)+"/review",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json","X-CSRFToken":csrf},body:JSON.stringify({review_state:state,note:operatorNote}),cache:"no-store"});
+      const response=await fetch("/api/incidents/"+encodeURIComponent(panel.dataset.incidentId)+"/review",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json","X-CSRFToken":csrf},body:JSON.stringify({review_state:state,note:operatorNote,verified_category:categorySelect.value}),cache:"no-store"});
       const data=await response.json().catch(()=>({}));
       if(!response.ok||!data.success)throw new Error(data.message||"Could not save the verification decision.");
       panel.dataset.reviewState=state;
