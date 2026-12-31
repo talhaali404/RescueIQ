@@ -459,3 +459,11 @@ The authoritative current provider inspection is recorded in [docs/CLOUD_NATIVE_
 - Shared/global API rate limiting, Realtime auth/JWT/RLS bridge, and operational alert destinations.
 
 No provider resource, environment variable, database object, DNS record, deployment, or production data was changed during the audit. PR #53 remains open/draft; no merge or deployment.
+
+
+## Versioned Network schema preparation — 2026-12-31
+
+- Added `migrations/postgresql/003_national_emergency_network.sql` with the 12 organization/network tables, compatibility columns, foreign keys, indexes, scan-state fail-closed defaults, and service-role-only RLS/grants.
+- Updated `app.py:init_db()` so PostgreSQL/Vercel startup performs no schema DDL. Local SQLite development continues to initialize its local schema.
+- The SQL file is prepared only. It has not been applied to any Supabase project. The current connected RescueIQ database is populated and has no confirmed isolated staging target; do not apply the migration there until the target is explicitly designated and backed up.
+- No tests, builds, lint, security scans, migration dry-run, or runtime verification were run. No database objects or records were changed.
