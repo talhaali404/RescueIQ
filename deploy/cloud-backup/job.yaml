@@ -1,0 +1,63 @@
+apiVersion: run.googleapis.com/v1
+kind: Job
+metadata:
+  name: rescueiq-cloud-backup
+spec:
+  template:
+    spec:
+      taskCount: 1
+      parallelism: 1
+      template:
+        spec:
+          serviceAccountName: rescueiq-backup-runner@PROJECT_ID.iam.gserviceaccount.com
+          maxRetries: 2
+          timeoutSeconds: 7200s
+          containers:
+            - image: REGION-docker.pkg.dev/PROJECT_ID/ARTIFACT_REPOSITORY/rescueiq-cloud-backup:RELEASE_TAG
+              resources:
+                limits:
+                  cpu: "4"
+                  memory: 16Gi
+              env:
+                - name: RESCUEIQ_BACKUP_SOURCE_PROJECT_REF
+                  value: SUPABASE_PROJECT_REF
+                - name: RESCUEIQ_BACKUP_GCS_BUCKET
+                  value: INDEPENDENT_BACKUP_BUCKET
+                - name: RESCUEIQ_BACKUP_KMS_KEY_NAME
+                  value: projects/KEY_PROJECT/locations/KEY_REGION/keyRings/KEY_RING/cryptoKeys/RESCUEIQ_BACKUP
+                - name: RESCUEIQ_BACKUP_DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: rescueiq-backup-database-url
+                      key: latest
+                - name: RESCUEIQ_BACKUP_STORAGE_ENDPOINT_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: rescueiq-evidence-s3-endpoint
+                      key: latest
+                - name: RESCUEIQ_BACKUP_STORAGE_REGION
+                  valueFrom:
+                    secretKeyRef:
+                      name: rescueiq-evidence-s3-region
+                      key: latest
+                - name: RESCUEIQ_BACKUP_STORAGE_BUCKET
+                  valueFrom:
+                    secretKeyRef:
+                      name: rescueiq-evidence-s3-bucket
+                      key: latest
+                - name: RESCUEIQ_BACKUP_STORAGE_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: rescueiq-evidence-s3-access-key-id
+                      key: latest
+                - name: RESCUEIQ_BACKUP_STORAGE_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: rescueiq-evidence-s3-secret-access-key
+                      key: latest
+                - name: RESCUEIQ_BACKUP_EVIDENCE_BUCKET
+                  value: EXISTING_PRIVATE_EVIDENCE_BUCKET
+                - name: RESCUEIQ_BACKUP_EVIDENCE_PREFIX
+                  value: private/organization-evidence/
+                - name: RESCUEIQ_BACKUP_MAX_EVIDENCE_BYTES
+                  value: "2147483648"
