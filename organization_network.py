@@ -2928,6 +2928,15 @@ def install_organization_network(
                   AND dr.id>? AND i.status NOT IN ('Resolved','Closed','Cancelled')
                 ORDER BY dr.id ASC LIMIT 21
             """, (device["organization_id"], after_offer_id)).fetchall()
+            offer_status_rows = db.execute("""
+                SELECT dr.id AS offer_id, dr.incident_id, dr.status,
+                       dr.responded_at, dr.response_note, dr.confirmed_at,
+                       dr.unit_id, i.status AS incident_status
+                FROM dispatch_requests dr
+                JOIN incidents i ON i.id=dr.incident_id
+                WHERE dr.organization_id=?
+                ORDER BY dr.id DESC LIMIT 100
+            """, (device["organization_id"],)).fetchall()
         has_more = len(rows) > 20
         selected = rows[:20]
         next_after = selected[-1]["dispatch_id"] if selected else after_id
@@ -2943,6 +2952,7 @@ def install_organization_network(
             "pending_offers": [dict(row) for row in selected_offers],
             "next_offer_after_id": next_offer_after,
             "has_more_offers": has_more_offers,
+            "offer_statuses": [dict(row) for row in offer_status_rows],
             "dispatch_acceptance_required": "human_dispatcher_confirmation_already_recorded",
             "offer_decision_required": "authorized_human_organization_membership",
         })
