@@ -2416,6 +2416,24 @@ def dashboard():
         incidents = db.execute("""
             SELECT * FROM incidents ORDER BY priority DESC, id DESC
         """).fetchall()
+        review_states = {}
+        review_events = db.execute("""
+            SELECT entity_id, details_json
+            FROM audit_events
+            WHERE entity_type='incident' AND action='incident.review_state_changed'
+            ORDER BY id DESC LIMIT 5000
+        """).fetchall()
+        for review_event in review_events:
+            incident_key = review_event["entity_id"]
+            if incident_key in review_states:
+                continue
+            try:
+                review_details = json.loads(review_event["details_json"] or "{}")
+                state_value = str(review_details.get("review_state", "")).upper()
+                if state_value in {"SUSPECTED", "UNVERIFIED", "CONFIRMED"}:
+                    review_states[incident_key] = state_value
+            except (TypeError, ValueError, AttributeError):
+                continue
         stats = {
             "total": db.execute("SELECT COUNT(*) FROM incidents").fetchone()[0],
             "critical": db.execute(
@@ -2435,7 +2453,8 @@ def dashboard():
     return render_template(
         "dashboard.html", incidents=incidents, stats=stats,
         ml_available=ML_AVAILABLE, teams=teams,
-        dashboard_auto_map_enabled=dashboard_auto_map_enabled
+        dashboard_auto_map_enabled=dashboard_auto_map_enabled,
+        review_states=review_states
     )
 
 
