@@ -518,3 +518,11 @@ No provider resource, environment variable, database object, DNS record, deploym
 - RESCUEIQ_ENV=production and RESCUEIQ_DEMO_MODE=0 are shared across both scopes. Preview remains production-hardened, but should receive a dedicated staging profile after its DB identity is verified.
 - SECRET_KEY, CRON_SECRET, and RESCUEIQ_CRON_SECRET each target both production and preview from a shared secret entry. Separate preview-only secrets should be provisioned before untrusted branch previews are enabled. No secret was read or rotated.
 - Evidence S3 key entries are separately scoped per environment; bucket/endpoint settings are shared and still need mapping verification.
+
+
+## Supabase RLS and Storage audit — 2026-12-31
+
+- Read-only inventory: 16 public tables; all have RLS enabled and at least one policy; none have FORCE RLS.
+- Existing public policies are backend service_role-only; no authenticated organization/membership policies exist. Do not publish Realtime or grant direct client access until those policies and the Auth bridge are implemented.
+- storage.objects has RLS enabled but no policies; the existing evidence bucket is private and accessed by server-side S3-compatible credentials that bypass Storage RLS. Keep those credentials server-only.
+- Vercel database connection identity was not inspected because its secret value was not decrypted. Review whether the runtime uses the postgres owner account; a dedicated least-privilege backend role is required before real emergency operations.
