@@ -37,7 +37,7 @@ This is the first development increment for Priority 1 of the National Emergency
 - The review state is explanatory metadata, not a replacement for the incident lifecycle status.
 - Administrators can assign or hand off an active incident's triage ownership to another active administrator through the CSRF-protected POST `/api/incidents/{id}/triage-assignment` endpoint and desktop incident-detail control. Assignment changes and optional handoff notes are append-only audit events; resolved incidents cannot be assigned, and the action does not change dispatch or verification state. The desktop command-center register also filters by assigned administrator or unassigned status and displays the latest owner badge. Admin analytics summarizes active assignment counts by currently active administrator and separately counts unassigned or inactive-owner incidents.
 - Admin analytics includes active-incident age buckets and verification-state counts for workload visibility; these are informational elapsed-time indicators only, not response-time guarantees or automatic escalation.
-- The workflow is not yet a dedicated triage queue with assignment filtering, workload balancing, configurable SLA policy or notifications.
+- The dedicated paginated triage queue, severity-based configurable SLA targets, latest-state filtering, workload visibility and idempotent administrator notifications are now implemented in source. Runtime behavior and notification delivery remain unverified; the queue is not an auto-dispatch system.
 - No tests, builds, lint, QA, security scans or runtime checks were run as part of the development increments documented here.
 
 
