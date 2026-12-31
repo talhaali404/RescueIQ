@@ -1541,3 +1541,15 @@ Commits:
 
 Commits:
 - `be742532f388d9327b00970ba554502bdacb1119` — bound native human sessions to one hour.
+
+## Android encrypted human-session validation (2026-12-31)
+
+- [x] Extended the Keystore-backed state validator to enforce bounded cookie/CSRF/account metadata and reject malformed or partially populated human-session state.
+- [x] Existing device token and telemetry queue validation remains in place; human session fields are separate and backward-compatible when absent.
+- [x] Documented the validation behavior.
+- [ ] No Android build or runtime validation was performed.
+
+Commits:
+- `99f0fadf4a6b4f4be0ba283c8d455a05cf925f78` — add encrypted human session validation.
+- `e7777e1371e2633f91851806a4fc5c853d46c88d` — correct validation character checks.
+- `0ee5f6c8cb89f04ebbcc153b0dc80e948695c732` — correct Kotlin character literals.
