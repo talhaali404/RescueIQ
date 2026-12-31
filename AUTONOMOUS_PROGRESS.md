@@ -197,3 +197,6 @@ Idempotent create semantics: repeated dispatch-offer submissions and incident/or
 
 
 Evidence authorization race hardening: after the private object is uploaded and scanned, the final database transaction now locks the organization row on PostgreSQL before rechecking evidence-upload permission and committing metadata. This serializes the final authorization decision with organization suspension and membership revocation; an upload that loses access has its uncommitted object removed. No tests, builds, lint, QA, security scans, or manual checks were run.
+
+
+SQLite concurrency hardening: introduced a Network write-transaction helper that acquires `BEGIN IMMEDIATE` before critical read/authorize/write flows on SQLite, while leaving PostgreSQL on its existing targeted row-lock strategy. Applied across membership, unit/device administration, telemetry, evidence review/upload/rescan, dispatch, conversation creation/messaging and read receipts. This closes stale authorization/read-to-write races that SQLite's deferred transaction behavior would otherwise leave open. No checks were run.
