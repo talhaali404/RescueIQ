@@ -102,3 +102,7 @@ PR: #53 — keep OPEN and DRAFT.
 - The readiness preflight enforces the same explicit credential requirement, and the obsolete Cloudflare R2 region-selection branch was removed from the Supabase-only storage client.
 - Reworked the Network dependency preflight to check authenticated HTTPS cloud-scanner configuration rather than requiring a local ClamAV daemon on the developer PC. It reports configuration presence only and explicitly does not claim scanner runtime health; no scanner provider was provisioned.
 - Corrected the dependency preflight so Redis/WebSocket infrastructure is optional when the approved REST polling fallback is in use; it only requires Redis ticket/origin configuration and connectivity when the optional gateway is explicitly enabled.
+
+- Fixed a core production-readiness coupling: an unavailable cloud malware scanner previously caused the entire Flask service readiness endpoint to return 503, taking incidents, dispatch, dashboards and organization workflows offline even though only evidence operations require a clean scan.
+- Core readiness now remains independent of scanner availability while reporting `features.evidence_scanning=blocked`; evidence upload/review/download continue to enforce their own fail-closed scanner requirement. Supabase evidence storage connectivity remains a required production dependency.
+- No runtime checks or tests were run.
