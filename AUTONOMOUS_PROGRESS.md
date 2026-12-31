@@ -301,3 +301,6 @@ Dispatch target feedback: dispatch-offer creation now includes `skipped_organiza
 
 
 Dispatch duplicate feedback: when an incident/organization offer already exists, dispatch creation now returns the existing request ID and status in `existing_offers`, including CANCELLED state, instead of reporting only zero newly created offers. Inactive/missing targets remain listed separately in `skipped_organization_ids`. The API guide documents both fields. No checks were run.
+
+
+Desktop dispatch form reliability: the form now sends incident/organization IDs as decimal strings rather than JavaScript numbers, preserving 64-bit identifiers. Feedback now separately reports new offers, existing offers and inactive/missing targets. The exact Jinja statement/expression sequence parsed successfully and remained unchanged; no manual UI checks were run.
