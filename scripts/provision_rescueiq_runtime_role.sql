@@ -61,8 +61,40 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
     public.organization_evidence
 TO rescueiq_app_runtime;
 
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public
-TO rescueiq_app_runtime;
+-- Grant sequence access only to identity sequences owned by the 12
+-- Network tables. Never grant access to unrelated RescueIQ sequences.
+DO $network_sequences$
+DECLARE
+    table_name TEXT;
+    sequence_name TEXT;
+    network_tables TEXT[] := ARRAY[
+        'organizations',
+        'organization_members',
+        'organization_invitations',
+        'organization_units',
+        'dispatch_requests',
+        'vehicle_location_history',
+        'organization_unit_devices',
+        'organization_device_telemetry_receipts',
+        'network_conversations',
+        'network_messages',
+        'organization_conversation_reads',
+        'organization_evidence'
+    ];
+BEGIN
+    FOREACH table_name IN ARRAY network_tables LOOP
+        sequence_name := pg_catalog.pg_get_serial_sequence(
+            pg_catalog.format('public.%I', table_name), 'id'
+        );
+        IF sequence_name IS NOT NULL THEN
+            EXECUTE pg_catalog.format(
+                'GRANT USAGE, SELECT ON SEQUENCE %s TO rescueiq_app_runtime',
+                sequence_name::regclass
+            );
+        END IF;
+    END LOOP;
+END;
+$network_sequences$;
 
 COMMIT;
 
