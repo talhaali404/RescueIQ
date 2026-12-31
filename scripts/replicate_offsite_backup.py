@@ -69,7 +69,7 @@ def main() -> int:
     created = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
     if created.tzinfo is None:
         raise ValueError("Latest backup manifest timestamp must include a timezone.")
-    raw_max_age = os.environ.get("RESCUEIQ_BACKUP_MAX_AGE_SECONDS", "172800").strip()
+    raw_max_age = os.environ.get("RESCUEIQ_BACKUP_MAX_AGE_SECONDS", "86400").strip()
     if not raw_max_age.isascii() or not raw_max_age.isdecimal() or not 3600 <= int(raw_max_age) <= 604800:
         raise ValueError("RESCUEIQ_BACKUP_MAX_AGE_SECONDS must be between 3600 and 604800.")
     age = (datetime.now(timezone.utc) - created.astimezone(timezone.utc)).total_seconds()
