@@ -1938,7 +1938,8 @@ def install_organization_network(
     def list_organization_invitations(organization_id):
         with connect() as db:
             rows = db.execute("""
-                SELECT id, invited_email, member_role, invited_by, created_at,
+                SELECT id, CAST(id AS TEXT) AS id_string,
+                       invited_email, member_role, invited_by, created_at,
                        expires_at, revoked_at, accepted_at, accepted_by
                 FROM organization_invitations
                 WHERE organization_id=?
