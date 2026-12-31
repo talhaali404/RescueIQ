@@ -60,6 +60,12 @@ Inspection date: 2026-12-31. Read-only inspection of the existing RescueIQ Supab
 - Health Advisor returned no findings.
 - The Supabase 2026-12-31 changelog was reviewed. Relevant changes: Storage signed URL tokens now require an expiration claim (2026-12-02); Realtime Replay is GA (2026-12-11); pg_net RLS defaults changed (2026-11-30); the `http` extension now installs only in `extensions` for new installs (2026-12-21). RescueIQ's current cloud plan does not rely on pg_net or the http extension.
 
+## Transaction-local identity context — source preparation
+
+The Flask PostgreSQL connection adapter and the auxiliary PostgreSQL adapter now set the signed Flask-session BIGINT user ID into the transaction-local setting `rescueiq.user_id` using `pg_catalog.set_config(..., true)`. The value is reset to an empty string when there is no authenticated request identity, and is re-established after an explicit adapter-level commit starts a new transaction. The setting is transaction-local so it does not persist when a pooled connection is returned.
+
+This is only an identity-context transport primitive. It does not itself enable tenant isolation, authenticate a database role, or prevent a caller using a BYPASSRLS role from bypassing policies. Before any tenant policies are added, the exact Vercel database login role must be verified as non-superuser and NOBYPASSRLS, every database access path must be reviewed, and policy behavior must be exercised with multiple synthetic users/organizations in an isolated project. No live database role, grants, policies, or data were changed. Runtime tests were not run under the current instruction.
+
 ## Required next work
 
 1. Confirm the Vercel database connection role without disclosing its password. Production must not use a superuser/BYPASSRLS role for normal request handling.
