@@ -40,3 +40,15 @@ releases/
 *.log
 *.init-lock
 reports/
+
+# RescueIQ backup artifacts and recovery keys (never version these)
+*.dump
+*.backup
+*.ribk
+*.key
+*.partial
+.rescueiq-plain-*
+.rescueiq-authenticated-*
+.rescueiq-encrypted-*
+RescueIQBackups/
+RescueIQEncryptedBackups/
