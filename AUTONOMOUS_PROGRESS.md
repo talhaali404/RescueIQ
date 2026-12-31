@@ -1938,3 +1938,15 @@ Commits:
 Commits:
 - `70dec784bb8c75eae249c17ab4fd993045532a65` — preserve independent incident risk indicators after duplicate match.
 - Updated `docs/AI_INCIDENT_INTELLIGENCE.md` to document complete risk-indicator evaluation.
+
+
+## 2026-12-31 — Bounded SLA escalation scan
+
+- [x] Replaced the unbounded active-incident SLA scan with a 250-incident batch per scheduler invocation.
+- [x] Added a persistent rotating incident-ID cursor in the existing `app_settings` table; it advances with each batch and wraps at the end so later incidents are not permanently starved by the oldest page.
+- [x] Kept the existing escalation-history idempotency and administrator notification path unchanged.
+- [ ] The 250-row batch size, scheduler cadence and end-to-end notification latency have not been load-tested or runtime-verified. No tests, builds, lint, QA or security scans were run. No migration, merge or deployment was performed.
+
+Commits:
+- `adc979b1b5be3fd98c7647a9e467eb8722a850a8` — bound and rotate SLA escalation incident scans.
+- `546a6e6d464551f54d077b7e58a994e227413caa` — document bounded SLA scan behavior.
