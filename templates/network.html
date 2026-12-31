@@ -667,10 +667,14 @@
     if(loadVersion!==adminDispatchLoadVersion)return;
     const rows=await Promise.all(data.dispatch_requests.map(async item=>{
      let unitSelect='';
-     if(item.status==='ACCEPTED'){
+     if(item.status==='ACCEPTED'||item.status==='CONFIRMED'){
       try{
        const available=await api('/api/network/admin/organizations/'+item.organization_id+'/units/available');
-       unitSelect=available.units.length?'<div class="network-actions"><select aria-label="Fresh available unit for dispatch '+item.id+'" data-confirm-unit="'+item.id+'">'+available.units.map(unit=>'<option value="'+unit.id+'">'+esc(unit.unit_name)+' · '+esc(unit.unit_type)+'</option>').join('')+'</select><button class="btn primary" type="button" data-confirm-dispatch="'+item.id+'">Confirm human assignment</button></div>':'<small>No fresh available unit is currently eligible for confirmation.</small>';
+       if(item.status==='ACCEPTED'){
+        unitSelect=available.units.length?'<div class="network-actions"><select aria-label="Fresh available unit for dispatch '+item.id+'" data-confirm-unit="'+item.id+'">'+available.units.map(unit=>'<option value="'+unit.id+'">'+esc(unit.unit_name)+' · '+esc(unit.unit_type)+'</option>').join('')+'</select><button class="btn primary" type="button" data-confirm-dispatch="'+item.id+'">Confirm human assignment</button></div>':'<small>No fresh available unit is currently eligible for confirmation.</small>';
+       }else{
+        unitSelect=available.units.length?'<div class="network-actions"><select aria-label="Replacement unit for dispatch '+item.id+'" data-reassign-unit="'+item.id+'">'+available.units.map(unit=>'<option value="'+unit.id+'">'+esc(unit.unit_name)+' · '+esc(unit.unit_type)+'</option>').join('')+'</select><button class="btn secondary" type="button" data-reassign-dispatch="'+item.id+'">Reassign unit</button></div>':'<small>No fresh available replacement unit is currently eligible.</small>';
+       }
       }catch(error){unitSelect='<small>'+esc(error.message)+'</small>';}
      }
      const cancelAction=['PENDING','ACCEPTED','CONFIRMED'].includes(item.status)?'<button class="btn secondary" type="button" data-cancel-dispatch="'+item.id+'">Cancel offer</button>':'';
@@ -686,6 +690,17 @@
       await api('/api/network/dispatch-requests/'+button.dataset.confirmDispatch+'/confirm',{method:'POST',body:JSON.stringify({unit_id:Number(select.value)})});
       if(dispatchLoadAtAction!==adminDispatchLoadVersion||!button.isConnected)return;
       $('adminDispatchFeedback').textContent='Human dispatcher confirmation recorded; no external dispatch was sent.';await loadAdminDispatch();await loadLiveUnits();
+     }catch(error){if(dispatchLoadAtAction===adminDispatchLoadVersion&&button.isConnected)$('adminDispatchFeedback').textContent=error.message;}
+    }));
+    $('adminDispatchList').querySelectorAll('[data-reassign-dispatch]').forEach(button=>button.addEventListener('click',async()=>{
+     const select=$('adminDispatchList').querySelector('[data-reassign-unit="'+button.dataset.reassignDispatch+'"]');
+     if(!select)return;
+     const note=window.prompt('Reason for reassigning this confirmed dispatch (optional):');if(note===null)return;
+     const dispatchLoadAtAction=loadVersion;
+     try{
+      await api('/api/network/dispatch-requests/'+button.dataset.reassignDispatch+'/reassign',{method:'POST',body:JSON.stringify({unit_id:Number(select.value),note})});
+      if(dispatchLoadAtAction!==adminDispatchLoadVersion||!button.isConnected)return;
+      $('adminDispatchFeedback').textContent='Confirmed dispatch reassigned; the previous unit is offline for operator review.';await loadAdminDispatch();await loadLiveUnits();
      }catch(error){if(dispatchLoadAtAction===adminDispatchLoadVersion&&button.isConnected)$('adminDispatchFeedback').textContent=error.message;}
     }));
     $('adminDispatchList').querySelectorAll('[data-cancel-dispatch]').forEach(button=>button.addEventListener('click',async()=>{
