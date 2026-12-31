@@ -65,7 +65,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - [x] Container deployment templates and Render environment declarations.
 - [x] Readiness preflight script for provider configuration.
 - [x] Review deployment configuration and operational documentation consistency; documented worker controls and corrected the Android service restart description.
-- [blocked] Production gateway host, shared Redis, private object storage, scanner network path, secrets, trusted origins, monitoring, and backups require operator provisioning.
+- [blocked] Production gateway host, shared Redis, private object storage, scanner network path, secrets, trusted origins and monitoring require operator provisioning. Independent automated backup/DR is deferred and is not a Phase 1 blocker.
 
 ### G. Frontend and user workflows
 - [x] Existing network portal and organization/unit/dispatch/evidence/conversation workflows are included in the branch.
@@ -108,7 +108,7 @@ Final source-level reconciliation of organization, dispatch and conversation wor
 - ClamAV/clamd and freshclam provisioning, private scanner connectivity and real infected/clean/corrupt file acceptance.
 - Private evidence bucket provisioning, ACL/policy validation, encryption-at-rest verification and provider-backed upload/download acceptance.
 - Persistent Redis and WebSocket gateway hosting, network ACLs, TLS/origin/secrets and live concurrency/recovery acceptance.
-- Off-site backup replication and an actual isolated database restoration drill.
+- ~~Off-site backup replication and an actual isolated database restoration drill.~~ Removed from Phase 1 scope; deferred to a separately approved future phase.
 - Separate external monitoring host installation and real alert-delivery verification.
 - Production security acceptance, performance/capacity validation, browser end-to-end acceptance, tests/builds/QA (not run under the current instruction) and production deployment.
 - SMTP invitation delivery is not integrated; invitation tokens are returned once for approved private manual sharing.
@@ -2001,3 +2001,8 @@ Commit: `971994e6e9a4bc2006277cc5429d4a083f2e9182`.
 - [ ] No tests/builds/lint/QA/security scans or runtime checks were run.
 
 Commit: `ed72f66aa12b7493217f50b35897ef6b7addffe5`.
+
+
+## Phase 1 scope decision — 2026-12-31
+
+Independent automated cloud backup, off-site replication, managed key escrow and disaster-recovery drills are deferred to a separately approved future phase. The Vercel Hobby + Supabase Free platform limitation is no longer a Phase 1 blocker or acceptance criterion. Existing backup scripts remain optional operator tooling and must not be described as an operational automated cloud DR service. No plan upgrade, paid service or new infrastructure is authorized.
