@@ -80,3 +80,5 @@ PR: #53 — keep OPEN and DRAFT.
 - Changes are source-level only; no tests, builds, lint, QA, merge or deployment were run.
 
 - Conversation list responses now include exact string aliases for conversation, incident and organization IDs so browser actions retain full 64-bit values.
+
+- Dispatch portal incident labels and accessible unit selectors now use exact decimal-string IDs; Redis dispatch event payloads expose string aliases for organization and dispatch IDs, and the desktop client uses the exact organization alias when filtering events. No checks, merge or deployment were run.
