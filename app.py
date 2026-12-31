@@ -3899,6 +3899,7 @@ def analytics():
                     triage_workload[key]["active_count"] += 1
         except (TypeError, ValueError, AttributeError):
             continue
+    triage_unassigned = max(0, len(active_rows) - sum(item["active_count"] for item in triage_workload.values()))
     now = datetime.now()
     for item in active_rows:
         state = "UNVERIFIED"
@@ -3925,7 +3926,7 @@ def analytics():
     return render_template("analytics.html", total=total, resolved=resolved,
         categories=categories, statuses=statuses, priorities=priorities,
         triage_sla=triage_sla, triage_workload=triage_workload,
-        date_from=date_from, date_to=date_to)
+        triage_unassigned=triage_unassigned, date_from=date_from, date_to=date_to)
 
 
 def _csv_safe_cell(value):
