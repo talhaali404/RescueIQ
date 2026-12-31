@@ -34,6 +34,10 @@ Status: Active development on `feature/national-emergency-network`. This is an a
 Tables are created additively during the existing application initialization. Existing tables and records are not dropped or rewritten.
 Supporting indexes cover organization/status lookups, response-unit availability and GPS freshness, telemetry history, dispatch assignments and admin status queues, evidence review and conversation message cursors.
 
+## National resource analytics
+
+The administrator analytics page includes a current inventory snapshot grouped by province and district for organizations whose verification status is ACTIVE. It counts registered units, fresh AVAILABLE units (GPS update within two minutes), BUSY units and the remaining offline/stale/other units. These counts describe only records registered in RescueIQ; they are not a census of government or national emergency capacity, do not validate agency integrations and do not guarantee operational availability. The selected incident date range does not alter this current resource snapshot.
+
 ## API surface
 
 Authenticated network read endpoints are rate limited as well as mutation endpoints; limits are tuned per endpoint to reduce accidental polling overload and enumeration pressure. Production uses shared Redis without silently falling back to per-process memory if Redis becomes unavailable; the in-memory exception is limited to an explicitly enabled Vercel exhibition deployment.
