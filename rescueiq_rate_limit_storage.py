@@ -49,7 +49,22 @@ class SupabasePostgresStorage(Storage):
             db.execute("SELECT 1").fetchone()
         return True
 
-    def incr(self, key: str, expiry: int, amount: int = 1) -> int:
+    def incr(self, key: str, expiry: int, *args: Any, amount: int = 1, **kwargs: Any) -> int:
+        # limits 4.x uses (key, expiry, amount); earlier supported releases may
+        # pass elastic_expiry before amount. Accept both fixed-window call forms.
+        elastic_expiry = bool(kwargs.pop("elastic_expiry", False))
+        if kwargs:
+            raise TypeError("Unsupported rate-limit increment options.")
+        if len(args) == 1:
+            if isinstance(args[0], bool):
+                elastic_expiry = args[0]
+            else:
+                amount = args[0]
+        elif len(args) == 2:
+            elastic_expiry = bool(args[0])
+            amount = args[1]
+        elif len(args) > 2:
+            raise TypeError("Unsupported rate-limit increment arguments.")
         window_seconds = max(1, int(expiry))
         increment = max(1, int(amount))
         with self._connect_factory() as db:
@@ -66,14 +81,14 @@ class SupabasePostgresStorage(Storage):
                         ELSE public.rate_limit_counters.counter + EXCLUDED.counter
                     END,
                     expires_at = CASE
-                        WHEN public.rate_limit_counters.expires_at <= NOW()
+                        WHEN public.rate_limit_counters.expires_at <= NOW() OR ?
                         THEN EXCLUDED.expires_at
                         ELSE public.rate_limit_counters.expires_at
                     END,
                     updated_at = NOW()
                 RETURNING counter
                 """,
-                (self._key_hash(key), increment, window_seconds),
+                (self._key_hash(key), increment, window_seconds, elastic_expiry),
             ).fetchone()
         value = self._value(row, "counter")
         if value is None:
