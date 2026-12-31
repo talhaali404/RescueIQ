@@ -722,8 +722,8 @@
   $('adminDispatchForm').addEventListener('submit',async event=>{
    event.preventDefault();
    if(adminDispatchSubmitInFlight)return;
-   const incidentId=Number($('adminDispatchIncidentId').value);
-   const organizationIds=Array.from(document.querySelectorAll('input[name="dispatchOrganizationId"]:checked')).map(input=>Number(input.value));
+   const incidentId=$('adminDispatchIncidentId').value.trim();
+   const organizationIds=Array.from(document.querySelectorAll('input[name="dispatchOrganizationId"]:checked')).map(input=>input.value.trim());
    const message=$('adminDispatchMessage').value;
    const submitButton=$('adminDispatchForm').querySelector('button[type="submit"]');
    if(!incidentId||!organizationIds.length){$('adminDispatchFeedback').textContent='Enter an incident ID and select at least one verified organization.';return;}
@@ -731,7 +731,9 @@
    if(submitButton)submitButton.disabled=true;
    try{
     const result=await api('/api/network/incidents/'+incidentId+'/dispatch-offers',{method:'POST',body:JSON.stringify({organization_ids:organizationIds,message})});
-    $('adminDispatchFeedback').textContent=result.created_count+' new response offer(s) created.';
+    const existingCount=Array.isArray(result.existing_offers)?result.existing_offers.length:0;
+    const skippedCount=Array.isArray(result.skipped_organization_ids)?result.skipped_organization_ids.length:0;
+    $('adminDispatchFeedback').textContent=result.created_count+' new offer(s); '+existingCount+' already existed; '+skippedCount+' inactive/missing target(s) skipped.';
     await loadAdminDispatch();
    }catch(error){$('adminDispatchFeedback').textContent=error.message;}
    finally{adminDispatchSubmitInFlight=false;if(submitButton&&submitButton.isConnected)submitButton.disabled=false;}
