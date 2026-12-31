@@ -1120,3 +1120,6 @@ footer nav[aria-label="Legal and info"] a{
 .review-state-unverified{border-color:#8c6c39;background:#382d1b;color:#f4d59a}
 .review-feedback{min-height:18px;margin:12px 0 0;color:#92a6bb;font-size:11px;line-height:1.5}
 .review-feedback.is-error{color:#ff9dad}.review-feedback.is-success{color:#8de8c7}
+
+/* The human-verification queue controls are desktop-only by project requirement. */
+@media(max-width:900px){.desktop-review-filter,.desktop-review-state{display:none!important}}
