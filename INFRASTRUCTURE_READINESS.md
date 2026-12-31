@@ -563,3 +563,10 @@ Inspection was read-only through the connected Vercel, Supabase, and GitHub acco
 ### Immediate Vercel owner action
 
 Connect the existing Vercel project to the GitHub repository in the Vercel dashboard. This is an account-level integration action not exposed by the available connection tools. After the owner completes it, re-read project Git linkage, configure branch/environment separation, and verify preview deployment wiring. No deployment is authorized by this step.
+
+
+## Android cloud build preparation — 2026-12-31
+
+- Android module uses AGP 8.7.3, Kotlin 2.0.21, compile/target SDK 35, min SDK 26, and Java 17-compatible tooling.
+- Added AndroidX/Gradle settings and a manual-only GitHub Actions workflow using JDK 17, Android SDK 35, and Gradle 8.9 to assemble a debug APK and upload a 7-day artifact.
+- The workflow is workflow_dispatch only and was not triggered. No APK build result is claimed. Physical-device acceptance remains pending.
