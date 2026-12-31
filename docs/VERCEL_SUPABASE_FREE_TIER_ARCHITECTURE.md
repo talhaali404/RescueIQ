@@ -84,7 +84,7 @@ PR #53 stays open and draft. No merge or deployment is authorized by this docume
 
 ## Current cloud-native implementation update — 2026-12-31
 
-The original no-purchase Free/Hobby architecture remains unsuitable as final production infrastructure. Source templates now exist for a Cloud Run ClamAV scanner, Cloud Run backup/restore/retention/replication jobs, GCS primary and independent replica buckets, and KMS envelope encryption. These templates require a separately approved Google Cloud project and billable resources; none has been provisioned. The developer PC is not part of the production runtime. See `deploy/cloud-scanner/README.md`, `deploy/cloud-backup/README.md`, `deploy/cloud-backup/CLOUD_SCHEDULER.md`, and `docs/VERCEL_ENVIRONMENT_MATRIX.md`.
+The original no-purchase Free/Hobby architecture remains unsuitable as final production infrastructure. Earlier source templates for Cloud Run, GCS and Cloud KMS exist in the repository, but they are outside the owner's approved Vercel + Supabase-only production boundary and must not be provisioned or treated as the target architecture. They are retained as non-target historical assets only. The developer PC is not part of the production runtime. The current platform constraints and unresolved scanner/backup blockers are documented in `docs/CLOUD_NATIVE_PRODUCTION_ARCHITECTURE.md`.
 
 
 ## Supabase live-state correction — 2026-12-31
