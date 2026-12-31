@@ -118,6 +118,10 @@ def rescan_one(evidence_id: int) -> str:
                         SET status='SUSPENDED', organization_suspension_restore=1
                         WHERE organization_id=? AND status='ACTIVE'
                     """, (organization_id,))
+                    db.execute("""
+                        UPDATE organization_invitations SET revoked_at=?
+                        WHERE organization_id=? AND accepted_at IS NULL AND revoked_at IS NULL
+                    """, (rescueiq.utc_text(), organization_id))
                     # Match the synchronous admin-rescan path: a quarantined
                     # approved document suspends the organization, cancels all
                     # live offers and takes previously BUSY units offline.
