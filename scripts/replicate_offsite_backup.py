@@ -11,6 +11,7 @@ import shutil
 import stat
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,6 +19,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.verify_backups import verify_backup  # noqa: E402
+from alerts import send_alert  # noqa: E402
 
 LOG = logging.getLogger("rescueiq.offsite_backup")
 REMOTE_SCHEMES = ("s3:", "sftp:", "rest:", "b2:", "azure:", "gs:", "swift:", "rclone:")
@@ -58,6 +60,21 @@ def main() -> int:
     if not candidates:
         raise FileNotFoundError("No completed local RescueIQ backup with a manifest was found.")
     latest = candidates[0]
+    manifest = latest / "manifest.json"
+    import json
+    metadata = json.loads(manifest.read_text(encoding="utf-8"))
+    created_at = metadata.get("created_at_utc") if isinstance(metadata, dict) else None
+    if not isinstance(created_at, str):
+        raise ValueError("Latest backup manifest has no valid creation timestamp.")
+    created = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
+    if created.tzinfo is None:
+        raise ValueError("Latest backup manifest timestamp must include a timezone.")
+    raw_max_age = os.environ.get("RESCUEIQ_BACKUP_MAX_AGE_SECONDS", "172800").strip()
+    if not raw_max_age.isascii() or not raw_max_age.isdecimal() or not 3600 <= int(raw_max_age) <= 604800:
+        raise ValueError("RESCUEIQ_BACKUP_MAX_AGE_SECONDS must be between 3600 and 604800.")
+    age = (datetime.now(timezone.utc) - created.astimezone(timezone.utc)).total_seconds()
+    if age < -300 or age > int(raw_max_age):
+        raise RuntimeError("Latest local backup is stale or has a future timestamp.")
     verified_files = verify_backup(latest)
     if not verified_files:
         raise RuntimeError("The latest backup did not contain verified database files.")
@@ -76,6 +93,8 @@ def main() -> int:
     if completed.returncode:
         # Do not print remote URLs, credentials or raw provider output.
         LOG.error("Restic replication failed (exit code %s). Inspect restricted service logs.", completed.returncode)
+        send_alert("RescueIQ encrypted off-site backup replication failed. Inspect the restricted backup-host journal.",
+                   key="offsite-backup:failed", wait=True)
         return completed.returncode or 1
 
     LOG.info("Verified local backup %s replicated to the encrypted remote repository (%s files).",
@@ -92,4 +111,6 @@ if __name__ == "__main__":
         raise SystemExit(main())
     except Exception as exc:
         LOG.exception("Off-site backup replication did not complete: %s", type(exc).__name__)
+        send_alert("RescueIQ encrypted off-site backup replication could not complete. Inspect the restricted backup-host journal.",
+                   key="offsite-backup:failed", wait=True)
         raise SystemExit(2)
