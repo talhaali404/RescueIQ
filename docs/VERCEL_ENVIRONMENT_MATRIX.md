@@ -63,6 +63,10 @@ No placeholder values were inserted. The cloud scanner is source-prepared but no
 
 Supabase Vault must separately contain `rescueiq_evidence_cron_url` and `rescueiq_evidence_cron_secret` before migration 007 is applied. The Vault secret must match the Vercel server-side secret. Do not reuse the general escalation cron secret. These entries and environment variables have not been provisioned or modified.
 
+## SLA escalation scheduler variables (new source contract)
+
+Supabase Vault must separately contain `rescueiq_escalation_cron_url` (the exact HTTPS Vercel `/api/cron/escalations` URL) and `rescueiq_escalation_cron_secret` (the matching value configured as `RESCUEIQ_CRON_SECRET`, preferred by the existing route, or `CRON_SECRET`). Migration 008 schedules the Flask SLA/notification workflow once per minute and stores no secret literal in the cron command. Do not apply it until the deployed endpoint and Vault secret are configured and matched. No Vault entry or Vercel value was provisioned or changed by this source update.
+
 ## Required environment separation
 
 Before any preview or production deployment:
