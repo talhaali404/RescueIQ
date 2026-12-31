@@ -39,3 +39,17 @@ This is the first development increment for Priority 1 of the National Emergency
 - Admin analytics includes active-incident age buckets and verification-state counts for workload visibility; these are informational elapsed-time indicators only, not response-time guarantees or automatic escalation.
 - The workflow is not yet a dedicated triage queue with assignment filtering, workload balancing, configurable SLA policy or notifications.
 - No tests, builds, lint, QA, security scans or runtime checks were run as part of the development increments documented here.
+
+
+## Dedicated triage queue and severity-based SLA policy (2026-12-31)
+
+- Added the administrator-only `/admin/triage` queue with database-side search by incident ID, title, category and location; filters for severity, category, lifecycle status and latest human verification; and fixed 25-row pagination.
+- Added AI signal filters for uncertain predictions, uncalibrated model probabilities and rule-based heuristic assessments. These identify the confidence method/uncertainty text already stored with the assessment; they do not imply statistical calibration.
+- Added stable queue ordering by priority, oldest first, newest first, and open/oldest-first SLA review order. The queue defaults to active incidents and includes resolved records only when explicitly selected.
+- Latest verification and ownership metadata are loaded through correlated latest-audit lookups, so each incident appears once and old audit states do not create duplicate queue rows.
+- Added administrator-only severity-based review and response deadline configuration, stored in existing `app_settings` records. Values are bounded to 1–10,080 minutes and policy changes are append-only audited.
+- Queue rows calculate UTC review/response deadlines from the incident's UTC creation timestamp, mark approaching at 80% and breached after the deadline, and stop counting resolved incidents as active response work. Current policy values are applied to existing incidents as documented in the settings UI.
+- Integrated approaching/breached review and response SLA events into the existing scheduled escalation worker. Each incident/event type is recorded once in `escalation_history`; only the transaction that inserts the event sends notifications to current administrators, preventing repeated scheduler runs from duplicating the same notification.
+- New incident notifications continue through the existing administrator notification function. SLA notifications reuse the existing notifications table and scheduler; no separate notification service or provider was introduced.
+- All verification decisions remain human-controlled. SLA notifications do not mark incidents fake, verify incidents, or autonomously dispatch responders.
+- No tests, builds, lint, QA, security scans or runtime checks were run. Jinja parsing and delimiter checks are the only validation performed for template changes.
