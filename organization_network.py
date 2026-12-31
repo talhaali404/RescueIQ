@@ -2153,14 +2153,27 @@ def install_organization_network(
         stamp = utc_text()
         created = []
         with connect() as db:
-            incident = db.execute("SELECT id, status FROM incidents WHERE id=?",
-                                  (incident_id,)).fetchone()
+            # Serialize offer creation against incident closure. Organization
+            # rows are then locked in stable ID order so suspension cannot race
+            # the active-organization check or deadlock two multi-org requests.
+            incident_lock = " FOR UPDATE" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
+            incident = db.execute(
+                f"SELECT id, status FROM incidents WHERE id=?{incident_lock}",
+                (incident_id,),
+            ).fetchone()
             if not incident or str(incident["status"]).casefold() in {"resolved", "closed", "cancelled"}:
                 return json_error("Active incident not found.", 404)
+            org_lock = " FOR UPDATE" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
+            active_organizations = set()
+            for organization_id in sorted(organization_ids):
+                org = db.execute(
+                    f"SELECT id FROM organizations WHERE id=? AND status='ACTIVE'{org_lock}",
+                    (organization_id,),
+                ).fetchone()
+                if org:
+                    active_organizations.add(organization_id)
             for organization_id in organization_ids:
-                org = db.execute("SELECT id FROM organizations WHERE id=? AND status='ACTIVE'",
-                                 (organization_id,)).fetchone()
-                if not org:
+                if organization_id not in active_organizations:
                     continue
                 row = db.execute("""
                     INSERT INTO dispatch_requests(
@@ -2439,9 +2452,17 @@ def install_organization_network(
         if organization_id <= 0 or organization_id > 9223372036854775807:
             return json_error("A valid positive 64-bit organization ID is required.")
         with connect() as db:
-            incident = db.execute("SELECT id, status FROM incidents WHERE id=?", (incident_id,)).fetchone()
-            organization = db.execute("SELECT id FROM organizations WHERE id=? AND status='ACTIVE'",
-                                      (organization_id,)).fetchone()
+            # Lock both lifecycle records before creating the conversation so
+            # incident closure or organization suspension cannot pass between
+            # validation and insertion on PostgreSQL.
+            lock_clause = " FOR UPDATE" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
+            incident = db.execute(
+                f"SELECT id, status FROM incidents WHERE id=?{lock_clause}", (incident_id,)
+            ).fetchone()
+            organization = db.execute(
+                f"SELECT id FROM organizations WHERE id=? AND status='ACTIVE'{lock_clause}",
+                (organization_id,),
+            ).fetchone()
             if (not incident or str(incident["status"]).casefold() in {"resolved", "closed", "cancelled"}
                     or not organization):
                 return json_error("Active incident and verified organization are required.", 404)
