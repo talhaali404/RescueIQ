@@ -1078,3 +1078,13 @@ No production migration, cloud resource provisioning, secret replacement, merge,
 - [blocked] Do not implement a partial table exporter or label same-project Storage as off-site. A complete consistent PostgreSQL export, independent destination, independent key custody and isolated restore target are not available in the current approved footprint.
 - [blocked] Owner decision required: accept temporary manual exports on Free, approve Supabase Pro provider backups, or explicitly authorize an external managed backup execution/destination/KMS stack. No paid service or external resource was created.
 - [ ] Next: continue non-destructive Vercel/Supabase security and operational readiness review; keep production data untouched. No deployment or merge.
+
+
+## Live Supabase security-advisor follow-up — 2026-12-31
+
+- [x] Re-ran the live Supabase Security Issues check. It reports one warning: public.rescueiq_process_escalations has a mutable search_path.
+- [x] Read the live function definition and pg_proc catalog. The function is owned by postgres, is not SECURITY DEFINER in the inspected definition, but pg_proc.proconfig is NULL.
+- [x] Compared the live migration history and source. Migration 005 (harden_escalation_search_path) is recorded as applied, yet the catalog setting is absent; the original migration's expected effect is therefore not present in the live catalog.
+- [x] Added forward migration migrations/postgresql/006_reassert_escalation_search_path.sql, which reapplies the pinned path and contains an in-migration catalog assertion that fails if PostgreSQL does not persist the setting.
+- [blocked] No approved isolated staging database exists and the active populated RescueIQ project is not an approved migration target. Migration 006 has NOT been applied; the live warning remains unresolved pending an approved non-production target and later owner-authorized migration execution.
+- [ ] After migration execution in approved staging, verify pg_proc.proconfig and rerun Supabase Security Issues; do not mark the warning fixed based only on the SQL file.
