@@ -673,3 +673,6 @@ Latest backup-finalization commits:
 
 
 Inventory reconciliation follow-up: `scripts/reconcile_backup_inventory.py` now marks missing inventory paths, flags duplicate backup IDs as ineligible, and registers orphaned RIBK files only as UNVERIFIED. It does not silently promote or delete them. The orchestrator now handles SIGINT/SIGTERM by unwinding its job lock and leaving incomplete artifacts unregistered for operator review. These are source changes only; no signal, reconciliation or retention execution was performed. Latest commits: `e33d8f61aaddecaa732e817e7a19961ecb45c8e1` (graceful scheduler shutdown), `e8b6f07b85be77db4fbbe288b18bcc7b43510346` (environment settings), `6d14d87368e538cae3ffbae3996661f0b376e62e` (inventory reconciliation).
+
+
+Windows ACL preparation and scheduler state-path alignment: the Task Scheduler registration script now applies restrictive NTFS ACLs to the recovery key, plaintext backup root, encrypted root and audit/state root (registering identity plus SYSTEM), and passes the selected state directory to the orchestrator. This is prepared code only; the script was not executed and Windows ACLs were not inspected. Commits: `f46f25342569244f9eea6f941785f37bcf9693c0`, `f9f3148b63e1a54eaf9317a5346e3704e5622e80`, `dc6f86cd6337ac23c95afc0cda269cae2ea6d310`.
