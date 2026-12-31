@@ -942,3 +942,18 @@ No cloud resources, credentials, DNS, database schema/data, or deployments were 
 - [blocked] No isolated non-production Supabase target, private target evidence bucket or target DB credentials are available; no migration or restore was run.
 - [ ] Next: add CI build/import/smoke acceptance for cloud scanner and backup containers, then continue Supabase least-privilege DB/RLS design and realtime auth bridge.
 - [blocked] No test/build/lint/security scan or runtime acceptance has been performed for the new cloud service source yet. PR #53 remains open/draft; no merge/deployment.
+
+
+## Supabase live security audit — 2026-12-31
+
+- [x] Read-only inspected active RescueIQ Supabase project, PostgreSQL version, public RLS flags, policies, role bypass flags, table grants, Storage bucket, migrations, publication tables and Security/Performance/Health Advisors.
+- [x] Confirmed existing private evidence bucket is already provisioned (10 MiB, PDF/JPEG/PNG).
+- [x] Confirmed all 16 existing public tables have RLS enabled but only broad service_role policies; anon/authenticated have no SELECT grants. `postgres` and `service_role` bypass RLS. The exact Vercel DB login role remains unknown because secret values were not decrypted.
+- [x] Confirmed Network schema absent from live database; migration 003 remains unapplied.
+- [x] Confirmed no Realtime publication tables and no custom realtime/storage RLS policies.
+- [x] Found active Security Advisor warning: `public.rescueiq_process_escalations()` has `proconfig=NULL` despite migration 005 being recorded. New forward migration required; no live change made.
+- [blocked] Need dedicated non-BYPASSRLS app role and BIGINT custom-session identity bridge before tenant-aware RLS. Direct `auth.uid()` is incompatible with existing BIGINT IDs without a bridge.
+- [blocked] Need isolated non-production Supabase project for Network migration, RLS, Storage and restore acceptance.
+- [blocked] Need fix escalation function search_path via a new forward migration; Supabase CLI migration generator is not installed in this session and the live project must not be altered without approval.
+- [blocked] Need private Realtime channel policies, publication tables and secure JWT bridge.
+- [x] Added `docs/SUPABASE_RLS_GAP_ANALYSIS.md` with exact observed state and next actions.
