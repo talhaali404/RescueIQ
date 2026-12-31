@@ -1607,8 +1607,9 @@ def install_organization_network(
                 return json_error("Active organization membership is required.", 403)
             target_lock = " FOR UPDATE" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
             target = db.execute(f"""
-                SELECT member_role, status FROM organization_members
-                WHERE organization_id=? AND user_id=?{target_lock}
+                SELECT m.member_role, m.status, u.email
+                FROM organization_members m JOIN users u ON u.id=m.user_id
+                WHERE m.organization_id=? AND m.user_id=?{target_lock}
             """, (organization_id, user_id)).fetchone()
             if not target:
                 return json_error("Organization member not found.", 404)
@@ -1627,9 +1628,23 @@ def install_organization_network(
             """, (organization_id, user_id, target["member_role"]))
             if revoked.rowcount != 1:
                 return json_error("Membership changed concurrently. Refresh and try again.", 409)
+            # A revoked member must not retain a still-live invitation that
+            # could silently reactivate the same account later.
+            invalidated = db.execute("""
+                UPDATE organization_invitations SET revoked_at=?
+                WHERE organization_id=? AND lower(invited_email)=lower(?)
+                  AND accepted_at IS NULL AND revoked_at IS NULL
+            """, (utc_text(), organization_id, target["email"]))
             if record_audit_event:
                 record_audit_event(db, "organization.member_revoked", "organization", organization_id,
-                                   {"user_id": user_id, "member_role": target["member_role"]})
+                                   {"user_id": user_id, "member_role": target["member_role"],
+                                    "pending_invitations_revoked": invalidated.rowcount})
+                if invalidated.rowcount:
+                    record_audit_event(
+                        db, "organization.invitations_revoked_on_member_removal",
+                        "organization", organization_id,
+                        {"user_id": user_id, "count": invalidated.rowcount},
+                    )
         return jsonify({"organization_id": organization_id, "user_id": user_id, "status": "REVOKED"})
 
     @bp.get("/api/network/organizations/<int(min=1,max=9223372036854775807):organization_id>/invitations")
