@@ -11,6 +11,15 @@ from pathlib import Path
 import sqlite3
 
 
+def sha256_file(path: Path) -> str:
+    """Hash large backup archives incrementally without loading them into memory."""
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def verify_backup(backup_dir: Path) -> list[str]:
     backup_dir = backup_dir.expanduser().resolve()
     manifest_path = backup_dir / "manifest.json"
@@ -27,9 +36,9 @@ def verify_backup(backup_dir: Path) -> list[str]:
         if not isinstance(filename, str) or Path(filename).name != filename:
             raise ValueError("Manifest contains an invalid backup filename.")
         path = backup_dir / filename
-        if not path.is_file():
-            raise FileNotFoundError(f"Backup file is missing: {filename}")
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        if path.is_symlink() or not path.is_file():
+            raise FileNotFoundError(f"Backup file is missing or is not a regular file: {filename}")
+        digest = sha256_file(path)
         if digest != entry.get("sha256"):
             raise ValueError(f"Checksum mismatch: {filename}")
 
