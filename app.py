@@ -24,7 +24,7 @@ from functools import wraps
 
 from flask import (
     Flask, render_template, request, redirect,
-    url_for, session, flash, jsonify
+    url_for, session, flash, jsonify, has_request_context
 )
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_wtf.csrf import CSRFProtect, CSRFError, generate_csrf
@@ -94,6 +94,35 @@ class PostgresConnection:
     def __init__(self, pool):
         self._pool_context = pool.connection(timeout=POSTGRES_POOL_TIMEOUT)
         self.connection = self._pool_context.__enter__()
+        try:
+            self._apply_request_identity()
+        except Exception as exc:
+            self._pool_context.__exit__(type(exc), exc, exc.__traceback__)
+            self.connection = None
+            raise
+
+    @staticmethod
+    def _request_user_id():
+        """Return the signed Flask-session BIGINT identity for transaction-local RLS context."""
+        if not has_request_context():
+            return ""
+        value = session.get("user_id")
+        if isinstance(value, bool):
+            return ""
+        raw = str(value) if isinstance(value, (int, str)) else ""
+        if not raw.isascii() or not raw.isdecimal():
+            return ""
+        number = int(raw)
+        return raw if 0 < number <= 9223372036854775807 else ""
+
+    def _apply_request_identity(self):
+        # Transaction-local context cannot leak when the pooled connection is
+        # returned to another request. Policies must still require a verified
+        # non-BYPASSRLS runtime role before they provide database isolation.
+        self.connection.execute(
+            "SELECT pg_catalog.set_config('rescueiq.user_id', %s, true)",
+            (self._request_user_id(),),
+        )
 
     def __enter__(self):
         return self
@@ -126,6 +155,9 @@ class PostgresConnection:
 
     def commit(self):
         self.connection.commit()
+        # commit() starts a new transaction on the next statement; re-establish
+        # the request identity before any subsequent query in this context.
+        self._apply_request_identity()
 
 
 DB_INTEGRITY_ERRORS = (sqlite3.IntegrityError,) + (
