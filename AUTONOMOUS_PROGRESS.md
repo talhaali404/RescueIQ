@@ -607,3 +607,13 @@ The owner clarified that RescueIQ must run on the existing Vercel and Supabase a
 - Operator must generate and securely escrow a key, install PostgreSQL client tools where needed, execute a backup, store encrypted output on separate owned media, and confirm retention destination.
 - No encryption/decryption verification, automated tests, builds, lint, QA, security scans or database restore drills were run. No external resources were provisioned, no live DB changed, no PR merge or deployment performed.
 - Current state: implementation in progress; repository-side code and core recovery path are added, documentation reconciliation and final source-only refinements remain.
+
+### Final source-only hardening follow-up
+- Added repository ignore rules for database dumps, encrypted RIBK files, partial artifacts, key files and local backup directories.
+- Added Windows operational commands and recovery boundaries to the off-site backup and production operations runbooks; corrected the PostgreSQL/SQLite shared-vs-separate database description.
+- Added isolated SQLite restore audit metadata and PostgreSQL restore audit output. PostgreSQL restore keeps passwords out of the pg_restore process argument list by using libpq environment variables.
+- Hardened RIBK extraction publication for Windows by validating in staging, copying data files first and the manifest last, and removing incomplete destination directories on failure.
+- Hardened key creation to fail closed if Windows ACL setup cannot be applied, and reject symlinked source inputs, in-repository key/output paths and key files stored beside backup media.
+- Source-only inspection confirmed app.py, butterfly_engine.py, drone_rescue.py and rescueiq_db.py database selection. PostgreSQL mode is one shared DB; SQLite mode is three files. No source execution or test command was performed.
+- Current implementation commits on the feature branch include: 62731bb, 0bbebc6, 37522a2, 51c74a5, 1c094eb, a10018d, 201a93c, 45fca17, 80e635a, b290654, 45bf251, 02163b2, 4d8fd7f, 5f00cab, aa25c4f, f04d0b1, 2fd685e, b7c7581, 50ac874, 92e8a42 and b9d4d7a.
+- No tests, builds, lint, QA, security scans, encryption/decryption operations, database restore drills, live database changes, external provisioning, merge or deployment were performed.
