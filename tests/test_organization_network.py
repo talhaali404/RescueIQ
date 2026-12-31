@@ -1067,6 +1067,12 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
     )
     assert replay.status_code == 200
     assert replay.get_json()["duplicate"] is True
+    precision_collision = owner.post(
+        endpoint, headers={"Authorization": f"Bearer {token}"}, json={
+            **accepted_payload, "latitude": 25.396000001,
+        },
+    )
+    assert precision_collision.status_code == 409
     changed_replay = owner.post(
         endpoint, headers={"Authorization": f"Bearer {token}"}, json={
             **accepted_payload, "latitude": 25.397,
@@ -1156,6 +1162,14 @@ def test_unit_device_credentials_are_scoped_revocable_and_sequence_protected(mon
     )
     assert replay.status_code == 200
     assert replay.get_json()["duplicate_count"] == 2
+    precision_collision_batch = owner.post(
+        batch_endpoint, headers={"Authorization": f"Bearer {token}"}, json={
+            "locations": [
+                {"latitude": 25.401000001, "longitude": 68.361, "accuracy": 12, "sequence": 4},
+            ],
+        },
+    )
+    assert precision_collision_batch.status_code == 409
     mixed_retry = owner.post(
         batch_endpoint, headers={"Authorization": f"Bearer {token}"}, json={
             "locations": [
