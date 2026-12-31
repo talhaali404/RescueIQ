@@ -746,13 +746,16 @@ def install_organization_network(
     @network_limit("30 per minute", methods=("GET",))
     def evidence_scanner_health():
         """Expose scanner/signature readiness without disclosing provider details."""
-        host = os.environ.get("RESCUEIQ_CLAMAV_HOST", "").strip()
         try:
-            port = int(os.environ.get("RESCUEIQ_CLAMAV_PORT", "3310"))
-            timeout = float(os.environ.get("RESCUEIQ_CLAMAV_TIMEOUT", "10"))
-            if not host or not 1 <= port <= 65535 or not 1 <= timeout <= 60:
-                raise EvidenceMalwareScanUnavailable("scanner configuration is invalid")
-            _clamav_signature_freshness(host, port, timeout)
+            if os.environ.get("RESCUEIQ_CLOUD_SCANNER_URL", "").strip():
+                _cloud_scanner_health()
+            else:
+                host = os.environ.get("RESCUEIQ_CLAMAV_HOST", "").strip()
+                port = int(os.environ.get("RESCUEIQ_CLAMAV_PORT", "3310"))
+                timeout = float(os.environ.get("RESCUEIQ_CLAMAV_TIMEOUT", "10"))
+                if not host or not 1 <= port <= 65535 or not 1 <= timeout <= 60:
+                    raise EvidenceMalwareScanUnavailable("scanner configuration is invalid")
+                _clamav_signature_freshness(host, port, timeout)
         except (EvidenceMalwareScanUnavailable, OSError, ValueError, TypeError):
             response = jsonify({"status": "not_ready"})
             response.status_code = 503
