@@ -194,7 +194,7 @@ def copy_evidence(destination: Path) -> list[dict[str, object]]:
             actual = digest.hexdigest()
             if expected and not secrets.compare_digest(expected.lower(), actual):
                 raise BackupFailure("Evidence object SHA-256 does not match stored metadata.")
-            entries.append({"key": key, "size": written, "sha256": actual})
+            entries.append({"key": key, "size": written, "sha256": actual, "content_type": response.get("ContentType", "application/octet-stream")})
     LOG.info("Evidence export completed; objects=%s bytes=%s", len(entries), total)
     return entries
 
