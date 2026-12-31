@@ -9,6 +9,9 @@ on:
       - "deploy/cloud-backup/**"
       - "app.py"
       - "organization_network.py"
+      - "rescueiq_cloud_auth.py"
+      - "tests/test_cloud_auth.py"
+      - "deploy/cloud-scanner/VERCEL_GCP_WIF.md"
       - ".github/workflows/cloud-infrastructure.yml"
   pull_request:
     branches:
@@ -126,6 +129,16 @@ jobs:
         run: |
           python -m compileall -q deploy/cloud-backup
           python -c "import main, restore, retention, replicate; print('cloud backup modules imported')"
+
+      - name: Run cloud backup encryption and safety smoke tests
+        env:
+          PYTHONPATH: deploy/cloud-backup
+        run: python deploy/cloud-backup/smoke_tests.py
+
+      - name: Test Vercel OIDC authentication helper
+        run: |
+          pip install Flask requests pytest
+          pytest -q tests/test_cloud_auth.py
 
       - name: Build cloud backup job image
         run: docker build --pull -t rescueiq-cloud-backup:ci deploy/cloud-backup
