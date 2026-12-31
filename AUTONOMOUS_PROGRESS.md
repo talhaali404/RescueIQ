@@ -798,3 +798,15 @@ No cloud resources, credentials, DNS, database schema/data, or deployments were 
 - [ ] Next: inspect cloud malware scanning worker/container assets and design a managed cloud execution path with private quarantine, idempotent scan claims, signature freshness, retry/fail-closed behavior, and no PC dependency.
 - [ ] Then: design independent cloud backup/export, encryption/key custody, off-site replication, and isolated restore. Confirm provider backup entitlement and an independent destination before implementation.
 - [blocked] No tests, builds, lint, security scans, or runtime migration verification were run. No database changes, cloud resource creation, deployment, or merge. PR #53 remains open/draft.
+
+
+## Cloud-only malware scanning boundary — 2026-12-31
+
+- [x] Confirmed the Supabase organization plan is Free; automatic provider backups/PITR are not available on the observed plan. Independent cloud backup destination and KMS/key escrow are absent.
+- [x] Confirmed Vercel team plan is Hobby; this is not an accepted commercial/agency production tier for real emergency organizations.
+- [x] Updated the upload route to reject deferred_local scanning in Vercel and production. No production evidence can be parked waiting for a workstation worker.
+- [x] Updated .env.example and evidence scanning, cloud architecture, staging, and backup documentation to make local ClamAV/backup scripts development-only and define cloud-only requirements.
+- [blocked] Cloud scanner provider/endpoint and privacy approval are not available. Uploads remain fail-closed until an approved scanner is integrated.
+- [blocked] Supabase Free backup entitlement and no independent destination/KMS prevent a verified cloud DR implementation without an approved cloud provider and any required spend authorization.
+- [ ] Next: prepare a provider-neutral cloud scanning integration contract and cloud job orchestration; then prepare cloud backup export/encryption/replication interfaces. No external resource creation or paid provisioning without approval.
+- [blocked] No tests/builds/lint/security scans/runtime acceptance were run. No database migration was applied. PR #53 remains open/draft; no merge/deployment.
