@@ -41,16 +41,13 @@ BEGIN
         RAISE EXCEPTION 'Escalation cron Vault configuration is invalid';
     END IF;
 
-    SELECT jobid
-      INTO existing_job_id
-      FROM cron.job
-     WHERE jobname = 'rescueiq-flask-escalation-sla'
-     ORDER BY jobid DESC
-     LIMIT 1;
-
-    IF existing_job_id IS NOT NULL THEN
+    -- Remove every prior job with this name so a rerun cannot leave
+    -- duplicate schedules behind if historical duplicates already exist.
+    FOR existing_job_id IN
+        SELECT jobid FROM cron.job WHERE jobname = 'rescueiq-flask-escalation-sla'
+    LOOP
         PERFORM cron.unschedule(existing_job_id);
-    END IF;
+    END LOOP;
 
     PERFORM cron.schedule(
         'rescueiq-flask-escalation-sla',
