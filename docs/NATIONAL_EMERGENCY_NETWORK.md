@@ -105,7 +105,7 @@ The primary Vercel + Supabase free-tier profile leaves Redis and the separate We
 
 ## Field-device client contract
 
-The Android field-device client starter is included under `field-device/android/`. It uses Android Keystore-backed AES-GCM storage, a bounded encrypted offline queue, explicit foreground GPS sharing, WorkManager synchronization, HTTPS-only requests, bounded response parsing, disabled redirects, and server acknowledgement reconciliation. See [field-device/README.md](../field-device/README.md) and [NETWORK_FIELD_DEVICE_CLIENT.md](NETWORK_FIELD_DEVICE_CLIENT.md). It remains an initial client implementation and has not been built or hardware-tested in this development workflow; QR enrollment, device attestation, production distribution/update support and fleet operations remain outstanding.
+The Android field-device client starter is included under `field-device/android/`. It uses Android Keystore-backed AES-GCM storage, a bounded encrypted offline queue, explicit foreground GPS sharing, WorkManager synchronization, HTTPS-only requests, bounded response parsing, disabled redirects, and server acknowledgement reconciliation. See [field-device/README.md](../field-device/README.md) and [NETWORK_FIELD_DEVICE_CLIENT.md](NETWORK_FIELD_DEVICE_CLIENT.md). It remains an initial client implementation and has not been built or hardware-tested in this development workflow. One-time QR enrollment is implemented in the web portal and Android scanner; device attestation, production distribution/update support and fleet operations remain outstanding.
 
 ## Real-time architecture
 
@@ -125,7 +125,7 @@ The application `/health/ready` endpoint also verifies that the primary, simulat
 
 This branch still does not provide:
 
-- The Android field-device starter requires Android SDK build verification and physical-device testing, QR enrollment, device attestation, production distribution/update support, battery/performance review and fleet operations. Do not treat the starter as a production-certified emergency-services client.
+- The Android field-device starter requires Android SDK build verification and physical-device testing, device attestation, production distribution/update support, battery/performance review and fleet operations. QR enrollment code is implemented but remains unverified on a physical device. Do not treat the starter as a production-certified emergency-services client.
 - For Vercel + Supabase, ClamAV scanning is deferred to the local Windows worker because Vercel cannot reach a laptop-bound private daemon. Set `RESCUEIQ_EVIDENCE_SCAN_MODE=deferred_local`; uploads stay UNKNOWN in a private pending prefix until `scripts/run_local_evidence_scan.ps1` runs the existing bounded worker and promotes only CLEAN objects. ClamAV/FreshClam signatures update in the local scanner container. If the operator PC is offline, evidence remains blocked. The original scheduled worker and private-host Compose stack remain optional self-hosted alternatives.
 - Mobile push notifications and voice calling are not implemented. Browser conversation updates support Redis-backed SSE and the optional WebSocket gateway, with REST polling retained as fallback. Both realtime transports carry message-created notification IDs only; clients re-fetch message content through the authorized REST endpoint. The gateway must be deployed separately before WebSocket delivery is available in production.
 - Automatic agency-system dispatch, traffic-aware validated ETA, road closures or emergency-vehicle routing profiles.
