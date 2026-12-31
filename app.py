@@ -2631,6 +2631,84 @@ def triage_queue():
     )
 
 
+DEFAULT_TRIAGE_SLA_MINUTES = {
+    "Critical": {"review": 5, "response": 10},
+    "High": {"review": 15, "response": 30},
+    "Medium": {"review": 60, "response": 120},
+    "Low": {"review": 240, "response": 480},
+}
+
+
+def load_triage_sla_policies(db):
+    policies = {key: dict(value) for key, value in DEFAULT_TRIAGE_SLA_MINUTES.items()}
+    rows = db.execute(
+        "SELECT setting_key, setting_value FROM app_settings WHERE setting_key LIKE 'triage_sla:%'"
+    ).fetchall()
+    for row in rows:
+        severity = row["setting_key"].split(":", 1)[1]
+        if severity not in policies:
+            continue
+        try:
+            value = json.loads(row["setting_value"])
+            review_minutes = value.get("review_minutes")
+            response_minutes = value.get("response_minutes")
+            if (isinstance(review_minutes, int) and not isinstance(review_minutes, bool)
+                    and 1 <= review_minutes <= 10080
+                    and isinstance(response_minutes, int) and not isinstance(response_minutes, bool)
+                    and 1 <= response_minutes <= 10080):
+                policies[severity] = {"review": review_minutes, "response": response_minutes}
+        except (TypeError, ValueError, AttributeError):
+            continue
+    return policies
+
+
+@app.route("/admin/triage/sla", methods=["GET", "POST"])
+@login_required
+@admin_required
+@limiter.limit("30 per hour", key_func=report_rate_limit_key, methods=["POST"])
+def triage_sla_settings():
+    """Administrator-controlled review and response targets for each severity."""
+    severities = ("Critical", "High", "Medium", "Low")
+    with connect() as db:
+        if request.method == "POST":
+            submitted = {}
+            for severity in severities:
+                try:
+                    review_minutes = int(request.form.get(f"{severity}_review", ""))
+                    response_minutes = int(request.form.get(f"{severity}_response", ""))
+                except (TypeError, ValueError):
+                    flash("SLA values must be whole minutes.", "error")
+                    return redirect(url_for("triage_sla_settings"))
+                if not (1 <= review_minutes <= 10080 and 1 <= response_minutes <= 10080):
+                    flash("Each SLA deadline must be between 1 and 10,080 minutes.", "error")
+                    return redirect(url_for("triage_sla_settings"))
+                submitted[severity] = {
+                    "review": review_minutes,
+                    "response": response_minutes,
+                }
+            db.execute("BEGIN IMMEDIATE")
+            for severity, policy in submitted.items():
+                db.execute("""
+                    INSERT INTO app_settings(setting_key, setting_value)
+                    VALUES (?, ?)
+                    ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value
+                """, (
+                    "triage_sla:" + severity,
+                    json.dumps({
+                        "review_minutes": policy["review"],
+                        "response_minutes": policy["response"],
+                    }, sort_keys=True, separators=(",", ":")),
+                ))
+            record_audit_event(
+                db, "triage.sla_policy_updated", "triage_policy", None,
+                {"policies_minutes": submitted, "updated_by": session.get("user_id")},
+            )
+            flash("Triage SLA policies saved. Existing incidents retain their original creation time; deadlines are recalculated using the current policy.", "success")
+            return redirect(url_for("triage_sla_settings"))
+        policies = load_triage_sla_policies(db)
+    return render_template("triage_sla.html", policies=policies)
+
+
 # ==========================================
 # REPORT INCIDENT
 # ==========================================
