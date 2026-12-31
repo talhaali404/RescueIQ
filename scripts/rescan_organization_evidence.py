@@ -82,7 +82,7 @@ def rescan_one(evidence_id: int) -> str:
             scan_result = network._scan_evidence(
                 io.BytesIO(raw), expected_sha256=evidence["sha256"]
             )
-            status = "CLEAN" if scan_result.get("verdict") == "CLEAN" else "QUARANTINED"
+            status = "CLEAN" if network._scan_verdict(scan_result) == "CLEAN" else "QUARANTINED"
             detail = "Evidence passed malware rescan." if status == "CLEAN" else "Malware detected."
             pending_prefix = f"private/organization-evidence-pending/{evidence['organization_id']}/"
             if status == "CLEAN" and evidence["object_key"].startswith(pending_prefix):
@@ -138,9 +138,9 @@ def rescan_one(evidence_id: int) -> str:
                 WHERE id=? AND scan_token=?
                 """,
                 (promoted_key or evidence["object_key"], status, rescueiq.utc_text(),
-                 scan_result.get("provider") if scan_result else None,
-                 scan_result.get("signature_version") if scan_result else None,
-                 scan_result.get("signature_updated_at") if scan_result else None,
+                 network._scan_metadata(scan_result).get("provider"),
+                 network._scan_metadata(scan_result).get("signature_version"),
+                 network._scan_metadata(scan_result).get("signature_updated_at"),
                  evidence_id, scan_token),
             )
             if updated.rowcount != 1:
