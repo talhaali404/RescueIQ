@@ -20,6 +20,8 @@ Set these values in the hosting provider's secret/configuration manager, not in 
 - `RESCUEIQ_ADMIN_EMAIL` and `RESCUEIQ_ADMIN_PASSWORD`: unique administrator bootstrap credentials; use a long unique password and change it after first access.
 - `RESCUEIQ_RATE_LIMIT_STORAGE_URI`: private Redis endpoint; prefer `rediss://` with certificate validation when traffic crosses an untrusted network. Require authentication and network restrictions.
 - `RESCUEIQ_DATABASE_URL`: dedicated PostgreSQL database URL after migration and restore verification. Keep credentials least-privileged and rotate them.
+- `RESCUEIQ_TRUSTED_PROXIES`: exact trusted proxy hop count (0–10); configure only after verifying the real proxy chain. The application rejects malformed or out-of-range values.
+- `RESCUEIQ_MAX_PARALLEL_HASHES`: 0 selects an automatic limit capped at 8; explicit values are limited to 1–16. Each scrypt operation uses roughly 32 MB, so size this setting against the web instance's memory budget.
 - `GEMINI_API_KEY`: optional; enable only if cloud analysis is required. Keep citizen consent enabled and do not send sensitive personal data to the provider.
 - `RESCUEIQ_SMTP_HOST`, `RESCUEIQ_SMTP_PORT`, `RESCUEIQ_SMTP_USERNAME`, `RESCUEIQ_SMTP_PASSWORD`, `RESCUEIQ_SMTP_FROM`, `RESCUEIQ_SMTP_USE_SSL`, and `RESCUEIQ_PUBLIC_BASE_URL`: configure these together to enable email password recovery. Use STARTTLS by default or implicit TLS where the provider requires it; the public URL must be HTTPS in production. See `docs/ACCOUNT_RECOVERY.md`.
 
