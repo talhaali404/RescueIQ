@@ -25,7 +25,23 @@ CREATE INDEX IF NOT EXISTS idx_cloud_scheduler_requests_recent
 ALTER TABLE public.cloud_scheduler_requests ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.cloud_scheduler_requests FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, DELETE ON TABLE public.cloud_scheduler_requests TO service_role;
-GRANT USAGE, SELECT ON SEQUENCE public.cloud_scheduler_requests_id_seq TO service_role;
+DO $sequence_grant$
+DECLARE
+    identity_sequence TEXT;
+BEGIN
+    identity_sequence := pg_get_serial_sequence(
+        'public.cloud_scheduler_requests',
+        'id'
+    );
+    IF identity_sequence IS NULL THEN
+        RAISE EXCEPTION 'Cloud scheduler request identity sequence is missing';
+    END IF;
+    EXECUTE format(
+        'GRANT USAGE, SELECT ON SEQUENCE %s TO service_role',
+        identity_sequence
+    );
+END
+$sequence_grant$;
 
 DO $schedule$
 DECLARE
