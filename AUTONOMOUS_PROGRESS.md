@@ -1481,3 +1481,13 @@ Commits:
 Commits:
 - `7efcdaf3c87d1776eacfdf0a7667a6fef99087b2` — normalize device offer lifecycle filter.
 - `513e430075beb595fb54226840c3732e69d1d0d5` — normalize triage owner filter.
+
+## Follow-up correction — triage owner final-field matching (2026-12-31)
+
+- [x] Fixed administrator owner filtering for compact audit JSON where `assigned_user_id` is the final property: both comma-terminated and closing-brace values now match.
+- [x] The latest ownership event remains authoritative, preserving later unassignment/reassignment behavior.
+- [x] Documented the serialization edge case and its correction.
+- [ ] No tests, builds, lint, QA, security scans or runtime checks were run; implementation is source-updated and awaits the separate acceptance phase.
+
+Commits:
+- `4ecbcc292d7e8b6e4cc250cd826785321a198d39` — fix final-field triage owner filtering.
