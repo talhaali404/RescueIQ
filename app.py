@@ -49,11 +49,6 @@ if not IS_PRODUCTION_RUNTIME and os.environ.get("VERCEL", "").strip() != "1":
 # regardless of hosting provider, must connect to the existing Supabase database.
 DATABASE_URL = os.environ.get("RESCUEIQ_DATABASE_URL", "").strip()
 USE_POSTGRES = bool(DATABASE_URL)
-if IS_PRODUCTION_RUNTIME and not USE_POSTGRES:
-    raise RuntimeError(
-        "Production requires RESCUEIQ_DATABASE_URL pointing to Supabase PostgreSQL; "
-        "SQLite is not permitted in production."
-    )
 if USE_POSTGRES and not DATABASE_URL.startswith(("postgresql://", "postgres://")):
     raise RuntimeError("RESCUEIQ_DATABASE_URL must be a PostgreSQL connection URL.")
 
