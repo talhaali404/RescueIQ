@@ -92,13 +92,13 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Regression coverage was added for the above cases; tests have not been executed under the current instruction.
 
 ## Current active task
-Continue the remaining source-level API and realtime authorization review. Recent hardening now includes strict JSON text validation, bounded pagination, idempotent dispatch/conversation creation, message idempotency keys, SQLite immediate write reservations, PostgreSQL targeted row locks, incident-resolution dispatch cleanup, and administrator-only dispatch reassignment. The self-organization list no longer exposes revoked memberships. The desktop portal uses retry-stable message idempotency keys and exposes administrator dispatch reassignment with fresh-unit selection. Confirmation/reassignment preserve 64-bit unit IDs as strings; no mobile source changed. No tests, builds, lint, QA, security scans, or manual UI checks were run.
+Continue the remaining organization/dispatch/conversation edge-case review. The realtime gateway lifecycle review now covers one-time tickets, strict origins, Redis-time leases, bounded frames, keepalive, cleanup and readiness. Recent API hardening includes strict JSON text validation, bounded pagination, idempotent dispatch/conversation/message actions, SQLite immediate write reservations, PostgreSQL targeted row locks, and incident/organization suspension dispatch cleanup. The self-organization list no longer exposes revoked memberships. The desktop portal uses retry-stable message idempotency keys and exposes administrator dispatch reassignment with fresh-unit selection. Confirmation/reassignment preserve 64-bit unit IDs as strings; no mobile source changed. No tests, builds, lint, QA, security scans, or manual UI checks were run.
 
 ## Remaining implementation tasks
 1. Finish the organization/dispatch/conversation source-level review, including transaction boundaries, idempotency and remaining multi-tenant edge cases.
-2. Finish realtime gateway lifecycle and authorization-revocation review.
+2. [x] Finish source-level realtime gateway lifecycle review: single-use tickets, origin checks, connection leases, Redis failure handling, resource cleanup, bounded frames, keepalive and readiness.
 3. [x] Wire dispatch reassignment into the desktop administrator workflow and preserve desktop-only scope; manual UI acceptance remains blocked by the testing restriction.
-4. Review remaining collection consumers and deployment/operations documentation for any source-exposed gaps.
+4. [x] Review desktop collection consumers and update pagination/dispatch/realtime/backup operations documentation; manual UI and deployment acceptance remain blocked by the testing/deployment restrictions.
 5. Update this file after each milestone and record the latest commit.
 
 ## Blocked / external acceptance tasks
@@ -286,3 +286,6 @@ Realtime lease clock consistency: WebSocket connection claim/refresh Lua scripts
 
 
 WebSocket resource/keepalive hardening: Flask-Sock now enforces an 8 KiB maximum message size before application parsing and sends 25-second keepalive pings to detect dead peers and survive common proxy idle timeouts. The Network API guide records both limits. No tests or live socket checks were run.
+
+
+Realtime and collection review milestone: source-level review of all Network API route rate-limit decorators found and fixed the device-status GET limit mismatch; device telemetry quotas now key by hashed bearer credential. Desktop collection consumers retain their existing response keys and default pages. WebSocket lifecycle protections and the relevant deployment/operations documentation have been updated. No tests, live socket checks, or manual UI acceptance were run.
