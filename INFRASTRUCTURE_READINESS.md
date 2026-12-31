@@ -570,3 +570,11 @@ Connect the existing Vercel project to the GitHub repository in the Vercel dashb
 - Android module uses AGP 8.7.3, Kotlin 2.0.21, compile/target SDK 35, min SDK 26, and Java 17-compatible tooling.
 - Added AndroidX/Gradle settings and a manual-only GitHub Actions workflow using JDK 17, Android SDK 35, and Gradle 8.9 to assemble a debug APK and upload a 7-day artifact.
 - The workflow is workflow_dispatch only and was not triggered. No APK build result is claimed. Physical-device acceptance remains pending.
+
+
+## Production readiness gates — 2026-12-31
+
+- Added a cloud storage readiness check that performs a server-side HeadBucket against the configured private evidence bucket without exposing credentials.
+- Added a cloud scanner readiness check requiring an authenticated HTTPS endpoint with fresh signatures.
+- Production /health/ready now requires the Network migration tables, shared rate-limit table (when using PostgreSQL storage), private evidence storage connectivity, and a ready cloud scanner. Missing cloud services keep readiness at 503 rather than falsely reporting ready.
+- These checks are source-only; no live health endpoint or provider service was called. The scanner endpoint is not configured and readiness is expected to remain blocked until provisioning.
