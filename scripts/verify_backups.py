@@ -37,8 +37,21 @@ def verify_backup(backup_dir: Path) -> list[str]:
         raise ValueError("Backup manifest exceeds the supported size limit.")
     manifest = json.loads(raw_manifest)
     version = manifest.get("format_version") if isinstance(manifest, dict) else None
-    if isinstance(version, bool) or not isinstance(version, int) or version != 1:
+    if isinstance(version, bool) or not isinstance(version, int) or version not in {1, 2}:
         raise ValueError("Backup manifest format is invalid or unsupported.")
+    if version == 2:
+        if manifest.get("format") != "RescueIQ database backup set":
+            raise ValueError("Backup manifest identity is invalid.")
+        created_at = manifest.get("created_at_utc")
+        if not isinstance(created_at, str):
+            raise ValueError("Backup manifest creation timestamp is missing.")
+        try:
+            from datetime import datetime
+            parsed_created = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("Backup manifest creation timestamp is invalid.") from exc
+        if parsed_created.tzinfo is None:
+            raise ValueError("Backup manifest creation timestamp must include a timezone.")
     entries = manifest.get("files")
     if not isinstance(entries, list) or not entries:
         raise ValueError("Backup manifest contains no database files.")
@@ -60,6 +73,23 @@ def verify_backup(backup_dir: Path) -> list[str]:
                 or filename in seen_filenames):
             raise ValueError("Manifest contains an invalid or duplicate backup filename.")
         seen_filenames.add(filename)
+        if version == 2:
+            database_id = entry.get("database_id")
+            coverage = entry.get("coverage")
+            started = entry.get("snapshot_started_at_utc")
+            completed = entry.get("snapshot_completed_at_utc")
+            if not isinstance(database_id, str) or not database_id or coverage not in {
+                "schema_and_data", "full_database_schema_and_data"
+            }:
+                raise ValueError(f"Backup database metadata is invalid: {filename}")
+            try:
+                from datetime import datetime
+                start_time = datetime.fromisoformat(started.replace("Z", "+00:00"))
+                end_time = datetime.fromisoformat(completed.replace("Z", "+00:00"))
+            except (AttributeError, ValueError) as exc:
+                raise ValueError(f"Backup snapshot timestamps are invalid: {filename}") from exc
+            if start_time.tzinfo is None or end_time.tzinfo is None or end_time < start_time:
+                raise ValueError(f"Backup snapshot time range is invalid: {filename}")
         backend = entry.get("backend")
         if backend not in {"sqlite", "postgresql"}:
             raise ValueError(f"Unsupported backup backend for {filename}.")
@@ -96,6 +126,18 @@ def verify_backup(backup_dir: Path) -> list[str]:
         else:
             raise ValueError(f"Unsupported backup backend for {filename}.")
         verified.append(filename)
+    if version == 2:
+        identities = {entry.get("database_id") for entry in entries if isinstance(entry, dict)}
+        if manifest.get("primary_backend") == "postgresql":
+            if identities != {"rescueiq-postgresql"} or len(entries) != 1:
+                raise ValueError("PostgreSQL backup must contain the single shared RescueIQ database.")
+            if entries[0].get("coverage") != "full_database_schema_and_data":
+                raise ValueError("PostgreSQL backup does not declare full schema/data coverage.")
+        elif manifest.get("primary_backend") == "sqlite":
+            if identities != {"core", "butterfly", "drone"} or len(entries) != 3:
+                raise ValueError("SQLite backup must contain core, Butterfly and Drone databases.")
+        else:
+            raise ValueError("Backup manifest primary backend is unsupported.")
     return verified
 
 
