@@ -73,13 +73,8 @@ def backup_postgres(database_url: str, destination: Path) -> dict:
     sslmode = query.get("sslmode", [])
     if sslmode:
         env_sslmode = sslmode[0]
-    for parameter, flag in (
-        ("sslrootcert", "--sslrootcert"),
-        ("sslcert", "--sslcert"),
-        ("sslkey", "--sslkey"),
-    ):
-        if query.get(parameter):
-            args.extend([flag, unquote(query[parameter][0])])
+    # libpq SSL settings are supplied through PGSSL* environment variables below;
+    # pg_dump does not expose --sslrootcert/--sslcert/--sslkey CLI switches.
 
     env = os.environ.copy()
     if parsed.password is not None:
