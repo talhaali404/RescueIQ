@@ -240,3 +240,63 @@ The removal switch deletes the ordinary plaintext directory after verification; 
 - PostgreSQL restore passes the password to libpq through the process environment rather than exposing the full database URL in the `pg_restore` argument list.
 - The encrypted restore publication path uses staged verification and publishes the manifest last for Windows compatibility.
 - These are source-level implementation statements only. No commands were run to verify the behavior; key ACLs, filesystem semantics, encryption, decryption and restore remain operationally unverified.
+
+
+## 7. Backup automation, inventory, retention and recovery audit
+
+| Capability | Status | Implementation / boundary |
+|---|---|---|
+| Encrypted backup job orchestration | IMPLEMENTED | `scripts/backup_orchestrator.py` sequences DB backup, manifest verification, AES-256-GCM encryption, authenticated temporary decryption verification, inventory registration and retention. |
+| Duplicate job prevention | IMPLEMENTED | Exclusive lock file under the encrypted backup root. A stale lock is not automatically removed; operator inspection/recovery is required. |
+| Retry and failure tracking | IMPLEMENTED | Configurable bounded attempts and retry delay; failed attempts and terminal job outcomes are appended to the recovery audit. |
+| Linux/server schedule | CONFIGURATION PREPARED | Existing systemd daily persistent timer now invokes the encrypted orchestrator. The unit/timer must still be installed, configured and enabled on the target host. |
+| Windows schedule | CONFIGURATION PREPARED | `scripts/register_backup_task.ps1` registers daily or weekly Task Scheduler jobs with missed-run catch-up and duplicate-instance suppression. It has not been registered on the user's PC. |
+| Inventory | IMPLEMENTED | `scripts/backup_inventory.py` stores database identity, creation time, format version, encryption/key ID, size, completion, integrity, location and recovery state. Rebuilt records are UNVERIFIED until an authenticated job registers them. |
+| Retention | IMPLEMENTED | Daily/weekly/monthly count windows, maximum age and optional storage cap. Retention re-authenticates each candidate, excludes unverified/incomplete records and protects the newest authenticated backup. |
+| Recovery/job audit | IMPLEMENTED | Append-only JSONL events with operation ID, start/completion/failure time, operator label, integrity, decryption and restoration state. No credentials or key bytes are intentionally written. |
+| Windows ACL and interruption acceptance | READY FOR OPERATIONAL VERIFICATION | Script/configuration guards are present; actual NTFS ACLs, forced termination, disk-full and Windows file-sharing behavior have not been inspected or exercised. |
+| Actual encrypted backup | READY FOR OPERATIONAL VERIFICATION | Orchestrator is implemented, but no host backup has been run in this phase. |
+| Isolated restoration drill | CONFIGURATION PREPARED | Existing isolated SQLite/PostgreSQL restore utilities and audit record paths are documented. No restore drill has been performed. |
+
+### Scheduling configuration
+
+Windows (run from a trusted PowerShell session in the repository; use a full path to the Python executable where Task Scheduler cannot resolve PATH):
+
+```powershell
+.\scripts\register_backup_task.ps1 -KeyFile "D:\RescueIQ-KeyVault\rescueiq-backup-v1.key" -Frequency Daily -StartTime "02:17" -Python "C:\Path\To\Python\python.exe"
+```
+
+Use `-Frequency Weekly -DayOfWeek Sunday` for a weekly schedule. The job creates an encrypted backup and invokes guarded retention after authenticated verification. The task runs under the registering account; apply least-privilege NTFS ACLs to the key, plaintext root, encrypted root and audit/state directory. Do not grant broad Users/Everyone access. Key and encrypted media must be stored separately where possible.
+
+Server environment file (protect as mode 0600; do not commit):
+
+```ini
+RESCUEIQ_BACKUP_DIR=/var/backups/rescueiq
+RESCUEIQ_ENCRYPTED_BACKUP_DIR=/var/backups/rescueiq-encrypted
+RESCUEIQ_BACKUP_KEY_FILE=/etc/rescueiq/keys/rescueiq-backup-v1.key
+RESCUEIQ_BACKUP_STATE_DIR=/var/lib/rescueiq-backup
+RESCUEIQ_BACKUP_RETRIES=3
+RESCUEIQ_BACKUP_RETRY_DELAY_SECONDS=60
+RESCUEIQ_RETENTION_DAILY_KEEP=7
+RESCUEIQ_RETENTION_WEEKLY_KEEP=4
+RESCUEIQ_RETENTION_MONTHLY_KEEP=3
+RESCUEIQ_RETENTION_MAX_AGE_DAYS=180
+RESCUEIQ_RETENTION_MAX_STORAGE_BYTES=0
+```
+
+The systemd unit uses a daily persistent 02:17 UTC timer. Operators may override its calendar in a systemd timer drop-in to use a weekly cadence; do not run two independent schedules against the same backup root. For Windows, the Task Scheduler wrapper supports daily and weekly schedules directly. Monthly retention is a retention tier, not a monthly scheduler trigger.
+
+### Retention and inventory safety notes
+
+- Inventory rebuild does not decrypt or authenticate old files; it records only envelope metadata and marks integrity UNVERIFIED. Those files are ineligible for deletion until individually re-authenticated and promoted through an approved inventory workflow.
+- Retention requires the recovery key, a trusted inventory and a second authenticated decrypt/manifest verification of each deletion candidate. A storage cap is a pressure trigger, not permission to remove the last known-good backup.
+- The newest authenticated backup is always protected. Unknown, malformed, incomplete, duplicate or untracked files are not deleted.
+- Backup job lock and per-file `.use` marker convention are checked before deletion. Recovery operators must create the matching `<backup-file>.use` marker for the full time an encrypted file is being read/restored, then remove it after completion. Never run retention concurrently with an unmarked recovery operation.
+- The inventory is a local rebuildable index, not an independently tamper-proof ledger. Protect the encrypted root and audit/state directory with host ACLs and copy audit records to an independently controlled log destination as a separate operational task.
+- Audit JSONL uses exclusive writer locking and append mode; filesystem administrators can still modify local files. This is not cryptographic tamper-proofing or WORM storage.
+
+### Operational verification and recovery drill
+
+Status: READY FOR OPERATIONAL VERIFICATION / NOT VERIFIED.
+
+No Task Scheduler task or systemd timer was installed/enabled. No Windows ACL inspection, interruption simulation, disk-space test, real encrypted backup, decryption run, database restore, or record-level recovery drill was performed. The operator must use synthetic/non-production data and a separately provisioned empty isolated DB. Verify the manifest identity and RIBK metadata, authenticate/decrypt, restore only to an isolated target, compare expected schema/record counts, and record outcome and elapsed time. Do not restore into the live RescueIQ DB. 
