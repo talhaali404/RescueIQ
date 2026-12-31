@@ -179,7 +179,7 @@ def _get_postgres_pool():
                         # TLS required, and server-prepared statements disabled.
                         **({
                             "sslmode": "require",
-                            "prepare_threshold": 0,
+                            "prepare_threshold": None,
                         } if os.environ.get("VERCEL", "").strip() == "1" else {}),
                     },
                     open=False,
