@@ -3181,10 +3181,9 @@ def install_organization_network(
             retried = db.execute("""
                 UPDATE dispatch_requests
                 SET status='PENDING', response_note=NULL, responded_at=NULL,
-                    unit_id=NULL, confirmed_by=NULL, confirmed_at=NULL, confirmation_note=NULL,
-                    requested_by=?, created_at=?
+                    unit_id=NULL, confirmed_by=NULL, confirmed_at=NULL, confirmation_note=NULL
                 WHERE id=? AND status IN ('CANCELLED', 'REJECTED') AND unit_id IS NULL
-            """, (session["user_id"], utc_text(), request_id))
+            """, (request_id,))
             if retried.rowcount != 1:
                 return json_error("Dispatch offer changed during retry. Refresh and try again.", 409)
             if record_audit_event:
