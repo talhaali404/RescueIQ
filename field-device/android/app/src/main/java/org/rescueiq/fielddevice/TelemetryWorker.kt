@@ -214,10 +214,11 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                             for (itemIndex in 0 until items.length()) {
                                 val item = items.getJSONObject(itemIndex)
                                 val id = exactLong(item.opt("dispatch_id")) ?: continue
+                                val incidentId = exactLong(item.opt("incident_id")) ?: continue
                                 if (!knownIds.add(id)) continue
                                 val saved = JSONObject()
                                     .put("dispatch_id", id)
-                                    .put("incident_id", exactLong(item.opt("incident_id")) ?: continue)
+                                    .put("incident_id", incidentId)
                                     .put("title", item.optString("title").take(160))
                                     .put("description", item.optString("description").take(4000))
                                     .put("category", item.optString("category").take(80))
