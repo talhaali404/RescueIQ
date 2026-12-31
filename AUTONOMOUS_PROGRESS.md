@@ -32,10 +32,6 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - [x] Unit registration, member management, availability controls, and fresh-location rules.
 - [x] Device enrollment, one-time bearer credentials, rotation, revocation, and status reconciliation.
 - [x] Bounded telemetry batches, sequence ordering, idempotent receipts, and offline replay contract.
-- [x] Android starter client with encrypted storage, foreground location sharing, bounded offline queue, and WorkManager sync.
-- [x] Complete the safe field-device documentation consistency review; no mobile source changes were made under the desktop-only constraint.
-- [blocked] Android SDK build, physical-device, battery, GPS, and fleet acceptance; execution checks are prohibited and no device environment is available in this workflow.
-- [blocked] QR enrollment, device attestation, production distribution/update support; these require a separately designed operational trust and release workflow.
 
 ### D. Dispatch, routing, and communication
 - [x] Organization dispatch offers and decisions.
@@ -64,7 +60,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - [x] Redis readiness/error handling and bounded gateway behavior.
 - [x] Container deployment templates and Render environment declarations.
 - [x] Readiness preflight script for provider configuration.
-- [x] Review deployment configuration and operational documentation consistency; documented worker controls and corrected the Android service restart description.
+- [x] Review deployment configuration and operational documentation consistency; documented worker controls and corrected operational runbook details.
 - [blocked] Production gateway host, shared Redis, private object storage, scanner network path, secrets, trusted origins and monitoring require operator provisioning. Independent automated backup/DR is deferred and is not a Phase 1 blocker.
 
 ### G. Frontend and user workflows
@@ -112,7 +108,7 @@ Final source-level reconciliation of organization, dispatch and conversation wor
 - Separate external monitoring host installation and real alert-delivery verification.
 - Production security acceptance, performance/capacity validation, browser end-to-end acceptance, tests/builds/QA (not run under the current instruction) and production deployment.
 - SMTP invitation delivery is not integrated; invitation tokens are returned once for approved private manual sharing.
-- Android physical-device/fleet acceptance, real agency agreements/integrations, mobile push and voice calling remain outside current source scope.
+- Real agency agreements/integrations, mobile push and voice calling remain outside current source scope.
 
 ## Latest implementation checkpoint
 The current branch HEAD is authoritative; consult the latest PR #53 metadata for its exact commit SHA. Progress is maintained on `feature/national-emergency-network`.
@@ -1056,7 +1052,6 @@ No Vercel project settings, environment variables, domains, Git associations, or
 - [ ] Provision GCP Cloud Run scanner, WIF, KMS, GCS primary/replica buckets, Secret Manager, Cloud Scheduler and Cloud Monitoring only after an approved GCP project and cost authorization are available.
 - [ ] Verify the Vercel database role and runtime behavior without exposing/decrypting secret values.
 - [ ] Isolate Preview/Production secrets and evidence storage after owner-approved secret provisioning.
-- [ ] Complete Android cloud build and physical-device acceptance when a device is available.
 - [ ] Run security, failure, backup, encryption and isolated restore acceptance in a non-production environment.
 - [x] Added `docs/CLOUD_NATIVE_PRODUCTION_ARCHITECTURE.md` as the current source of truth. Old local-host instructions are explicitly marked historical/superseded.
 
@@ -2006,3 +2001,14 @@ Commit: `ed72f66aa12b7493217f50b35897ef6b7addffe5`.
 ## Phase 1 scope decision — 2026-12-31
 
 Independent automated cloud backup, off-site replication, managed key escrow and disaster-recovery drills are deferred to a separately approved future phase. The Vercel Hobby + Supabase Free platform limitation is no longer a Phase 1 blocker or acceptance criterion. Existing backup scripts remain optional operator tooling and must not be described as an operational automated cloud DR service. No plan upgrade, paid service or new infrastructure is authorized.
+
+
+## Field-device scope correction — 2026-12-31
+
+The native Android client, Android build workflow and Android-specific documentation have been removed from Phase 1. The server-side unit/device credential, heartbeat, telemetry and dispatch-feed APIs remain platform-neutral for future authorized integrations. No Android build or physical-device acceptance is part of this phase.
+
+## Organization invitation delivery — 2026-12-31
+
+- [x] Connected the existing SMTP transport to organization invitations. When SMTP host/from settings are configured, invitation tokens are emailed; otherwise the API preserves the one-time private-token fallback.
+- [x] Updated the desktop portal to distinguish successful email delivery from manual token sharing and hide the copy-token control after successful delivery.
+- [x] Updated the Network API documentation. No SMTP credentials were changed or inspected, and no email was sent during source implementation.
