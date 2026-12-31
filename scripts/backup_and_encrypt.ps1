@@ -37,7 +37,7 @@ try {
 
     # Authenticate and validate a temporary decrypted copy before considering
     # optional plaintext cleanup. This is not a database restore drill.
-    $verificationPath = Join-Path $EncryptedRoot (".verify-" + [Guid]::NewGuid().ToString("N"))
+    $verificationPath = Join-Path ([IO.Path]::GetTempPath()) (".rescueiq-verify-" + [Guid]::NewGuid().ToString("N"))
     try {
         & $Python "scripts/backup_crypto.py" decrypt $encryptedPath $verificationPath --key-file $KeyFile
         if ($LASTEXITCODE -ne 0) { throw "Encrypted archive authentication/verification failed." }
