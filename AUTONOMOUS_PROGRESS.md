@@ -851,3 +851,11 @@ No cloud resources, credentials, DNS, database schema/data, or deployments were 
 - [x] Inspected escalation function definition: it is not SECURITY DEFINER, but has no pinned search_path. Added migrations/postgresql/005_harden_escalation_search_path.sql setting pg_catalog, public.
 - [blocked] No account migration, Auth provider, JWT signing configuration, or Realtime RLS bridge is authorized/configured. No user accounts or auth settings changed.
 - [blocked] Migration 005 is prepared only; no live DB DDL applied. No tests/builds/lint/security scans/runtime acceptance.
+
+
+## Vercel environment scope review — 2026-12-31
+
+- [x] Confirmed separate production and preview RESCUEIQ_DATABASE_URL entries exist; values were not decrypted, so actual DB identity separation remains unverified.
+- [x] Confirmed RESCUEIQ_ENV=production and DEMO_MODE=0 are shared across preview/production; preview remains hardened but is not separately profiled.
+- [x] Identified SECRET_KEY, CRON_SECRET, and RESCUEIQ_CRON_SECRET as shared secret entries targeting preview and production. Separate preview-only secrets are required before enabling untrusted branch previews; no secret was decrypted or changed.
+- [x] Confirmed evidence S3 credentials are separately scoped per environment; bucket/endpoint config is shared and not yet matched to the actual bucket.
