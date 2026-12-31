@@ -6,17 +6,17 @@
 @media(max-width:700px){.teams-subtitle{font-size:clamp(10px,2.8vw,12px);letter-spacing:-.02em}}
 </style>
 <div class="section-head">
- <div><div class="eyebrow">RESCUEIQ / RESOURCE OPERATIONS</div><h1>Response <span>teams.</span></h1><p class="teams-subtitle">Manage units, availability and dispatch locations.</p></div>
+ <div><div class="eyebrow">RESCUEIQ / SHOWCASE RESOURCES</div><h1>Demo response <span>teams.</span></h1><p class="teams-subtitle">Manage virtual response units and demonstrate assignment workflows.</p></div>
 </div>
 <div class="stat-grid">
- <div class="stat-card"><small>TOTAL UNITS</small><strong>{{ teams|length }}</strong><span>Registered response resources</span></div>
- <div class="stat-card"><small>AVAILABLE</small><strong class="green">{{ teams|selectattr('status','equalto','Available')|list|length }}</strong><span>Eligible for automatic dispatch</span></div>
- <div class="stat-card"><small>BUSY</small><strong class="red">{{ teams|selectattr('status','equalto','Busy')|list|length }}</strong><span>Assigned to active incidents</span></div>
+ <div class="stat-card"><small>DEMO UNITS</small><strong>{{ teams|length }}</strong><span>Saved showcase resources</span></div>
+ <div class="stat-card"><small>AVAILABLE</small><strong class="green">{{ teams|selectattr('status','equalto','Available')|list|length }}</strong><span>Marked available in the demo</span></div>
+ <div class="stat-card"><small>BUSY</small><strong class="red">{{ teams|selectattr('status','equalto','Busy')|list|length }}</strong><span>Marked busy in the demo</span></div>
  <div class="stat-card"><small>OFFLINE</small><strong>{{ teams|selectattr('status','equalto','Offline')|list|length }}</strong><span>Not eligible for dispatch</span></div>
 </div>
 <div class="team-management">
  <section class="panel team-form">
-  <div class="panel-heading"><div><div class="panel-kicker">FLEET CONFIGURATION</div><h2>Add response unit</h2></div></div>
+  <div class="panel-heading"><div><div class="panel-kicker">SHOWCASE CONFIGURATION</div><h2>Add demo response unit</h2></div></div>
   <form method="post" action="{{ url_for('teams') }}">
    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
    <div class="field"><label for="team_name">TEAM NAME</label><input id="team_name" name="team_name" required maxlength="80" placeholder="e.g. Ambulance Unit 05"></div>
@@ -26,9 +26,9 @@
     <div class="field"><label for="longitude">LONGITUDE</label><input id="longitude" name="longitude" type="number" step="any" min="-180" max="180" required placeholder="68.3578"></div>
    </div>
    <div class="field"><label for="status">INITIAL STATUS</label><select id="status" name="status"><option>Available</option><option>Offline</option></select></div>
-   <button class="btn primary" type="submit">＋ Add response team</button>
+   <button class="btn primary" type="submit">＋ Add demo response team</button>
   </form>
-  <p class="chart-note">Busy status is controlled automatically by active incident assignments. Only verified operational units should be added to a live deployment.</p>
+  <p class="chart-note">Busy status follows active incident assignments in the application. These entries are for academic demonstration and do not represent verified operational units.</p>
  </section>
  <section class="panel table-panel">
   <div class="panel-heading"><div><div class="panel-kicker">REGISTERED FLEET</div><h2>Response units</h2></div><span class="mini-pill">{{ teams|length }} UNITS</span></div>
