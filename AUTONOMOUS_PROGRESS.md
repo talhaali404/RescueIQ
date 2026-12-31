@@ -723,3 +723,10 @@ PR #53 remains open and draft, unmerged and undeployed.
 - Extended `scripts/register_backup_task.ps1` to restrict the repository-local `.env` file when present, because the standalone backup process can now load DB configuration from it.
 - The script rejects a reparse-point `.env` rather than applying ACL changes through a link.
 - This is source preparation only. No Windows ACL command was run, and the effective permissions on a real host remain unverified.
+
+
+### Recovery audit writer interruption hardening
+- Replaced the recovery JSONL audit writer's stale-file exclusive lock with an OS-released advisory lock: POSIX `flock` and Windows `msvcrt` byte-range locking.
+- A crashed audit writer should no longer strand the audit path behind an orphaned lock file; the persistent lock file remains on disk by design.
+- Inventory and retention locks still use exclusive-create lock files and remain subject to documented stale-lock inspection after a hard crash.
+- No Windows/Linux runtime check or test was run; behavior remains unverified pending staging acceptance.
