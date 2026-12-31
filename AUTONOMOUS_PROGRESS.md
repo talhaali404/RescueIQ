@@ -109,7 +109,7 @@ Continue the remaining source-level API and realtime authorization review. Recen
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`dec456cdd086a453da6960d383b628710a40b0c7`
+`7213535dfd1269a8b4fa5d3b8fb16fe48eb28a51`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -259,3 +259,6 @@ Read-receipt idempotency: the conversation read watermark now advances only when
 
 
 Application resource-boundary hardening: trusted proxy hop configuration now rejects malformed values and is capped at 10; password-hash concurrency accepts 0–16, with automatic mode capped at 8 to bound scrypt memory pressure on high-core hosts. The example environment file and production runbook document the limits and sizing guidance. No tests, builds, lint, QA, security scans, or manual checks were run.
+
+
+Backup confidentiality hardening: the backup utility now restricts POSIX backup directories to 0700 and database/manifest files to 0600, applying permissions to both staged and published copies. The production runbook now requires service-account/operator-only ACLs on Windows and forbids web-served backup paths. No tests or restore drills were run.
