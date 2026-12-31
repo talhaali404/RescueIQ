@@ -24,7 +24,9 @@ on:
       - "app.py"
       - "organization_network.py"
       - "rescueiq_cloud_auth.py"
+      - "rescueiq_db.py"
       - "tests/test_cloud_auth.py"
+      - "tests/test_rescueiq_db_pool.py"
       - ".github/workflows/cloud-infrastructure.yml"
   workflow_dispatch:
 
