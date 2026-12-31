@@ -1,3 +1,5 @@
+> **Vercel + Supabase free-tier note:** This Redis service is optional and is not part of the no-purchase deployment. Leave Redis unset and use the REST polling fallback unless an already-owned private Redis endpoint is available. Do not purchase or provision a Redis service for the current target.
+
 # RescueIQ persistent Redis staging service
 
 This Compose profile provides a persistent, authenticated Redis instance for a single-host private staging environment. It is configuration prepared, not provisioned or operationally verified.
