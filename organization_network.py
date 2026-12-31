@@ -26,6 +26,7 @@ from urllib.parse import urlsplit
 
 import boto3
 import requests
+from rescueiq_cloud_auth import CloudIdentityUnavailable, cloud_scanner_request_headers
 from botocore.config import Config
 from flask import Blueprint, Response, jsonify, render_template, request, session, stream_with_context
 from werkzeug.utils import secure_filename
@@ -273,12 +274,16 @@ def _cloud_scanner_health():
     """Check authenticated cloud scanner readiness and signature freshness."""
     base_url, token, timeout, max_age = _cloud_scanner_config()
     try:
+        headers = cloud_scanner_request_headers(base_url, token, timeout)
+        headers["Accept"] = "application/json"
         response = requests.get(
             f"{base_url}/health",
-            headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+            headers=headers,
             timeout=(3, timeout),
             allow_redirects=False,
         )
+    except CloudIdentityUnavailable as exc:
+        raise EvidenceMalwareScanUnavailable("Cloud malware scanner identity is unavailable.") from exc
     except requests.RequestException as exc:
         raise EvidenceMalwareScanUnavailable("Cloud malware scanner is unreachable.") from exc
     if response.status_code != 200 or len(response.content) > 16384:
@@ -311,19 +316,22 @@ def _scan_evidence_cloud(stream, expected_sha256=None):
         digest = hashlib.sha256(raw).hexdigest()
         if expected_sha256 and not hmac.compare_digest(digest, expected_sha256):
             raise EvidenceMalwareScanUnavailable("Evidence bytes changed before cloud scanning.")
+        headers = cloud_scanner_request_headers(base_url, token, timeout)
+        headers.update({
+            "Content-Type": "application/octet-stream",
+            "Accept": "application/json",
+            "X-RescueIQ-SHA256": digest,
+            "X-RescueIQ-Content-Length": str(len(raw)),
+        })
         response = requests.post(
             f"{base_url}/v1/scan",
             data=raw,
-            headers={
-                "Authorization": f"Bearer {token}",
-                "Content-Type": "application/octet-stream",
-                "Accept": "application/json",
-                "X-RescueIQ-SHA256": digest,
-                "X-RescueIQ-Content-Length": str(len(raw)),
-            },
+            headers=headers,
             timeout=(3, timeout),
             allow_redirects=False,
         )
+    except CloudIdentityUnavailable as exc:
+        raise EvidenceMalwareScanUnavailable("Cloud malware scanner identity is unavailable.") from exc
     except requests.RequestException as exc:
         raise EvidenceMalwareScanUnavailable("Cloud malware scanner is unreachable.") from exc
     finally:
