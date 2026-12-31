@@ -8,6 +8,26 @@ The repository provides a Flask WSGI entry point (`wsgi:application`), a separat
 
 Run the web application under a maintained production WSGI server (for example Gunicorn on Linux or Waitress on Windows); never use Flask's development server in production. Run exactly one escalation worker with SQLite. With PostgreSQL, multiple workers are supported by row-level locking, but begin with one and scale only after operational testing. Manage both processes with a supervisor that restarts failures and forwards graceful shutdown signals.
 
+A hardened Linux systemd unit for the escalation worker is provided at `deploy/systemd/rescueiq-escalation-worker.service`. It is a single worker instance, restarts on failure, forwards SIGTERM for graceful shutdown, and limits writable paths to `/var/lib/rescueiq`. Install it only after the `rescueiq` service account, environment file and persistent data directory are prepared. Set the primary and side-database paths explicitly to `/var/lib/rescueiq` so the service does not need write access inside the application checkout.
+
+```bash
+sudo install -d -o rescueiq -g rescueiq -m 0750 /var/lib/rescueiq
+sudo install -d -o root -g rescueiq -m 0750 /etc/rescueiq
+# Create /etc/rescueiq/rescueiq.env with the production environment values.
+# Include RESCUEIQ_DB_PATH, RESCUEIQ_BUTTERFLY_DB_PATH and RESCUEIQ_DRONE_DB_PATH
+# under /var/lib/rescueiq; PostgreSQL deployments also set RESCUEIQ_DATABASE_URL.
+sudo chown root:rescueiq /etc/rescueiq/rescueiq.env
+sudo chmod 0640 /etc/rescueiq/rescueiq.env
+sudo install -m 0644 deploy/systemd/rescueiq-escalation-worker.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now rescueiq-escalation-worker.service
+sudo systemctl status rescueiq-escalation-worker.service
+sudo journalctl -u rescueiq-escalation-worker.service -f
+```
+
+Keep one instance for SQLite. PostgreSQL can support multiple worker instances through row-level locking, but do not increase worker count until database connection budgets, duplicate-execution behavior and escalation latency have been verified under load. The `/health/worker` heartbeat is the independent application-level check for successful worker cycles; a running systemd process alone does not prove that escalations are processing.
+
+
 Terminate HTTPS at a trusted reverse proxy or load balancer. Restrict direct access to the application and database ports. Configure proxy/client-IP trust only for known proxy hops; do not trust arbitrary client-supplied forwarded headers. HSTS is enabled by the application in production, so enable production mode only after HTTPS is working end-to-end.
 
 ## 2. Required production configuration
