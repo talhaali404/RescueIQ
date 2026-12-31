@@ -92,10 +92,10 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Regression coverage was added for the above cases; tests have not been executed under the current instruction.
 
 ## Current active task
-Continue the remaining organization/dispatch/conversation edge-case review. The realtime gateway lifecycle review now covers one-time tickets, strict origins, Redis-time leases, bounded frames, keepalive, cleanup and readiness. Recent API hardening includes strict JSON text validation, bounded pagination, idempotent dispatch/conversation/message actions, SQLite immediate write reservations, PostgreSQL targeted row locks, and incident/organization suspension dispatch cleanup. The self-organization list no longer exposes revoked memberships. The desktop portal uses retry-stable message idempotency keys and exposes administrator dispatch reassignment with fresh-unit selection. Confirmation/reassignment preserve 64-bit unit IDs as strings; no mobile source changed. No tests, builds, lint, QA, security scans, or manual UI checks were run.
+Final source-level reconciliation of organization, dispatch and conversation workflows is complete. The review covered membership and organization lock ordering, multi-tenant access, dispatch state transitions and idempotency, read receipts, message deduplication, API pagination/identifier precision, telemetry quotas, realtime leases and resource bounds. Desktop-only Network controls use exact string IDs; mobile layouts and mobile-visible workflows remain unchanged. No tests, builds, lint, QA, security scans, or manual UI checks were run.
 
 ## Remaining implementation tasks
-1. Finish the organization/dispatch/conversation source-level review, including transaction boundaries, idempotency and remaining multi-tenant edge cases.
+1. [x] Finish the organization/dispatch/conversation source-level review, including transaction boundaries, idempotency and remaining multi-tenant edge cases.
 2. [x] Finish source-level realtime gateway lifecycle review: single-use tickets, origin checks, connection leases, Redis failure handling, resource cleanup, bounded frames, keepalive and readiness.
 3. [x] Wire dispatch reassignment into the desktop administrator workflow and preserve desktop-only scope; manual UI acceptance remains blocked by the testing restriction.
 4. [x] Review desktop collection consumers and update pagination/dispatch/realtime/backup operations documentation; manual UI and deployment acceptance remain blocked by the testing/deployment restrictions.
@@ -109,7 +109,7 @@ Continue the remaining organization/dispatch/conversation edge-case review. The 
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`3909d1e002ce60e2c805ca13fab7230d6b5d4acb`
+`a54d853031ae251e626eb76e33a6c0981ef5f87a`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -125,7 +125,7 @@ Realtime lease refresh now requires the existing lease score to remain strictly 
 
 Organization/dispatch/conversation review identified malformed SSE framing caused by double-escaped line delimiters; a shared frame serializer now emits proper SSE frames, with regression coverage added but not executed. Redis Pub/Sub publisher cleanup is now guaranteed with a finally block after publish attempts.
 
-The `.env.example` now documents the evidence worker's interval, batch limit, stale-scan age (including the zero-day disable option), and log-level settings. The Network portal was reviewed without changing Jinja templates.
+The `.env.example` now documents the evidence worker's interval, batch limit, stale-scan age (including the zero-day disable option), and log-level settings. The Network portal's desktop-only changes preserve the exact Jinja statement/expression sequence; the Jinja syntax skeleton was parsed and no delimiter collisions were introduced. Mobile layouts and mobile-visible workflows remain unchanged.
 
 Evidence quarantine now sets the membership restoration marker in both manual-rescan and scheduled-worker paths. Regression coverage now checks that clean reactivation restores those previously active members while preserving the marker reset; tests were added but not executed.
 
@@ -322,3 +322,13 @@ Mobile-scope preservation: restored the pre-existing numeric-ID behavior for the
 
 
 Desktop dispatch selector precision: the administrator's verified-organization dropdown and checkbox list now use decimal-string organization IDs, completing the 64-bit-safe dispatch creation path. Mobile-visible organization/dispatch controls remain unchanged.
+
+
+## Final implementation reconciliation
+- API workflows: bounded pagination and request parsing, additive 64-bit-safe ID strings, per-device telemetry rate limits, idempotent dispatch/member/conversation/message/read-receipt actions, and consistent failure handling.
+- Organization security: backend membership/role checks, revocation-aware mutation locks, owner protections, and dispatch cleanup on administrator or evidence-quarantine suspension.
+- Dispatch: stable incident → organization → dispatch → unit lock order, fresh GPS/coordinate checks, confirmation/reassignment/cancellation idempotency, incident-resolution cleanup, and visibility of skipped/existing targets.
+- Conversations/realtime: message deduplication, monotonic read receipts, membership-locked writes, Redis-time connection leases, 8 KiB WebSocket frame cap, 25-second keepalive, strict ticket/origin handling and bounded lifecycle.
+- Operations/security: production administrator MFA default, bounded trusted-proxy and password-hash concurrency settings, private external backup destinations and file modes, plus encryption/ACL requirements in the runbook.
+- Desktop portal: dispatch reassignment, exact 64-bit IDs across desktop-only controls, retry-safe message submission, and composer text preservation. No mobile layout or mobile-visible action behavior was changed.
+- Source implementation roadmap is complete. External infrastructure/provider provisioning and acceptance remain blocked; automated tests, QA, merge and deployment remain prohibited/pending.
