@@ -1,0 +1,29 @@
+[Unit]
+Description=RescueIQ external health monitor
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=rescueiq-monitor
+Group=rescueiq-monitor
+WorkingDirectory=/opt/rescueiq
+EnvironmentFile=/etc/rescueiq-monitor/monitor.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+UMask=0077
+ExecStart=/opt/rescueiq/.venv/bin/python /opt/rescueiq/scripts/health_monitor.py
+TimeoutStartSec=45s
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/var/lib/rescueiq-monitor
