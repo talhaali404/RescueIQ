@@ -2550,15 +2550,28 @@ def health_schedulers():
         if not 60 <= stale_after <= 86400:
             raise RuntimeError("Scheduler heartbeat threshold is outside the allowed range.")
 
+        evidence_secret = os.environ.get("RESCUEIQ_EVIDENCE_CRON_SECRET", "").strip()
+        escalation_secret = (
+            os.environ.get("RESCUEIQ_CRON_SECRET", "").strip()
+            or os.environ.get("CRON_SECRET", "").strip()
+        )
+        scanner_configured = bool(cloud_scanner_ready())
+        configuration = {
+            "evidence_cron_secret": len(evidence_secret) >= 32,
+            "escalation_cron_secret": len(escalation_secret) >= 32,
+            "cloud_scanner": scanner_configured,
+        }
+
         with connect() as db:
-            statuses = {
+            heartbeats = {
                 "evidence_rescan": heartbeat_is_fresh(db, "evidence_rescan", stale_after),
                 "sla_escalation": heartbeat_is_fresh(db, "escalation", stale_after),
             }
-        healthy = all(statuses.values())
+        healthy = all(heartbeats.values()) and all(configuration.values())
         response = jsonify({
             "status": "healthy" if healthy else "degraded",
-            "schedulers": statuses,
+            "schedulers": heartbeats,
+            "configuration": configuration,
         })
         response.status_code = 200 if healthy else 503
     except Exception:
