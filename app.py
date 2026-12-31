@@ -3550,6 +3550,22 @@ def review_incident(incident_id):
                     # edits must not rewrite the evidence used by calibration.
                     "ai_category_snapshot": incident["ai_category"],
                     "ai_reason_snapshot": incident["ai_reason"],
+                    "ai_confidence_snapshot": (
+                        int(confidence_match.group(1))
+                        if (confidence_match := re.search(
+                            r"AI confidence: category (\\d{1,3})%",
+                            str(incident["ai_reason"] or ""),
+                        ))
+                        else None
+                    ),
+                    "ai_confidence_method_snapshot": (
+                        method_match.group(1).strip()
+                        if (method_match := re.search(
+                            r"Confidence method: ([^\\.]+)\\.",
+                            str(incident["ai_reason"] or ""),
+                        ))
+                        else "unspecified"
+                    ),
                     "operator_user_id": session.get("user_id"),
                     "decision_source": "authorized_human_operator",
                 },
@@ -3672,13 +3688,14 @@ def export_incident_calibration_labels():
         if true_category not in allowed_categories or predicted_category not in allowed_categories:
             continue
         reason = str(details.get("ai_reason_snapshot") or "")
-        confidence_match = re.search(r"AI confidence: category (\d{1,3})%", reason)
-        method_match = re.search(r"Confidence method: ([^\.]+)\.", reason)
-        if not confidence_match:
+        confidence = details.get("ai_confidence_snapshot")
+        if isinstance(confidence, bool) or not isinstance(confidence, int):
             continue
-        confidence = int(confidence_match.group(1))
         if not 0 <= confidence <= 100:
             continue
+        confidence_method = details.get("ai_confidence_method_snapshot")
+        if not isinstance(confidence_method, str) or not confidence_method.strip():
+            confidence_method = "unspecified"
         try:
             reviewed = datetime.fromisoformat(str(event["created_at"]).replace("Z", "+00:00"))
             if reviewed.tzinfo is None:
@@ -3695,7 +3712,7 @@ def export_incident_calibration_labels():
         writer.writerow([
             str(incident_id), reviewer_id, reviewed_at, "administrator_confirmed",
             true_category, predicted_category, confidence,
-            method_match.group(1).strip() if method_match else "unspecified",
+            confidence_method,
         ])
 
     response = app.response_class(output.getvalue(), mimetype="text/csv")
