@@ -175,7 +175,8 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                     body.opt("offer_decision_required") != "authorized_human_organization_membership") return
                 val items = body.optJSONArray("dispatches") ?: return
                 val offers = body.optJSONArray("pending_offers") ?: return
-                if (items.length() > 20 || offers.length() > 20) return
+                val offerStatuses = body.optJSONArray("offer_statuses") ?: return
+                if (items.length() > 20 || offers.length() > 20 || offerStatuses.length() > 100) return
                 var latestId = cursor
                 var latestOfferId = offerCursor
                 val notifications = NotificationManagerCompat.from(applicationContext)
@@ -247,7 +248,7 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                     if (canNotify) notifications.notify(((offerId + 1) % Int.MAX_VALUE).toInt(), notification)
                     latestOfferId = offerId
                 }
-                if (latestId > cursor || latestOfferId > offerCursor) {
+                if (latestId > cursor || latestOfferId > offerCursor || offerStatuses.length() > 0) {
                     store.updateIf(
                         { latest -> latest.optString("token") == token && latest.optString("device_id") == deviceId },
                         { latest ->
@@ -307,6 +308,20 @@ class TelemetryWorker(context: Context, params: WorkerParameters) : CoroutineWor
                                     .put("dispatch_message", offer.optString("dispatch_message").take(500))
                                     .put("status", "PENDING"))
                                 while (offerInbox.length() > 100) offerInbox.remove(0)
+                            }
+                            for (statusIndex in 0 until offerStatuses.length()) {
+                                val status = offerStatuses.optJSONObject(statusIndex) ?: continue
+                                val statusId = exactLong(status.opt("offer_id")) ?: continue
+                                for (savedIndex in 0 until offerInbox.length()) {
+                                    val saved = offerInbox.optJSONObject(savedIndex) ?: continue
+                                    if (exactLong(saved.opt("offer_id")) != statusId) continue
+                                    saved.put("status", status.optString("status").take(24))
+                                        .put("responded_at", status.optString("responded_at").take(40))
+                                        .put("response_note", status.optString("response_note").take(500))
+                                        .put("confirmed_at", status.optString("confirmed_at").take(40))
+                                        .put("unit_id", status.opt("unit_id"))
+                                    break
+                                }
                             }
                             latest.put("dispatch_inbox", inbox)
                                 .put("offer_inbox", offerInbox)
