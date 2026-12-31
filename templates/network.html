@@ -245,6 +245,7 @@
  let dispatchEventStream = null;
  let dispatchPollTimer = null;
  let latestEnrolledDeviceToken = '';
+ let latestEnrolledDeviceId = '';
  let unitDeviceCredentialRequestPending = false;
  let pendingMessageRequestId = '';
  let pendingMessageText = '';
@@ -349,6 +350,8 @@
      const result=await api('/api/network/devices/'+button.dataset.rotateDevice+'/rotate-token',{method:'POST',body:JSON.stringify({})});
      if(String($('unitDevicePanel').dataset.unitId)!==unitId)return;
      latestEnrolledDeviceToken=result.device_token||'';
+     latestEnrolledDeviceId=String(button.dataset.rotateDevice||'');
+     $('copyUnitDeviceSetup').hidden=!latestEnrolledDeviceToken||!latestEnrolledDeviceId;
      $('unitDeviceToken').textContent='NEW DEVICE TOKEN — copy it now. It will not be shown again: '+latestEnrolledDeviceToken;
      $('copyUnitDeviceToken').hidden=!latestEnrolledDeviceToken;
      $('unitDeviceFeedback').textContent='Credential rotated. The previous token is invalid; the telemetry sequence was preserved.';
@@ -731,6 +734,7 @@
    // unit. Never reveal a one-time credential in the wrong unit's panel.
    if(String($('unitDevicePanel').dataset.unitId)!==unitId||$('unitDevicePanel').hidden)return;
    latestEnrolledDeviceToken=data.device_token;
+   latestEnrolledDeviceId=String(data.device_id||'');
    $('unitDeviceToken').textContent='Copy the token or Android setup details now. The credential will not be shown again.';
    $('copyUnitDeviceToken').hidden=false;
    $('copyUnitDeviceSetup').hidden=false;
@@ -743,12 +747,8 @@
  });
  $('copyUnitDeviceSetup').addEventListener('click',async()=>{
   if(!latestEnrolledDeviceToken)return;
-  const setup={api_base:window.location.origin,device_id:String($('unitDevicePanel').dataset.deviceId||''),token:latestEnrolledDeviceToken};
-  const unitId=String($('unitDevicePanel').dataset.unitId||'');
-  const deviceCard=$('unitDeviceList').querySelector('[data-device-id]');
-  const deviceId=deviceCard?.dataset.deviceId||'';
-  if(!unitId||!deviceId){$('unitDeviceFeedback').textContent='Device details are unavailable. Copy the token and device ID separately.';return;}
-  setup.device_id=deviceId;
+  if(!latestEnrolledDeviceId){$('unitDeviceFeedback').textContent='Device ID was not returned. Copy the token and use the enrolled device ID from the device list.';return;}
+  const setup={api_base:window.location.origin,device_id:latestEnrolledDeviceId,token:latestEnrolledDeviceToken};
   try{await navigator.clipboard.writeText(JSON.stringify(setup,null,2));$('unitDeviceFeedback').textContent='Android setup details copied. Paste them only into the authorized RescueIQ field-device app.';}
   catch(error){$('unitDeviceFeedback').textContent='Clipboard access was blocked. Use the one-time token and device ID shown in the device list.';}
  });
@@ -757,7 +757,7 @@
   try{await navigator.clipboard.writeText(latestEnrolledDeviceToken);$('unitDeviceFeedback').textContent='Device token copied. Store it securely; it cannot be viewed again.';}
   catch(error){$('unitDeviceFeedback').textContent='Clipboard access was blocked. Copy the token from the one-time display above.';}
  });
- $('closeUnitDevices').addEventListener('click',()=>{if(unitDeviceCredentialRequestPending){$('unitDeviceFeedback').textContent='Please wait for the credential operation to finish before closing this panel.';return;}$('unitDevicePanel').hidden=true;$('unitDeviceToken').textContent='';$('copyUnitDeviceToken').hidden=true;$('copyUnitDeviceSetup').hidden=true;latestEnrolledDeviceToken='';});
+ $('closeUnitDevices').addEventListener('click',()=>{if(unitDeviceCredentialRequestPending){$('unitDeviceFeedback').textContent='Please wait for the credential operation to finish before closing this panel.';return;}$('unitDevicePanel').hidden=true;$('unitDeviceToken').textContent='';$('copyUnitDeviceToken').hidden=true;$('copyUnitDeviceSetup').hidden=true;latestEnrolledDeviceToken='';latestEnrolledDeviceId='';});
  $('unitForm').addEventListener('submit',async event=>{
   event.preventDefault();const unitOrganizationId=selectedOrganizationId;if(!unitOrganizationId)return;
   const form=new FormData(event.currentTarget);const data=Object.fromEntries(form.entries());
