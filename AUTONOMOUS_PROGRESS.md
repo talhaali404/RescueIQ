@@ -717,3 +717,9 @@ PR #53 remains open and draft, unmerged and undeployed.
 - Updated `scripts/backup_databases.py` to load repository-local `.env` through `python-dotenv` with `override=False`, so explicit task/service environment values retain precedence and a protected local config file can supply the DB topology.
 - This does not expose or commit `.env`; it remains ignored and must be ACL-restricted for the scheduled identity.
 - No local environment file was read, no credential inspected, no task registered, no database contacted and no backup/encryption/restore executed. No tests or QA were run.
+
+
+### Windows scheduled configuration secret-file protection
+- Extended `scripts/register_backup_task.ps1` to restrict the repository-local `.env` file when present, because the standalone backup process can now load DB configuration from it.
+- The script rejects a reparse-point `.env` rather than applying ACL changes through a link.
+- This is source preparation only. No Windows ACL command was run, and the effective permissions on a real host remain unverified.
