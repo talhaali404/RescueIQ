@@ -164,3 +164,8 @@ Organization owners and authorized administrators can reinstate a membership pre
 ### Dispatch retry recovery
 
 Administrators can retry a previously CANCELLED or REJECTED dispatch offer through `POST /api/network/dispatch-requests/{request_id}/retry`. The endpoint locks the incident, organization and dispatch in the established order, requires an active incident and active verified organization, refuses to retry while a previous unit reference remains, and clears only terminal response/assignment fields. A PENDING retry is idempotent; every actual retry is audited. The original `created_at` and `requested_by` history is preserved. This does not automatically assign a unit or send an external agency dispatch.
+
+
+### Dispatch live synchronization
+
+The desktop Network portal listens to an organization-scoped SSE dispatch stream and refreshes the authoritative dispatch list when a dispatch lifecycle hint arrives. It also refreshes every 15 seconds to recover missed Pub/Sub notifications or Redis outages. Events are published after committed database writes and contain identifiers/status only, never incident narrative or private user data. Mobile UI behavior is unchanged.
