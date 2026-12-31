@@ -46,7 +46,7 @@ No Vercel project, Supabase project, bucket, credential, DNS record or paid reso
 | Off-site Restic replication | BLOCKED / OPTIONAL | Existing Restic replication and repository check scripts remain | Requires an already-owned remote repository and Restic; no paid destination will be created |
 | Monitoring | CONFIGURATION PREPARED / LIMITED | Vercel and Supabase dashboards; application health endpoints | No independent 24/7 monitor/alert service in the no-purchase profile |
 | Operational verification | BLOCKED | Acceptance checklist documented | Staging environment configuration and safe synthetic evidence required |
-| Final production acceptance | NOT STARTED | Scope documented | Full acceptance, security/reliability testing, Android device acceptance, agency/legal sign-off and separate release approval |
+| Final production acceptance | NOT STARTED | Scope documented | Full acceptance, security/reliability testing, agency/legal sign-off and separate release approval |
 
 ## 1. Vercel Hobby runtime
 
@@ -65,7 +65,7 @@ No Vercel project, Supabase project, bucket, credential, DNS record or paid reso
 - RESCUEIQ_DB_POOL_TIMEOUT_SECONDS=5
 - RESCUEIQ_RATE_LIMIT_STORAGE_URI=memory://
 - RESCUEIQ_ALLOW_EPHEMERAL_RATE_LIMIT=1 (exhibition-only; not globally shared)
-- RESCUEIQ_EVIDENCE_SCAN_MODE=deferred_local
+- RESCUEIQ_EVIDENCE_SCAN_MODE=inline (requires the configured authenticated cloud scanner in production)
 - Supabase Storage variables listed below
 
 Vercel Hobby is intended for personal/non-commercial use. Quotas and function limits apply. Do not claim emergency-services SLA or production readiness.
@@ -567,13 +567,6 @@ Inspection was read-only through the connected Vercel, Supabase, and GitHub acco
 Connect the existing Vercel project to the GitHub repository in the Vercel dashboard. This is an account-level integration action not exposed by the available connection tools. After the owner completes it, re-read project Git linkage, configure branch/environment separation, and verify preview deployment wiring. No deployment is authorized by this step.
 
 
-## Android cloud build preparation — 2026-12-31
-
-- Android module uses AGP 8.7.3, Kotlin 2.0.21, compile/target SDK 35, min SDK 26, and Java 17-compatible tooling.
-- Added AndroidX/Gradle settings and a manual-only GitHub Actions workflow using JDK 17, Android SDK 35, and Gradle 8.9 to assemble a debug APK and upload a 7-day artifact.
-- The workflow is workflow_dispatch only and was not triggered. No APK build result is claimed. Physical-device acceptance remains pending.
-
-
 ## Production readiness gates — 2026-12-31
 
 - Added a cloud storage readiness check that performs a server-side HeadBucket against the configured private evidence bucket without exposing credentials.
@@ -753,13 +746,12 @@ No Vercel project settings, environment variables, domains, Git associations, or
 - [ ] Provision GCP Cloud Run scanner, WIF, KMS, GCS primary/replica buckets, Secret Manager, Cloud Scheduler and Cloud Monitoring only after an approved GCP project and cost authorization are available.
 - [ ] Verify the Vercel database role and runtime behavior without exposing/decrypting secret values.
 - [ ] Isolate Preview/Production secrets and evidence storage after owner-approved secret provisioning.
-- [ ] Complete Android cloud build and physical-device acceptance when a device is available.
 - [ ] Run security, failure, backup, encryption and isolated restore acceptance in a non-production environment.
 - [x] Added `docs/CLOUD_NATIVE_PRODUCTION_ARCHITECTURE.md` as the current source of truth. Old local-host instructions are explicitly marked historical/superseded.
 
 ### CI status
 
-The previous Production Hardening run found 27 failures, 168 passes and 5 skips. Source/test fixes have been pushed for the identified issues, including the AES-GCM InvalidTag handling, production startup checks, Postgres-backed rate-limit expectations, SSE JSON import, realtime handler registration, valid PDF test fixtures, ClamAV signature-version preflight, backup manifest size assertions, and dependency audit upgrade to `pypdf>=7.4.2,<8`. Latest GitHub Actions runs are queued/pending; no new passing result is claimed yet. The Android workflow's legacy SDK `tools` package issue was fixed; the new build is pending.
+The previous Production Hardening run found 27 failures, 168 passes and 5 skips. Source/test fixes have been pushed for the identified issues, including the AES-GCM InvalidTag handling, production startup checks, Postgres-backed rate-limit expectations, SSE JSON import, realtime handler registration, valid PDF test fixtures, ClamAV signature-version preflight, backup manifest size assertions, and dependency audit upgrade to `pypdf>=7.4.2,<8`. Latest GitHub Actions runs are queued/pending; no new passing result is claimed yet. The Android workflow was removed with the native client; no mobile build is part of Phase 1.
 
 No production migration, cloud resource provisioning, secret replacement, merge, or deployment was performed.
 
@@ -808,7 +800,7 @@ Still blocked by platform capability or acceptance requirements:
 
 - Cloud malware scanning: no approved scanner is provisioned inside the Vercel + Supabase-only boundary. Evidence remains fail-closed; do not promote unscanned files.
 - Automated independent backup/DR: Supabase Free has no managed automatic backups/PITR, and no approved independent destination/key escrow/restore target exists. Same-project backup copies are not disaster recovery.
-- Android: source exists, but SDK build and physical-device acceptance have not been completed.
+- Native Android client and Android build acceptance are removed from Phase 1 scope.
 - Vercel: the new source commits have not been deployed, and the actual deployed runtime readiness path has not been verified.
 
 No Vercel deployment or PR merge was performed. PR #53 remains open and draft.
