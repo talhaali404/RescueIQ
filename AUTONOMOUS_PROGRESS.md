@@ -1386,3 +1386,16 @@ Commits:
 - `1982c3e22b174097fe088c69a237cac90f1a357e` — document Network API contract.
 
 This checkpoint records source implementation only; Android build/physical-device acceptance is not claimed.
+
+
+## Priority 1 follow-up — confidence dataset provenance import (2026-12-31)
+
+- [x] Extended the offline confidence evaluator with optional `--require-provenance` mode.
+- [x] Audited imports require unique incident IDs, pseudonymous non-email reviewer IDs, timezone-aware ISO 8601 review timestamps and a non-empty label-source identifier.
+- [x] Updated evaluation documentation with the provenance CSV contract, privacy boundaries and explicit limitation that provenance fields do not independently prove reviewer qualification or annotation independence.
+- [x] No labelled records, fabricated examples as training data or performance metrics were added. Runtime confidence remains uncalibrated.
+- [ ] No tests, builds, lint, QA, security scans or runtime checks were run.
+
+Commits:
+- `b3f590b0f9b0b8db6cfe20f95ac28d2e8a5bb5b2` — add provenance-validated human label dataset import.
+- `e397e30efd07ce3ab2716154218869508ab16d60` — document audited dataset import.
