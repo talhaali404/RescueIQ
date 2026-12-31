@@ -52,6 +52,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - [x] ClamAV worker container and private-network deployment template.
 - [x] Worker retry behavior, graceful shutdown, and failed-scan fail-closed behavior.
 - [x] Review worker configuration and stale-claim handling; allow the documented zero-day stale-scan disable setting and fall back safely for invalid log-level configuration.
+- [x] Close per-record object-storage clients after scheduled evidence scans and stream backup checksum verification in bounded chunks; reject symlinked backup entries.
 - [blocked] Scheduler provisioning, ClamAV signature operations, private scanner connectivity, and provider-backed end-to-end acceptance require operator infrastructure and credentials.
 
 ### F. Realtime gateway and deployment configuration
@@ -86,7 +87,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Regression coverage was added for the above cases; tests have not been executed under the current instruction.
 
 ## Current active task
-None. The identified source-level implementation roadmap for this branch is complete; remaining items require external infrastructure, device acceptance, or separately approved product scope.
+Continue production-hardening reviews of worker and recovery lifecycle paths. The latest pass bounded backup verification memory and closed per-record evidence storage clients; no execution checks were run.
 
 ## Remaining implementation tasks
 1. Finish source-level worker lifecycle review and implement any justified narrow fixes.
@@ -104,9 +105,9 @@ None. The identified source-level implementation roadmap for this branch is comp
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`5cd8604314e43b489473a64ad7a07a810bba5027`
+`eaa5e60883e7b5b99a06db0aa962002f86d611f6`
 
-Latest progress-record commit before final reconciliation: `b72b8dd6f0c577e46298497c8d3b4df627caac16`
+Latest progress-record commit: pending this progress-file update.
 
 ## Final source-level status
 - Organization onboarding, governance, evidence review/quarantine, membership restoration, unit/device management, telemetry, dispatch, conversations, SSE, WebSocket gateway, worker scripts, deployment templates, desktop Network portal and documentation are implemented in this branch.
@@ -130,3 +131,5 @@ Deployment configuration and operational documentation were reviewed. The sample
 
 No tests, builds, lint, QA, security scans, or manual checks have been run.
 No merge or deployment has been performed.
+
+Production-hardening continuation: backup verification now hashes files incrementally in 1 MiB chunks rather than loading complete database archives into memory, and rejects symlinked manifest entries. The scheduled evidence rescan worker now closes each per-record S3-compatible storage client in a finally block after the object body is consumed. Changes were committed without running tests, builds, lint, QA, security scans, or manual checks.
