@@ -32,7 +32,7 @@ def rescan_one(evidence_id: int) -> str:
     with rescueiq.connect() as db:
         evidence = db.execute(
             """
-            SELECT id, organization_id, object_key, size_bytes, sha256, status
+            SELECT id, organization_id, object_key, content_type, size_bytes, sha256, status
             FROM organization_evidence
             WHERE id=? AND scan_status IN ('UNKNOWN', 'CLEAN')
               AND (scan_token IS NULL OR scan_claimed_at IS NULL OR scan_claimed_at<?)
@@ -56,8 +56,9 @@ def rescan_one(evidence_id: int) -> str:
     status = "UNKNOWN"
     detail = "Malware scanner unavailable; evidence remains blocked."
     storage_client = None
+    promoted_key = None
     try:
-        _, bucket, storage_client = network._evidence_store()
+        provider, bucket, storage_client = network._evidence_store()
         stored = storage_client.get_object(Bucket=bucket, Key=evidence["object_key"])
         body = stored["Body"]
         metadata = stored.get("Metadata") or {}
@@ -78,6 +79,37 @@ def rescan_one(evidence_id: int) -> str:
             result = network._scan_evidence(io.BytesIO(raw))
             status = "CLEAN" if result == "CLEAN" else "QUARANTINED"
             detail = "Evidence passed malware rescan." if status == "CLEAN" else "Malware detected."
+            pending_prefix = f"private/organization-evidence-pending/{evidence['organization_id']}/"
+            if status == "CLEAN" and evidence["object_key"].startswith(pending_prefix):
+                extension = {"application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png"}.get(
+                    evidence["content_type"]
+                )
+                if not extension:
+                    status = "QUARANTINED"
+                    detail = "Evidence content type is not eligible for promotion."
+                else:
+                    candidate_key = (
+                        f"private/organization-evidence/{evidence['organization_id']}/"
+                        f"{uuid.uuid4().hex}.{extension}"
+                    )
+                    promote_args = {
+                        "Bucket": bucket,
+                        "Key": candidate_key,
+                        "Body": io.BytesIO(raw),
+                        "ContentLength": len(raw),
+                        "ContentType": evidence["content_type"],
+                        "CacheControl": "private, no-store",
+                        "Metadata": {"sha256": evidence["sha256"]},
+                    }
+                    if provider == "s3":
+                        promote_args["ServerSideEncryption"] = "AES256"
+                    try:
+                        storage_client.put_object(**promote_args)
+                        promoted_key = candidate_key
+                    except Exception:
+                        status = "UNKNOWN"
+                        detail = "Clean evidence could not be moved out of private quarantine."
+                        logger.exception("Could not promote clean evidence id=%s", evidence_id)
     except network.EvidenceMalwareScanUnavailable as exc:
         detail = str(exc)
     except network.EvidenceStorageUnavailable as exc:
@@ -95,13 +127,19 @@ def rescan_one(evidence_id: int) -> str:
             updated = db.execute(
                 """
                 UPDATE organization_evidence
-                SET scan_status=?, scanned_at=?, scan_token=NULL, scan_claimed_at=NULL
+                SET object_key=?, scan_status=?, scanned_at=?, scan_token=NULL, scan_claimed_at=NULL
                 WHERE id=? AND scan_token=?
                 """,
-                (status, rescueiq.utc_text(), evidence_id, scan_token),
+                (promoted_key or evidence["object_key"], status, rescueiq.utc_text(),
+                 evidence_id, scan_token),
             )
             if updated.rowcount != 1:
                 logger.warning("Evidence rescan claim changed before completion: id=%s", evidence_id)
+                if promoted_key and storage_client:
+                    try:
+                        storage_client.delete_object(Bucket=bucket, Key=promoted_key)
+                    except Exception:
+                        logger.exception("Could not remove an uncommitted promoted evidence object")
                 return "CONFLICT"
             if status == "QUARANTINED" and evidence["status"] == "APPROVED":
                 suspended = db.execute("""
@@ -186,7 +224,19 @@ def rescan_one(evidence_id: int) -> str:
                 )
         except Exception:
             logger.exception("Could not release failed evidence rescan claim: id=%s", evidence_id)
+        if promoted_key and storage_client:
+            try:
+                storage_client.delete_object(Bucket=bucket, Key=promoted_key)
+            except Exception:
+                logger.exception("Could not remove an uncommitted promoted evidence object")
         return "UNKNOWN"
+    if status == "CLEAN" and promoted_key and storage_client:
+        try:
+            storage_client.delete_object(Bucket=bucket, Key=evidence["object_key"])
+        except Exception:
+            # The database now points to the verified clean object. A leftover
+            # pending-prefix copy remains private and is safe to remove later.
+            logger.exception("Could not remove the scanned quarantine object id=%s", evidence_id)
     logger.info("Evidence rescan id=%s status=%s detail=%s", evidence_id, status, detail)
     return status
 
