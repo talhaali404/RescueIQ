@@ -90,15 +90,14 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Regression coverage was added for the above cases; tests have not been executed under the current instruction.
 
 ## Current active task
-Continue production-hardening reviews of deployment and recovery lifecycle paths. Backup manifest validation, bounded hashing, PostgreSQL TLS handling, portable SQLite URI handling, evidence storage client cleanup and deployment documentation accuracy have been improved; no execution checks were run.
+Continue source-level review of background-worker, realtime-gateway and API lifecycle paths. Backup manifest parsing is now size-bounded and accepts only a small set of safe, portable archive filenames; no execution checks were run.
 
 ## Remaining implementation tasks
-1. Finish source-level worker lifecycle review and implement any justified narrow fixes.
-2. Review realtime gateway lease cleanup and authorization lifecycle.
-3. Review organization/dispatch/conversation edge cases and API pagination/response bounds.
-4. Review frontend desktop workflow completeness against implemented endpoints.
-5. Review deployment configuration and documentation consistency.
-6. Update this file after each milestone and record the latest commit.
+1. Finish the source-level evidence-worker and realtime-gateway lifecycle review; make only justified narrow fixes.
+2. Review organization, dispatch and conversation edge cases plus API pagination/response bounds.
+3. Review frontend desktop workflow completeness against implemented endpoints.
+4. Revisit deployment configuration and operational documentation only where source changes expose a real gap.
+5. Update this file after each milestone and record the latest commit.
 
 ## Blocked / external acceptance tasks
 - Android build and physical-device acceptance.
@@ -108,7 +107,7 @@ Continue production-hardening reviews of deployment and recovery lifecycle paths
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`d83e637f7c95b26e75693a71d6660aa3f058528e`
+`2b6032da46360c8c24d2b27dd4c6d540a0e1dd1c`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -144,3 +143,6 @@ Operational documentation reconciliation: the production runbook now accurately 
 Backup recovery hardening: verification now validates manifest version and structure, rejects symlinked manifests and duplicate/unsafe filenames, validates SHA-256 formatting, and compares recorded sizes before hashing. Checksums remain streamed in bounded chunks. No tests or operational restore drills were run.
 
 SQLite backup portability: backup creation, backup verification, and isolated restore now construct read-only SQLite URIs with pathlib's URI-escaping `as_uri()` rather than interpolating filesystem paths. This handles spaces and reserved path characters consistently across Windows and POSIX paths. No commands or validation checks were run.
+
+
+Manifest resource-boundary hardening: backup verification now caps manifest reads at 1 MiB, rejects more than 16 database entries, requires an integer format version (not a boolean), and permits only short portable ASCII filenames that cannot contain path separators or alternate data-stream syntax. Backend identifiers are validated before archive processing. No tests, builds, lint, QA, security scans, or manual checks were run.
