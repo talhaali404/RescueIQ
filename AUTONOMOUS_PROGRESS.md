@@ -223,3 +223,6 @@ Conversation authorization race hardening: message sends and read-receipt writes
 
 
 Communication authorization documentation: the API guide now records the membership locking applied to message sends and read-receipt writes across SQLite and PostgreSQL. No checks were run.
+
+
+Dispatch lock-order correction: confirmation and reassignment now acquire PostgreSQL locks in incident → organization → dispatch → unit order, matching incident-resolution cleanup and offer creation. This removes the earlier inverse dispatch/incident lock ordering that could deadlock with incident resolution. Confirmation now also refuses to claim units without coordinates. The API guide records the stable order. No tests, builds, lint, QA, security scans, or manual checks were run.
