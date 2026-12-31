@@ -768,7 +768,8 @@ def init_organization_schema(connect, use_postgres=False):
 def install_organization_network(
     app, connect, login_required, admin_required, utc_text,
     record_audit_event=None, limiter=None, rate_limit_key=None, csrf=None,
-    verify_password=None, generate_csrf=None,
+    verify_password=None, generate_csrf=None, unprotect_totp_secret=None,
+    verify_totp=None, consume_recovery_code=None, admin_mfa_required=False,
 ):
     """Register organization, dispatch, tracking and incident-chat endpoints."""
     bp = Blueprint("network", __name__)
@@ -852,11 +853,29 @@ def install_organization_network(
             ).fetchone()
         if not user or not verify_password(user["password"], password):
             return json_error("Incorrect email or password.", 401)
-        # Administrator sessions must complete the existing TOTP/recovery
-        # challenge in the web sign-in flow; password-only mobile sign-in must
-        # never become an MFA bypass.
-        if user["role"] == "admin":
-            return json_error("Administrator sign-in requires the existing MFA web flow.", 403)
+        mfa_required = bool(user["totp_enabled"]) or (
+            user["role"] == "admin" and bool(admin_mfa_required)
+        )
+        if mfa_required:
+            # Admins without an enrolled factor must use the established web
+            # enrollment/recovery flow; never create a password-only session.
+            if not user["totp_enabled"]:
+                return json_error("Administrator MFA enrollment must be completed in the secure web account flow.", 403)
+            session.clear()
+            session.update(
+                mobile_mfa_pending_user_id=user["id"],
+                mobile_mfa_pending_session_version=user["session_version"],
+                mobile_mfa_pending_expires_at=int(time.time()) + 300,
+            )
+            session.permanent = True
+            response = jsonify({
+                "mfa_required": True,
+                "challenge": "totp_or_recovery_code",
+                "expires_in_seconds": 300,
+            })
+            response.headers["Cache-Control"] = "no-store, private"
+            response.headers["Pragma"] = "no-cache"
+            return response
         session.clear()
         session.update(
             user_id=user["id"], name=user["name"], role=user["role"],
@@ -866,6 +885,69 @@ def install_organization_network(
         session.permanent = True
         response = jsonify({
             "authenticated": True,
+            "expires_in_seconds": 3600,
+            "user": {"id": str(user["id"]), "name": user["name"], "role": user["role"]},
+            "csrf_token": generate_csrf(),
+            "session_cookie_name": app.config.get("SESSION_COOKIE_NAME", "session"),
+        })
+        response.headers["Cache-Control"] = "no-store, private"
+        response.headers["Pragma"] = "no-cache"
+        return response
+
+    @bp.post("/api/network/mobile/session/mfa")
+    @csrf_exempt
+    @network_limit("5 per minute")
+    def mobile_session_mfa():
+        data = payload()
+        code = data.get("code", "")
+        pending_id = session.get("mobile_mfa_pending_user_id")
+        pending_version = session.get("mobile_mfa_pending_session_version")
+        expires_at = session.get("mobile_mfa_pending_expires_at")
+        if (isinstance(pending_id, bool) or not isinstance(pending_id, int)
+                or isinstance(pending_version, bool) or not isinstance(pending_version, int)
+                or isinstance(expires_at, bool) or not isinstance(expires_at, int)
+                or expires_at <= int(time.time())):
+            session.clear()
+            return json_error("MFA challenge expired. Sign in again.", 401)
+        if not isinstance(code, str) or not code.strip() or len(code.strip()) > 64:
+            return json_error("Enter a valid authenticator or recovery code.", 400)
+        if unprotect_totp_secret is None or verify_totp is None or consume_recovery_code is None:
+            return json_error("Mobile MFA verification is not configured.", 503)
+        with connect() as db:
+            user = db.execute(
+                """SELECT id, name, role, session_version, totp_enabled,
+                          totp_secret, recovery_codes, totp_last_counter
+                   FROM users WHERE id=?""",
+                (pending_id,),
+            ).fetchone()
+            if (not user or user["session_version"] != pending_version
+                    or not user["totp_enabled"]):
+                session.clear()
+                return json_error("Account security state changed. Sign in again.", 401)
+            secret = unprotect_totp_secret(user["totp_secret"])
+            counter = verify_totp(secret, code, user["totp_last_counter"]) if secret else None
+            if counter is not None:
+                updated = db.execute(
+                    """UPDATE users SET totp_last_counter=?
+                       WHERE id=? AND session_version=?
+                         AND (totp_last_counter IS NULL OR totp_last_counter < ?)""",
+                    (counter, pending_id, pending_version, counter),
+                )
+                if updated.rowcount != 1:
+                    return json_error("Authenticator code was already used. Try the next code.", 401)
+            elif not consume_recovery_code(db, pending_id, code):
+                return json_error("Invalid authenticator or recovery code.", 401)
+        session.clear()
+        session.update(
+            user_id=user["id"], name=user["name"], role=user["role"],
+            session_version=user["session_version"],
+            mfa_verified=True,
+            mobile_session_expires_at=int(time.time()) + 3600,
+        )
+        session.permanent = True
+        response = jsonify({
+            "authenticated": True,
+            "mfa_verified": True,
             "expires_in_seconds": 3600,
             "user": {"id": str(user["id"]), "name": user["name"], "role": user["role"]},
             "csrf_token": generate_csrf(),
