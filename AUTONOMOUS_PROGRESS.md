@@ -908,3 +908,10 @@ No cloud resources, credentials, DNS, database schema/data, or deployments were 
 - [x] Added cloud scanner readiness check requiring HTTPS, bearer auth, a ready response, and fresh signature metadata.
 - [x] Production /health/ready now requires Network schema, PostgreSQL rate-limit table, evidence bucket connectivity, and cloud scanner readiness; missing dependencies fail readiness closed.
 - [blocked] No live readiness endpoint was called. Bucket mapping/credentials were not decrypted; cloud scanner URL/token are not configured. No provider runtime verification.
+
+
+## Monitoring and alerting review — 2026-12-31
+
+- [x] Inspected application alert helper and Vercel environment names. No Telegram, Slack, Discord, or monitoring webhook destination is configured.
+- [blocked] No approved alert recipient/destination exists; no test alert sent and no delivery claimed.
+- [ ] Configure and verify cloud alerts for Vercel/Supabase, scanner, backup, retention, replication, and recovery jobs after an owner-approved destination is provided.
