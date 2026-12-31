@@ -421,3 +421,9 @@ Desktop dispatch selector precision: the administrator's verified-organization d
 
 
 - Invitation transaction consistency follow-up: invitation acceptance now raises a dedicated conflict to roll back the complete database transaction if the final single-use invitation claim unexpectedly loses its conditional update. This prevents an organization membership from being committed without consuming the matching invitation token. No tests were run.
+
+
+## Realtime dispatch synchronization
+- Added a membership-scoped `/api/network/organizations/{organization_id}/dispatch-events` SSE stream. It validates bounded organization/dispatch IDs and status values, emits only minimal dispatch metadata, checks active membership before subscription and rechecks access every 15 seconds, and fails closed when shared Redis is unavailable.
+- Dispatch offer creation, organization accept/reject, human confirmation, reassignment, cancellation and retry now publish organization-scoped hints after their database transactions commit. Publish failures do not roll back authoritative dispatch writes; clients recover through REST.
+- The desktop Network portal listens for dispatch hints and refreshes the REST dispatch list, with a 15-second fallback refresh for missed events/outages. The new client behavior is gated to desktop widths; mobile layout and behavior remain unchanged. Jinja token sequence was unchanged and parsed successfully; no tests, builds, lint, QA or live realtime checks were run.
