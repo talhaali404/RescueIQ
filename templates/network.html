@@ -118,6 +118,14 @@
    <button class="btn primary" type="submit">Add member</button>
   </form>
   <div class="network-list" id="memberList"><div class="network-empty">Select an organization to view members.</div></div>
+  <div class="network-section-head" style="margin-top:18px"><h3>Invite a member</h3></div>
+  <form id="memberInvitationForm" class="network-inline-form">
+   <div class="network-field"><label for="memberInvitationEmail">INVITATION EMAIL</label><input id="memberInvitationEmail" type="email" required maxlength="254" placeholder="person@example.com"></div>
+   <div class="network-field"><label for="memberInvitationRole">INVITED ROLE</label><select id="memberInvitationRole"><option value="VIEWER">Viewer</option><option value="DRIVER">Driver</option><option value="DISPATCHER">Dispatcher</option><option value="ADMIN" data-invite-owner-only>Administrator</option></select></div>
+   <button class="btn primary" type="submit">Create invitation</button>
+  </form>
+  <p class="network-feedback" id="memberInvitationFeedback" role="status"></p>
+  <div class="network-list" id="memberInvitationList"><div class="network-empty">No invitations loaded.</div></div>
   <p class="network-feedback" id="memberFeedback" role="status"></p>
  </section>
 
@@ -441,7 +449,9 @@
  async function openMembers(id,name,role){
   selectedOrganizationId=id;selectedOrganizationRole=role;$('memberOrganizationTitle').textContent=name+' · members';
   const adminOption=$('memberRole').querySelector('[data-owner-only]');if(adminOption)adminOption.hidden=role!=='OWNER';
-  $('memberPanel').hidden=false;$('memberFeedback').textContent='';await loadMembers();
+  $('memberPanel').hidden=false;$('memberFeedback').textContent='';$('memberInvitationFeedback').textContent='';
+  const inviteAdminOption=$('memberInvitationRole').querySelector('[data-invite-owner-only]');if(inviteAdminOption)inviteAdminOption.hidden=role!=='OWNER';
+  await Promise.all([loadMembers(),loadMemberInvitations()]);
  }
  let memberLoadVersion=0;
  async function loadMembers(){
@@ -465,6 +475,38 @@
    }));
   }catch(error){if(loadVersion===memberLoadVersion&&organizationId===selectedOrganizationId&&!$('memberPanel').hidden)$('memberList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
  }
+ async function loadMemberInvitations(){
+  const organizationId=selectedOrganizationId;
+  if(!organizationId)return;
+  try{
+   const data=await api('/api/network/organizations/'+organizationId+'/invitations');
+   if(organizationId!==selectedOrganizationId||$('memberPanel').hidden)return;
+   $('memberInvitationList').innerHTML=data.invitations.length?data.invitations.map(invite=>{
+    const state=invite.accepted_at?'ACCEPTED':(invite.revoked_at?'REVOKED':(new Date(invite.expires_at)<=new Date()?'EXPIRED':'PENDING'));
+    return '<article class="network-item"><div class="network-item-main"><strong>'+esc(invite.invited_email)+'</strong><small>'+esc(invite.member_role)+' · Expires '+esc(invite.expires_at)+'</small></div>'+statusPill(state)+(state==='PENDING'?'<button class="btn secondary" type="button" data-revoke-invitation="'+invite.id+'">Revoke</button>':'')+'</article>';
+   }).join(''):'<div class="network-empty">No invitations have been created.</div>';
+   $('memberInvitationList').querySelectorAll('[data-revoke-invitation]').forEach(button=>button.addEventListener('click',async()=>{
+    if(!window.confirm('Revoke this unused invitation?'))return;
+    try{await api('/api/network/organizations/'+organizationId+'/invitations/'+button.dataset.revokeInvitation,{method:'DELETE'});if(organizationId!==selectedOrganizationId||$('memberPanel').hidden)return;$('memberInvitationFeedback').textContent='Invitation revoked.';await loadMemberInvitations();}
+    catch(error){if(organizationId===selectedOrganizationId&&!$('memberPanel').hidden)$('memberInvitationFeedback').textContent=error.message;}
+   }));
+  }catch(error){if(organizationId===selectedOrganizationId&&!$('memberPanel').hidden)$('memberInvitationList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
+ }
+ $('memberInvitationForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const organizationId=selectedOrganizationId;
+  if(!organizationId)return;
+  const email=$('memberInvitationEmail').value.trim();
+  const member_role=$('memberInvitationRole').value;
+  $('memberInvitationFeedback').textContent='Creating invitation…';
+  try{
+   const data=await api('/api/network/organizations/'+organizationId+'/invitations',{method:'POST',body:JSON.stringify({email,member_role})});
+   if(organizationId!==selectedOrganizationId||$('memberPanel').hidden)return;
+   $('memberInvitationEmail').value='';
+   $('memberInvitationFeedback').textContent='Invitation created. Copy this one-time token and share it with the invited person through a private channel: '+data.invite_token;
+   await loadMemberInvitations();
+  }catch(error){if(organizationId===selectedOrganizationId&&!$('memberPanel').hidden)$('memberInvitationFeedback').textContent=error.message;}
+ });
  async function openConversations(organizationId,name){
   selectedOrganizationId=organizationId;selectedOrganizationName=name;$('conversationPanel').hidden=false;
   $('conversationFeedback').textContent='';$('conversationList').innerHTML='<div class="network-empty">Loading conversations…</div>';await loadConversations();
