@@ -15,6 +15,12 @@ from flask import Flask, request
 from flask_sock import Sock
 
 app = Flask(__name__)
+# Bound inbound/outbound WebSocket frames before application parsing and keep
+# idle connections alive through common reverse-proxy idle timeouts.
+app.config["SOCK_SERVER_OPTIONS"] = {
+    "max_message_size": 8192,
+    "ping_interval": 25,
+}
 sock = Sock(app)
 MAX_TICKET_LIFETIME_SECONDS = 60
 MAX_CONVERSATIONS = 10
