@@ -2571,6 +2571,7 @@ def triage_queue():
     review = request.args.get("review", "").strip().upper()
     confidence = request.args.get("confidence", "").strip().lower()
     sla_filter = request.args.get("sla", "").strip().lower()
+    owner_filter = request.args.get("owner", "").strip()
     sort = request.args.get("sort", "priority").strip().lower()
 
     allowed_severity = {"Critical", "High", "Medium", "Low"}
@@ -2594,6 +2595,9 @@ def triage_queue():
 
     with connect() as policy_db:
         sla_policies = load_triage_sla_policies(policy_db)
+        triage_owners = policy_db.execute(
+            "SELECT id, name FROM users WHERE role='admin' ORDER BY name, id"
+        ).fetchall()
     clauses = []
     params = []
     if query:
@@ -2644,6 +2648,40 @@ def triage_queue():
                   AND rv.details_json LIKE ?
             )""")
             params.append('%"review_state":"' + review + '"%')
+    if owner_filter == "unassigned":
+        clauses.append("""(
+            NOT EXISTS (
+                SELECT 1 FROM audit_events own
+                WHERE own.entity_type='incident' AND own.entity_id=i.id
+                  AND own.action='incident.triage_owner_changed'
+            )
+            OR EXISTS (
+                SELECT 1 FROM audit_events own
+                WHERE own.entity_type='incident' AND own.entity_id=i.id
+                  AND own.action='incident.triage_owner_changed'
+                  AND own.id=(SELECT MAX(own2.id) FROM audit_events own2
+                    WHERE own2.entity_type='incident' AND own2.entity_id=i.id
+                      AND own2.action='incident.triage_owner_changed')
+                  AND own.details_json LIKE ?
+            )
+        )""")
+        params.append('%"assigned_user_id":null%')
+    elif owner_filter.isascii() and owner_filter.isdecimal() and len(owner_filter) <= 19:
+        owner_id = int(owner_filter)
+        if owner_id > 0 and any(str(owner["id"]) == owner_filter for owner in triage_owners):
+            clauses.append("""EXISTS (
+                SELECT 1 FROM audit_events own
+                WHERE own.entity_type='incident' AND own.entity_id=i.id
+                  AND own.action='incident.triage_owner_changed'
+                  AND own.id=(SELECT MAX(own2.id) FROM audit_events own2
+                    WHERE own2.entity_type='incident' AND own2.entity_id=i.id
+                      AND own2.action='incident.triage_owner_changed')
+                  AND own.details_json LIKE ?
+            )""")
+            params.append('%"assigned_user_id":' + str(owner_id) + ',%')
+        else:
+            owner_filter = ""
+
     if confidence == "uncertain":
         clauses.append("i.ai_reason LIKE ?")
         params.append("%Uncertain prediction:%")
@@ -2764,7 +2802,8 @@ def triage_queue():
     return render_template(
         "triage_queue.html", rows=rows, total=total, page=page, pages=pages,
         query=query, severity=severity, category=category, status=status,
-        review=review, confidence=confidence, sla_filter=sla_filter, sort=sort,
+        review=review, confidence=confidence, sla_filter=sla_filter,
+        owner_filter=owner_filter, triage_owners=triage_owners, sort=sort,
     )
 
 
