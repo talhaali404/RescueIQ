@@ -1065,3 +1065,16 @@ No Vercel project settings, environment variables, domains, Git associations, or
 The previous Production Hardening run found 27 failures, 168 passes and 5 skips. Source/test fixes have been pushed for the identified issues, including the AES-GCM InvalidTag handling, production startup checks, Postgres-backed rate-limit expectations, SSE JSON import, realtime handler registration, valid PDF test fixtures, ClamAV signature-version preflight, backup manifest size assertions, and dependency audit upgrade to `pypdf>=7.4.2,<8`. Latest GitHub Actions runs are queued/pending; no new passing result is claimed yet. The Android workflow's legacy SDK `tools` package issue was fixed; the new build is pending.
 
 No production migration, cloud resource provisioning, secret replacement, merge, or deployment was performed.
+
+
+## Cloud backup automation feasibility and recovery safeguards — 2026-12-31
+
+- [x] Re-inspected PR #53, branch head and the current backup/encryption/inventory/retention source. PR remains OPEN, DRAFT and UNMERGED.
+- [x] Re-inspected the active RescueIQ Supabase project, Vercel project and Vercel environment-variable names without decrypting any secret values.
+- [x] Confirmed Supabase Free has no provider-managed daily backups or downloadable backups; its documented manual export path is supabase db dump.
+- [x] Confirmed the existing deploy/cloud-backup implementation is Cloud Run/GCS/KMS-specific and requires services outside the approved Vercel + Supabase-only footprint. It remains a template, not an operational service.
+- [x] Confirmed no Supabase Edge Functions are deployed, no backup-specific Vercel environment variables exist, and the existing private evidence bucket shares the source Supabase project failure domain.
+- [x] Added docs/CLOUD_BACKUP_VERCEL_SUPABASE_LIMITS.md documenting the verified platform constraints, unsafe partial-export risks, decision paths and accurate acceptance states.
+- [blocked] Do not implement a partial table exporter or label same-project Storage as off-site. A complete consistent PostgreSQL export, independent destination, independent key custody and isolated restore target are not available in the current approved footprint.
+- [blocked] Owner decision required: accept temporary manual exports on Free, approve Supabase Pro provider backups, or explicitly authorize an external managed backup execution/destination/KMS stack. No paid service or external resource was created.
+- [ ] Next: continue non-destructive Vercel/Supabase security and operational readiness review; keep production data untouched. No deployment or merge.
