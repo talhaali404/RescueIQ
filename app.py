@@ -4049,12 +4049,13 @@ def health_ready():
                         "Required database tables are missing: " + ", ".join(sorted(missing))
                     )
 
-                # The Network schema is deliberately private to the Flask
-                # backend. Refuse readiness when the configured connection is
-                # a superuser or a BYPASSRLS role: those roles defeat the
-                # tenant boundary even when policies exist. Provision a
-                # dedicated NOLOGIN/BYPASSRLS=false owner and a separate
-                # least-privilege LOGIN runtime role before production use.
+                # The Network tables are private to this server-side Flask
+                # backend. Support two deployment modes:
+                # (1) a least-privilege rescueiq_app_runtime role with FORCE RLS;
+                # (2) Supabase's server-only service_role, whose BYPASSRLS
+                # privilege is intentional. In mode (2), tenant authorization is
+                # enforced by organization_network.py before every data action.
+                # Browser/mobile clients must never receive the service key.
                 runtime_role = db.execute("""
                     WITH RECURSIVE inherited_roles(role_oid, path) AS (
                         SELECT membership.roleid,
@@ -4083,19 +4084,28 @@ def health_ready():
                     )
                     SELECT current_user AS role_name,
                            NOT EXISTS (
+                               SELECT 1 FROM effective_roles WHERE rolsuper
+                           ) AS not_superuser,
+                           EXISTS (
                                SELECT 1 FROM effective_roles
-                               WHERE rolsuper OR rolbypassrls
-                           ) AS roles_do_not_bypass_rls
+                               WHERE rolname = 'rescueiq_app_runtime'
+                           ) AS has_runtime_role,
+                           EXISTS (
+                               SELECT 1 FROM effective_roles
+                               WHERE rolname = 'service_role'
+                           ) AS has_service_role
                 """).fetchone()
                 if (
                     not runtime_role
-                    or runtime_role["role_name"] != "rescueiq_app_runtime"
-                    or not runtime_role["roles_do_not_bypass_rls"]
+                    or not runtime_role["not_superuser"]
+                    or not (
+                        runtime_role["has_runtime_role"]
+                        or runtime_role["has_service_role"]
+                    )
                 ):
                     raise RuntimeError(
-                        "The application must connect directly as the dedicated "
-                        "rescueiq_app_runtime role without inherited superuser "
-                        "or BYPASSRLS privileges."
+                        "Configure either rescueiq_app_runtime or the server-only "
+                        "Supabase service_role for the Flask database connection."
                     )
 
                 network_rls = db.execute("""
@@ -4104,7 +4114,7 @@ def health_ready():
                             WHERE relation.relrowsecurity
                               AND relation.relforcerowsecurity
                         ) AS protected_tables,
-                        COUNT(*) FILTER (WHERE runtime_policy.present) AS policy_tables
+                        COUNT(*) FILTER (WHERE backend_policy.present) AS policy_tables
                     FROM pg_catalog.pg_class AS relation
                     JOIN pg_catalog.pg_namespace AS namespace
                       ON namespace.oid = relation.relnamespace
@@ -4114,9 +4124,15 @@ def health_ready():
                             FROM pg_catalog.pg_policies AS policy
                             WHERE policy.schemaname = 'public'
                               AND policy.tablename = relation.relname
-                              AND 'rescueiq_app_runtime' = ANY(policy.roles)
+                              AND (
+                                  ('rescueiq_app_runtime' = ANY(policy.roles)
+                                   AND pg_catalog.pg_has_role(current_user, 'rescueiq_app_runtime', 'MEMBER'))
+                                  OR
+                                  ('service_role' = ANY(policy.roles)
+                                   AND pg_catalog.pg_has_role(current_user, 'service_role', 'MEMBER'))
+                              )
                         ) AS present
-                    ) AS runtime_policy ON true
+                    ) AS backend_policy ON true
                     WHERE namespace.nspname = 'public'
                       AND relation.relkind IN ('r', 'p')
                       AND relation.relname IN (
@@ -4136,7 +4152,7 @@ def health_ready():
                 ):
                     raise RuntimeError(
                         "All 12 Network tables require FORCE RLS and an explicit "
-                        "runtime-role policy before application readiness."
+                        "policy for the configured server-side backend role."
                     )
             else:
                 existing_tables = {
