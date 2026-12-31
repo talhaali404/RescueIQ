@@ -1416,3 +1416,24 @@ Commits:
 - `66892a787f3a01dffb3f6fd335028c99bf39e83d` — keep encrypted inbox sync independent of notification permission.
 - `9c1810b6c4e9d556c70eccf012c6b8668aa29042` — clarify notification-disabled inbox behavior.
 - `bfe2b65c395d67cb18fc664cc09d0b355a97c4d8` — refresh AI triage documentation.
+
+
+## Priority 2 follow-up — Android incoming organization-offer inbox (2026-12-31)
+
+- [x] Extended the authenticated unit-device dispatch feed with a separate bounded pending-offer page scoped to the enrolled device's active organization and an independent monotonic `after_offer_id` cursor.
+- [x] Android WorkManager now stores pending offers separately from confirmed assignments in the existing Keystore-backed encrypted state, deduplicates offer IDs and posts informational notifications when OS notifications are permitted.
+- [x] Android in-app inbox displays incoming organization offers with incident details and an explicit human decision requirement.
+- [x] Notification taps open the Android dispatch inbox for both confirmed assignments and pending offers.
+- [x] Preserved the authorization boundary: device bearer credentials cannot accept/reject organization-level offers. The existing decision endpoint still requires an authenticated OWNER/ADMIN/DISPATCHER membership; field-device UI directs the human operator to the authorized Network portal.
+- [ ] Android SDK build, pending-offer feed acceptance and physical-device behavior remain unverified; no build/tests/QA were run.
+- [x] Updated Android and Network API documentation. No production resource, merge or deployment was changed.
+
+Commits:
+- `24e9b112e24346e8f1b9f15b7474e9eb96c82109` — expose organization pending offers to enrolled field devices.
+- `aa222a786051193895f953ba35721dc767ec2992` — sync pending offers into Android inbox.
+- `7f3142cab753a2b1d8202a9b8f7221702f7a6a7e` — show incoming offers in Android inbox.
+- `90fab088b00cd350eb4629498d0a41932ff06e27` — fix offer inbox line breaks.
+- `916c9d45a97c5504841faf123581fbd6ea51674f` — deep-link alerts into the inbox.
+- `1d470a820d9d7d4d50e77601247918d874686dba` — open inbox from notifications.
+- `89535d1e4ab52bd1ad921fcb81e9dd330a212a86` — document Android pending-offer inbox.
+- `2e66f1e0b6a78b7be1980e2c63e19748d41981df` — document pending-offer device feed.
