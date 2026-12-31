@@ -25,3 +25,14 @@ This is a deployable code foundation; it is not deployed by this change. Configu
 The container currently starts one Gunicorn gthread worker with 64 threads, so each instance has a bounded initial ceiling for concurrent long-lived sockets. This is a starting resource profile, not a national-scale capacity claim. Set ingress connection limits and scale horizontally after load testing; each replica must use the same private Redis and ticket-signing secret. Keep the per-user five-connection limit enforced by the shared Redis lease set across all replicas.
 
 Gunicorn uses a 25-second graceful shutdown window inside the Compose service's 30-second stop grace period. Existing sockets are given a bounded close window; clients reconnect through a fresh short-lived ticket or use the SSE fallback.
+
+
+## Private Redis and TLS ingress staging profile
+
+For a same-host staging environment, provision the private Redis service first using deploy/realtime-infrastructure/docker-compose.yml. It creates the named internal-only Docker network rescueiq-realtime and a persistent authenticated Redis volume. The gateway Compose service joins this network and resolves Redis by the redis alias. Configure the gateway's RESCUEIQ_REALTIME_REDIS_URL to the private Redis URL; configure the Flask app's realtime and rate-limit URLs to the same Redis instance (use a separate logical database number for rate limits if desired).
+
+The self-hosted Redis Compose profile is intentionally plaintext only inside its isolated same-host internal bridge. Do not route it across hosts. For hosted or multi-host staging, use a managed authenticated TLS Redis endpoint (rediss://) with provider network allowlists and certificate validation, or configure a separately reviewed private TLS tunnel.
+
+The companion nginx-websocket.conf contains a TLS reverse-proxy server block. Place the map directive in nginx http{} context and the server block in the selected gateway virtual host after replacing the example hostname and certificate paths. Publish only HTTPS/WSS ingress. Keep the gateway's internal port 8080 and Redis 6379 off public interfaces. Proxy idle timeouts are aligned with the gateway's 25-second ping interval; the 75-second proxy read timeout leaves room for missed heartbeats while still bounding stale connections.
+
+Provision TLS certificates and DNS outside this repository. Do not enable the browser WebSocket URL until the gateway host, certificate, Redis URL, shared ticket secret and exact allowed HTTPS origin list are configured.
