@@ -1927,3 +1927,14 @@ The Critical/Pending scheduler index predicate was further narrowed to match the
 Commits:
 - `c0bff0fcd6d379039cd28121d200ca95168b586a`
 - `f762841f25974a07474194f3d5eb51ce37261139`
+
+
+## 2026-12-31 — Incident review signal completeness
+
+- [x] Corrected the bounded recent-incident scan so finding a possible duplicate no longer stops evaluation of independent repeated-submission and location/GPS mismatch indicators.
+- [x] Retained the first matching duplicate as the displayed reference while continuing the scan for other review signals.
+- [ ] No tests, builds, lint, QA, security scans or runtime checks were run. No merge, migration or deployment was performed.
+
+Commits:
+- `70dec784bb8c75eae249c17ab4fd993045532a65` — preserve independent incident risk indicators after duplicate match.
+- `DOCUMENTATION_COMMIT` — document complete risk-indicator evaluation.
