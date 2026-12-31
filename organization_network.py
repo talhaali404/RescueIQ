@@ -3189,7 +3189,10 @@ def install_organization_network(
                         not raw_message_id.isascii() or not raw_message_id.isdecimal()
                         or len(raw_message_id) > 19):
                     return json_error("message_id must be a non-negative 64-bit integer.")
-                raw_message_id = int(raw_message_id)
+                parsed_message_id = int(raw_message_id)
+                if isinstance(raw_message_id, str) and str(parsed_message_id) != raw_message_id:
+                    return json_error("message_id must be a canonical non-negative 64-bit integer.")
+                raw_message_id = parsed_message_id
                 if raw_message_id < 0 or raw_message_id > 9223372036854775807:
                     return json_error("message_id must be a non-negative 64-bit integer.")
                 if raw_message_id:
