@@ -2385,6 +2385,7 @@ def install_organization_network(
                 organization_ids.append(parsed)
         stamp = utc_text()
         created = []
+        existing_offers = []
         skipped_organization_ids = []
         with connect() as db:
             begin_network_write(db)
@@ -2423,11 +2424,22 @@ def install_organization_network(
                 """, (incident_id, organization_id, session["user_id"], message or None, stamp)).fetchone()
                 if row:
                     created.append(row[0])
+                else:
+                    existing = db.execute("""
+                        SELECT id, status FROM dispatch_requests
+                        WHERE incident_id=? AND organization_id=?
+                    """, (incident_id, organization_id)).fetchone()
+                    if existing:
+                        existing_offers.append({
+                            "organization_id": organization_id,
+                            "request_id": existing["id"],
+                            "status": existing["status"],
+                        })
             if created and record_audit_event:
                 record_audit_event(db, "dispatch.offers_created", "incident", incident_id,
                                    {"dispatch_request_ids": created})
         return jsonify({"incident_id": incident_id, "created_request_ids": created,
-                        "created_count": len(created),
+                        "created_count": len(created), "existing_offers": existing_offers,
                         "skipped_organization_ids": skipped_organization_ids}), 201 if created else 200
 
     @bp.post("/api/network/dispatch-requests/<int(min=1,max=9223372036854775807):request_id>/decision")
