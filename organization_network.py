@@ -394,6 +394,16 @@ def _scan_evidence(stream, expected_sha256=None):
     }
 
 
+def _scan_verdict(scan_result):
+    """Accept structured scanner results and legacy string test/provider adapters."""
+    return scan_result.get("verdict") if isinstance(scan_result, dict) else scan_result
+
+
+def _scan_metadata(scan_result):
+    """Return scanner audit metadata when supplied by the configured adapter."""
+    return scan_result if isinstance(scan_result, dict) else {}
+
+
 def _sse_event_frame(event_name, payload):
     """Serialize one server-sent event with real protocol line delimiters."""
     return (
@@ -1148,7 +1158,7 @@ def install_organization_network(
                 scan_result = _scan_evidence(uploaded.stream, expected_sha256=digest)
             except EvidenceMalwareScanUnavailable:
                 return json_error("Evidence malware scanning is unavailable; upload was not stored.", 503)
-            if scan_result.get("verdict") != "CLEAN":
+            if _scan_verdict(scan_result) != "CLEAN":
                 return json_error("The uploaded document was flagged by malware scanning and was not stored.", 400)
             initial_scan_status = "CLEAN"
             initial_scanned_at = utc_text()
@@ -1215,18 +1225,18 @@ def install_organization_network(
                 """, (organization_id, session["user_id"], object_key, original,
                       content_type, size, digest, utc_text(),
                       initial_scan_status, initial_scanned_at,
-                      scan_result.get("provider") if scan_result else None,
-                      scan_result.get("signature_version") if scan_result else None,
-                      scan_result.get("signature_updated_at") if scan_result else None)).fetchone()
+                      _scan_metadata(scan_result).get("provider"),
+                      _scan_metadata(scan_result).get("signature_version"),
+                      _scan_metadata(scan_result).get("signature_updated_at"))).fetchone()
                 if record_audit_event:
                     record_audit_event(db, "organization.evidence_uploaded", "organization_evidence", row[0],
                                        {"organization_id": organization_id, "size_bytes": size,
                                         "content_type": content_type, "sha256": digest,
                                         "scan_status": initial_scan_status,
                                         "scan_mode": scan_mode,
-                                        "scan_provider": scan_result.get("provider") if scan_result else None,
-                                        "scan_signature_version": scan_result.get("signature_version") if scan_result else None,
-                                        "scan_signature_updated_at": scan_result.get("signature_updated_at") if scan_result else None})
+                                        "scan_provider": _scan_metadata(scan_result).get("provider"),
+                                        "scan_signature_version": _scan_metadata(scan_result).get("signature_version"),
+                                        "scan_signature_updated_at": _scan_metadata(scan_result).get("signature_updated_at")})
         except PermissionError:
             try:
                 client.delete_object(Bucket=bucket, Key=object_key)
@@ -1382,7 +1392,7 @@ def install_organization_network(
         else:
             try:
                 scan_result = _scan_evidence(io.BytesIO(raw), expected_sha256=evidence["sha256"])
-                scan_status = "CLEAN" if scan_result.get("verdict") == "CLEAN" else "QUARANTINED"
+                scan_status = "CLEAN" if _scan_verdict(scan_result) == "CLEAN" else "QUARANTINED"
                 result = "Evidence passed malware and integrity rescan." if scan_status == "CLEAN" else "Malware was detected."
             except EvidenceMalwareScanUnavailable:
                 scan_status = "UNKNOWN"
@@ -1402,9 +1412,9 @@ def install_organization_network(
                     scan_token=NULL, scan_claimed_at=NULL
                 WHERE id=? AND scan_token=?
             """, (scan_status, utc_text(),
-                  scan_result.get("provider") if scan_result else None,
-                  scan_result.get("signature_version") if scan_result else None,
-                  scan_result.get("signature_updated_at") if scan_result else None,
+                  _scan_metadata(scan_result).get("provider"),
+                  _scan_metadata(scan_result).get("signature_version"),
+                  _scan_metadata(scan_result).get("signature_updated_at"),
                   evidence_id, scan_token))
             if updated.rowcount != 1:
                 return json_error("Evidence status changed during rescan. Refresh and retry.", 409)
