@@ -872,6 +872,7 @@ def install_organization_network(
                 "mfa_required": True,
                 "challenge": "totp_or_recovery_code",
                 "expires_in_seconds": 300,
+                "session_cookie_name": app.config.get("SESSION_COOKIE_NAME", "session"),
             })
             response.headers["Cache-Control"] = "no-store, private"
             response.headers["Pragma"] = "no-cache"
