@@ -115,11 +115,14 @@ class ScannerHandler(BaseHTTPRequestHandler):
         self.wfile.write(encoded)
 
     def _authorized(self) -> bool:
-        supplied = self.headers.get("Authorization", "")
-        prefix = "Bearer "
-        if not supplied.startswith(prefix):
-            return False
-        return hmac.compare_digest(supplied[len(prefix):], TOKEN)
+        supplied = self.headers.get("X-RescueIQ-Scanner-Token", "")
+        if not supplied:
+            authorization = self.headers.get("Authorization", "")
+            prefix = "Bearer "
+            if not authorization.startswith(prefix):
+                return False
+            supplied = authorization[len(prefix):]
+        return hmac.compare_digest(supplied, TOKEN)
 
     def do_GET(self) -> None:  # noqa: N802
         if self.path == "/startup":
