@@ -95,10 +95,43 @@ For a PostgreSQL migration rollback, the documented SQLite source is left unchan
 
 - Probe `GET /health/live` for process liveness, `GET /health/ready` for primary database, Butterfly SQLite, Drone SQLite, and production Redis readiness, and `GET /health/worker` for the standalone escalation worker heartbeat. The worker endpoint returns healthy only after a successful processing cycle has checked in within `RESCUEIQ_WORKER_STALE_SECONDS` (default 30 seconds; minimum 10). Run the worker as a separately supervised process. Alert on sustained readiness/worker failures; a live web process is not necessarily ready, and a ready web process does not prove the escalation worker is running.
 - Collect WSGI, worker, reverse-proxy, PostgreSQL and Redis logs centrally. Restrict log access and retention; never log secrets, session cookies, API keys, database URLs, or full incident payloads.
-- Alert on repeated 5xx responses, sustained 429 spikes, `/health/worker` returning 503, worker crash/restart loops, database connection exhaustion, Redis failures, disk pressure, backup failures, and missed restore drills. The endpoint is a probe target only; no notification channel is configured by this repository.
+- Alert on repeated 5xx responses, sustained 429 spikes, `/health/worker` returning 503, worker crash/restart loops, database connection exhaustion, Redis failures, disk pressure, backup failures, and missed restore drills. The application includes a rate-limited error alert handler (`alerts.py`); the external monitor below sends transition alerts through the configured Telegram or Slack/Discord-compatible webhook. Configure the alert destination in a protected environment file and verify delivery before relying on it.
 - Review the authenticated `GET /api/audit-events?limit=50` endpoint for recent incident lifecycle activity. It is an application audit view, not a tamper-proof external audit archive.
 - Monitor backup age and size; alert if the latest verified off-host backup exceeds the operator's recovery-point objective.
 - Keep operating system, Python dependencies, WSGI server, PostgreSQL, Redis, reverse proxy, and hosting images patched. Re-run dependency audit and application tests after upgrades.
+
+
+### External health monitor
+
+The repository includes `scripts/health_monitor.py` and a systemd service/timer pair. The monitor checks the HTTPS `/health/live`, `/health/ready` and `/health/worker` endpoints, plus an optional realtime gateway `/health/ready` endpoint. It sends alerts only when a check changes state and persists the last state under systemd's private `/var/lib/rescueiq-monitor` directory. Failed alert delivery is retried on the next run. The monitor does not expose database credentials and does not replace provider-specific storage, ClamAV, backup, performance or physical-device acceptance checks.
+
+Install it on an independent monitoring host (not solely on the application host, because that host cannot report its own outage). Ensure the deployed repository and virtual environment are readable by the dedicated `rescueiq-monitor` account. Create `/etc/rescueiq-monitor/monitor.env` as a root-managed file readable by the monitor group (mode `0640`) with:
+
+```dotenv
+RESCUEIQ_MONITOR_BASE_URL=https://your-rescueiq-domain.example
+# Optional:
+RESCUEIQ_MONITOR_GATEWAY_BASE_URL=https://your-realtime-gateway.example
+RESCUEIQ_MONITOR_TIMEOUT_SECONDS=5
+RESCUEIQ_ALERT_WEBHOOK_URL=
+# Or configure both Telegram variables instead of the webhook:
+RESCUEIQ_ALERT_TELEGRAM_TOKEN=
+RESCUEIQ_ALERT_TELEGRAM_CHAT_ID=
+```
+
+Use exactly one alert destination (Telegram takes precedence if both are configured). Do not put credentials in command-line arguments or source control. Then install and enable the timer:
+
+```bash
+sudo install -d -o root -g rescueiq-monitor -m 0750 /etc/rescueiq-monitor
+sudo install -m 0644 deploy/systemd/rescueiq-health-monitor.service /etc/systemd/system/
+sudo install -m 0644 deploy/systemd/rescueiq-health-monitor.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now rescueiq-health-monitor.timer
+systemctl list-timers rescueiq-health-monitor.timer
+sudo systemctl start rescueiq-health-monitor.service
+sudo journalctl -u rescueiq-health-monitor.service --since today
+```
+
+The timer starts 30 seconds after boot and repeats approximately every 60 seconds. Confirm the initial healthy state and deliberately verify alert delivery in a controlled staging environment before depending on it. The monitor is only a probe/notification process; it does not provision monitoring infrastructure or establish a service-level objective.
 
 ## 6. Go-live gate
 
