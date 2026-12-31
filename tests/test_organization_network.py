@@ -1933,6 +1933,31 @@ def test_scheduled_evidence_worker_keeps_scanner_failures_blocked_and_recovers(m
     assert suspended_member["status"] == "SUSPENDED"
     assert suspended_member["organization_suspension_restore"] == 1
 
+    # A clean follow-up requires the explicit administrator rescan path.
+    monkeypatch.setattr(
+        network, "_scan_evidence",
+        lambda stream, expected_sha256=None: {"verdict": "CLEAN", "provider": "test"},
+    )
+    admin = rescueiq.app.test_client()
+    _session(admin, 1, "admin", "Test Admin")
+    rescanned = admin.post(
+        f"/api/network/admin/evidence/{evidence_id}/rescan"
+    )
+    assert rescanned.status_code == 200
+    assert rescanned.get_json()["scan_status"] == "CLEAN"
+    reactivated = admin.post(
+        f"/api/network/admin/organizations/{organization_id}/review",
+        json={"decision": "REACTIVATE", "note": "Clean administrator rescan"},
+    )
+    assert reactivated.status_code == 200
+    with rescueiq.connect() as db:
+        restored_member = db.execute("""
+            SELECT status, organization_suspension_restore FROM organization_members
+            WHERE organization_id=? AND user_id=?
+        """, (organization_id, user_id)).fetchone()
+    assert restored_member["status"] == "ACTIVE"
+    assert restored_member["organization_suspension_restore"] == 0
+
 
 def test_sse_notification_parser_rejects_unscoped_or_oversized_payloads():
     valid = json.dumps({"conversation_id": 12, "message_id": 88})
