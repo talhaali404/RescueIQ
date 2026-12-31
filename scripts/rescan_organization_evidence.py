@@ -55,6 +55,7 @@ def rescan_one(evidence_id: int) -> str:
 
     status = "UNKNOWN"
     detail = "Malware scanner unavailable; evidence remains blocked."
+    scan_result = None
     storage_client = None
     promoted_key = None
     try:
@@ -76,8 +77,10 @@ def rescan_one(evidence_id: int) -> str:
             status = "QUARANTINED"
             detail = "Stored evidence integrity check failed."
         else:
-            result = network._scan_evidence(io.BytesIO(raw))
-            status = "CLEAN" if result == "CLEAN" else "QUARANTINED"
+            scan_result = network._scan_evidence(
+                io.BytesIO(raw), expected_sha256=evidence["sha256"]
+            )
+            status = "CLEAN" if scan_result.get("verdict") == "CLEAN" else "QUARANTINED"
             detail = "Evidence passed malware rescan." if status == "CLEAN" else "Malware detected."
             pending_prefix = f"private/organization-evidence-pending/{evidence['organization_id']}/"
             if status == "CLEAN" and evidence["object_key"].startswith(pending_prefix):
@@ -127,10 +130,17 @@ def rescan_one(evidence_id: int) -> str:
             updated = db.execute(
                 """
                 UPDATE organization_evidence
-                SET object_key=?, scan_status=?, scanned_at=?, scan_token=NULL, scan_claimed_at=NULL
+                SET object_key=?, scan_status=?, scanned_at=?,
+                    scan_provider=COALESCE(?, scan_provider),
+                    scan_signature_version=COALESCE(?, scan_signature_version),
+                    scan_signature_updated_at=COALESCE(?, scan_signature_updated_at),
+                    scan_token=NULL, scan_claimed_at=NULL
                 WHERE id=? AND scan_token=?
                 """,
                 (promoted_key or evidence["object_key"], status, rescueiq.utc_text(),
+                 scan_result.get("provider") if scan_result else None,
+                 scan_result.get("signature_version") if scan_result else None,
+                 scan_result.get("signature_updated_at") if scan_result else None,
                  evidence_id, scan_token),
             )
             if updated.rowcount != 1:
