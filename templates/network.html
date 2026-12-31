@@ -205,6 +205,8 @@
  let messageEventStream = null;
  let realtimeConnectTimer = null;
  let realtimeRenewTimer = null;
+ let dispatchEventStream = null;
+ let dispatchPollTimer = null;
  let latestEnrolledDeviceToken = '';
  let unitDeviceCredentialRequestPending = false;
  let pendingMessageRequestId = '';
@@ -237,12 +239,14 @@
   }catch(error){if(loadVersion===organizationListLoadVersion)host.innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
  }
  async function selectOrganization(id,name,role){
+  closeDispatchEventStream();
   selectedOrganizationId=id;selectedOrganizationName=name;selectedOrganizationRole=role||'';
   $('unitPanel').hidden=false;$('dispatchPanel').hidden=false;
   $('selectedOrganizationTitle').textContent=name+' · response units';
   $('unitList').innerHTML='<div class="network-empty">Loading response units…</div>';
   $('dispatchList').innerHTML='<div class="network-empty">Loading dispatch offers…</div>';
   await Promise.all([loadUnits(),loadDispatch()]);
+  connectDispatchEventStream(id);
  }
  let unitLoadVersion=0;
  async function loadUnits(){
@@ -321,6 +325,40 @@
     catch(error){if(String($('unitDevicePanel').dataset.unitId)===unitId)$('unitDeviceFeedback').textContent=error.message;}
    }));
   }catch(error){if(String($('unitDevicePanel').dataset.unitId)===unitId&&!$('unitDevicePanel').hidden)$('unitDeviceList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
+ }
+ function closeDispatchEventStream(){
+  if(dispatchPollTimer){clearInterval(dispatchPollTimer);dispatchPollTimer=null;}
+  if(dispatchEventStream){dispatchEventStream.close();dispatchEventStream=null;}
+ }
+ function connectDispatchEventStream(organizationId){
+  closeDispatchEventStream();
+  // Keep this new live panel behavior desktop-only; mobile workflows remain unchanged.
+  if(!window.matchMedia||!window.matchMedia('(min-width: 768px)').matches)return;
+  const stream=new EventSource('/api/network/organizations/'+encodeURIComponent(organizationId)+'/dispatch-events');
+  dispatchEventStream=stream;
+  stream.addEventListener('dispatch',event=>{
+   if(String(organizationId)!==String(selectedOrganizationId)||dispatchEventStream!==stream)return;
+   try{
+    const notice=JSON.parse(event.data);
+    if(String(notice.organization_id)===String(organizationId))void loadDispatch();
+   }catch(_){}
+  });
+  stream.addEventListener('access_revoked',()=>{
+   if(dispatchEventStream!==stream)return;
+   closeDispatchEventStream();
+   if(String(organizationId)===String(selectedOrganizationId))$('dispatchFeedback').textContent='Live dispatch access ended. Refresh organization access.';
+  });
+  stream.addEventListener('unavailable',()=>{
+   if(dispatchEventStream===stream){stream.close();dispatchEventStream=null;}
+   if(String(organizationId)===String(selectedOrganizationId))$('dispatchFeedback').textContent='Live dispatch updates unavailable; periodic refresh remains active.';
+  });
+  stream.onerror=()=>{
+   if(String(organizationId)===String(selectedOrganizationId))$('dispatchFeedback').textContent='Live dispatch updates reconnecting; periodic refresh remains active.';
+  };
+  // REST remains authoritative and recovers Pub/Sub gaps or Redis outages.
+  dispatchPollTimer=setInterval(()=>{
+   if(String(organizationId)===String(selectedOrganizationId)&&!$('dispatchPanel').hidden)void loadDispatch();
+  },15000);
  }
  let dispatchLoadVersion=0;
  async function loadDispatch(){
