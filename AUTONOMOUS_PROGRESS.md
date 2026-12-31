@@ -1950,3 +1950,14 @@ Commits:
 Commits:
 - `adc979b1b5be3fd98c7647a9e467eb8722a850a8` — bound and rotate SLA escalation incident scans.
 - `546a6e6d464551f54d077b7e58a994e227413caa` — document bounded SLA scan behavior.
+
+## AI incident intelligence — labelled dataset acceptance gates (2026-12-31)
+
+- [x] Extended the calibration evaluator with optional minimum total sample, minimum per-observed-category support, and required-category coverage gates.
+- [x] Dataset acceptance now reports NOT MET and exits non-zero when a configured gate fails; without explicit thresholds it clearly reports NOT ASSESSED instead of implying representativeness.
+- [x] Kept thresholds operator-configurable; no arbitrary universal sample-size claim or fabricated labels were introduced.
+- [ ] A representative, quality-reviewed human-labelled dataset is still required. No calibration evaluation, tests, builds, lint, QA or security scans were run.
+- [ ] Model calibration and operational suitability remain unverified; confidence must not be used for dispatch or report rejection.
+
+Commit:
+- `0f684dd60bfc1127cef414a3639e1d5681d1664c` — add labelled dataset acceptance gates to AI calibration evaluator.
