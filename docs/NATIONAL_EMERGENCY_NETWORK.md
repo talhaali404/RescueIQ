@@ -76,7 +76,7 @@ Authenticated network read endpoints are rate limited as well as mutation endpoi
 
 ### API collection bounds and payload validation
 
-- Organization, membership, unit, device, live-unit and available-unit collection endpoints accept optional `limit` and `offset` query parameters. The default and maximum page size is 500; offsets are bounded to 1,000,000. Evidence metadata defaults to 200 records per page and shares the 500-record maximum.
+- Organization, membership, unit, device, live-unit, available-unit, dispatch-queue and conversation-list collection endpoints accept optional `limit` and `offset` query parameters. Most default to 500 records; evidence metadata defaults to 200, admin organization/dispatch queues default to 200, and conversation lists default to 100. Every endpoint caps page size at 500 and offsets at 1,000,000.
 - Collection responses preserve their existing array field and add a `pagination` object with `limit`, `offset`, `has_more` and `next_offset`. Use `next_offset` to request subsequent pages. Ordering is deterministic within each collection.
 - Text fields in organization review, membership, unit/device naming, dispatch offers/decisions/confirmation and conversation messages are type-checked as JSON strings. Oversized values are rejected rather than silently stringified or truncated.
 - Dispatch-offer creation locks the incident lifecycle record and locks eligible organization rows in stable ID order on PostgreSQL before inserting offers. Conversation creation locks the incident and active organization records before inserting the conversation, so closure/suspension cannot race the validation-to-insert window.
