@@ -2434,6 +2434,30 @@ def dashboard():
                     review_states[incident_key] = state_value
             except (TypeError, ValueError, AttributeError):
                 continue
+        triage_assignments = {}
+        assignment_events = db.execute("""
+            SELECT entity_id, details_json
+            FROM audit_events
+            WHERE entity_type='incident' AND action='incident.triage_owner_changed'
+            ORDER BY id DESC LIMIT 5000
+        """).fetchall()
+        for assignment_event in assignment_events:
+            incident_key = assignment_event["entity_id"]
+            if incident_key in triage_assignments:
+                continue
+            try:
+                assignment_details = json.loads(assignment_event["details_json"] or "{}")
+                assigned_id = assignment_details.get("assigned_user_id")
+                assigned_name = assignment_details.get("assigned_user_name")
+                if assigned_id is None:
+                    triage_assignments[incident_key] = {"id": "", "name": ""}
+                elif isinstance(assigned_id, int) and not isinstance(assigned_id, bool) and isinstance(assigned_name, str):
+                    triage_assignments[incident_key] = {"id": str(assigned_id), "name": assigned_name}
+            except (TypeError, ValueError, AttributeError):
+                continue
+        triage_owners = db.execute(
+            "SELECT id, name FROM users WHERE role='admin' ORDER BY name, id"
+        ).fetchall()
         stats = {
             "total": db.execute("SELECT COUNT(*) FROM incidents").fetchone()[0],
             "critical": db.execute(
@@ -2454,7 +2478,9 @@ def dashboard():
         "dashboard.html", incidents=incidents, stats=stats,
         ml_available=ML_AVAILABLE, teams=teams,
         dashboard_auto_map_enabled=dashboard_auto_map_enabled,
-        review_states=review_states
+        review_states=review_states,
+        triage_assignments=triage_assignments,
+        triage_owners=triage_owners
     )
 
 
