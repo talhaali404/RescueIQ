@@ -1,64 +1,59 @@
-# RescueIQ private evidence scanning stack
+# Evidence scanning for Vercel + Supabase free tier
 
-This stack is intended for a dedicated staging VM or private container host. It is configuration prepared, not provisioned or operationally verified by this repository change.
+The primary no-purchase deployment does not run ClamAV inside Vercel. Vercel Functions are serverless and cannot reach a clamd daemon on the operator's laptop or a Docker-only network. The app supports a deferred local scanning workflow so unscanned files remain private and blocked.
 
-## Services and network
+## Vercel upload behavior
 
-- The clamav service runs the official ClamAV image with both clamd and the FreshClam daemon enabled.
-- FreshClam checks for signature updates 24 times per day and retains its database in the named clamav-signatures volume.
-- The daemon listens on TCP 3310 inside the Compose private bridge. A host binding is limited to 127.0.0.1:3310 so a Flask process on the same host can connect; it is not bound to a public interface. Never change this to 0.0.0.0 or add a public firewall rule. Containerized app/worker services should use the private service name.
-- evidence-worker runs the scheduled rescan process and joins the same private network. The web application must reach ClamAV through a private network or authenticated private tunnel; a hosted serverless function cannot resolve the Compose-only service name.
-- The scanner is given a 4 GiB memory limit. ClamAV documentation recommends at least 3 GiB and preferably 4 GiB because signature engine reloads can temporarily increase memory use. Reserve additional host memory for the worker, OS and any colocated services.
+Set RESCUEIQ_EVIDENCE_SCAN_MODE=deferred_local in the Vercel environment.
 
-## Required operator configuration
+- The Flask function validates file signature, structure, content type, size and SHA-256.
+- Vercel uploads the file to the configured private Supabase Storage bucket under private/organization-evidence-pending/{organization_id}/.
+- The evidence row is created with scan_status=UNKNOWN and scanned_at=NULL.
+- The existing download endpoint rejects all evidence whose scan_status is not CLEAN.
+- The admin review endpoint refuses APPROVE unless scan_status is CLEAN.
+- The upload response explicitly says the document is waiting for the local scanner.
 
-Create an operator-managed .env beside the repository root (never commit it) and set:
+Vercel request bodies are limited to 4.5 MiB. The application caps evidence uploads at 3 MiB on Vercel to leave room for multipart overhead. Local/self-hosted execution retains the 10 MiB application limit. Do not increase the Vercel cap without implementing direct-to-Storage signed uploads.
 
-- RESCUEIQ_DATABASE_URL (or the application's supported database settings)
-- RESCUEIQ_EVIDENCE_STORAGE_PROVIDER
-- RESCUEIQ_EVIDENCE_S3_BUCKET
-- RESCUEIQ_EVIDENCE_S3_REGION
-- RESCUEIQ_EVIDENCE_S3_ENDPOINT_URL when using R2 or Supabase
-- RESCUEIQ_EVIDENCE_S3_ACCESS_KEY_ID
-- RESCUEIQ_EVIDENCE_S3_SECRET_ACCESS_KEY
-- RESCUEIQ_CLAMAV_HOST and RESCUEIQ_CLAMAV_PORT=3310 in the web runtime's private network
-- RESCUEIQ_CLAMAV_TIMEOUT=10
-- RESCUEIQ_CLAMAV_MAX_SIGNATURE_AGE_SECONDS=604800
+## Local Windows scanner
 
-Use a dedicated least-privilege storage identity. The storage bucket must remain private. Do not place secrets in Compose files, image layers, Git, browser variables or logs.
+Requirements:
+- Docker Desktop / Docker CLI available on the operator's Windows PC.
+- RescueIQ Python virtual environment with requirements-postgres.txt installed.
+- Local .env containing the Supabase database connection and private Storage S3 credentials.
+- Database schema already deployed for the current PR branch.
+- Local scanner PC must be online while scans are processed.
 
-## Start and operate in staging
+Start the local ClamAV daemon:
 
-1. Provision a private Linux Docker host with Docker Engine and the Compose plugin. Allow inbound administration only from the operator's trusted network.
-2. Create the private .env and restrict it to the service account (for example mode 0600).
-3. Ensure the host has at least 4 GiB available for ClamAV alone, plus worker/OS headroom. A 6–8 GiB host is a practical starting point for this two-service stack, not a capacity guarantee.
-4. From the repository root, run: docker compose -f deploy/evidence-worker/docker-compose.yml up -d --build
-5. Check the Compose service state and logs for both daemons. Confirm FreshClam has completed an update and clamd reports ready.
-6. Configure a host-based Flask process to use 127.0.0.1, or a containerized Flask process to use the private service name clamav on the shared network. Do not use a public IP or expose TCP 3310 to the internet.
-7. Run the read-only scripts/check_network_readiness.py from the application runtime to check PING/PONG and signature build-date freshness. It does not upload or scan a test file.
-8. Only after a separate approved staging acceptance exercise with safe test files should the component be marked operationally verified.
+    docker compose -f deploy/evidence-worker/docker-compose.vercel-local.yml up -d clamav
 
-## Health, timeout and failure semantics
+Then from the repository root, with the RescueIQ virtual environment active:
 
-- Container health checks require both a responsive clamd PING and a running FreshClam process.
-- The application readiness preflight checks clamd PING/PONG and rejects absent, unparseable, future-dated or older-than-configured signature databases.
-- Evidence scanning remains fail-closed: unavailable scanner, stale signatures, timeout, malformed response or scan error must not produce a clean/approved result. Keep evidence blocked/unknown until a successful scan is persisted.
-- Container restart policy is unless-stopped; Docker restarts the scanner container after process/container failure. A failed health check alone does not restart a container, so alert on unhealthy state and have the operator inspect/restart it.
-- Scan timeout is bounded by RESCUEIQ_CLAMAV_TIMEOUT in the application. Increase only after measuring staging file sizes and resource behavior.
-- Preserve scanner and worker logs with restricted access and bounded rotation. Never log file contents, credentials or evidence download URLs.
+    .\scripts\run_local_evidence_scan.ps1
 
-## FreshClam and signature safety
+The PowerShell script:
+1. Forces the scanner address to 127.0.0.1.
+2. Starts the ClamAV/FreshClam container with a persistent signature volume.
+3. Runs the existing bounded evidence rescan worker against Supabase.
+4. Exits unsuccessfully if any records remain UNKNOWN or a scan/storage operation fails.
 
-The official image runs FreshClam automatically. FRESHCLAM_CHECKS=24 requests checks 24 times per day; the persistent volume avoids repeated full database downloads. The readiness policy currently allows signatures no older than seven days. For emergency evidence, operators should alert well before this limit (recommended warning at 24 hours) and treat a stale database as unavailable.
+The scanner port is published only on 127.0.0.1:3310. Never change this to 0.0.0.0 or add a public firewall rule. FreshClam runs automatically and persists signatures in the Docker volume.
 
-## Recovery
+For the local worker .env, use RESCUEIQ_ENV=development, RESCUEIQ_DEMO_MODE=0, the Supabase Session Pooler URI (port 5432) or another supported persistent connection, the private Supabase S3 credentials, and no VERCEL=1 setting. Do not reuse the Vercel transaction-pooler connection string for pg_dump or assume a local worker should inherit Vercel environment variables. Keep .env outside Git.
 
-- Inspect recent clamav container logs for DNS, mirror, database and permission failures.
-- Confirm the clamav-signatures volume is mounted and writable by the image's clamav user.
-- Restart the clamav service; allow signature loading to complete before resuming evidence approvals.
-- Never delete the signature volume as a routine recovery action. Reinitializing databases can require a large download and temporarily leaves scanning unavailable.
-- If scanner service or signature freshness is unavailable, stop approving evidence and keep the fail-closed application path in force.
+## Quarantine-to-clean lifecycle
 
-## External staging acceptance still required
+Pending objects stay in the private pending prefix while scan_status is UNKNOWN. The local worker retrieves the exact stored bytes, validates the stored content length, metadata SHA-256 and actual SHA-256, checks the ClamAV signature build date, and scans using clamd INSTREAM.
 
-This repository cannot provision the VM, private network, DNS, secrets or storage credentials. It also cannot prove daemon health without operator-provided staging access. Record actual evidence for container health, FreshClam update timestamp, clamd version/signature date, clean-file acceptance, EICAR test-string detection in a controlled staging-only exercise, malformed-file rejection, timeout behavior and recovery after a scanner restart. Do not use live or real emergency evidence for these tests.
+Only a CLEAN verdict triggers a copy to private/organization-evidence/{organization_id}/. The worker updates the database object key and scan status in one transaction; only after that transaction commits does it delete the pending object. If copying or database persistence fails, the evidence remains UNKNOWN and the new copy is cleaned up where possible. INFECTED and integrity-failed objects remain in the private pending prefix with QUARANTINED status.
+
+The local worker is not an always-on service. If the PC is off, newly uploaded evidence remains blocked. This is the intended fail-closed behavior for the free-tier demo profile.
+
+## Self-hosted alternative
+
+deploy/evidence-worker/docker-compose.yml remains available for a separately provisioned private Linux host. It is not required for the Vercel + Supabase profile and must not be deployed unless an existing host/network is available without new spending. Do not expose ClamAV publicly.
+
+## Operational acceptance
+
+No ClamAV container has been started by this repository update. Before marking the local scanner operational, record the FreshClam signature date, clamd version, clean-file result, EICAR detection in a controlled staging-only exercise, malformed file rejection, scanner timeout behavior and recovery after a restart. Never use real emergency evidence for scanner acceptance.
