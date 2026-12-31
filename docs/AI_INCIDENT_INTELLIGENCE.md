@@ -35,5 +35,5 @@ This is the first development increment for Priority 1 of the National Emergency
 - Duplicate detection is a bounded recent-record similarity check, not a trained fraud model.
 - Location and temporal checks are limited to evidence present in the submitted text and existing incident records; no external geocoding or identity-risk inference is performed. The 3 km location threshold is a heuristic and has not been evaluated against representative local address/GPS data.
 - The review state is explanatory metadata, not a replacement for the incident lifecycle status.
-- The operator workflow is still limited to administrator incident-detail review actions and a recent-incident dashboard filter; a dedicated triage queue with assignment, SLA tracking and richer review analytics is not implemented.
+- The operator workflow remains limited to administrator incident-detail review actions and a recent-incident dashboard filter. Admin analytics now includes active-incident age buckets and verification-state counts for workload visibility; these are informational elapsed-time indicators only, not response-time guarantees, automatic escalation, assignment, or a dedicated triage queue.
 - No tests, builds, lint, QA, security scans or runtime checks were run as part of the development increments documented here.
