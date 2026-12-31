@@ -630,21 +630,24 @@ def install_organization_network(
         response.headers["Cache-Control"] = "no-store, max-age=0"
         return response
 
-    def publish_dispatch_event(organization_id, request_id, status):
-        """Publish a minimal organization-scoped hint after the DB commit."""
+    def publish_dispatch_events(events):
+        """Publish bounded organization-scoped hints through one Redis client."""
+        if not events:
+            return
         redis_url = (
             os.environ.get("RESCUEIQ_REALTIME_REDIS_URL", "").strip()
             or os.environ.get("RESCUEIQ_RATE_LIMIT_STORAGE_URI", "").strip()
         )
         if not redis_url.startswith(("redis://", "rediss://")):
             return
+        publisher = None
         try:
             import redis
             publisher = redis.Redis.from_url(
                 redis_url, socket_connect_timeout=2, socket_timeout=2,
                 decode_responses=True,
             )
-            try:
+            for organization_id, request_id, status in events:
                 publisher.publish(
                     f"rescueiq:network:organization:{organization_id}:dispatch",
                     json.dumps({
@@ -655,12 +658,19 @@ def install_organization_network(
                         "updated_at": utc_text(),
                     }, separators=(",", ":")),
                 )
-            finally:
-                publisher.close()
         except Exception as exc:
-            # The database remains authoritative; a missed hint is recovered
+            # The database remains authoritative; missed hints are recovered
             # by the client's bounded REST refresh.
             app.logger.warning("Dispatch event publish failed: %s", type(exc).__name__)
+        finally:
+            if publisher is not None:
+                try:
+                    publisher.close()
+                except Exception:
+                    app.logger.warning("Dispatch event publisher cleanup failed")
+
+    def publish_dispatch_event(organization_id, request_id, status):
+        publish_dispatch_events([(organization_id, request_id, status)])
 
     def is_integrity_conflict(exc):
         """Recognize portable SQLite/PostgreSQL constraint failures."""
@@ -2877,8 +2887,7 @@ def install_organization_network(
             if created and record_audit_event:
                 record_audit_event(db, "dispatch.offers_created", "incident", incident_id,
                                    {"dispatch_request_ids": created})
-        for organization_id, request_id, status in created_events:
-            publish_dispatch_event(organization_id, request_id, status)
+        publish_dispatch_events(created_events)
         return jsonify({"incident_id": incident_id, "created_request_ids": created,
                         "created_count": len(created), "existing_offers": existing_offers,
                         "skipped_organization_ids": skipped_organization_ids}), 201 if created else 200
