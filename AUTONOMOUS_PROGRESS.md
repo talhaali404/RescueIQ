@@ -90,7 +90,7 @@ Pull request: #53 (keep open and draft; do not merge or deploy)
 - Regression coverage was added for the above cases; tests have not been executed under the current instruction.
 
 ## Current active task
-Continue source-level review of realtime-gateway and API lifecycle paths. Evidence worker shutdown, scan-claim cleanup, storage-client cleanup and retry behavior were reviewed; backup restore now binds copy paths to the filenames returned by verification. No execution checks were run.
+Continue source-level review of realtime-gateway and API lifecycle paths. Evidence worker shutdown, scan-claim cleanup, storage-client cleanup and retry behavior were reviewed. The standalone escalation worker now suppresses the optional embedded WSGI poller to avoid running two escalation loops in the same process. No execution checks were run.
 
 ## Remaining implementation tasks
 1. Finish the source-level evidence-worker and realtime-gateway lifecycle review; make only justified narrow fixes.
@@ -107,7 +107,7 @@ Continue source-level review of realtime-gateway and API lifecycle paths. Eviden
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`2064fa57e506f350385c5eb31fb5c76bd2338434`
+`9529b7cc1f8005dddba181c5b68945c743f55ebc`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -149,3 +149,6 @@ Manifest resource-boundary hardening: backup verification now caps manifest read
 
 
 Restore manifest consistency hardening: the isolated SQLite restore now requires every restore entry to be a unique SQLite filename from the just-verified backup set, and rejects changed, duplicated, missing or unverified entries before staging any file. This prevents a second manifest read from introducing a new filesystem path after verification. No tests or restore drills were run.
+
+
+Escalation worker lifecycle hardening: importing the Flask application from the standalone `worker.py` previously could also start the production WSGI module's embedded daemon escalation thread, causing two escalation loops in the dedicated worker process. The standalone worker now sets an explicit suppression flag before importing the app, and app startup honors that flag while preserving the WSGI embedded-worker path. No tests, builds, lint, QA, security scans, or manual checks were run.
