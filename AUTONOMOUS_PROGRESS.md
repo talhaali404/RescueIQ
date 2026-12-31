@@ -1859,3 +1859,10 @@ Commits:
 - Added the corresponding infrastructure audit entry.
 - Commits: `95f42374bf5bcde4ffd36e779a7cd98d8d1b11bc`, `b5fd18edfa5212c782811eb5ae9aed3ad6360262`.
 - Not tested or deployed. No migration, secret, provider resource, merge, or production setting was changed.
+
+### Scheduler health endpoint hardening follow-up
+
+- Replaced the outbound cloud-scanner health probe with a local configuration-only check (HTTPS URL/hostname and minimum token length). The unauthenticated health endpoint therefore cannot be abused to generate remote scanner traffic.
+- Documentation now distinguishes static configuration readiness from scanner liveness and signature freshness; those still require separate protected operational monitoring.
+- Commits: `a593c05bb3464dc53ccf12f0f83c382ce58fd801`, `ff43c9bf218c61f10f64dda2d3276781a5d24cec`.
+- Not tested or deployed.
