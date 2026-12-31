@@ -30,6 +30,19 @@ Until an approved cloud scanner is configured, production evidence uploads must 
 7. Promotion: only a verified CLEAN verdict may move/copy the object into the normal private evidence prefix and atomically update the database record. Delete the pending object only after the metadata transaction commits.
 8. Audit and monitoring: record scanner/provider, signature version, object hash, attempt, timestamps, verdict, and failure reason without logging file contents or credentials. Alert on repeated failures and stale queues.
 
+## Vercel + Supabase Cron path (source-prepared; not provisioned)
+
+A cloud-only scheduler path is now implemented in source without requiring the local worker container:
+
+- Vercel exposes `POST /api/cron/evidence-rescan`. It requires the dedicated server-only `RESCUEIQ_EVIDENCE_CRON_SECRET` (minimum 32 characters), processes at most one due evidence object per request, and returns a retryable failure when the scanner is unavailable or a scan claim conflicts.
+- The endpoint reuses the existing claim-fenced `rescan_one` implementation, so it verifies stored object length and SHA-256, scans exact bytes, promotes only CLEAN objects and retains quarantine/fail-closed behavior.
+- `vercel.json` includes `scripts/**` so the shared rescan worker module is bundled with the Flask Function.
+- Migration `migrations/postgresql/007_schedule_cloud_evidence_rescan.sql` prepares a one-minute Supabase Cron job using `pg_cron`, `pg_net` and Vault. It reads the URL and secret at invocation time from Vault entries named `rescueiq_evidence_cron_url` and `rescueiq_evidence_cron_secret`; no secret is embedded in the migration or cron command.
+- Set `RESCUEIQ_EVIDENCE_CRON_SECRET` in Vercel and store the matching high-entropy value plus the exact HTTPS endpoint URL in Supabase Vault before applying migration 007. The stale-rescan interval is controlled by `RESCUEIQ_EVIDENCE_RESCAN_STALE_DAYS` (default 30).
+- The route and migration are source-prepared only. They have not been deployed, configured, applied or runtime-verified. The scanner provider/URL/token and signature freshness settings are still external prerequisites. Until those are configured, scans fail closed and evidence remains unavailable.
+
+Each invocation handles one object to stay within the 60-second Vercel Function budget. The one-minute scheduler can therefore process at most one object per minute; backlog capacity and scan latency must be measured during approved non-production acceptance before production use. Supabase Cron's HTTP request is queued through pg_net; monitor the pg_net response table and the `evidence_rescan` worker heartbeat rather than treating cron enqueue as scan success.
+
 ## Provider and privacy blocker
 
 No cloud malware-scanning provider, cloud scanner endpoint, or scanner credential is currently configured. Emergency evidence may contain personal, medical, or law-enforcement information. Do not submit it to a public multi-tenant scanner (including public sample-sharing services) without an explicit privacy/security approval and suitable contractual terms.
