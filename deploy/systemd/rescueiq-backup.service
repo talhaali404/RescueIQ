@@ -3,6 +3,8 @@ Description=RescueIQ verified database backup
 Documentation=file:/opt/rescueiq/docs/PRODUCTION_OPERATIONS_RUNBOOK.md
 Wants=network-online.target
 After=network-online.target
+StartLimitIntervalSec=1h
+StartLimitBurst=3
 
 [Service]
 Type=oneshot
@@ -17,8 +19,6 @@ TimeoutStartSec=35m
 TimeoutStopSec=2m
 Restart=on-failure
 RestartSec=5m
-StartLimitIntervalSec=1h
-StartLimitBurst=3
 NoNewPrivileges=true
 PrivateTmp=true
 PrivateDevices=true
