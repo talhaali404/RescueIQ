@@ -26,4 +26,5 @@ ProtectHostname=true
 RestrictSUIDSGID=true
 LockPersonality=true
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
-ReadWritePaths=/var/lib/rescueiq-monitor
+StateDirectory=rescueiq-monitor
+StateDirectoryMode=0700
