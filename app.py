@@ -4048,6 +4048,53 @@ def health_ready():
                     raise RuntimeError(
                         "Required database tables are missing: " + ", ".join(sorted(missing))
                     )
+
+                # The Network schema is deliberately private to the Flask
+                # backend. Refuse readiness when the configured connection is
+                # a superuser or a BYPASSRLS role: those roles defeat the
+                # tenant boundary even when policies exist. Provision a
+                # dedicated NOLOGIN/BYPASSRLS=false owner and a separate
+                # least-privilege LOGIN runtime role before production use.
+                runtime_role = db.execute("""
+                    SELECT current_user AS role_name,
+                           rolsuper AS is_superuser,
+                           rolbypassrls AS bypasses_rls
+                    FROM pg_roles
+                    WHERE rolname = current_user
+                """).fetchone()
+                if (
+                    not runtime_role
+                    or runtime_role["is_superuser"]
+                    or runtime_role["bypasses_rls"]
+                ):
+                    raise RuntimeError(
+                        "Database runtime role is privileged and bypasses the "
+                        "Network tenant-isolation boundary."
+                    )
+
+                network_rls = db.execute("""
+                    SELECT COUNT(*) AS protected_tables
+                    FROM pg_class c
+                    JOIN pg_namespace n ON n.oid = c.relnamespace
+                    WHERE n.nspname = 'public'
+                      AND c.relkind IN ('r', 'p')
+                      AND c.relname = ANY(%s)
+                      AND c.relrowsecurity
+                      AND c.relforcerowsecurity
+                """, ([
+                    "organizations", "organization_members",
+                    "organization_invitations", "organization_units",
+                    "dispatch_requests", "vehicle_location_history",
+                    "organization_unit_devices",
+                    "organization_device_telemetry_receipts",
+                    "network_conversations", "network_messages",
+                    "organization_conversation_reads", "organization_evidence",
+                ],)).fetchone()
+                if not network_rls or network_rls["protected_tables"] != 12:
+                    raise RuntimeError(
+                        "Network tenant-isolation RLS is not FORCE-enabled "
+                        "on all 12 Network tables."
+                    )
             else:
                 existing_tables = {
                     row["name"]
