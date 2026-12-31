@@ -768,6 +768,7 @@ def init_organization_schema(connect, use_postgres=False):
 def install_organization_network(
     app, connect, login_required, admin_required, utc_text,
     record_audit_event=None, limiter=None, rate_limit_key=None, csrf=None,
+    verify_password=None, generate_csrf=None,
 ):
     """Register organization, dispatch, tracking and incident-chat endpoints."""
     bp = Blueprint("network", __name__)
@@ -796,6 +797,76 @@ def install_organization_network(
     def payload():
         data = request.get_json(silent=True)
         return data if isinstance(data, dict) else {}
+
+    # Native human sessions reuse the application's signed Flask session and
+    # CSRF protection. Device bearer credentials remain a separate identity and
+    # are never accepted by human dispatch-decision endpoints.
+    csrf_exempt = csrf.exempt if csrf is not None else (lambda fn: fn)
+
+    @bp.post("/api/network/mobile/session")
+    @csrf_exempt
+    @network_limit("5 per minute")
+    def mobile_session_login():
+        data = payload()
+        email = data.get("email", "")
+        password = data.get("password", "")
+        if (not isinstance(email, str) or not isinstance(password, str)
+                or not email.strip() or len(email.strip()) > 254
+                or not password or len(password) > 128):
+            return json_error("Valid email and password are required.", 400)
+        if verify_password is None or generate_csrf is None:
+            return json_error("Mobile sign-in is not configured.", 503)
+        with connect() as db:
+            user = db.execute(
+                """SELECT id, name, email, password, role, session_version, totp_enabled
+                   FROM users WHERE email=?""",
+                (email.strip().lower(),),
+            ).fetchone()
+        if not user or not verify_password(user["password"], password):
+            return json_error("Incorrect email or password.", 401)
+        # Administrator sessions must complete the existing TOTP/recovery
+        # challenge in the web sign-in flow; password-only mobile sign-in must
+        # never become an MFA bypass.
+        if user["role"] == "admin":
+            return json_error("Administrator sign-in requires the existing MFA web flow.", 403)
+        session.clear()
+        session.update(
+            user_id=user["id"], name=user["name"], role=user["role"],
+            session_version=user["session_version"],
+        )
+        session.permanent = True
+        response = jsonify({
+            "authenticated": True,
+            "user": {"id": str(user["id"]), "name": user["name"], "role": user["role"]},
+            "csrf_token": generate_csrf(),
+            "session_cookie_name": app.config.get("SESSION_COOKIE_NAME", "session"),
+        })
+        response.headers["Cache-Control"] = "no-store, private"
+        response.headers["Pragma"] = "no-cache"
+        return response
+
+    @bp.get("/api/network/mobile/session")
+    @login_required
+    def mobile_session_status():
+        response = jsonify({
+            "authenticated": True,
+            "user": {
+                "id": str(session.get("user_id")),
+                "name": session.get("name", ""),
+                "role": session.get("role", ""),
+            },
+        })
+        response.headers["Cache-Control"] = "no-store, private"
+        return response
+
+    @bp.post("/api/network/mobile/session/logout")
+    @csrf_exempt
+    def mobile_session_logout():
+        session.clear()
+        response = jsonify({"authenticated": False})
+        response.headers["Cache-Control"] = "no-store, private"
+        response.headers["Pragma"] = "no-cache"
+        return response
 
     def device_rate_limit_key():
         authorization = request.headers.get("Authorization", "")
