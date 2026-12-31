@@ -1040,7 +1040,7 @@ def vercel_cron_evidence_rescan():
         return jsonify({"status": "error"}), 500
 
 
-@app.route("/api/cron/escalations", methods=["GET", "POST"])
+@app.route("/api/cron/escalations", methods=["POST"])
 @limiter.exempt
 @csrf.exempt
 def vercel_cron_escalations():
