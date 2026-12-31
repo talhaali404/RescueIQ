@@ -670,3 +670,6 @@ Latest backup-finalization commits:
 - `c4303251f90821e8fb9efb049a759e8d7643203e` — enforce age/storage retention while preserving the newest known-good copy.
 - `1f82fec59f9dd1f155d7807c0d9d472569086617` — allow retention to run inside the serialized backup job.
 - `6cd7f5abb9afd2a26c7dd6f6f87a28c96b37af8b` — SQLite recovery lifecycle audit.
+
+
+Inventory reconciliation follow-up: `scripts/reconcile_backup_inventory.py` now marks missing inventory paths, flags duplicate backup IDs as ineligible, and registers orphaned RIBK files only as UNVERIFIED. It does not silently promote or delete them. The orchestrator now handles SIGINT/SIGTERM by unwinding its job lock and leaving incomplete artifacts unregistered for operator review. These are source changes only; no signal, reconciliation or retention execution was performed. Latest commits: `e33d8f61aaddecaa732e817e7a19961ecb45c8e1` (graceful scheduler shutdown), `e8b6f07b85be77db4fbbe288b18bcc7b43510346` (environment settings), `6d14d87368e538cae3ffbae3996661f0b376e62e` (inventory reconciliation).
