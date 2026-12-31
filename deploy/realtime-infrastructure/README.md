@@ -4,7 +4,7 @@ This Compose profile provides a persistent, authenticated Redis instance for a s
 
 ## Security and topology
 
-- Redis has no host-published port. TCP 6379 is exposed only on the Docker network named rescueiq-realtime.
+- Redis is bound to host loopback only (127.0.0.1:6379) for a host-based Flask process; it is not reachable from public interfaces. TCP 6379 is also available to trusted containers on the internal Docker network named rescueiq-realtime.
 - The network is marked internal and has no direct external route. Attach only trusted application/gateway containers to it.
 - Redis requires a long random password. Keep it in an operator-managed environment file with restrictive permissions; never commit it.
 - AOF is enabled with every-second fsync and periodic RDB snapshots. Data is stored in the named redis-data volume.
@@ -18,7 +18,7 @@ This Compose profile provides a persistent, authenticated Redis instance for a s
 3. Start with docker compose -f deploy/realtime-infrastructure/docker-compose.yml up -d.
 4. Confirm the container is healthy and inspect logs. Do not publish port 6379 or add a public firewall rule.
 5. Attach the WebSocket gateway Compose service to the same named Docker network. The gateway Compose file in this branch is already configured to join it.
-6. For a Flask app running on the same host/network, set RESCUEIQ_REALTIME_REDIS_URL and RESCUEIQ_RATE_LIMIT_STORAGE_URI to the private Redis endpoint. Use a URL-encoded password in the URL and keep it server-side.
+6. For a Flask process running directly on the same host, use 127.0.0.1:6379 in RESCUEIQ_REALTIME_REDIS_URL and RESCUEIQ_RATE_LIMIT_STORAGE_URI. For a container attached to rescueiq-realtime, use the redis service alias. Use a URL-encoded password in the URL and keep it server-side.
 7. If Flask is hosted elsewhere, do not expose this container's plain TCP port. Use a managed Redis service with TLS (rediss://), private network access and authentication, or a private authenticated TLS tunnel. The application and gateway must use the same logical Redis database and compatible credentials.
 
 ## Resource planning
