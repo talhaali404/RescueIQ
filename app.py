@@ -2537,13 +2537,27 @@ def triage_queue():
     if status:
         clauses.append("i.status=?")
         params.append(status)
+    if not status:
+        clauses.append("i.status <> 'Resolved'")
     if review:
         if review == "UNVERIFIED":
-            clauses.append("""NOT EXISTS (
-                SELECT 1 FROM audit_events rv
-                WHERE rv.entity_type='incident' AND rv.entity_id=i.id
-                  AND rv.action='incident.review_state_changed'
+            clauses.append("""(
+                NOT EXISTS (
+                    SELECT 1 FROM audit_events rv
+                    WHERE rv.entity_type='incident' AND rv.entity_id=i.id
+                      AND rv.action='incident.review_state_changed'
+                )
+                OR EXISTS (
+                    SELECT 1 FROM audit_events rv
+                    WHERE rv.entity_type='incident' AND rv.entity_id=i.id
+                      AND rv.action='incident.review_state_changed'
+                      AND rv.id=(SELECT MAX(rv2.id) FROM audit_events rv2
+                        WHERE rv2.entity_type='incident' AND rv2.entity_id=i.id
+                          AND rv2.action='incident.review_state_changed')
+                      AND rv.details_json LIKE ?
+                )
             )""")
+            params.append('%"review_state":"UNVERIFIED"%')
         else:
             clauses.append("""EXISTS (
                 SELECT 1 FROM audit_events rv
