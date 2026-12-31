@@ -3496,6 +3496,16 @@ def review_incident(incident_id):
             "message": "An evidence-based operator note is required when marking a report suspected or confirmed.",
         }), 400
 
+    allowed_categories = {"Fire", "Medical", "Road Accident", "Security", "Flood", "Other"}
+    verified_category = str(data.get("verified_category", "")).strip()
+    if verified_category and verified_category not in allowed_categories:
+        return jsonify({"success": False, "message": "Choose a valid human-reviewed incident category."}), 400
+    if review_state == "CONFIRMED" and not verified_category:
+        return jsonify({
+            "success": False,
+            "message": "Choose the category verified by the human operator before confirming this report.",
+        }), 400
+
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
         lock_clause = " FOR UPDATE" if USE_POSTGRES else ""
@@ -3535,6 +3545,7 @@ def review_incident(incident_id):
                     "previous_state": previous_state,
                     "review_state": review_state,
                     "note": note or None,
+                    "verified_category": verified_category or None,
                     "decision_source": "authorized_human_operator",
                 },
             )
@@ -3614,6 +3625,80 @@ def assign_incident_triage_owner(incident_id):
         "message": "Triage ownership updated.",
     })
     response.headers["Cache-Control"] = "no-store, max-age=0"
+    return response
+
+
+@app.route("/admin/triage/calibration.csv", methods=["GET"])
+@login_required
+@admin_required
+@limiter.limit("10 per hour", key_func=report_rate_limit_key)
+def export_incident_calibration_labels():
+    """Export only explicitly confirmed, human-categorized incidents for offline calibration."""
+    allowed_categories = {"Fire", "Medical", "Road Accident", "Security", "Flood", "Other"}
+    with connect() as db:
+        events = db.execute("""
+            SELECT ae.entity_id, ae.details_json, ae.created_at,
+                   i.ai_category, i.ai_reason
+            FROM audit_events ae
+            JOIN incidents i ON i.id=ae.entity_id
+            WHERE ae.entity_type='incident'
+              AND ae.action='incident.review_state_changed'
+            ORDER BY ae.id DESC
+        """).fetchall()
+
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow([
+        "incident_id", "reviewer_id", "reviewed_at", "label_source",
+        "true_category", "predicted_category", "confidence", "confidence_method",
+    ])
+    seen = set()
+    for event in events:
+        incident_id = event["entity_id"]
+        if incident_id in seen:
+            continue
+        seen.add(incident_id)
+        try:
+            details = json.loads(event["details_json"] or "{}")
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(details, dict) or details.get("review_state") != "CONFIRMED":
+            continue
+        true_category = details.get("verified_category")
+        predicted_category = event["ai_category"]
+        if true_category not in allowed_categories or predicted_category not in allowed_categories:
+            continue
+        reason = str(event["ai_reason"] or "")
+        confidence_match = re.search(r"AI confidence: category (\d{1,3})%", reason)
+        method_match = re.search(r"Confidence method: ([^\.]+)\.", reason)
+        if not confidence_match:
+            continue
+        confidence = int(confidence_match.group(1))
+        if not 0 <= confidence <= 100:
+            continue
+        try:
+            reviewed = datetime.fromisoformat(str(event["created_at"]).replace("Z", "+00:00"))
+            if reviewed.tzinfo is None:
+                reviewed = reviewed.replace(tzinfo=timezone.utc)
+            reviewed_at = reviewed.astimezone(timezone.utc).isoformat()
+        except (TypeError, ValueError):
+            continue
+        operator_id = details.get("operator_user_id")
+        if isinstance(operator_id, bool) or not isinstance(operator_id, int) or operator_id <= 0:
+            continue
+        reviewer_id = hmac.new(
+            str(app.secret_key).encode("utf-8"), str(operator_id).encode("ascii"), hashlib.sha256
+        ).hexdigest()[:20]
+        writer.writerow([
+            str(incident_id), reviewer_id, reviewed_at, "administrator_confirmed",
+            true_category, predicted_category, confidence,
+            method_match.group(1).strip() if method_match else "unspecified",
+        ])
+
+    response = app.response_class(output.getvalue(), mimetype="text/csv")
+    response.headers["Content-Disposition"] = 'attachment; filename="rescueiq-incident-calibration-labels.csv"'
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    response.headers["Pragma"] = "no-cache"
     return response
 
 
