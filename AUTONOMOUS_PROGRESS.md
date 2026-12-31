@@ -915,3 +915,14 @@ No cloud resources, credentials, DNS, database schema/data, or deployments were 
 - [x] Inspected application alert helper and Vercel environment names. No Telegram, Slack, Discord, or monitoring webhook destination is configured.
 - [blocked] No approved alert recipient/destination exists; no test alert sent and no delivery claimed.
 - [ ] Configure and verify cloud alerts for Vercel/Supabase, scanner, backup, retention, replication, and recovery jobs after an owner-approved destination is provided.
+
+
+## Production runtime and cloud malware-scanner source hardening — 2026-12-31
+
+- [x] Hardened `app.py`: hosted production no longer loads a developer `.env` file and now fails fast unless `RESCUEIQ_DATABASE_URL` selects Supabase PostgreSQL. SQLite remains a development/demo backend only, regardless of production host.
+- [x] Hardened `organization_network.py`: production and Vercel must use the configured authenticated HTTPS cloud scanner; local ClamAV fallback is explicitly disabled in production. Missing cloud scanner configuration fails closed.
+- [x] Added `deploy/cloud-scanner/` container source implementing the existing RescueIQ cloud scanner HTTP contract using ClamAV, FreshClam signature refresh, private Unix socket, non-root container, authenticated requests, SHA-256 verification, 3 MiB request cap, bounded concurrency, signature-age checks, and fail-closed responses.
+- [x] Added a Google Cloud Run service template with startup/liveness probes, 4 GiB memory, bounded scale/concurrency, Secret Manager token reference, and always-allocated CPU for signature refresh. This is a template only; no cloud project/resource, secret, image, service, or IAM binding was created.
+- [blocked] Cloud Run scanner deployment requires an approved cloud project, Artifact Registry, Secret Manager secret, runtime identity/IAM, endpoint ingress/auth decision, and explicit approval for ongoing billable min-instance/CPU/memory usage. Vercel scanner URL/token are not configured.
+- [ ] Next: continue Vercel configuration/environment matrix and Supabase least-privilege DB role review; then prepare cloud backup/export runner and KMS envelope workflow.
+- [blocked] No tests/builds/lint/security scans or container build were run in this coding increment. No database migration, cloud provisioning, deployment, or merge. PR #53 remains open/draft.
