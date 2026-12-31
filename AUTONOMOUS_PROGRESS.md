@@ -710,3 +710,10 @@ No test, build, lint, QA, security scan, runtime check, Windows ACL query, Task 
 The remaining acceptance steps require an authorized non-production Windows or already-owned Linux host, a protected recovery key, approved staging database access, separate owned backup storage and an empty isolated recovery target with synthetic expected records. Continue source/document preparation independently, but do not fabricate evidence or mark operational acceptance complete.
 
 PR #53 remains open and draft, unmerged and undeployed.
+
+
+### Scheduler environment handoff refinement — 2026-12-31
+- Source review found that standalone backup scripts read database configuration from process environment variables, but a Windows Task Scheduler process does not inherit an interactive PowerShell session's environment.
+- Updated `scripts/backup_databases.py` to load repository-local `.env` through `python-dotenv` with `override=False`, so explicit task/service environment values retain precedence and a protected local config file can supply the DB topology.
+- This does not expose or commit `.env`; it remains ignored and must be ACL-restricted for the scheduled identity.
+- No local environment file was read, no credential inspected, no task registered, no database contacted and no backup/encryption/restore executed. No tests or QA were run.
