@@ -398,3 +398,8 @@ Source inspection identified that Windows Task Scheduler does not inherit an int
 
 
 The Windows registration script now also applies a restrictive ACL to a regular repository-local `.env` file when present, because the scheduled backup process may read its database configuration from that file. It rejects a reparse-point `.env` rather than following it. This protects the file for the registering identity and SYSTEM at registration time; actual effective ACLs and any pre-existing protected descendant objects still require host inspection.
+
+
+### Recovery audit writer interruption hardening — 2026-12-31
+
+Source review found that the prior exclusive-create audit lock could remain as a stale file after a hard process/host interruption and block future audit appends. The audit writer now uses an OS advisory file lock (POSIX `flock`; Windows byte-range locking through `msvcrt`) so the operating system releases the lock when the writer process exits. The persistent lock file is expected and is not itself evidence of an active writer. This change has not been runtime-tested on Windows or Linux; platform behavior remains part of staging acceptance. Inventory and retention lock files still use exclusive-create semantics and require operator inspection after a hard interruption.
