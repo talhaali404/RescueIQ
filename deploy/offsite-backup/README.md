@@ -36,7 +36,7 @@ Create /etc/rescueiq/offsite-backup.env with mode 0600 and ownership restricted 
 - Provider-specific credentials
 - RESCUEIQ_ALERT_WEBHOOK_URL or both RESCUEIQ_ALERT_TELEGRAM_TOKEN and RESCUEIQ_ALERT_TELEGRAM_CHAT_ID for failure alerts (server-side only)
 
-Install the systemd unit and timer from deploy/systemd. Create /var/lib/rescueiq-restic/cache owned by the rescueiq service account. Enable the existing local backup timer and the off-site timer. The off-site script finds the newest completed backup directory, verifies its manifest and every database file, then invokes Restic backup. A failed verification or transfer exits non-zero for monitoring/alerting.
+Install the replication and repository-check units/timers from deploy/systemd. Create /var/lib/rescueiq-restic/cache owned by the rescueiq service account. Enable the existing local backup timer, the off-site replication timer and the weekly repository integrity-check timer. The weekly check runs restic check and verifies that a recent RescueIQ snapshot exists; schedule a full restic check --read-data during an approved off-peak window when repository size permits. The off-site script finds the newest completed backup directory, verifies its manifest and every database file, then invokes Restic backup. A failed verification or transfer exits non-zero for monitoring/alerting.
 
 ## Retention and immutability
 
