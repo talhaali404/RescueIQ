@@ -851,6 +851,8 @@ def process_escalations():
               AND escalated_at IS NULL
               AND escalation_started_at IS NOT NULL
               AND escalation_started_at <= ?
+            ORDER BY id ASC
+            LIMIT 250
             {lock_clause}
         """, (cutoff,)).fetchall()
 
@@ -878,10 +880,16 @@ def process_escalations():
 
         # Record when an escalated incident is no longer awaiting assignment.
         cleared = db.execute("""
-            SELECT id FROM incidents
-            WHERE escalated_at IS NOT NULL
-              AND (assigned_to IS NOT NULL AND TRIM(assigned_to) != ''
-                   OR status != 'Pending')
+            SELECT i.id FROM incidents i
+            WHERE i.escalated_at IS NOT NULL
+              AND (i.assigned_to IS NOT NULL AND TRIM(i.assigned_to) != ''
+                   OR i.status != 'Pending')
+              AND NOT EXISTS (
+                  SELECT 1 FROM escalation_history eh
+                  WHERE eh.incident_id=i.id AND eh.event_type='CLEARED'
+              )
+            ORDER BY i.id ASC
+            LIMIT 250
         """).fetchall()
 
         for item in cleared:
