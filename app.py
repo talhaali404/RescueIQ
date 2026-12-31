@@ -3662,6 +3662,13 @@ def export_incident_calibration_labels():
             FROM audit_events ae
             WHERE ae.entity_type='incident'
               AND ae.action='incident.review_state_changed'
+              AND ae.id = (
+                  SELECT MAX(latest.id)
+                  FROM audit_events latest
+                  WHERE latest.entity_type='incident'
+                    AND latest.entity_id=ae.entity_id
+                    AND latest.action='incident.review_state_changed'
+              )
             ORDER BY ae.id DESC
         """).fetchall()
 
@@ -3671,12 +3678,8 @@ def export_incident_calibration_labels():
         "incident_id", "reviewer_id", "reviewed_at", "label_source",
         "true_category", "predicted_category", "confidence", "confidence_method",
     ])
-    seen = set()
     for event in events:
         incident_id = event["entity_id"]
-        if incident_id in seen:
-            continue
-        seen.add(incident_id)
         try:
             details = json.loads(event["details_json"] or "{}")
         except (TypeError, ValueError):
