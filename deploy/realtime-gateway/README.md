@@ -6,7 +6,7 @@ Build manually from the repository root:
 
 ```sh
 docker build -f deploy/realtime-gateway/Dockerfile -t rescueiq-realtime-gateway .
-docker run --rm -p 8080:8080 \
+docker run --rm -p 127.0.0.1:8080:8080 \
   -e RESCUEIQ_REALTIME_TICKET_SECRET="$RESCUEIQ_REALTIME_TICKET_SECRET" \
   -e RESCUEIQ_REALTIME_REDIS_URL="$RESCUEIQ_REALTIME_REDIS_URL" \
   -e RESCUEIQ_REALTIME_ALLOWED_ORIGINS="https://your-rescueiq-origin.example" \
