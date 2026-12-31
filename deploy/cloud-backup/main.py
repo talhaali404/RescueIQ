@@ -342,9 +342,44 @@ def verify_artifact(path: Path, kms_client, expected_project_ref: str,
         if dump_file is None:
             raise BackupFailure("Database dump could not be read.")
         dump_path = work_dir / f"{header['backup_id']}.verified.dump"
+        dump_digest = hashlib.sha256()
+        dump_size = 0
         with dump_path.open("wb") as dump:
             while chunk := dump_file.read(CHUNK_SIZE):
+                dump_size += len(chunk)
+                dump_digest.update(chunk)
                 dump.write(chunk)
+        database_manifest = manifest.get("database", {})
+        if dump_size != database_manifest.get("size") or not secrets.compare_digest(
+            dump_digest.hexdigest(), database_manifest.get("sha256", "")
+        ):
+            raise BackupFailure("Database dump does not match the encrypted manifest.")
+        evidence_entries = manifest.get("evidence")
+        if not isinstance(evidence_entries, list) or manifest.get("evidence_count") != len(evidence_entries):
+            raise BackupFailure("Evidence inventory is missing or inconsistent.")
+        if len({entry.get("key") for entry in evidence_entries if isinstance(entry, dict)}) != len(evidence_entries):
+            raise BackupFailure("Evidence inventory contains duplicate object keys.")
+        evidence_total = 0
+        for entry in evidence_entries:
+            if not isinstance(entry, dict) or not isinstance(entry.get("key"), str):
+                raise BackupFailure("Evidence manifest entry is malformed.")
+            key = entry["key"]
+            relative = PurePosixPath(key)
+            if relative.is_absolute() or not relative.parts or any(part in {"", ".", ".."} for part in relative.parts):
+                raise BackupFailure("Evidence manifest contains an unsafe object key.")
+            member = archive.extractfile(f"evidence/{key}")
+            if member is None:
+                raise BackupFailure("Evidence object is missing from the encrypted archive.")
+            digest = hashlib.sha256()
+            size = 0
+            while chunk := member.read(CHUNK_SIZE):
+                size += len(chunk)
+                digest.update(chunk)
+            if size != entry.get("size") or not secrets.compare_digest(digest.hexdigest(), entry.get("sha256", "")):
+                raise BackupFailure("Evidence object failed encrypted archive integrity verification.")
+            evidence_total += size
+        if evidence_total != manifest.get("evidence_total_bytes"):
+            raise BackupFailure("Evidence archive total size does not match its manifest.")
         check = subprocess.run(
             ["pg_restore", "--list", str(dump_path)],
             capture_output=True, text=True, timeout=300,
