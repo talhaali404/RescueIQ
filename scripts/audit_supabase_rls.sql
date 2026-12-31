@@ -103,3 +103,131 @@ WHERE n.nspname = 'public' AND c.relkind = 'S'
 ORDER BY c.relname;
 
 \echo '=== End of read-only preflight ==='
+
+\\echo '=== National Emergency Network tenant-isolation release gate ==='
+WITH RECURSIVE inherited_roles(role_oid, path) AS (
+    SELECT membership.roleid,
+           ARRAY[membership.member, membership.roleid]
+    FROM pg_catalog.pg_auth_members AS membership
+    JOIN pg_catalog.pg_roles AS member
+      ON member.oid = membership.member
+    WHERE member.rolname = session_user
+    UNION ALL
+    SELECT membership.roleid,
+           inherited.path || membership.roleid
+    FROM inherited_roles AS inherited
+    JOIN pg_catalog.pg_auth_members AS membership
+      ON membership.member = inherited.role_oid
+    WHERE NOT membership.roleid = ANY(inherited.path)
+),
+effective_role_flags AS (
+    SELECT r.rolname, r.rolsuper, r.rolbypassrls
+    FROM pg_catalog.pg_roles AS r
+    WHERE r.rolname = session_user
+    UNION ALL
+    SELECT r.rolname, r.rolsuper, r.rolbypassrls
+    FROM inherited_roles AS inherited
+    JOIN pg_catalog.pg_roles AS r ON r.oid = inherited.role_oid
+),
+expected_tables(table_name) AS (
+    VALUES
+        ('organizations'),
+        ('organization_members'),
+        ('organization_invitations'),
+        ('organization_units'),
+        ('dispatch_requests'),
+        ('vehicle_location_history'),
+        ('organization_unit_devices'),
+        ('organization_device_telemetry_receipts'),
+        ('network_conversations'),
+        ('network_messages'),
+        ('organization_conversation_reads'),
+        ('organization_evidence')
+),
+table_gate AS (
+    SELECT expected.table_name,
+           relation.oid IS NOT NULL AS table_exists,
+           COALESCE(relation.relrowsecurity, false) AS rls_enabled,
+           COALESCE(relation.relforcerowsecurity, false) AS force_rls,
+           EXISTS (
+               SELECT 1
+               FROM pg_catalog.pg_policies AS policy
+               WHERE policy.schemaname = 'public'
+                 AND policy.tablename = expected.table_name
+                 AND 'rescueiq_app_runtime' = ANY(policy.roles)
+           ) AS runtime_role_policy_present
+    FROM expected_tables AS expected
+    LEFT JOIN pg_catalog.pg_class AS relation
+      ON relation.relnamespace = 'public'::regnamespace
+     AND relation.relname = expected.table_name
+     AND relation.relkind IN ('r', 'p')
+),
+role_gate AS (
+    SELECT
+        NOT COALESCE(bool_or(rolsuper OR rolbypassrls), true) AS login_and_inherited_roles_do_not_bypass_rls,
+        count(*) AS inspected_role_count
+    FROM effective_role_flags
+),
+network_gate AS (
+    SELECT
+        count(*) AS expected_table_count,
+        count(*) FILTER (WHERE table_exists) AS existing_table_count,
+        count(*) FILTER (WHERE table_exists AND rls_enabled) AS rls_enabled_count,
+        count(*) FILTER (WHERE table_exists AND force_rls) AS force_rls_count,
+        count(*) FILTER (WHERE table_exists AND runtime_role_policy_present) AS runtime_policy_count
+    FROM table_gate
+)
+SELECT session_user AS inspected_login_role,
+       role_gate.inspected_role_count,
+       role_gate.login_and_inherited_roles_do_not_bypass_rls,
+       network_gate.expected_table_count,
+       network_gate.existing_table_count,
+       network_gate.rls_enabled_count,
+       network_gate.force_rls_count,
+       network_gate.runtime_policy_count,
+       CASE
+           WHEN role_gate.login_and_inherited_roles_do_not_bypass_rls
+            AND network_gate.existing_table_count = network_gate.expected_table_count
+            AND network_gate.rls_enabled_count = network_gate.expected_table_count
+            AND network_gate.force_rls_count = network_gate.expected_table_count
+            AND network_gate.runtime_policy_count = network_gate.expected_table_count
+           THEN 'PASS — database role and Network policy prerequisites are present'
+           ELSE 'BLOCKED — do not claim tenant-isolated production readiness'
+       END AS tenant_isolation_release_gate
+FROM role_gate CROSS JOIN network_gate;
+
+\\echo '=== Per-table Network policy gaps ==='
+WITH expected_tables(table_name) AS (
+    VALUES
+        ('organizations'),
+        ('organization_members'),
+        ('organization_invitations'),
+        ('organization_units'),
+        ('dispatch_requests'),
+        ('vehicle_location_history'),
+        ('organization_unit_devices'),
+        ('organization_device_telemetry_receipts'),
+        ('network_conversations'),
+        ('network_messages'),
+        ('organization_conversation_reads'),
+        ('organization_evidence')
+)
+SELECT expected.table_name,
+       relation.oid IS NOT NULL AS table_exists,
+       COALESCE(relation.relrowsecurity, false) AS rls_enabled,
+       COALESCE(relation.relforcerowsecurity, false) AS force_rls,
+       EXISTS (
+           SELECT 1
+           FROM pg_catalog.pg_policies AS policy
+           WHERE policy.schemaname = 'public'
+             AND policy.tablename = expected.table_name
+             AND 'rescueiq_app_runtime' = ANY(policy.roles)
+       ) AS rescueiq_app_runtime_policy_present
+FROM expected_tables AS expected
+LEFT JOIN pg_catalog.pg_class AS relation
+  ON relation.relnamespace = 'public'::regnamespace
+ AND relation.relname = expected.table_name
+ AND relation.relkind IN ('r', 'p')
+ORDER BY expected.table_name;
+
+\\echo '=== End of tenant-isolation release gate ==='
