@@ -2334,8 +2334,11 @@ def install_organization_network(
             """, (request_id,)).fetchone()
             if not offer:
                 return json_error("Dispatch offer not found.", 404)
-            if not organization_member(
-                offer["organization_id"], {"OWNER", "ADMIN", "DISPATCHER"}, db=db
+            # Serialize the response against organization suspension and
+            # membership revocation, using the same organization-first lock
+            # acquired by the membership administration workflows.
+            if not lock_organization_member(
+                db, offer["organization_id"], {"OWNER", "ADMIN", "DISPATCHER"}
             ):
                 return json_error("You cannot respond to this organization's offer.", 403)
             if str(offer["incident_status"]).casefold() in {"resolved", "closed", "cancelled"}:
