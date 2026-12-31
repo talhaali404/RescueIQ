@@ -274,6 +274,44 @@ BEGIN
 END
 $$;
 
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO service_role;
+-- Grant sequence access only for Network tables; do not widen access to
+-- unrelated existing RescueIQ tables as a side effect of this migration.
+DO $network_sequences$
+DECLARE
+    table_name TEXT;
+    sequence_name TEXT;
+    network_tables TEXT[] := ARRAY[
+        'organizations',
+        'organization_members',
+        'organization_invitations',
+        'organization_units',
+        'dispatch_requests',
+        'vehicle_location_history',
+        'organization_unit_devices',
+        'organization_device_telemetry_receipts',
+        'network_conversations',
+        'network_messages',
+        'organization_conversation_reads',
+        'organization_evidence'
+    ];
+BEGIN
+    FOREACH table_name IN ARRAY network_tables LOOP
+        sequence_name := pg_get_serial_sequence(
+            format('public.%I', table_name),
+            'id'
+        );
+        IF sequence_name IS NOT NULL THEN
+            EXECUTE format(
+                'REVOKE ALL ON SEQUENCE %s FROM anon, authenticated',
+                sequence_name::regclass
+            );
+            EXECUTE format(
+                'GRANT USAGE, SELECT ON SEQUENCE %s TO service_role',
+                sequence_name::regclass
+            );
+        END IF;
+    END LOOP;
+END
+$network_sequences$;
 
 COMMIT;
