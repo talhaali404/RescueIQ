@@ -1,0 +1,32 @@
+[Unit]
+Description=Verify RescueIQ encrypted off-site backup repository
+Documentation=file:/opt/rescueiq/deploy/offsite-backup/README.md
+Wants=network-online.target
+After=network-online.target rescueiq-offsite-backup.service
+
+[Service]
+Type=oneshot
+User=rescueiq
+Group=rescueiq
+WorkingDirectory=/opt/rescueiq
+EnvironmentFile=/etc/rescueiq/offsite-backup.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=RESTIC_CACHE_DIR=/var/lib/rescueiq-restic/cache
+UMask=0077
+ExecStart=/opt/rescueiq/.venv/bin/python /opt/rescueiq/scripts/check_offsite_backup_repository.py
+TimeoutStartSec=2h
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadOnlyPaths=/var/backups/rescueiq
+ReadWritePaths=/var/lib/rescueiq-restic
