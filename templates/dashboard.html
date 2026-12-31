@@ -47,7 +47,7 @@
  <section class="panel chart-panel"><div class="panel-heading"><div><div class="panel-kicker">SITUATION SNAPSHOT</div><h2>Incident status</h2></div></div><div class="chart-visual"><canvas id="statusChart"></canvas><div id="statusChartEmpty" class="chart-empty-state" {% if incidents|length %}hidden{% endif %}><div class="chart-empty-icon">◎</div><h3>No incidents yet</h3><p>When emergency reports arrive, their status breakdown will appear here.</p></div></div><div class="chart-note" id="chartNote">{% if incidents|length %}Status distribution from the local incident database.{% else %}Waiting for the first emergency report.{% endif %}</div></section>
 </div>
 <section class="panel table-panel">
- <div class="panel-heading"><div><div class="panel-kicker">LIVE INCIDENT REGISTER</div><h2>Recent incidents</h2></div><span class="mini-pill">{{ incidents|length }} RECORDS</span></div>
+ <div class="panel-heading"><div><div class="panel-kicker">LIVE INCIDENT REGISTER</div><h2>Recent incidents</h2></div><a class="table-link" href="{{ url_for('triage_queue') }}">Open AI triage queue →</a><span class="mini-pill">{{ incidents|length }} RECORDS</span></div>
  <div class="dashboard-filters" role="search" aria-label="Filter incidents">
   <input id="incidentSearch" type="search" placeholder="Search title, location or ID" aria-label="Search incidents">
   <select id="incidentStatusFilter" aria-label="Filter by status"><option value="">All statuses</option><option>Pending</option><option>Assigned</option><option>In Progress</option><option>Resolved</option></select>
