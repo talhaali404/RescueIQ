@@ -54,12 +54,13 @@
   <select id="incidentSeverityFilter" aria-label="Filter by severity"><option value="">All priorities</option><option>Critical</option><option>High</option><option>Medium</option><option>Low</option></select>
   <select id="incidentCategoryFilter" aria-label="Filter by category"><option value="">All categories</option><option>Fire</option><option>Medical</option><option>Road Accident</option><option>Security</option><option>Flood</option><option>Other</option></select>
   <select id="incidentReviewFilter" class="desktop-review-filter" aria-label="Filter by human verification"><option value="">All verification states</option><option value="UNVERIFIED">Unverified</option><option value="SUSPECTED">Suspected</option><option value="CONFIRMED">Confirmed</option></select>
+  <select id="incidentTriageOwnerFilter" class="desktop-review-filter" aria-label="Filter by triage owner"><option value="">All triage owners</option><option value="__unassigned__">Unassigned</option>{% for owner in triage_owners %}<option value="{{ owner.id }}">{{ owner.name }}</option>{% endfor %}</select>
   <span id="incidentFilterCount" class="filter-count" aria-live="polite"></span>
  </div>
  <div class="table-wrap"><table><thead><tr><th>INCIDENT</th><th>CATEGORY</th><th>PRIORITY</th><th>STATUS</th><th>REPORTED</th><th>ACTIONS</th></tr></thead><tbody id="recentIncidentsBody">
  {% for i in incidents %}
- <tr data-review-state="{{ review_states.get(i.id, 'UNVERIFIED') }}">
-  <td><b>{{ i.title }}</b><small>#{{ i.id }} · {{ i.location }}</small><span class="desktop-review-state review-state-pill review-state-{{ review_states.get(i.id, 'UNVERIFIED')|lower }}">{{ review_states.get(i.id, 'UNVERIFIED') }}</span></td>
+ <tr data-review-state="{{ review_states.get(i.id, 'UNVERIFIED') }}" data-triage-owner="{{ triage_assignments.get(i.id, {}).get('id', '') }}">
+  <td><b>{{ i.title }}</b><small>#{{ i.id }} · {{ i.location }}</small><span class="desktop-review-state review-state-pill review-state-{{ review_states.get(i.id, 'UNVERIFIED')|lower }}">{{ review_states.get(i.id, 'UNVERIFIED') }}</span>{% if triage_assignments.get(i.id, {}).get('name') %}<span class="desktop-review-state triage-owner-pill">Owner · {{ triage_assignments.get(i.id, {}).get('name') }}</span>{% endif %}</td>
   <td>{{ i.category }}</td>
   <td><span class="severity {{ i.severity|lower }}">{{ i.severity }} · {{ i.priority }}</span></td>
   <td><span class="status">{{ i.status }}</span></td>
@@ -88,18 +89,19 @@
   const severity=document.getElementById('incidentSeverityFilter')?.value||'';
   const category=document.getElementById('incidentCategoryFilter')?.value||'';
   const review=document.getElementById('incidentReviewFilter')?.value||'';
+  const owner=document.getElementById('incidentTriageOwnerFilter')?.value||'';
   let visible=0,total=0;
   document.querySelectorAll('#recentIncidentsBody tr').forEach(row=>{
    if(row.querySelector('.empty')) return;
    total++;
    const cells=row.cells, text=row.textContent.toLowerCase();
-   const ok=(!query||text.includes(query))&&(!status||cells[3]?.textContent.trim()===status)&&(!severity||cells[2]?.textContent.includes(severity))&&(!category||cells[1]?.textContent.trim()===category)&&(!review||row.dataset.reviewState===review);
+   const ok=(!query||text.includes(query))&&(!status||cells[3]?.textContent.trim()===status)&&(!severity||cells[2]?.textContent.includes(severity))&&(!category||cells[1]?.textContent.trim()===category)&&(!review||row.dataset.reviewState===review)&&(!owner||(owner==='__unassigned__'?!row.dataset.triageOwner:row.dataset.triageOwner===owner));
    row.hidden=!ok;if(ok)visible++;
   });
   const count=document.getElementById('incidentFilterCount');
   if(count)count.textContent=visible+' of '+total+' incidents';
  }
- ['incidentSearch','incidentStatusFilter','incidentSeverityFilter','incidentCategoryFilter','incidentReviewFilter'].forEach(id=>{
+ ['incidentSearch','incidentStatusFilter','incidentSeverityFilter','incidentCategoryFilter','incidentReviewFilter','incidentTriageOwnerFilter'].forEach(id=>{
   document.getElementById(id)?.addEventListener(id==='incidentSearch'?'input':'change',applyIncidentFilters);
  });
  applyIncidentFilters();
