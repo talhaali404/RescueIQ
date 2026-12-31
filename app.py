@@ -2555,7 +2555,19 @@ def health_schedulers():
             os.environ.get("RESCUEIQ_CRON_SECRET", "").strip()
             or os.environ.get("CRON_SECRET", "").strip()
         )
-        scanner_configured = bool(cloud_scanner_ready())
+        scanner_url = urlparse(
+            os.environ.get("RESCUEIQ_CLOUD_SCANNER_URL", "").strip()
+        )
+        scanner_token = os.environ.get("RESCUEIQ_CLOUD_SCANNER_TOKEN", "").strip()
+        scanner_configured = bool(
+            scanner_url.scheme == "https"
+            and scanner_url.hostname
+            and not scanner_url.username
+            and not scanner_url.password
+            and not scanner_url.query
+            and not scanner_url.fragment
+            and len(scanner_token) >= 32
+        )
         configuration = {
             "evidence_cron_secret": len(evidence_secret) >= 32,
             "escalation_cron_secret": len(escalation_secret) >= 32,
