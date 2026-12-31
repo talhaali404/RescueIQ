@@ -1055,6 +1055,10 @@ def install_organization_network(
         status = str(request.args.get("status", "PENDING")).upper()
         if status not in {"PENDING", "ACTIVE", "REJECTED", "SUSPENDED", "ALL"}:
             return json_error("Invalid organization status.")
+        page = page_window(default_limit=200)
+        if page is None:
+            return json_error("limit must be 1–500 and offset must be between 0 and 1000000.")
+        limit, offset = page
         with connect() as db:
             rows = db.execute("""
                 SELECT id, name, organization_type, registration_number, province,
@@ -1062,9 +1066,9 @@ def install_organization_network(
                        status, created_by, created_at, review_note
                 FROM organizations
                 WHERE (?='ALL' OR status=?)
-                ORDER BY created_at DESC, id DESC LIMIT 200
-            """, (status, status)).fetchall()
-        return jsonify({"organizations": [dict(row) for row in rows]})
+                ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?
+            """, (status, status, limit + 1, offset)).fetchall()
+        return page_response("organizations", rows, limit, offset)
 
     @bp.post("/api/network/admin/organizations/<int(min=1,max=9223372036854775807):organization_id>/review")
     @login_required
@@ -2485,6 +2489,10 @@ def install_organization_network(
         if (not organization_id or organization_id <= 0 or organization_id > 9223372036854775807
                 or not organization_member(organization_id)):
             return json_error("Active organization membership is required.", 403)
+        page = page_window(default_limit=200)
+        if page is None:
+            return json_error("limit must be 1–500 and offset must be between 0 and 1000000.")
+        limit, offset = page
         with connect() as db:
             rows = db.execute("""
                 SELECT d.id, d.incident_id, d.status, d.message, d.response_note,
@@ -2492,9 +2500,9 @@ def install_organization_network(
                        d.confirmation_note, i.title, i.category,
                        i.severity, i.location
                 FROM dispatch_requests d JOIN incidents i ON i.id=d.incident_id
-                WHERE d.organization_id=? ORDER BY d.id DESC LIMIT 100
-            """, (organization_id,)).fetchall()
-        return jsonify({"dispatch_requests": [dict(row) for row in rows]})
+                WHERE d.organization_id=? ORDER BY d.id DESC LIMIT ? OFFSET ?
+            """, (organization_id, limit + 1, offset)).fetchall()
+        return page_response("dispatch_requests", rows, limit, offset)
 
     @bp.get("/api/network/admin/dispatch-requests")
     @login_required
@@ -2504,6 +2512,10 @@ def install_organization_network(
         status = str(request.args.get("status", "ALL")).strip().upper()
         if status not in {"PENDING", "ACCEPTED", "REJECTED", "CONFIRMED", "CANCELLED", "ALL"}:
             return json_error("Invalid dispatch request status.")
+        page = page_window(default_limit=200)
+        if page is None:
+            return json_error("limit must be 1–500 and offset must be between 0 and 1000000.")
+        limit, offset = page
         with connect() as db:
             rows = db.execute("""
                 SELECT d.id, d.incident_id, d.organization_id, d.status, d.message,
@@ -2516,9 +2528,9 @@ def install_organization_network(
                 JOIN organizations o ON o.id=d.organization_id
                 LEFT JOIN organization_units u ON u.id=d.unit_id
                 WHERE (?='ALL' OR d.status=?)
-                ORDER BY d.id DESC LIMIT 200
-            """, (status, status)).fetchall()
-        return jsonify({"dispatch_requests": [dict(row) for row in rows]})
+                ORDER BY d.id DESC LIMIT ? OFFSET ?
+            """, (status, status, limit + 1, offset)).fetchall()
+        return page_response("dispatch_requests", rows, limit, offset)
 
     def conversation_access(db, conversation_id):
         row = db.execute("""
@@ -2536,6 +2548,10 @@ def install_organization_network(
     @admin_required
     @network_limit("120 per minute", methods=("GET",))
     def admin_conversations():
+        page = page_window(default_limit=100)
+        if page is None:
+            return json_error("limit must be 1–500 and offset must be between 0 and 1000000.")
+        limit, offset = page
         with connect() as db:
             rows = db.execute("""
                 SELECT c.id, c.incident_id, c.organization_id, c.created_by, c.created_at,
@@ -2545,15 +2561,19 @@ def install_organization_network(
                 FROM network_conversations c
                 JOIN incidents i ON i.id=c.incident_id
                 JOIN organizations o ON o.id=c.organization_id
-                ORDER BY COALESCE(last_message_id, 0) DESC, c.id DESC LIMIT 100
-            """).fetchall()
-        return jsonify({"conversations": [dict(row) for row in rows]})
+                ORDER BY COALESCE(last_message_id, 0) DESC, c.id DESC LIMIT ? OFFSET ?
+            """, (limit + 1, offset)).fetchall()
+        return page_response("conversations", rows, limit, offset)
 
     @bp.get("/api/network/organizations/<int(min=1,max=9223372036854775807):organization_id>/conversations")
     @login_required
     @member_required()
     @network_limit("120 per minute", methods=("GET",))
     def organization_conversations(organization_id):
+        page = page_window(default_limit=100)
+        if page is None:
+            return json_error("limit must be 1–500 and offset must be between 0 and 1000000.")
+        limit, offset = page
         with connect() as db:
             rows = db.execute("""
                 SELECT c.id, c.incident_id, c.organization_id, c.created_by, c.created_at,
@@ -2562,9 +2582,9 @@ def install_organization_network(
                        (SELECT MAX(m.created_at) FROM network_messages m WHERE m.conversation_id=c.id) AS last_message_at
                 FROM network_conversations c JOIN incidents i ON i.id=c.incident_id
                 WHERE c.organization_id=?
-                ORDER BY COALESCE(last_message_id, 0) DESC, c.id DESC LIMIT 100
-            """, (organization_id,)).fetchall()
-        return jsonify({"conversations": [dict(row) for row in rows]})
+                ORDER BY COALESCE(last_message_id, 0) DESC, c.id DESC LIMIT ? OFFSET ?
+            """, (organization_id, limit + 1, offset)).fetchall()
+        return page_response("conversations", rows, limit, offset)
 
     @bp.post("/api/network/incidents/<int(min=1,max=9223372036854775807):incident_id>/conversations")
     @login_required
