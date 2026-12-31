@@ -109,7 +109,7 @@ Continue the remaining source-level API and realtime authorization review. Recen
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`950193187359f04022d48b58b1cb4973957c6946`
+`52dfd2aa480e03895a67e89bc48f2496dcf90984`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -265,3 +265,6 @@ Backup confidentiality hardening: the backup utility now restricts POSIX backup 
 
 
 Backup destination safety: the backup utility now defaults to `~/RescueIQBackups` and refuses any destination that resolves inside the source repository, including symlinked paths. `RESCUEIQ_BACKUP_DIR` is documented in the environment example and the runbook now describes the external-only destination rule alongside POSIX modes/Windows ACLs. No tests or restore drills were run.
+
+
+Backup encryption guidance: the production runbook now explicitly requires provider-managed or volume-level encryption at rest in addition to POSIX permissions/Windows ACLs, and restricts backup access to recovery operators. No tests or restore drills were run.
