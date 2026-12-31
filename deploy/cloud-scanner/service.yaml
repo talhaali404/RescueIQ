@@ -12,6 +12,7 @@ spec:
         autoscaling.knative.dev/maxScale: "5"
         run.googleapis.com/cpu-throttling: "false"
     spec:
+      serviceAccountName: rescueiq-cloud-scanner@PROJECT_ID.iam.gserviceaccount.com
       containerConcurrency: 4
       timeoutSeconds: 120
       containers:
