@@ -5,7 +5,7 @@ import json
 import logging
 import os
 import tempfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from google.cloud import kms, storage
@@ -31,7 +31,7 @@ def _acquire_operation_lock(bucket, project_ref: str, backup_id: str, operation:
         "operation": operation,
         "backup_id": backup_id,
         "created_at": datetime.now(timezone.utc).isoformat(),
-        "lease_expires_at": (datetime.now(timezone.utc) + __import__("datetime").timedelta(hours=3)).isoformat(),
+        "lease_expires_at": (datetime.now(timezone.utc) + timedelta(hours=3)).isoformat(),
     }).encode("utf-8")
     try:
         lock.upload_from_string(payload, content_type="application/json", if_generation_match=0)
@@ -148,14 +148,14 @@ def main() -> None:
 
     verified = []
     kms_client = kms.KeyManagementServiceClient()
-    with tempfile.TemporaryDirectory(prefix="rescueiq-retention-verify-") as temp:
-        work = Path(temp)
-        for record in markers:
-            try:
-                _timestamp(record["verified_at"])
-            except Exception:
-                continue
-            if _verify_record(bucket, record, project_ref, kms_client, work):
+    for record in markers:
+        try:
+            _timestamp(record["verified_at"])
+        except Exception:
+            continue
+        # Bound scratch usage to one encrypted artifact at a time.
+        with tempfile.TemporaryDirectory(prefix="rescueiq-retention-verify-") as temp:
+            if _verify_record(bucket, record, project_ref, kms_client, Path(temp)):
                 verified.append(record)
 
     if not verified:
