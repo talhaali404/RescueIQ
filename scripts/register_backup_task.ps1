@@ -47,10 +47,16 @@ function Set-RestrictedAcl([string]$Path,[bool]$Directory) {
         if ($null -ne $linked) { throw "Sensitive directory contains a reparse point; inspect it before ACL changes: $($linked.FullName)" }
         $accountGrant=("{0}:(OI)(CI)F" -f $RunAsUser)
         $systemGrant="SYSTEM:(OI)(CI)F"
+        # Reset old explicit ACEs first, then remove inherited ACEs and grant
+        # only the task identity and SYSTEM throughout this dedicated tree.
+        & icacls.exe $Path /reset /T /C | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Failed to reset existing ACL entries under $Path" }
         & icacls.exe $Path /inheritance:r /grant:r $accountGrant $systemGrant /T /C | Out-Null
     } else {
         $accountGrant=("{0}:F" -f $RunAsUser)
         $systemGrant="SYSTEM:F"
+        & icacls.exe $Path /reset | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Failed to reset existing ACL entries on $Path" }
         & icacls.exe $Path /inheritance:r /grant:r $accountGrant $systemGrant | Out-Null
     }
     if ($LASTEXITCODE -ne 0) { throw "Failed to restrict ACL on $Path" }
