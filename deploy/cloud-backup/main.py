@@ -93,8 +93,10 @@ def parse_database_url(value: str) -> tuple[list[str], dict[str, str]]:
 def run_pg_dump(destination: Path) -> dict[str, int]:
     database_url = required("RESCUEIQ_BACKUP_DATABASE_URL")
     conninfo = conninfo_to_dict(database_url)
-    conninfo.setdefault("sslmode", "require")
-    conninfo.setdefault("connect_timeout", "10")
+    if not conninfo.get("sslmode"):
+        conninfo["sslmode"] = "require"
+    if not conninfo.get("connect_timeout"):
+        conninfo["connect_timeout"] = "10"
     args, env = parse_database_url(database_url)
     LOG.info("Starting PostgreSQL public-schema export with a shared snapshot.")
     # Export row counts and pg_dump from one REPEATABLE READ snapshot so the
