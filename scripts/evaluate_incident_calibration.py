@@ -74,13 +74,17 @@ def load_rows(path: Path, require_provenance: bool = False):
 def provenance_coverage(path: Path):
     """Return distinct pseudonymous reviewers and inclusive UTC review span."""
     reviewers = set()
+    reviewers_by_category = defaultdict(set)
     reviewed_at = []
     with path.open("r", encoding="utf-8-sig", newline="") as handle:
         for item in csv.DictReader(handle):
             reviewer = (item.get("reviewer_id") or "").strip()
+            category = (item.get("true_category") or "").strip()
             timestamp = (item.get("reviewed_at") or "").strip()
             if reviewer:
                 reviewers.add(reviewer)
+                if category:
+                    reviewers_by_category[category].add(reviewer)
             if timestamp:
                 value = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
                 if value.tzinfo is not None and value.utcoffset() is not None:
@@ -88,7 +92,7 @@ def provenance_coverage(path: Path):
     span_days = 0
     if reviewed_at:
         span_days = (max(reviewed_at) - min(reviewed_at)).total_seconds() / 86400
-    return len(reviewers), span_days
+    return len(reviewers), span_days, {category: len(values) for category, values in reviewers_by_category.items()}
 
 
 def evaluate(rows, bins):
@@ -156,15 +160,17 @@ def main():
                         help="optional minimum distinct pseudonymous reviewers (requires --require-provenance)")
     parser.add_argument("--min-review-span-days", type=float, default=0,
                         help="optional minimum elapsed days between earliest and latest labels (requires --require-provenance)")
+    parser.add_argument("--min-reviewers-per-category", type=int, default=0,
+                        help="optional minimum distinct pseudonymous reviewers for each true category (requires --require-provenance)")
     args = parser.parse_args()
     if not 2 <= args.bins <= 50:
         parser.error("--bins must be between 2 and 50")
-    if args.min_samples < 0 or args.min_per_category < 0 or args.min_reviewers < 0:
+    if args.min_samples < 0 or args.min_per_category < 0 or args.min_reviewers < 0 or args.min_reviewers_per_category < 0:
         parser.error("sample, category and reviewer minimums cannot be negative")
     if not math.isfinite(args.min_review_span_days) or args.min_review_span_days < 0:
         parser.error("--min-review-span-days must be a finite, non-negative number")
-    if (args.min_reviewers or args.min_review_span_days) and not args.require_provenance:
-        parser.error("--min-reviewers and --min-review-span-days require --require-provenance")
+    if (args.min_reviewers or args.min_review_span_days or args.min_reviewers_per_category) and not args.require_provenance:
+        parser.error("reviewer and review-span gates require --require-provenance")
     required_categories = {value.strip() for value in args.require_categories.split(",") if value.strip()}
     if any(len(value) > 80 for value in required_categories):
         parser.error("required category names must be at most 80 characters")
@@ -187,8 +193,9 @@ def main():
         acceptance_issues.append("required categories missing: " + ", ".join(missing_categories))
     reviewer_count = None
     review_span_days = None
-    if args.min_reviewers or args.min_review_span_days:
-        reviewer_count, review_span_days = provenance_coverage(args.csv_file)
+    category_reviewer_counts = {}
+    if args.min_reviewers or args.min_review_span_days or args.min_reviewers_per_category:
+        reviewer_count, review_span_days, category_reviewer_counts = provenance_coverage(args.csv_file)
         if args.min_reviewers and reviewer_count < args.min_reviewers:
             acceptance_issues.append(
                 f"distinct reviewer count {reviewer_count} is below required minimum {args.min_reviewers}"
@@ -197,6 +204,17 @@ def main():
             acceptance_issues.append(
                 f"review span {review_span_days:.2f} days is below required minimum {args.min_review_span_days:.2f}"
             )
+        if args.min_reviewers_per_category:
+            under_reviewed = [
+                f"{category}={category_reviewer_counts.get(category, 0)}"
+                for category in sorted(result["class_counts"])
+                if category_reviewer_counts.get(category, 0) < args.min_reviewers_per_category
+            ]
+            if under_reviewed:
+                acceptance_issues.append(
+                    "category reviewer diversity below minimum "
+                    + str(args.min_reviewers_per_category) + ": " + ", ".join(under_reviewed)
+                )
 
     print("INCIDENT CATEGORY CONFIDENCE EVALUATION")
     print(f"Labelled records: {result['count']}")
@@ -225,7 +243,11 @@ def main():
     if reviewer_count is not None:
         print(f"Distinct pseudonymous reviewers: {reviewer_count}")
         print(f"Review date span: {review_span_days:.2f} days")
-    if args.min_samples or args.min_per_category or required_categories or args.min_reviewers or args.min_review_span_days:
+        if args.min_reviewers_per_category:
+            print("Distinct reviewers per true category:")
+            for category in sorted(result["class_counts"]):
+                print(f"- {category}: {category_reviewer_counts.get(category, 0)}")
+    if args.min_samples or args.min_per_category or required_categories or args.min_reviewers or args.min_review_span_days or args.min_reviewers_per_category:
         print("\nDATASET ACCEPTANCE: " + ("NOT MET" if acceptance_issues else "CONFIGURED SAMPLE/CATEGORY GATES MET"))
         for issue in acceptance_issues:
             print(f"- {issue}")
