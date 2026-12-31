@@ -781,3 +781,8 @@ The current approved footprint is the existing Vercel Hobby project plus the exi
 | Operational evidence | NOT STARTED | No genuine encrypted cloud backup or restore drill exists |
 
 See docs/CLOUD_BACKUP_VERCEL_SUPABASE_LIMITS.md for the verified platform boundary and owner decision paths. Do not claim Backup & DR operational completion or Phase 1 acceptance.
+
+
+## Live Supabase security advisor follow-up — 2026-12-31
+
+A fresh Supabase Security Issues check reports one warning on public.rescueiq_process_escalations: mutable search_path. Read-only catalog inspection confirms pg_proc.proconfig is NULL. The migration history records 005_harden_escalation_search_path as applied, but the intended catalog setting is absent. Added forward migration migrations/postgresql/006_reassert_escalation_search_path.sql with a post-ALTER catalog assertion. State: CONFIGURATION PREPARED / NOT APPLIED. Do not apply to the populated production project; first designate an isolated staging database, apply the migration there, verify proconfig and rerun the Security Issues check. The live warning remains OPEN.
