@@ -247,3 +247,6 @@ Desktop reassignment ID precision: the admin portal now sends replacement unit I
 
 
 Desktop confirmation ID precision: the original human-confirmation selector now also submits its unit ID as a decimal string, eliminating JavaScript floating-point rounding for 64-bit IDs across both confirm and reassign. Jinja token sequence and syntax-skeleton checks passed; no broader checks were run.
+
+
+Desktop message double-submit protection: the conversation send button is now disabled while a message request is in flight and restored in a finally block. This prevents rapid concurrent submissions while the retained idempotency key still handles retry after a failed/uncertain response. Jinja token structure remained unchanged; no manual UI checks were run.
