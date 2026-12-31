@@ -1,6 +1,7 @@
 package org.rescueiq.fielddevice
 
 import android.Manifest
+import androidx.appcompat.app.AlertDialog
 import android.content.pm.PackageManager
 import android.content.Intent
 import android.os.Build
@@ -53,6 +54,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(Button(this).apply { text = "Stop GPS sharing"; setOnClickListener { stopTracking() } })
         root.addView(Button(this).apply { text = "Capture one location & queue"; setOnClickListener { capture() } })
         root.addView(Button(this).apply { text = "Sync queued locations"; setOnClickListener { scheduleSync() } })
+        root.addView(Button(this).apply { text = "Open confirmed dispatch inbox"; setOnClickListener { showDispatchInbox() } })
         root.addView(Button(this).apply { text = "Sign out & erase credentials"; setOnClickListener {
             // First invalidate credentials under the shared store lock. Any in-flight
             // GPS callback or worker then observes the signed-out state before file removal.
@@ -189,6 +191,51 @@ class MainActivity : AppCompatActivity() {
             }.onFailure { status.text = it.message ?: "Could not queue location." }
         }.addOnFailureListener { status.text = "GPS unavailable: ${it.message}" }
     }
+    private fun showDispatchInbox() {
+        val state = runCatching { store.read() }.getOrElse {
+            status.text = "Encrypted device state is unavailable."
+            return
+        }
+        val inbox = state.optJSONArray("dispatch_inbox") ?: JSONArray()
+        if (inbox.length() == 0) {
+            status.text = "No confirmed dispatch assignments are stored on this device yet. Sync when online to refresh."
+            return
+        }
+        val details = StringBuilder()
+        for (index in inbox.length() - 1 downTo 0) {
+            val item = inbox.optJSONObject(index) ?: continue
+            val incidentId = item.optLong("incident_id", 0L)
+            details.append("INCIDENT #").append(incidentId).append(" · ")
+                .append(item.optString("status", "CONFIRMED")).append("\\n")
+                .append(item.optString("title", "Emergency incident")).append("\\n")
+                .append(item.optString("severity")).append(" · ")
+                .append(item.optString("category")).append("\\n")
+                .append(item.optString("location")).append("\\n")
+            val description = item.optString("description").take(1200)
+            if (description.isNotBlank()) details.append(description).append("\\n")
+            val latitude = item.opt("latitude")
+            val longitude = item.opt("longitude")
+            if (latitude is Number && longitude is Number) {
+                details.append("Coordinates: ").append(latitude).append(", ").append(longitude).append("\\n")
+            }
+            if (item.optString("confirmed_at").isNotBlank()) {
+                details.append("Confirmed: ").append(item.optString("confirmed_at")).append("\\n")
+            }
+            if (item.optString("dispatch_message").isNotBlank()) {
+                details.append("Dispatcher: ").append(item.optString("dispatch_message")).append("\\n")
+            }
+            if (item.optString("confirmation_note").isNotBlank()) {
+                details.append("Confirmation: ").append(item.optString("confirmation_note")).append("\\n")
+            }
+            details.append("\\n────────────────────────\\n\\n")
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Confirmed dispatch inbox · ${inbox.length()} saved")
+            .setMessage(details.toString())
+            .setPositiveButton("Close", null)
+            .show()
+    }
+
     private fun schedulePeriodicSync(base: String, enrolled: Boolean) {
         val workManager = WorkManager.getInstance(this)
         if (!enrolled || base.isBlank()) {
