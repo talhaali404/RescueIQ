@@ -426,3 +426,8 @@ The restore helper now treats a configured live database as the same target when
 - Source review found the prior Task Scheduler script registered under the identity running the command, rather than requiring the explicitly approved dedicated task identity.
 - Updated `scripts/register_backup_task.ps1` to require `-RunAsUser`, support an interactively credentialed regular account or an already-provisioned gMSA, use limited run level, grant ACLs to the selected task identity plus SYSTEM, and refuse same-name task replacement unless `-ReplaceExisting` is explicitly provided.
 - This remains CONFIGURATION PREPARED / READY FOR PROVISIONING. No Windows task was registered, no account was created, no ACL was queried or changed on a user's host, and no backup/database operation was run.
+
+
+### Recovery audit JSONL delimiter correction — 2026-12-31
+
+A source review found over-escaped newline and lock-byte literals in the recovery audit writer. They are corrected so each audit event is a separate JSONL line and the Windows advisory-lock file is initialized with a NUL byte. This is not evidence that existing audit files are valid or that Windows locking works: no existing audit data was read, no audit event was generated, and no runtime check was performed. Any audit file created by an earlier version should be preserved and inspected by the staging operator before relying on it.
