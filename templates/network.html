@@ -744,7 +744,9 @@
      ['Response units',data.units.total,data.units.available+' available · '+data.units.busy+' busy'],
      ['Dispatch offers',data.dispatches.total,data.dispatches.pending+' pending · '+data.dispatches.confirmed+' confirmed'],
      ['Coordination',data.coordination.conversations,data.coordination.messages_24h+' messages in 24h'],
-     ['Offline units',data.units.offline,'Maintenance: '+data.units.maintenance],
+     ['Fresh GPS units',data.units.fresh_telemetry,data.units.fresh_telemetry+' reporting within '+Math.round(data.units.telemetry_freshness_seconds/60)+' min'],
+     ['Stale GPS units',data.units.stale_telemetry,data.units.without_location+' units without coordinates'],
+     ['Offline / maintenance',data.units.offline+' / '+data.units.maintenance,'Units by operational availability'],
      ['Suspended partners',data.organizations.suspended,'Organization access currently suspended']
     ];
     $('networkOverviewCards').innerHTML=cards.map(item=>'<article class="network-unit-card"><small>'+esc(item[0])+'</small><strong style="font-size:25px;margin-top:7px">'+esc(item[1])+'</strong><small>'+esc(item[2])+'</small></article>').join('');
