@@ -185,3 +185,6 @@ The bearer-authenticated unit feed `GET /api/network/devices/{device_id}/dispatc
 The Android client persists new confirmed assignments into a bounded encrypted in-app inbox before advancing its monotonic cursor. Notifications and the inbox are informational delivery of a decision already made by an authorized human dispatcher. The endpoint cannot accept, reject, confirm or reassign offers.
 
 Organization-level PENDING offers are intentionally not actionable with a unit bearer token: offer decisions require a human OWNER, ADMIN or DISPATCHER membership. Mobile offer acceptance/rejection is pending a secure human mobile authentication/session and API authorization design; no device-credential bypass is permitted.
+
+
+The same device feed now also returns a bounded page of PENDING dispatch offers scoped to the enrolled device's active organization, using an independent `after_offer_id` cursor. The Android client stores these offers separately in encrypted state and displays them as incoming organization offers. The response explicitly states that a human organization membership decision is required. This read-only device feed does not add a device-token accept/reject capability; organization decisions remain protected by OWNER/ADMIN/DISPATCHER membership authorization.
