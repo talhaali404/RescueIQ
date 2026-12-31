@@ -207,7 +207,7 @@ app.secret_key = _secret_key or secrets.token_hex(32)
 # Set RESCUEIQ_ADMIN_MFA_REQUIRED=1 to enforce enrollment for every admin.
 # Otherwise, admins can manage MFA themselves from Account Settings.
 ADMIN_MFA_REQUIRED = os.environ.get(
-    "RESCUEIQ_ADMIN_MFA_REQUIRED", "0"
+    "RESCUEIQ_ADMIN_MFA_REQUIRED", "1" if IS_PRODUCTION else "0"
 ).strip().lower() in {"1", "true", "yes"}
 
 SMTP_HOST = os.environ.get("RESCUEIQ_SMTP_HOST", "").strip()
