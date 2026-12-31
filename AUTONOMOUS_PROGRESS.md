@@ -244,3 +244,6 @@ Desktop message retry state refinement: successful message submissions now clear
 
 
 Desktop reassignment ID precision: the admin portal now sends replacement unit IDs as decimal strings rather than JavaScript numbers, preserving full 64-bit IDs without floating-point rounding. Jinja token sequence stayed unchanged; syntax skeleton and delimiter checks passed. No UI tests were run.
+
+
+Desktop confirmation ID precision: the original human-confirmation selector now also submits its unit ID as a decimal string, eliminating JavaScript floating-point rounding for 64-bit IDs across both confirm and reassign. Jinja token sequence and syntax-skeleton checks passed; no broader checks were run.
