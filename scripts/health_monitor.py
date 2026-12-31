@@ -38,10 +38,12 @@ def _origin(value: str, name: str) -> str:
         _ = parsed.port
     except ValueError as exc:
         raise ValueError(f"{name} contains an invalid port.") from exc
+    canonical = f"https://{parsed.netloc}"
     if (parsed.scheme != "https" or not parsed.hostname or parsed.path
-            or parsed.query or parsed.fragment or parsed.username or parsed.password):
-        raise ValueError(f"{name} must be an HTTPS origin without path, query or credentials.")
-    return f"https://{parsed.netloc}"
+            or parsed.query or parsed.fragment or parsed.username or parsed.password
+            or value.strip() != canonical):
+        raise ValueError(f"{name} must be a canonical HTTPS origin without path, query or credentials.")
+    return canonical
 
 
 def _probe(url: str, timeout: int) -> tuple[bool, str]:
