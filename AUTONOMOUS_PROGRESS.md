@@ -1612,3 +1612,18 @@ Commits:
 Commits:
 - `0c3bec02fb99f17e7e45f344bbc27aa428041c91` — require evidence note for suspected/confirmed decisions.
 - `c5dd361a93010fc2be47d18e710c52f5d3e9c7c6` — mirror review-note validation in the desktop interaction.
+
+
+## Human-labelled incident calibration data capture — 2026-12-31
+
+- [x] CONFIRMED review decisions now require a deliberate human-reviewed category selection in addition to the evidence-based operator note. The browser does not preselect the existing dispatch category as ground truth.
+- [x] The review audit record captures the verified category and reviewing administrator ID alongside the state transition and note.
+- [x] Added administrator-only `/admin/triage/calibration.csv`, exporting only the latest confirmed human labels with recorded AI category/confidence, UTC review timestamp, keyed pseudonymous reviewer ID and label provenance. Reporter PII, incident description and location are excluded.
+- [x] The CSV columns align with the existing calibration evaluator's required provenance fields; the export does not claim representativeness or calibration.
+- [ ] Priority 1 still requires a representative, quality-reviewed labelled dataset and offline calibration/acceptance. No tests, builds, lint, QA, security scans or runtime checks were run.
+
+Commits:
+- `bec25da549b5fab577f5fc6b8c1043e68a35429c` — capture verified category and add calibration export.
+- `f53fa133ae0637e7cfa595262ed9560f4e9b185b` — add category selection to the review UI.
+- `f6f899b886273078c9ff3fbd65db1a87cfb398d0` — bind labels to the reviewing administrator.
+- `749e771cf928af4b1ddd193bc2d1ad2b722a3aae` — require deliberate category selection.
