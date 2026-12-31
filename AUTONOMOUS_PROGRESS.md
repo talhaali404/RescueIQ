@@ -1866,3 +1866,13 @@ Commits:
 - Documentation now distinguishes static configuration readiness from scanner liveness and signature freshness; those still require separate protected operational monitoring.
 - Commits: `a593c05bb3464dc53ccf12f0f83c382ce58fd801`, `ff43c9bf218c61f10f64dda2d3276781a5d24cec`.
 - Not tested or deployed.
+
+## 2026-12-31 — Cloud scheduler enqueue audit ledger
+
+- Added PostgreSQL migration 009 with a private, seven-day scheduler request ledger.
+- Evidence-rescan and Flask SLA pg_cron jobs now record pg_net request IDs and enqueue timestamps after successful enqueue.
+- The migration validates both Vault configurations before changing schedules, then atomically replaces every duplicate job with the exact owned name.
+- Ledger does not store secrets, endpoint URLs, response bodies, or incident data. RLS enabled; public/anon/authenticated access revoked.
+- A recorded request ID proves enqueue only, not HTTP delivery or workflow completion. Application heartbeats remain the completion signal.
+- Migration source and audit documentation pushed. Migration not applied; no provider resources or live schedules changed.
+- Commits: `15579193a0e774ea45247e92f6384cde9ad1f2b1`, `6d9b8c21435a50b4fa87e160283273b99390114f`.
