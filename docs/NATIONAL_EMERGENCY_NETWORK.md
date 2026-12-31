@@ -48,7 +48,7 @@ Authenticated network read endpoints are rate limited as well as mutation endpoi
 - `GET /api/network/organizations` — list the signed-in user's memberships.
 - `GET /api/network/admin/organizations?status=PENDING` — administrator review queue.
 - `POST /api/network/admin/organizations/<id>/review` — approve, reject, suspend or reactivate. Suspension moves active organization memberships to `SUSPENDED`; reactivation restores those memberships to `ACTIVE` after a fresh approved CLEAN verification document is confirmed. Suspension also cancels pending, accepted and confirmed Network dispatch offers in the same transaction, moves assigned BUSY units to `OFFLINE` for operator review, and records cancellation audit events. Evidence-quarantine suspension applies the same cleanup.
-- `POST /api/network/organizations/<id>/evidence` - upload a bounded PDF, JPEG or PNG to configured private S3/R2 storage.
+- `POST /api/network/organizations/<id>/evidence` - upload a bounded PDF, JPEG or PNG to the configured private bucket in the existing Supabase project.
 - `GET /api/network/organizations/<id>/evidence` - list authorized evidence metadata, including current malware-scan status and scan timestamp (rate limited).
 - `GET /api/network/evidence/<id>/download` - return a private document only after access checks and verification of the actual bounded object bytes against the stored SHA-256 digest (rate limited to 30 requests per minute).
 - `POST /api/network/admin/evidence/<id>/review` - approve or reject a submitted document; approval is permitted only after a clean malware scan, while administrators may reject pending evidence regardless of scan status.
