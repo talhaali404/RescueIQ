@@ -1332,3 +1332,32 @@ Commits:
 
 Commit:
 - `3ddf402ccbd6fbaa9ac05e341a912a013e4bea89` — enforce cross-project ownership for backup replicas.
+
+
+## Priority 1 follow-up — dedicated AI triage queue and SLA automation (2026-12-31)
+
+- [x] Added administrator-only `/admin/triage` with database-side incident search (ID/title/category/location), severity/category/status/latest-verification filters, confidence-method/uncertainty filters, deterministic sorting and 25-row server-side pagination.
+- [x] Queue defaults to active incidents; resolved incidents can be explicitly selected. Latest review and owner metadata use correlated latest-audit lookups so historical audit entries do not multiply incident rows.
+- [x] Added a desktop command-center link to the dedicated queue and a separate administrator SLA policy editor.
+- [x] Added severity-based review and response SLA policies in existing `app_settings`, administrator-only configuration, bounded minute values and append-only policy audit events.
+- [x] Queue rows calculate UTC review and response deadlines from incident creation time and label pending, approaching (80%), breached, resolved or unknown states.
+- [x] Integrated approaching/breached SLA notifications into the existing scheduled escalation processor. `escalation_history` acts as an idempotency ledger per incident/event type; only a newly inserted event generates administrator notifications.
+- [x] Existing new-incident administrator notifications remain on the existing notification path. Human verification and dispatch authority are unchanged.
+- [x] Parsed the full new triage queue and SLA templates with Jinja; parsed the changed dashboard fragment and checked for `{#` collisions. No full test/build/lint/QA/security scan or runtime verification was run.
+- [ ] Dedicated SLA-status filtering and a separately configured notification recipient/quiet-hours policy remain follow-up work. SLA defaults are code defaults until an administrator saves explicit values.
+- [ ] No tests, builds, lint, QA, security scans or runtime checks were run, per standing instruction.
+- [x] No production DB, provider resources, merge or deployment were changed.
+
+Commits:
+- `26a992eda4e1bb1da4b7c45d8b2e3017a0e1c752` — add paginated administrator AI triage queue.
+- `65221bd1eb4167ca8c0d4c2f4988fc92217436c2` — add triage queue interface.
+- `48a282545da93a20053eb20c7a4abcbc19e8bfe3` — correct active/unverified filtering.
+- `08c791462fd093a77645b84f8d5dc2e284db18c6` — link command center to triage queue.
+- `603d2bd51a98372a20e2d6d4bd1d09f0671ea5c5` — add administrator SLA policy configuration.
+- `d5c6a5e875bbcf6686b89a828c9d010da0e22ae7` — calculate review and response SLA states.
+- `877badcb725155a0b8fcdaafc6b103285b4dcd0d` — add SLA policy editor UI.
+- `77e09a728e9e81c86bdb3abc3ed0295cd83986a4` — show SLA states in triage queue.
+- `c960292c249c010d21e0f1af4aa213ec21a324cc` — integrate idempotent SLA notifications.
+- `7a50b8aad87793723a60aa7a25e33da6d79fc828` — document triage queue and SLA workflow.
+
+This checkpoint records source implementation only; no operational SLA scheduler or notification delivery acceptance is claimed.
