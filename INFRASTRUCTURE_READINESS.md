@@ -300,3 +300,13 @@ The systemd unit uses a daily persistent 02:17 UTC timer. Operators may override
 Status: READY FOR OPERATIONAL VERIFICATION / NOT VERIFIED.
 
 No Task Scheduler task or systemd timer was installed/enabled. No Windows ACL inspection, interruption simulation, disk-space test, real encrypted backup, decryption run, database restore, or record-level recovery drill was performed. The operator must use synthetic/non-production data and a separately provisioned empty isolated DB. Verify the manifest identity and RIBK metadata, authenticate/decrypt, restore only to an isolated target, compare expected schema/record counts, and record outcome and elapsed time. Do not restore into the live RescueIQ DB. 
+
+
+### Required status vocabulary for this phase
+
+- **NOT STARTED** — no implementation or preparation exists.
+- **IMPLEMENTED** — source-level capability exists; it is not evidence of runtime operation.
+- **CONFIGURATION PREPARED** — scheduler/unit/task instructions and configuration assets exist, but host installation/enablement remains.
+- **READY FOR OPERATIONAL VERIFICATION** — code and runbook are prepared; safe host execution and evidence are still required.
+- **VERIFIED** — reserved for a genuinely performed operation with recorded evidence. No backup/restore host operation in this phase is marked VERIFIED.
+- **BLOCKED** — requires external host access, protected secrets, operator approval or an unavailable environment.
