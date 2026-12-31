@@ -99,7 +99,7 @@ Final source-level reconciliation of organization, dispatch and conversation wor
 2. [x] Finish source-level realtime gateway lifecycle review: single-use tickets, origin checks, connection leases, Redis failure handling, resource cleanup, bounded frames, keepalive and readiness.
 3. [x] Wire dispatch reassignment into the desktop administrator workflow and preserve desktop-only scope; manual UI acceptance remains blocked by the testing restriction.
 4. [x] Review desktop collection consumers and update pagination/dispatch/realtime/backup operations documentation; manual UI and deployment acceptance remain blocked by the testing/deployment restrictions.
-5. Update this file after each milestone and record the latest commit.
+5. [x] Update this file after each milestone and record the latest implementation commit.
 
 ## Blocked / external acceptance tasks
 - Android build and physical-device acceptance.
@@ -111,7 +111,7 @@ Final source-level reconciliation of organization, dispatch and conversation wor
 ## Last completed implementation commit
 `a54d853031ae251e626eb76e33a6c0981ef5f87a`
 
-Latest progress-record commit: pending this progress-file update.
+Progress record is current on this branch; the PR head reflects the latest progress update.
 
 ## Final source-level status
 - Organization onboarding, governance, evidence review/quarantine, membership restoration, unit/device management, telemetry, dispatch, conversations, SSE, WebSocket gateway, worker scripts, deployment templates, desktop Network portal and documentation are implemented in this branch.
