@@ -46,6 +46,8 @@
 @media(min-width:901px){.network-desktop-only:not([hidden]){display:block!important}.network-actions .network-desktop-only:not([hidden]){display:inline-flex!important}}
 @media(max-width:900px){.network-grid{grid-template-columns:1fr}.network-live-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.network-intro{align-items:flex-start;flex-direction:column}.network-form-grid{grid-template-columns:1fr}.network-item{align-items:flex-start;flex-direction:column}.network-live-grid{grid-template-columns:1fr}}
+.network-showcase-note{display:none}
+@media(min-width:901px){.network-showcase-note{display:flex;align-items:center;gap:12px;margin:0 0 2px;padding:12px 15px;border:1px solid rgba(56,189,248,.2);border-radius:11px;background:rgba(8,47,73,.22);color:#b9d2e2;font-size:11px;line-height:1.55}.network-showcase-note strong{color:#67e8f9;letter-spacing:.08em;white-space:nowrap}.network-showcase-note span{flex:1}.network-showcase-note em{font-style:normal;color:#fcd34d;font-weight:700}}
 </style>
 
 <div class="network-shell">
@@ -57,12 +59,17 @@
   </div>
   <span class="mini-pill">DEMO NETWORK SIMULATION</span>
  </div>
+ <div class="network-showcase-note" role="note">
+  <strong>SHOWCASE SCENARIO</strong>
+  <span>Use sample organizations and virtual response units to demonstrate onboarding, team coordination and incident response.</span>
+  <em>No real dispatch</em>
+ </div>
 
  <div class="network-grid">
   <section class="panel network-panel">
-   <div class="network-section-head"><div><div class="panel-kicker">PARTNER ONBOARDING</div><h2>Register an organization</h2></div></div>
+   <div class="network-section-head"><div><div class="panel-kicker">DEMO PARTNER ONBOARDING</div><h2>Register a demo organization</h2></div></div>
    <form id="organizationForm">
-    <div class="network-field"><label for="orgName">ORGANIZATION NAME</label><input id="orgName" name="name" maxlength="160" required placeholder="Official organization name"></div>
+    <div class="network-field"><label for="orgName">ORGANIZATION NAME</label><input id="orgName" name="name" maxlength="160" required placeholder="Demo organization name"></div>
     <div class="network-form-grid">
      <div class="network-field"><label for="orgType">ORGANIZATION TYPE</label><select id="orgType" name="organization_type" required><option value="">Select type</option><option value="HOSPITAL">Hospital</option><option value="AMBULANCE_SERVICE">Ambulance service</option><option value="FIRE_SERVICE">Fire service</option><option value="POLICE">Police</option><option value="RESCUE_SERVICE">Rescue service</option><option value="GOVERNMENT_AGENCY">Government agency</option><option value="NGO">NGO</option><option value="OTHER">Other</option></select></div>
      <div class="network-field"><label for="orgRegistration">REGISTRATION NUMBER</label><input id="orgRegistration" name="registration_number" maxlength="100" placeholder="Registration / license ID"></div>
@@ -129,7 +136,7 @@
  </section>
 
   <section class="network-desktop-only" id="unitDevicePanel" hidden style="margin-top:18px">
-   <div class="network-section-head"><div><div class="panel-kicker">FIELD DEVICE SECURITY</div><h2 id="unitDeviceTitle">Enrolled devices</h2></div><button class="btn secondary" type="button" id="closeUnitDevices">Close</button></div>
+   <div class="network-section-head"><div><div class="panel-kicker">OPTIONAL FIELD DEVICE DEMO</div><h2 id="unitDeviceTitle">Enrolled devices</h2></div><button class="btn secondary" type="button" id="closeUnitDevices">Close</button></div>
    <form id="unitDeviceForm" class="network-inline-form">
     <div class="network-field"><label for="unitDeviceName">DEVICE NAME</label><input id="unitDeviceName" maxlength="100" required placeholder="Ambulance tablet 01"></div>
     <button class="btn primary" type="submit">Enroll device</button>
@@ -140,13 +147,13 @@
   </section>
 
  <section class="panel network-panel" id="dispatchPanel" hidden>
-  <div class="network-section-head"><div><div class="panel-kicker">COORDINATION INBOX</div><h2>Dispatch offers</h2></div><button class="btn secondary" type="button" id="refreshDispatch">Refresh</button></div>
+  <div class="network-section-head"><div><div class="panel-kicker">SIMULATED COORDINATION INBOX</div><h2>Simulated dispatch offers</h2></div><button class="btn secondary" type="button" id="refreshDispatch">Refresh</button></div>
   <div class="network-list" id="dispatchList"><div class="network-empty">No dispatch offers loaded.</div></div>
   <p class="network-feedback" id="dispatchFeedback" role="status"></p>
  </section>
 
  <section class="panel network-panel network-desktop-only" id="conversationPanel" hidden>
-  <div class="network-section-head"><div><div class="panel-kicker">INCIDENT COORDINATION</div><h2>Organization conversations</h2></div><div class="network-actions"><button class="btn secondary" type="button" id="refreshConversations">Refresh</button><button class="btn secondary" type="button" id="closeConversationPanel">Close</button></div></div>
+  <div class="network-section-head"><div><div class="panel-kicker">INCIDENT COORDINATION</div><h2>Demo coordination messages</h2></div><div class="network-actions"><button class="btn secondary" type="button" id="refreshConversations">Refresh</button><button class="btn secondary" type="button" id="closeConversationPanel">Close</button></div></div>
   {% if network_is_admin %}
   <form id="conversationCreateForm" class="network-inline-form">
    <div class="network-field"><label for="conversationIncidentId">INCIDENT ID</label><input id="conversationIncidentId" type="number" min="1" required></div>
