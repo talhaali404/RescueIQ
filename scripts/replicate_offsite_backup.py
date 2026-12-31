@@ -35,6 +35,8 @@ def main() -> int:
         raise ValueError("RESTIC_PASSWORD_FILE must reference an existing regular non-symlink file.")
     if os.name == "posix" and stat.S_IMODE(password_file.stat().st_mode) & 0o077:
         raise PermissionError("Restic password file must not be accessible by group or other users.")
+    if backup_root.is_symlink() or not backup_root.is_dir():
+        raise ValueError("Backup directory must be an existing regular non-symlink directory.")
     backup_root = backup_root.resolve()
     try:
         backup_root.relative_to(ROOT.resolve())
@@ -42,8 +44,8 @@ def main() -> int:
         pass
     else:
         raise ValueError("Backup directory must be outside the repository.")
-    if backup_root.is_symlink() or not backup_root.is_dir():
-        raise ValueError("Backup directory must be an existing regular directory.")
+    if not backup_root.is_dir():
+        raise ValueError("Backup directory must be an existing directory.")
 
     restic = shutil.which("restic")
     if not restic:
