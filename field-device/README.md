@@ -15,7 +15,7 @@ Initial native Android client for enrolled response-unit devices.
 Open field-device/android in Android Studio, install Android SDK 35 and run on Android 8+ with Google Play Services. Enter the deployed RescueIQ HTTPS API base URL, device ID and one-time token returned by the organization's device enrollment endpoint. Save once; the token field clears after encrypted storage.
 
 ### Cloud debug build
-A manual-only GitHub Actions workflow is available at .github/workflows/android-field-device-build.yml. It installs JDK 17, Android SDK 35 and Gradle 8.9 on a GitHub-hosted runner, assembles a debug APK, and uploads the artifact for seven days. It runs only when manually dispatched; no build has been triggered and no APK is claimed as verified. The workflow does not sign a production release.
+GitHub Actions at .github/workflows/android-field-device-build.yml installs JDK 17, Android SDK 35 and Gradle 8.9 on a GitHub-hosted runner. It runs for Android source/workflow changes pushed to the authorized feature branch, for matching pull requests targeting main, and by manual dispatch. It assembles a debug APK and uploads the artifact for seven days. This is a debug build only; it does not sign a production release. Check the latest Actions run before treating the build as verified.
 
 The authorized operator must enroll the device in the RescueIQ Network portal first. The client cannot enroll or authorize itself.
 
