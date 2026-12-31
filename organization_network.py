@@ -2822,6 +2822,7 @@ def install_organization_network(
                 organization_ids.append(parsed)
         stamp = utc_text()
         created = []
+        created_events = []
         existing_offers = []
         skipped_organization_ids = []
         with connect() as db:
@@ -2861,6 +2862,7 @@ def install_organization_network(
                 """, (incident_id, organization_id, session["user_id"], message or None, stamp)).fetchone()
                 if row:
                     created.append(row[0])
+                    created_events.append((organization_id, row[0], "PENDING"))
                 else:
                     existing = db.execute("""
                         SELECT id, status FROM dispatch_requests
@@ -2875,6 +2877,8 @@ def install_organization_network(
             if created and record_audit_event:
                 record_audit_event(db, "dispatch.offers_created", "incident", incident_id,
                                    {"dispatch_request_ids": created})
+        for organization_id, request_id, status in created_events:
+            publish_dispatch_event(organization_id, request_id, status)
         return jsonify({"incident_id": incident_id, "created_request_ids": created,
                         "created_count": len(created), "existing_offers": existing_offers,
                         "skipped_organization_ids": skipped_organization_ids}), 201 if created else 200
@@ -2947,6 +2951,7 @@ def install_organization_network(
             if record_audit_event:
                 record_audit_event(db, "dispatch.offer_" + status.lower(), "dispatch_request",
                                    request_id, {"organization_id": offer["organization_id"], "note": note})
+        publish_dispatch_event(offer["organization_id"], request_id, status)
         return jsonify({"request_id": request_id, "status": status,
                         "message": decision_message})
 
@@ -3036,6 +3041,7 @@ def install_organization_network(
         except Exception:
             app.logger.exception("Dispatch confirmation failed")
             return json_error("Dispatch confirmation could not be saved.", 500)
+        publish_dispatch_event(offer["organization_id"], request_id, "CONFIRMED")
         return jsonify({"request_id": request_id, "unit_id": unit_id, "status": "CONFIRMED",
                         "message": "Human dispatcher confirmation recorded. No external agency dispatch was sent."})
 
@@ -3171,6 +3177,7 @@ def install_organization_network(
                 return json_error("Replacement unit is already assigned to another confirmed dispatch.", 409)
             app.logger.exception("Dispatch reassignment failed")
             return json_error("Dispatch reassignment could not be saved.", 500)
+        publish_dispatch_event(offer["organization_id"], request_id, "CONFIRMED")
         return jsonify({"request_id": request_id, "previous_unit_id": offer["unit_id"],
                         "unit_id": unit_id, "status": "CONFIRMED",
                         "message": "Human dispatcher reassignment recorded. No external agency dispatch was sent."})
@@ -3222,6 +3229,7 @@ def install_organization_network(
                 record_audit_event(db, "dispatch.offer_cancelled", "dispatch_request", request_id,
                                    {"organization_id": offer["organization_id"], "before": offer["status"],
                                     "note": note})
+        publish_dispatch_event(offer["organization_id"], request_id, "CANCELLED")
         return jsonify({"request_id": request_id, "status": "CANCELLED"})
 
     @bp.post("/api/network/dispatch-requests/<int(min=1,max=9223372036854775807):request_id>/retry")
@@ -3282,6 +3290,7 @@ def install_organization_network(
                      "organization_id": reference["organization_id"],
                      "previous_status": offer["status"]},
                 )
+        publish_dispatch_event(reference["organization_id"], request_id, "PENDING")
         return jsonify({"request_id": request_id, "status": "PENDING"}), 200
 
     @bp.get("/api/network/dispatch-requests")
