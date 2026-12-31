@@ -973,6 +973,73 @@ def process_escalations():
         db.commit()
 
 
+@app.route("/api/cron/evidence-rescan", methods=["POST"])
+@limiter.exempt
+@csrf.exempt
+def vercel_cron_evidence_rescan():
+    """Scan at most one due evidence object per authenticated cloud invocation."""
+    expected = os.environ.get("RESCUEIQ_EVIDENCE_CRON_SECRET", "").strip()
+    supplied = request.headers.get("X-RescueIQ-Evidence-Cron-Secret", "").strip()
+    if len(expected) < 32:
+        return jsonify({"error": "evidence scheduler is not configured"}), 503
+    if not supplied or not secrets.compare_digest(supplied, expected):
+        return jsonify({"error": "unauthorized"}), 401
+
+    try:
+        from scripts.rescan_organization_evidence import rescan_one
+
+        raw_stale_days = os.environ.get("RESCUEIQ_EVIDENCE_RESCAN_STALE_DAYS", "30").strip()
+        if not raw_stale_days.isascii() or not raw_stale_days.isdecimal():
+            return jsonify({"error": "evidence rescan policy is invalid"}), 503
+        stale_days = int(raw_stale_days)
+        if not 1 <= stale_days <= 3650:
+            return jsonify({"error": "evidence rescan policy is invalid"}), 503
+
+        now = datetime.now(timezone.utc)
+        claim_expired_before = utc_text(now - timedelta(minutes=15))
+        stale_before = utc_text(now - timedelta(days=stale_days))
+        with connect() as db:
+            candidate = db.execute(
+                """
+                SELECT id
+                FROM organization_evidence
+                WHERE (scan_token IS NULL OR scan_claimed_at IS NULL OR scan_claimed_at<?)
+                  AND (
+                      scan_status='UNKNOWN'
+                      OR (scan_status='CLEAN' AND (scanned_at IS NULL OR scanned_at<=?))
+                  )
+                ORDER BY CASE WHEN scan_status='UNKNOWN' THEN 0 ELSE 1 END,
+                         created_at ASC, id ASC
+                LIMIT 1
+                """,
+                (claim_expired_before, stale_before),
+            ).fetchone()
+
+        if not candidate:
+            record_worker_heartbeat("evidence_rescan")
+            response = jsonify({"status": "ok", "processed": 0, "reason": "no_due_evidence"})
+            response.headers["Cache-Control"] = "no-store, private"
+            return response, 200
+
+        result = rescan_one(int(candidate["id"]))
+        if result in {"UNKNOWN", "CONFLICT"}:
+            app.logger.warning("Scheduled evidence rescan did not complete: id=%s status=%s",
+                               candidate["id"], result)
+            return jsonify({"status": "retry", "processed": 1, "result": result}), 503
+        record_worker_heartbeat("evidence_rescan")
+        response = jsonify({
+            "status": "ok",
+            "processed": 1,
+            "evidence_id": int(candidate["id"]),
+            "result": result,
+        })
+        response.headers["Cache-Control"] = "no-store, private"
+        return response, 200
+    except Exception:
+        app.logger.exception("Scheduled evidence rescan invocation failed.")
+        return jsonify({"status": "error"}), 500
+
+
 @app.route("/api/cron/escalations", methods=["GET", "POST"])
 @limiter.exempt
 @csrf.exempt
