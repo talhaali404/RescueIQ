@@ -76,3 +76,5 @@ services:
         value: "3310"
       - key: RESCUEIQ_CLAMAV_TIMEOUT
         value: "10"
+      - key: RESCUEIQ_CLAMAV_MAX_SIGNATURE_AGE_SECONDS
+        value: "604800"
