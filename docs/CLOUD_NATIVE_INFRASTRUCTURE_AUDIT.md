@@ -316,3 +316,8 @@ Status: IMPLEMENTED IN SOURCE / TABLE PROVISIONED / NOT OPERATIONALLY VERIFIED. 
 | PR #53 | OPEN; NOT MERGED |
 
 No Vercel project settings, environment variables, domains, Git associations, or deployments were changed in this review.
+
+
+### Scheduler endpoint URL validation hardening
+
+The Supabase Cron migrations 007 and 008 now validate the Vault endpoint URL against an HTTPS hostname-only pattern before scheduling. The previous broad authority match could also accept userinfo, query-like authority text or fragments before the expected path; the stricter pattern accepts only a hostname and the exact expected endpoint path. Standard Vercel HTTPS hostnames are supported. Vault values remain uninspected and unchanged; neither migration has been applied.
