@@ -107,7 +107,7 @@ Continue API workflow hardening after the latest source review. Organization rev
 - Mobile push and voice calling, which are not part of the current implemented scope.
 
 ## Last completed implementation commit
-`3b26dda1cb11874c2e081249dcaf1e5583f450bc`
+`e0d42a023521da6fec66fab023b80caf2b9d008d`
 
 Latest progress-record commit: pending this progress-file update.
 
@@ -175,4 +175,7 @@ Additional API schema hardening: organization registration now requires all text
 Multi-tenant permission correction: the device-revocation exception for a suspended organization now requires the membership restoration marker that proves the operator was active when the organization was suspended. Independently suspended members (including those in an otherwise active organization) no longer inherit this emergency revocation privilege. The organization → unit → device lock order remains unchanged. No tests, builds, lint, QA, security scans, or manual checks were run.
 
 
-Dispatch authorization race hardening: ACCEPT/REJECT decisions now acquire the organization-first lock and re-evaluate active membership/role before changing offer state. This serializes decisions with organization suspension and membership revocation instead of relying on a pre-lock authorization read. Incident activity remains rechecked in the conditional update. No tests, builds, lint, QA, security scans, or manual checks were run.
+Dispatch authorization race hardening: ACCEPT/REJECT decisions now acquire the organization-first lock and re-evaluate active membership/role before changing offer state. This serializes decisions with organization suspension and membership revocation instead of relying on a pre-lock authorization read. Incident activity remains rechecked in the conditional update. The API guide now documents the narrowed suspension exception for device revocation and the dispatch authorization lock. No tests, builds, lint, QA, security scans, or manual checks were run.
+
+
+Permission documentation update: clarified that device revocation during organization suspension is limited to operators whose active memberships were suspended as part of that same organization suspension; independently suspended members are excluded. Documented the organization-first authorization lock for dispatch decisions. No checks were run.
