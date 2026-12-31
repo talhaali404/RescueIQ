@@ -1118,7 +1118,7 @@ def install_organization_network(
         with connect() as db:
             evidence = db.execute("""
                 SELECT id, organization_id, object_key, original_filename, content_type,
-                       size_bytes, sha256, scan_status
+                       size_bytes, sha256, scan_status, status
                 FROM organization_evidence WHERE id=?
             """, (evidence_id,)).fetchone()
             if not evidence or not evidence_organization(db, evidence["organization_id"]):
@@ -1140,6 +1140,53 @@ def install_organization_network(
                     or len(raw) > MAX_EVIDENCE_BYTES
                     or hashlib.sha256(raw).hexdigest() != evidence["sha256"]):
                 app.logger.error("Organization evidence content integrity check failed for evidence %s", evidence_id)
+                # Persist the integrity failure as quarantine. Returning 423
+                # without changing scan_status would leave a corrupted object
+                # marked CLEAN and eligible for later download attempts.
+                with connect() as db:
+                    begin_network_write(db)
+                    quarantined = db.execute("""
+                        UPDATE organization_evidence
+                        SET scan_status='QUARANTINED', scanned_at=NULL,
+                            scan_token=NULL, scan_claimed_at=NULL
+                        WHERE id=? AND scan_status='CLEAN'
+                    """, (evidence_id,))
+                    if quarantined.rowcount == 1:
+                        if evidence["status"] == "APPROVED":
+                            suspended = db.execute("""
+                                UPDATE organizations
+                                SET status='SUSPENDED', reviewed_by=NULL,
+                                    reviewed_at=?, review_note=?
+                                WHERE id=? AND status='ACTIVE'
+                            """, (utc_text(),
+                                  "An approved verification document failed download integrity verification.",
+                                  evidence["organization_id"]))
+                            if suspended.rowcount == 1:
+                                db.execute("""
+                                    UPDATE organization_members
+                                    SET status='SUSPENDED', organization_suspension_restore=1
+                                    WHERE organization_id=? AND status='ACTIVE'
+                                """, (evidence["organization_id"],))
+                                cancel_organization_dispatches(
+                                    db, evidence["organization_id"],
+                                    "Organization suspended after an approved verification document failed integrity verification.",
+                                )
+                                if record_audit_event:
+                                    record_audit_event(
+                                        db, "organization.suspended_evidence_quarantine",
+                                        "organization", evidence["organization_id"],
+                                        {"evidence_id": evidence_id,
+                                         "scan_status": "QUARANTINED",
+                                         "source": "download_integrity_check"},
+                                    )
+                        if record_audit_event:
+                            record_audit_event(
+                                db, "organization.evidence_quarantined",
+                                "organization_evidence", evidence_id,
+                                {"organization_id": evidence["organization_id"],
+                                 "reason": "stored_object_integrity_mismatch",
+                                 "source": "download_integrity_check"},
+                            )
                 return json_error("Evidence integrity verification failed; download is blocked pending administrator review.", 423)
         except EvidenceStorageUnavailable:
             return json_error("Private evidence storage is not configured or unavailable.", 503)
