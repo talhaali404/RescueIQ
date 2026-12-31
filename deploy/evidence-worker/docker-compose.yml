@@ -43,7 +43,7 @@ services:
     volumes:
       - clamav-signatures:/var/lib/clamav
     healthcheck:
-      test: ["CMD-SHELL", "clamdscan --ping 5 >/dev/null 2>&1 && pgrep -x freshclam >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "clamdscan --ping 5 >/dev/null 2>&1 && ps | grep -q '[f]reshclam' >/dev/null || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 10
@@ -54,7 +54,7 @@ services:
       - NET_RAW
       - SYS_CHROOT
     pids_limit: 256
-    mem_limit: 2g
+    mem_limit: 4g
     cpus: 2.0
     logging:
       driver: json-file
