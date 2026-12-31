@@ -96,22 +96,26 @@ Final source-level reconciliation of organization, dispatch and conversation wor
 
 ## Remaining implementation tasks
 1. [x] Finish the organization/dispatch/conversation source-level review, including transaction boundaries, idempotency and remaining multi-tenant edge cases.
-2. [x] Finish source-level realtime gateway lifecycle review: single-use tickets, origin checks, connection leases, Redis failure handling, resource cleanup, bounded frames, keepalive and readiness.
-3. [x] Wire dispatch reassignment into the desktop administrator workflow and preserve desktop-only scope; manual UI acceptance remains blocked by the testing restriction.
-4. [x] Review desktop collection consumers and update pagination/dispatch/realtime/backup operations documentation; manual UI and deployment acceptance remain blocked by the testing/deployment restrictions.
-5. [x] Update this file after each milestone and record the latest implementation commit.
+2. [x] Finish source-level realtime gateway lifecycle review: single-use tickets, origin checks, renewable authorization, connection leases, Redis failure handling, resource cleanup, bounded frames, keepalive and readiness.
+3. [x] Wire dispatch reassignment and terminal-offer retry into the administrator workflow/API; add organization-scoped dispatch SSE with desktop-only subscription and REST recovery.
+4. [x] Add expiring, one-time, revocable organization invitations with account-email matching, role limits, suspension/member-removal invalidation, audit history and transaction rollback protection.
+5. [x] Close evidence content-integrity gaps with strict PDF/image structure validation, ClamAV signature freshness enforcement, persistent quarantine on download-integrity mismatch, worker/admin quarantine parity and scanner monitoring.
+6. [x] Review API/session protections, worker recovery, database/Redis integration, monitoring and operational templates; retain explicit external acceptance blockers.
+7. [x] Validate the unchanged Jinja token structure and absence of delimiter collisions for the desktop dispatch stream addition; no broader checks were run.
+8. [x] Update this file after each milestone and record the latest implementation commit.
 
 ## Blocked / external acceptance tasks
-- Android build and physical-device acceptance.
-- Real agency identity verification, agreements, onboarding, and dispatch integration.
-- Production infrastructure provisioning, secrets, private scanner connectivity, storage, Redis, gateway hosting, scheduler, monitoring, backups, and operational runbooks.
-- Provider-backed upload/download/routing and malware-scan end-to-end acceptance.
-- Mobile push and voice calling, which are not part of the current implemented scope.
+- ClamAV/clamd and freshclam provisioning, private scanner connectivity and real infected/clean/corrupt file acceptance.
+- Private evidence bucket provisioning, ACL/policy validation, encryption-at-rest verification and provider-backed upload/download acceptance.
+- Persistent Redis and WebSocket gateway hosting, network ACLs, TLS/origin/secrets and live concurrency/recovery acceptance.
+- Off-site backup replication and an actual isolated database restoration drill.
+- Separate external monitoring host installation and real alert-delivery verification.
+- Production security acceptance, performance/capacity validation, browser end-to-end acceptance, tests/builds/QA (not run under the current instruction) and production deployment.
+- SMTP invitation delivery is not integrated; invitation tokens are returned once for approved private manual sharing.
+- Android physical-device/fleet acceptance, real agency agreements/integrations, mobile push and voice calling remain outside current source scope.
 
-## Last completed implementation commit
-`a54d853031ae251e626eb76e33a6c0981ef5f87a`
-
-Progress record is current on this branch; the PR head reflects the latest progress update.
+## Latest implementation checkpoint
+The current branch HEAD is authoritative; consult the latest PR #53 metadata for its exact commit SHA. Progress is maintained on `feature/national-emergency-network`.
 
 ## Final source-level status
 - Organization onboarding, governance, evidence review/quarantine, membership restoration, unit/device management, telemetry, dispatch, conversations, SSE, WebSocket gateway, worker scripts, deployment templates, desktop Network portal and documentation are implemented in this branch.
