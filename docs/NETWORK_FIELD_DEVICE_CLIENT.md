@@ -65,3 +65,7 @@ This API is implemented in source and wired to the existing password verifier an
 The Android starter now includes a separate human dispatcher sign-in form, stores the returned signed session cookie and CSRF token inside the existing Android Keystore-backed encrypted state, and exposes an organization-offer workflow. It loads only ACTIVE organizations with ACTIVE OWNER/ADMIN/DISPATCHER membership, lists pending offers, and submits ACCEPT/REJECT decisions using the human session cookie plus CSRF header. The existing device bearer token remains isolated for telemetry and inbox polling. The sign-out action clears the human session state separately; the full credential-erasure action clears both human and device state.
 
 This is source implementation only. Android SDK compilation, session expiry/CSRF behavior, server integration and physical-device acceptance have not been run.
+
+### Android responder availability controls
+
+The native app now lists response units only from organizations where the signed-in human has an ACTIVE membership and an operational role (OWNER, ADMIN, DISPATCHER or DRIVER). It submits availability changes through the existing human-session and CSRF-protected unit endpoint. Drivers can select AVAILABLE or OFFLINE; only OWNER/ADMIN/DISPATCHER can select MAINTENANCE. The server remains authoritative: BUSY units cannot be manually released, and AVAILABLE is rejected unless the unit has a fresh GPS fix within the existing two-minute window.
