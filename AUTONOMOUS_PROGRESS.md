@@ -1143,3 +1143,14 @@ Commits in this increment:
 - [ ] The 3 km threshold is a heuristic and needs evaluation against representative Pakistan address/location data.
 - [ ] Priority 1 remains in progress; confidence calibration and dashboard review queue/filtering remain.
 - [ ] No tests/build/lint/QA/security scan/runtime verification was run.
+
+
+## Priority 1 follow-up — command-center verification queue (2026-12-31)
+
+- [x] Load the latest administrator verification decision per incident from the existing append-only audit events.
+- [x] Add a desktop-only verification-state filter to the command-center incident register.
+- [x] Display a compact verification badge alongside the incident title on desktop; preserve the existing table column structure.
+- [x] Hide the new filter and badge below the desktop breakpoint so mobile layout/behavior remains unchanged.
+- [x] Narrow exact duplicate matching to reports sharing the same reporter or normalized location, reducing false duplicate flags across unrelated places.
+- [ ] Priority 1 remains in progress; model confidence calibration, better geospatial evidence and broader operator workflow remain.
+- [ ] No tests/build/lint/QA/security scan/runtime checks were run.
