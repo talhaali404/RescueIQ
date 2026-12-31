@@ -29,7 +29,7 @@ Production must run independently of the developer's personal computer. Windows 
 - Existing project `RescueIQ`: ACTIVE_HEALTHY, PostgreSQL 17.12, Mumbai (`ap-south-1`).
 - Organization plan: Free. Automatic provider database backups/PITR are not included; this is not an acceptable final backup posture for real emergency operations.
 - Existing database contains 16 public application tables. All have RLS enabled, none FORCE RLS. Existing policies are backend `service_role`-only; these do not provide tenant-scoped direct-client authorization.
-- Applied migration history contains 9 migrations. Network migrations 003–005 are not applied; Network tables are absent from the live public schema inventory.
+- The live Supabase migration history currently includes `national_emergency_network_schema`, and the live public schema inventory confirms that the National Emergency Network tables are present. Older notes in this document referring to unapplied Network migrations 003–005 are historical and must not be treated as the current database state. This confirms schema presence only; it does not establish full application-level operational acceptance.
 - Existing private Storage bucket `rescueiq-organization-evidence` exists with a 10 MiB limit and PDF/JPEG/PNG allowlist. Do not create a duplicate. S3 credentials bypass Storage RLS and must remain server-only.
 - An active provider-side Supabase Cron job runs `public.rescueiq_process_escalations()` every 30 seconds.
 - Realtime publication currently contains no tables. Keep it disabled for sensitive Network data until a Supabase Auth/JWT identity bridge and tenant RLS policies are verified.
