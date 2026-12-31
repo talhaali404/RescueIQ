@@ -1207,6 +1207,10 @@ def install_organization_network(
                         UPDATE organization_members SET status='SUSPENDED', organization_suspension_restore=1
                         WHERE organization_id=? AND status='ACTIVE'
                     """, (evidence["organization_id"],))
+                    db.execute("""
+                        UPDATE organization_invitations SET revoked_at=?
+                        WHERE organization_id=? AND accepted_at IS NULL AND revoked_at IS NULL
+                    """, (utc_text(), evidence["organization_id"]))
                     cancel_organization_dispatches(
                         db, evidence["organization_id"],
                         "Organization suspended after an approved verification document failed malware or integrity rescan.",
