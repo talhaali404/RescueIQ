@@ -105,7 +105,7 @@ The primary Vercel + Supabase free-tier profile leaves Redis and the separate We
 
 ## Field-device APIs
 
-The server retains unit-scoped device enrollment, credential rotation/revocation, heartbeat, telemetry batch, status and confirmed-dispatch feed endpoints for future authorized integrations. No native Android client or Android-specific build pipeline is included. The desktop Network portal remains the operator interface for managing enrolled device credentials.
+The server retains unit-scoped device enrollment, credential rotation/revocation, heartbeat, telemetry batch, status and confirmed-dispatch feed endpoints for future authorized integrations. The desktop Network portal remains the operator interface for managing enrolled device credentials.
 
 ## Real-time architecture
 
