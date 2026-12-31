@@ -1789,3 +1789,15 @@ Commits:
 Commits:
 - `56a255df9fbc84267bb6f3c66595ba893f0afeb3` — honor fallback cron secret when primary is blank.
 - `c08ca5e3f65d2c1a4a06a0e0112dc9d766f44655` — clarify escalation cron secret fallback behavior.
+
+
+## National Emergency Network migration privilege scope — 2026-12-31
+
+- [x] Replaced migration 003's schema-wide `GRANT ... ON ALL SEQUENCES` with explicit per-table identity-sequence grants for the twelve Network tables only.
+- [x] Explicitly revoked `anon` and `authenticated` access to those Network sequences; unrelated existing RescueIQ sequences are no longer affected by this migration.
+- [x] Documented that the migration remains backend-only and does not provide tenant-aware RLS.
+- [ ] Migration 003 remains unapplied. No live database roles, grants, policies, schemas or data were changed. No tests, builds, lint, QA, security scans or runtime checks were run.
+
+Commits:
+- `692f2ab0953e781df1994beb3cd989eb3a77707b` — scope Network migration sequence grants.
+- `36eb47bb35ecbf7cae2ebf5b7181402c9f81b9fd` — document least-privilege Network sequence grants.
