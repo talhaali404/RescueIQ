@@ -62,6 +62,8 @@ def _vercel_subject_token(timeout: float, audience: str) -> str:
 
 
 def _google_id_token(timeout: float, scanner_url: str) -> str:
+    if not has_request_context() or not request.headers.get("x-vercel-oidc-token", "").strip():
+        raise CloudIdentityUnavailable("Vercel OIDC request token is missing.")
     wif_audience = os.environ.get("RESCUEIQ_GOOGLE_WIF_AUDIENCE", "").strip()
     vercel_audience = os.environ.get("RESCUEIQ_VERCEL_OIDC_AUDIENCE", "").strip()
     service_account = os.environ.get("RESCUEIQ_GOOGLE_SERVICE_ACCOUNT_EMAIL", "").strip()
