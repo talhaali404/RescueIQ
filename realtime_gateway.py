@@ -151,7 +151,7 @@ def _claim_connection(client, user_id: int, connection_id: str) -> bool:
         1, key, connection_id, CONNECTION_LEASE_SECONDS * 1000,
         CONNECTION_LEASE_SECONDS * 2000, MAX_CONNECTIONS_PER_USER
     )
-    return int(count) <= MAX_CONNECTIONS_PER_USER
+    return 0 < int(count) <= MAX_CONNECTIONS_PER_USER
 
 
 def _refresh_connection(client, user_id: int, connection_id: str) -> bool:
