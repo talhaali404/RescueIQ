@@ -46,6 +46,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var token: EditText
     private lateinit var humanEmail: EditText
     private lateinit var humanPassword: EditText
+    private lateinit var humanMfaCode: EditText
     private lateinit var status: TextView
     private val httpClient by lazy {
         OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).build()
@@ -67,8 +68,10 @@ class MainActivity : AppCompatActivity() {
         root.addView(TextView(this).apply { text = "HUMAN DISPATCHER SIGN-IN"; textSize = 18f })
         humanEmail = field("Organization member email", "")
         humanPassword = field("Account password", "", true)
+        humanMfaCode = field("Authenticator code or one-time recovery code", "", true)
         status = TextView(this).apply { text = state.optString("sync_error").ifBlank { "Device credentials and human sessions are stored encrypted." }; root.addView(this) }
         root.addView(Button(this).apply { text = "Sign in as organization dispatcher"; setOnClickListener { signInHuman() } })
+        root.addView(Button(this).apply { text = "Verify MFA challenge"; setOnClickListener { verifyHumanMfa() } })
         root.addView(Button(this).apply { text = "Review & respond to organization offers"; setOnClickListener { openHumanOffers() } })
         root.addView(Button(this).apply { text = "Retry pending human decisions"; setOnClickListener { retryPendingHumanDecisions() } })
         root.addView(Button(this).apply { text = "Manage response-unit availability"; setOnClickListener { openUnitAvailability() } })
@@ -144,15 +147,39 @@ class MainActivity : AppCompatActivity() {
                     }
                     val cookieName = result.optString("session_cookie_name", "session")
                     val cookie = it.headers("Set-Cookie").firstOrNull()?.substringBefore(";")?.trim().orEmpty()
+                    if (!cookie.startsWith(cookieName + "=")) {
+                        runOnUiThread { status.text = "Server did not return a secure session cookie. Sign-in was not saved." }
+                        return
+                    }
+                    if (result.optBoolean("mfa_required")) {
+                        val saved = runCatching {
+                            store.update { current ->
+                                current.put("human_mfa_pending_cookie", cookie)
+                                    .put("human_session_cookie", "")
+                                    .put("human_csrf_token", "")
+                                    .put("human_user_id", "")
+                                    .put("human_user_name", "")
+                                    .put("human_user_role", "")
+                            }
+                        }.isSuccess
+                        runOnUiThread {
+                            humanPassword.text.clear()
+                            humanMfaCode.text.clear()
+                            status.text = if (saved) "Password accepted. Enter your authenticator code or an unused recovery code, then verify MFA."
+                                else "Could not securely store the MFA challenge. Please retry."
+                        }
+                        return
+                    }
                     val csrf = result.optString("csrf_token")
                     val user = result.optJSONObject("user")
-                    if (!cookie.startsWith(cookieName + "=") || csrf.isBlank() || user == null) {
+                    if (csrf.isBlank() || user == null) {
                         runOnUiThread { status.text = "Server did not return a complete secure session. Sign-in was not saved." }
                         return
                     }
                     val saved = runCatching {
                         store.update { current ->
                             current.put("human_session_cookie", cookie)
+                                .put("human_mfa_pending_cookie", "")
                                 .put("human_csrf_token", csrf)
                                 .put("human_user_id", user.optString("id"))
                                 .put("human_user_name", user.optString("name"))
@@ -164,6 +191,65 @@ class MainActivity : AppCompatActivity() {
                         humanPassword.text.clear()
                         status.text = if (saved) "Signed in as " + displayName + ". Human session stored encrypted; device credential remains separate."
                             else "Could not securely store the human session. Please retry."
+                    }
+                }
+            }
+        })
+    }
+
+    private fun verifyHumanMfa() {
+        val state = runCatching { store.read() }.getOrElse {
+            status.text = "Encrypted state unavailable."
+            return
+        }
+        val base = api.text.toString().trim().trimEnd('/')
+        val pendingCookie = state.optString("human_mfa_pending_cookie")
+        val code = humanMfaCode.text.toString().trim()
+        if (pendingCookie.isBlank() || code.isBlank() || code.length > 64) {
+            status.text = "Complete password sign-in and enter an authenticator or recovery code first."
+            return
+        }
+        val body = JSONObject().put("code", code)
+            .toString().toRequestBody("application/json".toMediaType())
+        val request = Request.Builder().url(base + "/api/network/mobile/session/mfa")
+            .post(body).header("Cookie", pendingCookie)
+            .header("Accept", "application/json").build()
+        status.text = "Verifying MFA securely…"
+        httpClient.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, error: IOException) {
+                runOnUiThread { status.text = "MFA verification network error. The challenge remains pending until it expires." }
+            }
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    val result = runCatching { JSONObject(it.body?.string().orEmpty()) }.getOrNull()
+                    if (!it.isSuccessful || result == null || !result.optBoolean("authenticated")
+                        || !result.optBoolean("mfa_verified")) {
+                        val message = result?.optString("error").orEmpty().ifBlank { "MFA verification failed (" + it.code + ")." }
+                        runOnUiThread { status.text = message }
+                        return
+                    }
+                    val cookieName = result.optString("session_cookie_name", "session")
+                    val cookie = it.headers("Set-Cookie").firstOrNull()?.substringBefore(";")?.trim().orEmpty()
+                    val csrf = result.optString("csrf_token")
+                    val user = result.optJSONObject("user")
+                    if (!cookie.startsWith(cookieName + "=") || csrf.isBlank() || user == null) {
+                        runOnUiThread { status.text = "MFA succeeded but the server session response was incomplete. Sign in again." }
+                        return
+                    }
+                    val saved = runCatching {
+                        store.update { current ->
+                            current.put("human_session_cookie", cookie)
+                                .put("human_mfa_pending_cookie", "")
+                                .put("human_csrf_token", csrf)
+                                .put("human_user_id", user.optString("id"))
+                                .put("human_user_name", user.optString("name"))
+                                .put("human_user_role", user.optString("role"))
+                        }
+                    }.isSuccess
+                    runOnUiThread {
+                        humanMfaCode.text.clear()
+                        status.text = if (saved) "MFA verified. Signed in as " + user.optString("name") + "."
+                            else "MFA verified, but encrypted session storage failed. Sign in again."
                     }
                 }
             }
@@ -188,7 +274,7 @@ class MainActivity : AppCompatActivity() {
         }
         runCatching {
             store.update { current ->
-                current.put("human_session_cookie", "").put("human_csrf_token", "")
+                current.put("human_session_cookie", "").put("human_mfa_pending_cookie", "").put("human_csrf_token", "")
                     .put("human_user_id", "").put("human_user_name", "").put("human_user_role", "")
             }
         }.onSuccess { runOnUiThread { status.text = "Human session cleared from this device." } }
