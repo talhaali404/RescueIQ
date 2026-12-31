@@ -77,6 +77,25 @@ def restore_sqlite_backup(backup_dir: Path, destination: Path) -> Path:
         destination_created = True
         for entry in entries:
             shutil.copy2(staging / entry["file"], destination / entry["file"])
+        from datetime import datetime, timezone
+        audit = {
+            "event": "sqlite_backup_files_restored_to_isolated_directory",
+            "completed_at_utc": datetime.now(timezone.utc).isoformat(),
+            "source_backup_directory": backup_dir.name,
+            "databases": [
+                {
+                    "database_id": entry.get("database_id", entry.get("source_name", entry["file"])),
+                    "file": entry["file"],
+                    "sha256": entry["sha256"],
+                }
+                for entry in entries
+            ],
+            "live_database_modified": False,
+        }
+        audit_path = destination / "restore_audit.json"
+        with audit_path.open("x", encoding="utf-8") as stream:
+            json.dump(audit, stream, indent=2, sort_keys=True)
+            stream.write("\n")
         shutil.rmtree(staging, ignore_errors=True)
         return destination
     except Exception:
