@@ -80,10 +80,33 @@ def restore_postgres_backup(backup_dir: Path, target_url: str, confirmed_name: s
 
     # No --clean/--create is used. A single transaction ensures a failed
     # restore rolls back instead of leaving a partially populated target.
+    parsed_target = urlsplit(target_url)
+    restore_env = os.environ.copy()
+    if parsed_target.password is not None:
+        restore_env["PGPASSWORD"] = unquote(parsed_target.password)
+    from urllib.parse import parse_qs
+    target_query = parse_qs(parsed_target.query)
+    if target_query.get("sslmode"):
+        restore_env["PGSSLMODE"] = target_query["sslmode"][0]
+    for parameter, variable in (
+        ("sslrootcert", "PGSSLROOTCERT"),
+        ("sslcert", "PGSSLCERT"),
+        ("sslkey", "PGSSLKEY"),
+    ):
+        if target_query.get(parameter):
+            restore_env[variable] = unquote(target_query[parameter][0])
+    restore_args = [
+        pg_restore, "--exit-on-error", "--single-transaction",
+        "--no-owner", "--no-privileges",
+        "--host", parsed_target.hostname or "localhost",
+        "--port", str(parsed_target.port or 5432),
+        "--dbname", target[3], str(archive),
+    ]
+    if parsed_target.username:
+        restore_args.extend(["--username", unquote(parsed_target.username)])
     completed = subprocess.run(
-        [pg_restore, "--exit-on-error", "--single-transaction",
-         "--no-owner", "--no-privileges", "--dbname", target_url, str(archive)],
-        capture_output=True, text=True, timeout=7200, check=False,
+        restore_args, env=restore_env, capture_output=True,
+        text=True, timeout=7200, check=False,
     )
     if completed.returncode:
         raise RuntimeError(
