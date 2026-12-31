@@ -659,18 +659,35 @@ def install_organization_network(
     @network_limit("5 per hour")
     def create_organization():
         data = payload()
-        name = str(data.get("name", "")).strip()
-        kind = str(data.get("organization_type", "")).strip().upper()
-        province = str(data.get("province", "")).strip()
-        district = str(data.get("district", "")).strip()
-        email = str(data.get("contact_email", "")).strip().lower()
-        representative = str(data.get("authorized_representative", "")).strip()
-        designation = str(data.get("representative_designation", "")).strip()
-        authorization_basis = str(data.get("authorization_basis", "")).strip().upper()
+        text_fields = {
+            "name": data.get("name", ""),
+            "organization_type": data.get("organization_type", ""),
+            "province": data.get("province", ""),
+            "district": data.get("district", ""),
+            "contact_email": data.get("contact_email", ""),
+            "authorized_representative": data.get("authorized_representative", ""),
+            "representative_designation": data.get("representative_designation", ""),
+            "authorization_basis": data.get("authorization_basis", ""),
+            "registration_number": data.get("registration_number", ""),
+            "service_area": data.get("service_area", ""),
+            "contact_phone": data.get("contact_phone", ""),
+        }
+        if not all(isinstance(value, str) for value in text_fields.values()):
+            return json_error("Organization details must be supplied as text fields.")
+        name = text_fields["name"].strip()
+        kind = text_fields["organization_type"].strip().upper()
+        province = text_fields["province"].strip()
+        district = text_fields["district"].strip()
+        email = text_fields["contact_email"].strip().lower()
+        representative = text_fields["authorized_representative"].strip()
+        designation = text_fields["representative_designation"].strip()
+        authorization_basis = text_fields["authorization_basis"].strip().upper()
         authorization_confirmed = data.get("authorization_confirmed") is True
-        registration = str(data.get("registration_number", "")).strip()[:100]
-        service_area = str(data.get("service_area", "")).strip()[:500]
-        phone = str(data.get("contact_phone", "")).strip()[:40]
+        registration = text_fields["registration_number"].strip()
+        service_area = text_fields["service_area"].strip()
+        phone = text_fields["contact_phone"].strip()
+        if len(registration) > 100 or len(service_area) > 500 or len(phone) > 40:
+            return json_error("Registration number, service area or contact phone exceeds its allowed length.")
         if not name or len(name) > 160 or kind not in organization_types:
             return json_error("Provide a valid organization name and organization type.")
         if not province or len(province) > 100 or not district or len(district) > 100:
@@ -817,8 +834,14 @@ def install_organization_network(
     @network_limit("60 per minute")
     def review_organization_evidence(evidence_id):
         data = payload()
-        decision = str(data.get("decision", "")).strip().upper()
-        note = str(data.get("note", "")).strip()[:1000]
+        raw_decision = data.get("decision", "")
+        raw_note = data.get("note", "")
+        if not isinstance(raw_decision, str) or not isinstance(raw_note, str):
+            return json_error("Evidence decision and review note must be text.")
+        decision = raw_decision.strip().upper()
+        note = raw_note.strip()
+        if len(note) > 1000:
+            return json_error("Evidence review note must not exceed 1000 characters.")
         if decision not in {"APPROVE", "REJECT"}:
             return json_error("Decision must be APPROVE or REJECT.")
         status = "APPROVED" if decision == "APPROVE" else "REJECTED"
@@ -1999,7 +2022,10 @@ def install_organization_network(
     @network_limit("30 per minute")
     def update_unit_availability(unit_id):
         data = payload()
-        availability = str(data.get("availability", "")).strip().upper()
+        raw_availability = data.get("availability", "")
+        if not isinstance(raw_availability, str):
+            return json_error("Availability must be text.")
+        availability = raw_availability.strip().upper()
         if availability not in {"AVAILABLE", "OFFLINE", "MAINTENANCE"}:
             return json_error("Availability must be AVAILABLE, OFFLINE or MAINTENANCE.")
         with connect() as db:
