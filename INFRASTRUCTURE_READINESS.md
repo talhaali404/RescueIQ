@@ -232,3 +232,11 @@ The removal switch deletes the ordinary plaintext directory after verification; 
 - Retain at least one recent encrypted backup plus a separate offline recovery-key copy; define longer retention only after data-owner/legal approval and available storage capacity. Do not automatically prune or overwrite backup sets.
 - Record backup timestamp, database IDs, manifest checksum, encrypted file checksum, key ID, operator, and destination in a protected inventory. Never record the key itself.
 - No restore drill, key-loss exercise, power-loss simulation, Windows ACL inspection or actual encryption/decryption operation has been run. Status is IMPLEMENTED IN REPOSITORY / NOT OPERATIONALLY VERIFIED.
+
+ 
+### Additional safeguards
+- Recovery key files are rejected when placed inside the repository, beside the source backup, or beside encrypted output. Windows key creation fails closed if current-account ACL restriction cannot be applied.
+- Encrypted output is rejected if placed inside the source backup directory or repository. Temporary decrypted verification output from the PowerShell wrapper is staged under the current user's Windows temporary directory and removed after the operation; inspect for stale `.rescueiq-verify-*` directories after an interrupted run.
+- PostgreSQL restore passes the password to libpq through the process environment rather than exposing the full database URL in the `pg_restore` argument list.
+- The encrypted restore publication path uses staged verification and publishes the manifest last for Windows compatibility.
+- These are source-level implementation statements only. No commands were run to verify the behavior; key ACLs, filesystem semantics, encryption, decryption and restore remain operationally unverified.
