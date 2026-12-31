@@ -146,23 +146,24 @@ def main() -> None:
         LOG.warning("No VALID backup markers found; retention made no deletions.")
         return
 
-    verified = []
+    ordered = sorted(markers, key=lambda item: _timestamp(item["verified_at"]), reverse=True)
+    # The backup job already read-back/decrypted every artifact before writing
+    # its VALID marker. Re-authenticate the newest recovery point (and fall back
+    # through older points if necessary) before allowing any retention deletion.
+    # This avoids downloading every multi-gigabyte backup on every retention run.
+    protected_id = None
     kms_client = kms.KeyManagementServiceClient()
-    for record in markers:
-        try:
-            _timestamp(record["verified_at"])
-        except Exception:
-            continue
-        # Bound scratch usage to one encrypted artifact at a time.
+    for record in ordered:
         with tempfile.TemporaryDirectory(prefix="rescueiq-retention-verify-") as temp:
             if _verify_record(bucket, record, project_ref, kms_client, Path(temp)):
-                verified.append(record)
-
-    if not verified:
+                protected_id = record["backup_id"]
+                break
+    if protected_id is None:
         LOG.error("No recoverable backup passed verification; all backups preserved.")
         return
-    keep = _retention_set(verified, daily_keep, weekly_keep, monthly_keep, max_age_days)
-    candidates = [item for item in verified if item["backup_id"] not in keep]
+    keep = _retention_set(markers, daily_keep, weekly_keep, monthly_keep, max_age_days)
+    keep.add(protected_id)
+    candidates = [item for item in markers if item["backup_id"] not in keep]
     if not candidates:
         LOG.info("Retention complete; no verified backup is eligible for deletion.")
         return
@@ -178,6 +179,21 @@ def main() -> None:
         try:
             object_blob = bucket.blob(record["object_name"])
             marker_blob = bucket.blob(record["_marker_name"])
+            try:
+                object_blob.reload()
+                marker_blob.reload()
+                current_marker = json.loads(marker_blob.download_as_bytes().decode("utf-8"))
+                if (str(object_blob.generation) != str(record["object_generation"])
+                        or str(marker_blob.generation) != str(record["_marker_generation"])
+                        or current_marker.get("status") != "VALID"
+                        or current_marker.get("backup_id") != backup_id
+                        or current_marker.get("source_project_ref") != project_ref
+                        or current_marker.get("encrypted_sha256") != record.get("encrypted_sha256")):
+                    LOG.warning("Preserving backup with changed marker/object identity: %s", backup_id)
+                    continue
+            except Exception:
+                LOG.exception("Could not revalidate backup identity; preserving %s", backup_id)
+                continue
             audit_base = {
                 "backup_id": backup_id,
                 "source_project_ref": project_ref,
