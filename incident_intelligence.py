@@ -81,7 +81,7 @@ def _confidence(description, category, severity, classifier=None, use_model=Fals
     }
 
 
-def detect_report_risks(db, title, description, location, reporter_id, created_at):
+def detect_report_risks(db, title, description, location, reporter_id, created_at, latitude=None, longitude=None):
     """Return explainable review indicators; never reject or label a report fake."""
     indicators = []
     normal_title = _normalise(title)
@@ -107,7 +107,7 @@ def detect_report_risks(db, title, description, location, reporter_id, created_a
         cutoff = (created - timedelta(hours=24)).strftime("%Y-%m-%d %H:%M")
         recent = db.execute(
             """
-            SELECT id, title, description, location, reporter_id
+            SELECT id, title, description, location, reporter_id, latitude, longitude
             FROM incidents
             WHERE created_at >= ?
             ORDER BY id DESC
@@ -120,6 +120,7 @@ def detect_report_risks(db, title, description, location, reporter_id, created_a
 
     duplicate_match = None
     reporter_recent_count = 0
+    location_conflict = None
     for row in recent:
         previous_title = _normalise(row["title"])
         previous_description = _normalise(row["description"])
@@ -131,6 +132,14 @@ def detect_report_risks(db, title, description, location, reporter_id, created_a
         title_similarity = SequenceMatcher(None, normal_title, previous_title).ratio()
         description_similarity = SequenceMatcher(None, normal_description, previous_description).ratio()
         same_location = bool(normal_location and normal_location == previous_location)
+        if location_conflict is None and same_location and latitude is not None and longitude is not None and row["latitude"] is not None and row["longitude"] is not None:
+            from math import radians, sin, cos, asin, sqrt
+            lat1, lon1, lat2, lon2 = map(radians, (float(latitude), float(longitude), float(row["latitude"]), float(row["longitude"])))
+            dlat, dlon = lat2 - lat1, lon2 - lon1
+            haversine = sin(dlat / 2) ** 2 + cos(lat1) * cos(lat2) * sin(dlon / 2) ** 2
+            distance_km = 6371.0 * 2 * asin(min(1.0, sqrt(haversine)))
+            if distance_km > 3.0:
+                location_conflict = (row["id"], round(distance_km, 1))
         exact_content = bool(
             normal_title and normal_description
             and normal_title == previous_title
@@ -159,12 +168,21 @@ def detect_report_risks(db, title, description, location, reporter_id, created_a
             "detail": "This account has several reports in the last 24 hours; review context without assuming misuse.",
         })
 
+    if location_conflict is not None:
+        prior_id, distance_km = location_conflict
+        indicators.append({
+            "code": "location_coordinate_mismatch",
+            "label": "Location text and GPS may not match",
+            "detail": f"The same location label appears on incident #{prior_id}, but its GPS point is about {distance_km} km away. Confirm the address and map pin before dispatch.",
+        })
+
     return indicators
 
 
 def build_incident_assessment(
     db, title, description, location, reporter_id, created_at,
     category, severity, priority, classifier=None, use_model=False,
+    latitude=None, longitude=None,
 ):
     confidence = _confidence(
         description, category, severity,
@@ -172,6 +190,7 @@ def build_incident_assessment(
     )
     risks = detect_report_risks(
         db, title, description, location, reporter_id, created_at,
+        latitude=latitude, longitude=longitude,
     )
     return {
         **confidence,
