@@ -510,3 +510,11 @@ No provider resource, environment variable, database object, DNS record, deploym
 - Supabase Realtime publication contains no tables and no Edge Functions are deployed. Keep Realtime disabled; REST polling/SSE remains authoritative until Supabase Auth/JWT and organization RLS are integrated and tested.
 - Added docs/REALTIME_AUTHORIZATION_READINESS.md documenting the staged identity migration and privacy/security requirements. No user accounts or Auth settings were changed.
 - Read-only inspection confirmed public.rescueiq_process_escalations() is not SECURITY DEFINER and has no pinned function search_path. Added migration 005_harden_escalation_search_path.sql to set search_path to pg_catalog, public. Migration is prepared only; not applied.
+
+
+## Vercel environment separation — 2026-12-31
+
+- Separate production and preview RESCUEIQ_DATABASE_URL entries exist; their values were not decrypted, so actual DB isolation is unverified.
+- RESCUEIQ_ENV=production and RESCUEIQ_DEMO_MODE=0 are shared across both scopes. Preview remains production-hardened, but should receive a dedicated staging profile after its DB identity is verified.
+- SECRET_KEY, CRON_SECRET, and RESCUEIQ_CRON_SECRET each target both production and preview from a shared secret entry. Separate preview-only secrets should be provisioned before untrusted branch previews are enabled. No secret was read or rotated.
+- Evidence S3 key entries are separately scoped per environment; bucket/endpoint settings are shared and still need mapping verification.
