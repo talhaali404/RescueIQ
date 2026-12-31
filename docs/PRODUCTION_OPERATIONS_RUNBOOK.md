@@ -4,7 +4,7 @@ This runbook is an operator checklist, not a deployment manifest or a claim that
 
 ## 1. Deployment boundary
 
-The repository provides a Flask WSGI entry point (`wsgi:application`), a separate escalation worker (`python worker.py`), a Render blueprint (`render.yaml`) for the web service and shared rate-limit Redis, and dedicated Dockerfiles/Compose definitions for the evidence worker and realtime gateway. The Render blueprint does not provision the private evidence store, ClamAV scanner, persistent WebSocket gateway, or evidence-worker scheduler. The repository does not provide a production reverse-proxy configuration, managed database provisioning, or an automated backup scheduler. The main Flask application does not currently have a repository-provided container image. Provision and review those infrastructure components separately before deployment.
+The repository provides a Flask WSGI entry point (`wsgi:application`), a separate escalation worker (`python worker.py`), a Render blueprint (`render.yaml`) for the web service and shared rate-limit Redis, dedicated Dockerfiles/Compose definitions for the evidence worker and realtime gateway, and a systemd daily backup service/timer template (`deploy/systemd/`). The Render blueprint does not provision the private evidence store, ClamAV scanner, persistent WebSocket gateway, evidence-worker scheduler, or backup host. The repository does not provide a production reverse-proxy configuration or managed database provisioning. The main Flask application does not currently have a repository-provided container image. Provision and review those infrastructure components separately before deployment.
 
 Run the web application under a maintained production WSGI server (for example Gunicorn on Linux or Waitress on Windows); never use Flask's development server in production. Run exactly one escalation worker with SQLite. With PostgreSQL, multiple workers are supported by row-level locking, but begin with one and scale only after operational testing. Manage both processes with a supervisor that restarts failures and forwards graceful shutdown signals.
 
@@ -32,7 +32,25 @@ The primary application database can use PostgreSQL. The Butterfly Effect and Dr
 
 ## 3. Backup policy and commands
 
-No automated backup scheduler or restore test is included in the repository. Configure backups outside the application and assign an owner. A reasonable starting policy for a non-operational demo deployment is daily encrypted backups, a short local recovery window, and an off-host copy. Define retention and recovery-point/recovery-time objectives with the actual operator before use. Keep backups access-controlled and never commit them to Git.
+An operator-installable systemd daily backup schedule is provided in `deploy/systemd/rescueiq-backup.service` and `deploy/systemd/rescueiq-backup.timer`. It invokes the existing backup utility, which creates a timestamped backup set and validates SQLite integrity or the PostgreSQL archive listing before publishing the manifest. The unit is a host configuration template, not an activated scheduler: install and enable it on the designated backup host, then verify the first run and alerting. It does not copy backups off-host, encrypt them independently, prune old backups, or perform a database restore. Configure encrypted off-host replication, retention, monitoring and restore drills separately, and assign an operational owner. Define recovery-point/recovery-time objectives with the actual operator before use. Keep backups access-controlled and never commit them to Git.
+
+### Install the systemd schedule (Linux)
+
+The supplied unit uses `/opt/rescueiq` as the application path, the `rescueiq` service account, and `/var/backups/rescueiq` as the backup destination. Adapt these paths and account names to the host before installation. Create `/etc/rescueiq/backup.env` owned by root and readable only by root and the backup service account (mode `0640`); set `RESCUEIQ_BACKUP_DIR=/var/backups/rescueiq` there and provide the required database settings. The backup directory must be on encrypted storage and must remain outside the repository and any web-served path. For PostgreSQL, install compatible `pg_dump` and `pg_restore` client tools on the host.
+
+```bash
+sudo install -d -o rescueiq -g rescueiq -m 0700 /var/backups/rescueiq
+sudo install -d -o root -g rescueiq -m 0750 /etc/rescueiq
+sudo install -m 0644 deploy/systemd/rescueiq-backup.service /etc/systemd/system/
+sudo install -m 0644 deploy/systemd/rescueiq-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now rescueiq-backup.timer
+systemctl list-timers rescueiq-backup.timer
+sudo systemctl start rescueiq-backup.service
+sudo journalctl -u rescueiq-backup.service --since today
+```
+
+The timer runs daily at 02:17 UTC with a randomized delay of up to 20 minutes and catches up after host downtime. The manual start above is an initial operator-supervised execution, not a restore drill. Confirm the manifest and run `scripts/verify_backups.py` against the resulting timestamped directory. Do not enable the timer until the environment file, service account, database access, encrypted destination and off-host replication plan have been reviewed.
 
 ### PostgreSQL primary database
 
