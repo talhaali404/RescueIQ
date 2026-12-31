@@ -73,8 +73,8 @@ def check_storage() -> tuple[bool, str]:
         return False, "Supabase Storage project region is missing"
     if endpoint and not endpoint.lower().startswith("https://"):
         return False, "S3-compatible endpoint must use HTTPS"
-    if bool(access) != bool(secret):
-        return False, "both S3 credentials must be set together"
+    if not access or not secret:
+        return False, "dedicated server-side Supabase Storage access keys are required"
     try:
         options = {
             "service_name": "s3",
