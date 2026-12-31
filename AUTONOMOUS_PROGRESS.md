@@ -1303,3 +1303,19 @@ Commits:
 - `19773b3b751ed2d431182d62a1c6487978f994f8` — calculate unassigned active workload.
 - `4584570793ed1b3a047c14bf62ccc43a18946830` — show workload distribution.
 - `dc06fca78dcd6f48de999f9c1e634289da4717c3` — stabilize owner ordering.
+
+
+## National analytics follow-up — verified resource inventory by district (2026-12-31)
+
+- [x] Added admin analytics aggregation for registered response units under ACTIVE verified organizations, grouped by province and district.
+- [x] Counts total units, fresh AVAILABLE units (last GPS update within two minutes), BUSY units and units not currently fresh/available.
+- [x] Added current inventory totals and a district-level table to the desktop analytics page.
+- [x] Explicitly scoped the data to RescueIQ's registered organizations; it is not a national census, government integration, or guarantee of operational capacity.
+- [x] Parsed the new Jinja fragment: PASS; no `{#` delimiter collisions.
+- [ ] Authorized NDMA/PDMA API adapters and external agency data remain blocked pending documented API specifications, authorization and credentials.
+- [ ] No tests, builds, lint, QA, security scans or runtime checks were run.
+- [x] No production infrastructure, database, merge or deployment was changed.
+
+Commits:
+- `1c208aebcf6453b23e2f9f2c0761afee6ab85edc` — add verified response-resource analytics query.
+- `b6c307ad028006806cef319ee2418b4c29b6c946` — add district resource snapshot to analytics.
