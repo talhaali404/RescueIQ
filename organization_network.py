@@ -492,6 +492,14 @@ def install_organization_network(
             options["key_func"] = rate_limit_key
         return limiter.limit(limit, **options)
 
+    def is_integrity_conflict(exc):
+        """Recognize portable SQLite/PostgreSQL constraint failures."""
+        sqlstate = getattr(exc, "sqlstate", None) or getattr(exc, "pgcode", None)
+        return (
+            exc.__class__.__name__ == "IntegrityError"
+            or (isinstance(sqlstate, str) and sqlstate.startswith("23"))
+        )
+
     def lock_device_scope(db, device_id, token_hash=None):
         """Lock organization, unit and device in one shared PostgreSQL order.
 
@@ -1151,8 +1159,11 @@ def install_organization_network(
                     if previous_role is not None:
                         details["previous_role"] = previous_role
                     record_audit_event(db, event_name, "organization", organization_id, details)
-        except Exception:
-            return json_error("This account is already a member or could not be added.", 409)
+        except Exception as exc:
+            if is_integrity_conflict(exc):
+                return json_error("This account is already a member of the organization.", 409)
+            app.logger.exception("Organization member invitation failed")
+            return json_error("Organization membership could not be saved.", 500)
         return jsonify({"organization_id": organization_id, "user_id": user["id"],
                         "member_role": role, "status": "ACTIVE"}), 201
 
@@ -1259,8 +1270,11 @@ def install_organization_network(
                 if record_audit_event:
                     record_audit_event(db, "organization.unit_created", "organization_unit", row[0],
                                        {"organization_id": organization_id, "unit_type": kind})
-        except Exception:
-            return json_error("Unit name already exists or could not be saved.", 409)
+        except Exception as exc:
+            if is_integrity_conflict(exc):
+                return json_error("A unit with that registration already exists.", 409)
+            app.logger.exception("Organization response-unit creation failed")
+            return json_error("Response unit could not be saved.", 500)
         return jsonify({"unit_id": row[0], "availability": "OFFLINE"}), 201
 
     @bp.get("/api/network/organizations/<int(min=1,max=9223372036854775807):organization_id>/units")
