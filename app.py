@@ -2742,6 +2742,7 @@ def incident_detail(incident_id):
         "incident.created": "Incident created",
         "incident.updated": "Incident updated",
         "incident.deleted": "Incident deleted",
+        "incident.review_state_changed": "Incident verification decision",
     }
     field_labels = {
         "category": "Category",
@@ -2749,6 +2750,10 @@ def incident_detail(incident_id):
         "status": "Status",
         "assigned_team": "Response team",
         "reporter_user_id": "Reporter account",
+        "previous_state": "Previous verification state",
+        "review_state": "Verification state",
+        "note": "Operator review note",
+        "decision_source": "Decision source",
     }
     for row in audit_history:
         try:
