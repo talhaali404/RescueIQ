@@ -40,7 +40,7 @@ No Vercel project, Supabase project, bucket, credential, DNS record or paid reso
 | Redis | NOT REQUIRED for free profile | REST polling remains authoritative; Redis integration remains optional | Do not provision. Consider only if a free managed endpoint already exists and is approved |
 | Separate WebSocket gateway | NOT REQUIRED for free profile | WebSocket URL remains unset; REST polling fallback retained | Do not provision. Future Supabase Realtime requires secure auth/JWT/RLS integration |
 | Rate limiting | CONFIGURATION PREPARED with limitation | Existing explicit Vercel memory:// exception | Set RESCUEIQ_ALLOW_EPHEMERAL_RATE_LIMIT=1 for exhibition only; per-instance counters are not global |
-| Database backup | CONFIGURATION PREPARED | scripts/backup_databases.py, scripts/verify_backups.py, isolated restore tooling | Windows pg_dump/pg_restore and manual encrypted copy to an existing drive/cloud destination |
+| Database backup and AES-256-GCM encryption | IMPLEMENTED IN REPOSITORY / NOT OPERATIONALLY VERIFIED | Version-2 database coverage manifest; backup_crypto.py; Windows backup/encrypt/decrypt wrappers; guarded PostgreSQL restore helper | Provision protected key file, run authorized backup and recovery verification, confirm external destination/retention |
 | Off-site Restic replication | BLOCKED / OPTIONAL | Existing Restic replication and repository check scripts remain | Requires an already-owned remote repository and Restic; no paid destination will be created |
 | Monitoring | CONFIGURATION PREPARED / LIMITED | Vercel and Supabase dashboards; application health endpoints | No independent 24/7 monitor/alert service in the no-purchase profile |
 | Operational verification | BLOCKED | Acceptance checklist documented | Staging environment configuration and safe synthetic evidence required |
@@ -130,7 +130,7 @@ The original full private-host Docker stack remains an optional self-hosted alte
 
 ## 6. Backups without paid storage
 
-Supabase Free does not include automatic database backups or PITR. Existing backup tooling creates checksummed pg_dump/SQLite backup sets but does not itself encrypt them.
+Supabase Free does not include automatic database backups or PITR. RescueIQ now has repository-side version-2 backup coverage metadata, SHA-256 verification and an AES-256-GCM authenticated encryption envelope. Encryption and recovery remain unverified until an operator runs the documented workflow.
 
 No-purchase manual process:
 1. Install pg_dump and pg_restore on Windows.
@@ -175,3 +175,60 @@ NOT STARTED. Requires a funded/approved always-on malware scanning design, globa
 ## Current execution boundary
 
 This is repository-side preparation for the existing Vercel/Supabase stack. No new project, bucket, secret, deployment, migration, backup, DNS or paid resource was created. No tests/builds/lint/QA/runtime checks were run. PR #53 remains open and draft, unmerged and undeployed.
+
+## 10. Backup encryption and disaster recovery implementation — repository state
+
+### Database coverage
+- `scripts/backup_databases.py` now distinguishes the actual runtime topology.
+- PostgreSQL mode: `RESCUEIQ_DATABASE_URL` selects the one shared PostgreSQL database used by the core app, Butterfly and Drone modules through `rescueiq_db.connect_database`. A single custom-format `pg_dump` captures schema and data in one PostgreSQL transaction snapshot. The manifest identifies the shared database and its three application scopes.
+- SQLite mode: three independently configured files are required: core (`RESCUEIQ_DB_PATH`, default `rescueiq.db`), Butterfly (`RESCUEIQ_BUTTERFLY_DB_PATH`, default `butterfly_effect.db`) and Drone (`RESCUEIQ_DRONE_DB_PATH`, default `drone_rescue.db`). A missing configured file fails the backup; it is not silently skipped. Each uses SQLite's online backup API and integrity check.
+- SQLite databases are snapshotted independently; there is no cross-database atomic snapshot. The manifest records start/completion timestamps per database. PostgreSQL uses one shared database snapshot.
+- Manifest format v2 records backend, database identity, schema/data coverage, snapshot timestamps, file size and SHA-256. `scripts/verify_backups.py` retains v1 compatibility and enforces the complete v2 database set.
+
+### Authenticated encryption format
+- Implementation: `scripts/backup_crypto.py`, using the maintained `cryptography` package already in `requirements.txt`.
+- Format identifier: `RIBK`, version 1. Layout: 8-byte magic, 4-byte big-endian JSON header length, canonical JSON header, AES-GCM ciphertext, 16-byte authentication tag.
+- Cipher: AES-256-GCM, 32-byte key, fresh 12-byte CSPRNG nonce per encryption, header bytes supplied as GCM additional authenticated data.
+- Header carries format/version, algorithm, key ID (first 16 hex characters of SHA-256(key)), creation time, TAR archive type, plaintext size, plaintext SHA-256 and Base64 nonce. Header tampering, ciphertext corruption, wrong key and tag tampering fail authentication or metadata checks.
+- The backup directory is verified before packaging. Decryption authenticates the complete ciphertext before extracting anything, validates the decrypted archive paths/entry types, then re-runs the backup manifest and database-file verifier. Output paths are never overwritten.
+- Temporary plaintext TAR data is deleted in normal completion/failure handling. A power loss or forced termination can leave a hidden temporary file; administrators must inspect and remove stale `.rescueiq-plain-*`, `.rescueiq-authenticated-*` and `.partial` files on the protected backup volume before reusing it. Do not treat a partial encrypted file as a completed backup.
+
+### Key management
+- Generate a new 256-bit key without overwriting an existing file:
+  `python scripts/backup_crypto.py generate-key --output "D:\RescueIQ-KeyVault\rescueiq-backup-v1.key"`
+- The generated key is Base64-encoded, created exclusively (existing file causes failure), and restricted to the current Windows account using `icacls`; POSIX key files are mode 0600 and the reader rejects broader POSIX permissions.
+- Supply the key using `--key-file` or `RESCUEIQ_BACKUP_ENCRYPTION_KEY` (Base64 of exactly 32 bytes). Never put the key in the repository, backup folder, encrypted archive, command-line literal, logs, screenshots or chat.
+- Keep an offline recovery copy in a separate physically protected location, independent of the backup media. Do not keep the only key copy beside the encrypted backup.
+- Rotation: generate a new, separately named key file; encrypt future backups with it; retain old keys until every backup encrypted with each key has passed retention expiry and recovery requirements. Never overwrite/reuse a key file. Key ID identifies the required key version; it does not reveal the key.
+- Losing a key makes backups encrypted with it unrecoverable. There is no escrow or key recovery backdoor.
+
+### Windows operator workflow
+From the repository root in PowerShell:
+
+`python scripts/backup_crypto.py generate-key --output "D:\RescueIQ-KeyVault\rescueiq-backup-v1.key"`
+
+`.scriptsackup_and_encrypt.ps1 -KeyFile "D:\RescueIQ-KeyVault\rescueiq-backup-v1.key"`
+
+To remove the plaintext backup directory only after encryption and authenticated-decryption verification:
+
+`.scriptsackup_and_encrypt.ps1 -KeyFile "D:\RescueIQ-KeyVault\rescueiq-backup-v1.key" -RemovePlaintextAfterEncryption`
+
+The removal switch deletes the ordinary plaintext directory after verification; it is not guaranteed secure erasure on SSDs, snapshots, journals or synchronized folders. Store encrypted output on a separate already-owned drive. Do not upload plaintext DB dumps.
+
+### Decryption and database recovery
+`.scriptsdecrypt_backup.ps1 -EncryptedFile "D:\RescueIQEncryptedBackups\rescueiq-YYYYMMDDTHHMMSSffffffZ.ribk" -KeyFile "D:\RescueIQ-KeyVault\rescueiq-backup-v1.key" -RestoreDirectory "D:\RescueIQRecovery\restore-01"`
+
+- Decryption only creates a new isolated verified backup directory; it never changes application DB paths.
+- SQLite: `python scripts/restore_backup.py "D:\RescueIQRecovery\restore-01" "D:\RescueIQRecovery\sqlite-files-01"` copies the verified three-file set into a new isolated directory and does not attach it to the running app.
+- PostgreSQL: provision a new empty isolated recovery database first, then run:
+  `python scripts/restore_postgres_backup.py "D:\RescueIQRecovery\restore-01" --target-database-url "<isolated-target-url>" --confirm-target "<exact-target-db-name>" --audit-file "D:\RescueIQRecovery\restore-audit-01.json"`
+- PostgreSQL restore refuses a target matching the manifest's source DB name or the currently configured `RESCUEIQ_DATABASE_URL`, requires the exact target database name, checks the target is empty, and invokes `pg_restore` with `--exit-on-error --single-transaction --no-owner --no-privileges`. It never uses `--clean` or `--create`.
+- Do not put a real database password directly in PowerShell command history. Use a protected process environment/PGPASSFILE or another approved libpq secret method for target credentials.
+- Actual SQLite database cutover, role/ownership mapping, application reconnection and production restoration require a separately approved recovery plan. No live database is modified by the isolated SQLite restore utility.
+
+### Recovery objectives and retention
+- Proposed demo/staging target RPO: 24 hours, only if an operator completes a backup at least daily and transfers the encrypted result to separate media. This is a planning target, not a measured guarantee.
+- Proposed demo/staging target RTO: 4 hours for a small database and a prepared recovery PC. This is unmeasured and depends on database size, network, operator access and key availability.
+- Retain at least one recent encrypted backup plus a separate offline recovery-key copy; define longer retention only after data-owner/legal approval and available storage capacity. Do not automatically prune or overwrite backup sets.
+- Record backup timestamp, database IDs, manifest checksum, encrypted file checksum, key ID, operator, and destination in a protected inventory. Never record the key itself.
+- No restore drill, key-loss exercise, power-loss simulation, Windows ACL inspection or actual encryption/decryption operation has been run. Status is IMPLEMENTED IN REPOSITORY / NOT OPERATIONALLY VERIFIED.
