@@ -194,3 +194,6 @@ Dispatch reassignment implementation: added an administrator-only endpoint for r
 
 
 Idempotent create semantics: repeated dispatch-offer submissions and incident/organization conversation creation continue reusing their unique existing records, but now return HTTP 200 when no new resource was inserted and HTTP 201 when creation actually occurred. The API guide records the dispatch-offer behavior. No tests, builds, lint, QA, security scans, or manual checks were run.
+
+
+Evidence authorization race hardening: after the private object is uploaded and scanned, the final database transaction now locks the organization row on PostgreSQL before rechecking evidence-upload permission and committing metadata. This serializes the final authorization decision with organization suspension and membership revocation; an upload that loses access has its uncommitted object removed. No tests, builds, lint, QA, security scans, or manual checks were run.
