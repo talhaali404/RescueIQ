@@ -18,6 +18,7 @@ Set these values in the hosting provider's secret/configuration manager, not in 
 - `RESCUEIQ_DEMO_MODE=0`
 - `SECRET_KEY`: cryptographically random, at least 32 characters; keep stable across all web workers and rotate through a planned session invalidation.
 - `RESCUEIQ_ADMIN_EMAIL` and `RESCUEIQ_ADMIN_PASSWORD`: unique administrator bootstrap credentials; use a long unique password and change it after first access.
+- `RESCUEIQ_ADMIN_MFA_REQUIRED=1`: production defaults to requiring administrator MFA enrollment/challenge. Keep it enabled and ensure administrators can complete TOTP enrollment before opening public access.
 - `RESCUEIQ_RATE_LIMIT_STORAGE_URI`: private Redis endpoint; prefer `rediss://` with certificate validation when traffic crosses an untrusted network. Require authentication and network restrictions.
 - `RESCUEIQ_DATABASE_URL`: dedicated PostgreSQL database URL after migration and restore verification. Keep credentials least-privileged and rotate them.
 - `RESCUEIQ_TRUSTED_PROXIES`: exact trusted proxy hop count (0–10); configure only after verifying the real proxy chain. The application rejects malformed or out-of-range values.
