@@ -440,3 +440,6 @@ Desktop dispatch selector precision: the administrator's verified-organization d
 
 
 - PDF active-content hardening: strict PDF validation now rejects catalog-level automatic actions, additional actions, JavaScript name trees and embedded-file name trees, in addition to encrypted/malformed/empty/over-500-page documents. PDF catalog indirect objects are dereferenced before inspection. This is a conservative acceptance policy; no sample files or runtime scanner were exercised.
+
+
+- Incident synchronization reconciliation: the existing administrator dashboard already refreshes `/api/incidents` every five seconds, so incident status/map state remains REST-authoritative and self-recovers without depending on Pub/Sub. The new organization dispatch SSE complements this existing path. No separate incident SSE contract was introduced; live browser behavior remains unverified under the no-QA instruction.
