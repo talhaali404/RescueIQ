@@ -39,7 +39,7 @@ def restore_sqlite_backup(backup_dir: Path, destination: Path) -> Path:
             target_name = entry["file"]
             staged_file = staging / target_name
             shutil.copy2(source, staged_file)
-            with sqlite3.connect(f"file:{staged_file.as_posix()}?mode=ro", uri=True) as db:
+            with sqlite3.connect(staged_file.resolve().as_uri() + "?mode=ro", uri=True) as db:
                 integrity = db.execute("PRAGMA integrity_check").fetchone()
             if not integrity or integrity[0] != "ok":
                 raise RuntimeError(f"Restored SQLite database failed integrity check: {target_name}")
