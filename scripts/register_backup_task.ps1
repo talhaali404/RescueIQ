@@ -21,7 +21,7 @@ Set-RestrictedAcl ([IO.Path]::GetFullPath($EncryptedRoot)) $true
 Set-RestrictedAcl ([IO.Path]::GetFullPath($StateRoot)) $true
 $script=Join-Path $repo "scripts\backup_orchestrator.py"
 $q=[string][char]34
-$argument=$q+$script+$q+" --backup-dir "+$q+$BackupRoot+$q+" --encrypted-dir "+$q+$EncryptedRoot+$q+" --key-file "+$q+$key+$q
+$argument=$q+$script+$q+" --backup-dir "+$q+$BackupRoot+$q+" --encrypted-dir "+$q+$EncryptedRoot+$q+" --key-file "+$q+$key+$q+" --state-dir "+$q+$StateRoot+$q
 $action=New-ScheduledTaskAction -Execute $Python -Argument $argument -WorkingDirectory $repo
 $time=[DateTime]::ParseExact($StartTime,"HH:mm",[Globalization.CultureInfo]::InvariantCulture)
 if ($Frequency -eq "Daily") { $trigger=New-ScheduledTaskTrigger -Daily -At $time } else { $day=[Enum]::Parse([DayOfWeek],$DayOfWeek); $trigger=New-ScheduledTaskTrigger -Weekly -DaysOfWeek $day -At $time }
