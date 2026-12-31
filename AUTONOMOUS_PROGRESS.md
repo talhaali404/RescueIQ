@@ -1506,3 +1506,17 @@ Commits:
 - `6a8488b78f0f7ce25388f4f3f8da920a41e7f281` — add native human session API.
 - `a471c5f9f3d8baba938a767f4a7707fe36c2e3d1` — register session routes after limiter setup.
 - `ac0d9a202b9a6b7feae490bd76e3d47217d67956` — wire password and CSRF dependencies.
+
+## Android human dispatch session and offer workflow (2026-12-31)
+
+- [x] Added native human sign-in against the dedicated mobile session API; the password is cleared from the input after successful sign-in and is not persisted.
+- [x] Stores the signed Flask session cookie and CSRF token inside the existing Android Keystore-backed AES-GCM state file, separate from the device bearer token.
+- [x] Added separate human-session sign-out and included human credentials in the full credential-erasure path.
+- [x] Added organization offer retrieval for ACTIVE organizations where the current member is ACTIVE and has OWNER, ADMIN or DISPATCHER role.
+- [x] Added native ACCEPT/REJECT controls that send the human cookie and CSRF header to the existing membership-authorized decision endpoint; the UI explicitly states that administrator confirmation is still required.
+- [ ] Android SDK build and runtime acceptance remain pending. Session expiry, CSRF, offline and physical-device behavior are not yet verified.
+- [ ] No tests, builds, lint, QA or security scans were run.
+
+Commits:
+- `90631454c5f38a18d29f3b72806755a561374484` — add encrypted native human sign-in.
+- `8bafe2e266538c5c811137af275dcfddea9f60f1` — add native offer accept/reject controls.
