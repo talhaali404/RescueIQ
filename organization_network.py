@@ -630,6 +630,38 @@ def install_organization_network(
         response.headers["Cache-Control"] = "no-store, max-age=0"
         return response
 
+    def publish_dispatch_event(organization_id, request_id, status):
+        """Publish a minimal organization-scoped hint after the DB commit."""
+        redis_url = (
+            os.environ.get("RESCUEIQ_REALTIME_REDIS_URL", "").strip()
+            or os.environ.get("RESCUEIQ_RATE_LIMIT_STORAGE_URI", "").strip()
+        )
+        if not redis_url.startswith(("redis://", "rediss://")):
+            return
+        try:
+            import redis
+            publisher = redis.Redis.from_url(
+                redis_url, socket_connect_timeout=2, socket_timeout=2,
+                decode_responses=True,
+            )
+            try:
+                publisher.publish(
+                    f"rescueiq:network:organization:{organization_id}:dispatch",
+                    json.dumps({
+                        "event_id": uuid.uuid4().hex,
+                        "organization_id": int(organization_id),
+                        "dispatch_id": int(request_id),
+                        "status": status,
+                        "updated_at": utc_text(),
+                    }, separators=(",", ":")),
+                )
+            finally:
+                publisher.close()
+        except Exception as exc:
+            # The database remains authoritative; a missed hint is recovered
+            # by the client's bounded REST refresh.
+            app.logger.warning("Dispatch event publish failed: %s", type(exc).__name__)
+
     def is_integrity_conflict(exc):
         """Recognize portable SQLite/PostgreSQL constraint failures."""
         sqlstate = getattr(exc, "sqlstate", None) or getattr(exc, "pgcode", None)
@@ -3506,6 +3538,86 @@ def install_organization_network(
                         pubsub.close()
                 except Exception:
                     app.logger.warning("Network conversation Pub/Sub cleanup failed")
+                finally:
+                    if client is not None:
+                        client.close()
+
+        response = Response(event_stream(), mimetype="text/event-stream")
+        response.headers["Cache-Control"] = "no-cache, no-store, private"
+        response.headers["X-Accel-Buffering"] = "no"
+        response.headers["Connection"] = "keep-alive"
+        return response
+
+    @bp.get("/api/network/organizations/<int(min=1,max=9223372036854775807):organization_id>/dispatch-events")
+    @login_required
+    @network_limit("30 per minute", methods=("GET",))
+    def organization_dispatch_events(organization_id):
+        redis_url = (
+            os.environ.get("RESCUEIQ_REALTIME_REDIS_URL", "").strip()
+            or os.environ.get("RESCUEIQ_RATE_LIMIT_STORAGE_URI", "").strip()
+        )
+        if not redis_url.startswith(("redis://", "rediss://")):
+            return json_error("Dispatch live updates are unavailable; refresh the dispatch list.", 503)
+        with connect() as db:
+            if session.get("role") != "admin" and not organization_member(organization_id, db=db):
+                return json_error("Active organization membership is required.", 403)
+
+        @stream_with_context
+        def event_stream():
+            client = None
+            pubsub = None
+            try:
+                import redis
+                client = redis.Redis.from_url(
+                    redis_url, socket_connect_timeout=3, socket_timeout=20,
+                    decode_responses=True,
+                )
+                pubsub = client.pubsub(ignore_subscribe_messages=True)
+                pubsub.subscribe(f"rescueiq:network:organization:{organization_id}:dispatch")
+                yield "event: ready\ndata: {}\n\n"
+                next_access_check = time.monotonic() + 15
+                while True:
+                    message = pubsub.get_message(timeout=1)
+                    if message and message.get("type") == "message":
+                        raw = message.get("data", "")
+                        if not isinstance(raw, str) or len(raw.encode("utf-8")) > 4096:
+                            continue
+                        try:
+                            payload_data = json.loads(raw)
+                        except (TypeError, json.JSONDecodeError):
+                            continue
+                        if (not isinstance(payload_data, dict)
+                                or set(payload_data) != {"event_id", "organization_id", "dispatch_id", "status", "updated_at"}
+                                or payload_data.get("organization_id") != organization_id
+                                or isinstance(payload_data.get("organization_id"), bool)
+                                or not isinstance(payload_data.get("dispatch_id"), int)
+                                or isinstance(payload_data.get("dispatch_id"), bool)
+                                or not 0 < payload_data["dispatch_id"] <= 9223372036854775807
+                                or payload_data.get("status") not in {"PENDING", "ACCEPTED", "REJECTED", "CONFIRMED", "CANCELLED"}
+                                or not isinstance(payload_data.get("event_id"), str)
+                                or len(payload_data["event_id"]) != 32
+                                or not isinstance(payload_data.get("updated_at"), str)
+                                or len(payload_data["updated_at"]) > 64):
+                            continue
+                        yield "event: dispatch\ndata: " + json.dumps(payload_data, separators=(",", ":")) + "\n\n"
+                    if time.monotonic() >= next_access_check:
+                        with connect() as db:
+                            if session.get("role") != "admin" and not organization_member(organization_id, db=db):
+                                yield "event: access_revoked\ndata: {}\n\n"
+                                break
+                        next_access_check = time.monotonic() + 15
+                        yield ": keep-alive\n\n"
+            except GeneratorExit:
+                raise
+            except Exception:
+                app.logger.warning("Organization dispatch event stream stopped")
+                yield "event: unavailable\ndata: {}\n\n"
+            finally:
+                try:
+                    if pubsub is not None:
+                        pubsub.close()
+                except Exception:
+                    app.logger.warning("Dispatch Pub/Sub cleanup failed")
                 finally:
                     if client is not None:
                         client.close()
