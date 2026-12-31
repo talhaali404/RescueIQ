@@ -129,6 +129,33 @@ def evaluate(rows, bins):
         precision = true_positive / predicted_count if predicted_count else 0.0
         recall = true_positive / support if support else 0.0
         per_category.append((label, support, predicted_count, precision, recall))
+    category_calibration = {}
+    for category in labels:
+        category_rows = [row for row in rows if row[1] == category]
+        if not category_rows:
+            continue
+        category_correct = [truth == predicted for truth, predicted, _ in category_rows]
+        category_brier = sum(
+            (confidence - float(hit)) ** 2
+            for hit, (_, _, confidence) in zip(category_correct, category_rows)
+        ) / len(category_rows)
+        category_buckets = defaultdict(list)
+        for hit, (_, _, confidence) in zip(category_correct, category_rows):
+            index = min(bins - 1, int(confidence * bins))
+            category_buckets[index].append((hit, confidence))
+        category_ece = 0.0
+        for values in category_buckets.values():
+            mean_confidence = sum(conf for _, conf in values) / len(values)
+            observed_accuracy = sum(bool(hit) for hit, _ in values) / len(values)
+            category_ece += len(values) / len(category_rows) * abs(
+                observed_accuracy - mean_confidence
+            )
+        category_calibration[category] = {
+            "predicted_count": len(category_rows),
+            "accuracy": sum(category_correct) / len(category_rows),
+            "brier": category_brier,
+            "ece": category_ece,
+        }
     return {
         "count": count,
         "accuracy": sum(correct) / count,
@@ -140,6 +167,7 @@ def evaluate(rows, bins):
         "per_category": per_category,
         "confusion_labels": labels,
         "confusion": confusion,
+        "category_calibration": category_calibration,
     }
 
 def main():
@@ -234,6 +262,13 @@ def main():
     print("Category | Support | Predicted | Precision | Recall")
     for category, support, predicted_count, precision, recall in result["per_category"]:
         print(f"{category} | {support} | {predicted_count} | {precision:.4f} | {recall:.4f}")
+    print("\nPredicted-category confidence calibration:")
+    print("Category | Predicted | Accuracy | Brier | ECE")
+    for category, metrics in sorted(result["category_calibration"].items()):
+        print(
+            f"{category} | {metrics['predicted_count']} | "
+            f"{metrics['accuracy']:.4f} | {metrics['brier']:.4f} | {metrics['ece']:.4f}"
+        )
     print("\nConfusion matrix (rows=true category, columns=predicted category):")
     labels = result["confusion_labels"]
     print("True \\ Pred | " + " | ".join(labels))
