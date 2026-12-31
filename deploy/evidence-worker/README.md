@@ -6,7 +6,7 @@ This stack is intended for a dedicated staging VM or private container host. It 
 
 - The clamav service runs the official ClamAV image with both clamd and the FreshClam daemon enabled.
 - FreshClam checks for signature updates 24 times per day and retains its database in the named clamav-signatures volume.
-- The daemon listens on TCP 3310 inside the Compose private bridge only. The Compose file uses expose, not ports; do not add a public port mapping.
+- The daemon listens on TCP 3310 inside the Compose private bridge. A host binding is limited to 127.0.0.1:3310 so a Flask process on the same host can connect; it is not bound to a public interface. Never change this to 0.0.0.0 or add a public firewall rule. Containerized app/worker services should use the private service name.
 - evidence-worker runs the scheduled rescan process and joins the same private network. The web application must reach ClamAV through a private network or authenticated private tunnel; a hosted serverless function cannot resolve the Compose-only service name.
 - The scanner is given a 4 GiB memory limit. ClamAV documentation recommends at least 3 GiB and preferably 4 GiB because signature engine reloads can temporarily increase memory use. Reserve additional host memory for the worker, OS and any colocated services.
 
@@ -34,7 +34,7 @@ Use a dedicated least-privilege storage identity. The storage bucket must remain
 3. Ensure the host has at least 4 GiB available for ClamAV alone, plus worker/OS headroom. A 6–8 GiB host is a practical starting point for this two-service stack, not a capacity guarantee.
 4. From the repository root, run: docker compose -f deploy/evidence-worker/docker-compose.yml up -d --build
 5. Check the Compose service state and logs for both daemons. Confirm FreshClam has completed an update and clamd reports ready.
-6. Configure the Flask web service's scanner host to the private DNS/service address reachable from that service. Do not use a public IP or expose TCP 3310 to the internet.
+6. Configure a host-based Flask process to use 127.0.0.1, or a containerized Flask process to use the private service name clamav on the shared network. Do not use a public IP or expose TCP 3310 to the internet.
 7. Run the read-only scripts/check_network_readiness.py from the application runtime to check PING/PONG and signature build-date freshness. It does not upload or scan a test file.
 8. Only after a separate approved staging acceptance exercise with safe test files should the component be marked operationally verified.
 
