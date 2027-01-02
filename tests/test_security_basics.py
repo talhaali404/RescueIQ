@@ -427,7 +427,7 @@ def test_production_rejects_short_secret_key():
     assert "at least 32 characters" in result.stderr
 
 
-def test_production_refuses_demo_mode():
+def test_production_refuses_sqlite_even_when_legacy_demo_flag_is_set():
     repo_root = Path(__file__).resolve().parents[1]
     temp_dir = tempfile.mkdtemp(prefix="rescueiq-demo-mode-")
     env = os.environ.copy()
@@ -451,7 +451,7 @@ def test_production_refuses_demo_mode():
         timeout=30,
     )
     assert result.returncode != 0
-    assert "RESCUEIQ_DEMO_MODE must be disabled" in result.stderr
+    assert "RESCUEIQ_DATABASE_URL" in result.stderr
 
 
 def test_production_refuses_to_start_without_secret_key():
