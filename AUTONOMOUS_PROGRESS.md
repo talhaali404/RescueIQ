@@ -50,7 +50,7 @@ PR: #53 — keep OPEN and DRAFT.
 ## Remaining implementation / acceptance work
 
 1. [blocked] Production malware scanning: the authenticated cloud-scanner adapter is implemented, but no approved scanner endpoint and credentials exist inside the Vercel + Supabase-only footprint. Production evidence upload remains fail-closed until a compatible scanner is approved and configured. Local ClamAV is development-only.
-2. [pending] Configure SMTP credentials and verify actual invitation email delivery. Source integration is complete; no credentials were changed and no email was sent during implementation.
+2. [pending] Verify SMTP authentication and actual invitation email delivery. Read-only Vercel inventory now shows all six SMTP configuration entries in both Preview and Production; secret values were not decrypted, no credentials were changed, and no email was sent.
 3. [pending] Confirm private evidence bucket policy, encryption-at-rest settings and provider-backed upload/download behavior.
 4. [pending] Confirm Vercel Preview/Production environment separation and runtime connectivity without exposing secrets.
 5. [pending] Complete browser, integration, performance, reliability and operational acceptance in an approved non-production environment when checks are authorized.
@@ -58,6 +58,8 @@ PR: #53 — keep OPEN and DRAFT.
 
 ## Latest implementation notes
 
+- New evidence object keys are namespaced by Vercel deployment environment (`production`, `preview`, or `development`) beneath the existing private evidence prefixes. This reduces cross-environment key collisions but is not a substitute for separate bucket/database isolation or provider-backed acceptance.
+- A read-only Vercel environment inventory on 2027-01-02 confirmed all six SMTP variable names are present in both Preview and Production. Secret values were not decrypted and actual SMTP authentication/delivery remains unverified.
 - SMTP invitation delivery was added using the existing `RESCUEIQ_SMTP_HOST`, `RESCUEIQ_SMTP_PORT`, `RESCUEIQ_SMTP_USERNAME`, `RESCUEIQ_SMTP_PASSWORD`, `RESCUEIQ_SMTP_FROM` and SSL settings. When delivery fails or SMTP is absent, the API retains the one-time private-token fallback.
 - The desktop portal hides the copy-token control after successful email delivery and displays the actual delivery result.
 - Network portal actions now preserve server-provided string IDs for organizations, dispatch offers and invitations instead of converting 64-bit database IDs to JavaScript numbers.
