@@ -95,7 +95,7 @@ In production mode:
 - Request bodies are limited to 1 MiB. Account names, email addresses, passwords and incident fields have server-side length/format bounds.
 - The primary application database can use PostgreSQL when `RESCUEIQ_DATABASE_URL` is configured and the optional Psycopg dependency is installed. Butterfly and Drone simulation stores remain separate SQLite databases.
 - Authenticated API responses use `Cache-Control: no-store` to reduce exposure through browser and intermediary caches.
-- The published demo administrator is not automatically created.
+- No preset administrator account is created.
 - Fictional sample incidents and sample response teams are not seeded.
 - On first startup, an administrator is created only when both production admin environment variables are supplied. If no admin exists, configure these values and restart.
 
