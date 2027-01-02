@@ -334,3 +334,10 @@
 .nen-device-enrollment{margin-top:10px}
 .nen-device-enrollment .nen-audit-table{min-width:560px}
 }
+
+@media(min-width:901px){
+.nen-live-status-breakdown{display:grid;gap:8px;margin-top:12px;padding:13px;border:1px solid #21445b;border-radius:9px;background:rgba(7,24,39,.72)}
+.nen-live-status-breakdown h4{margin:4px 0 0;color:#d8edf5;font-size:12px}
+.nen-live-status-breakdown .nen-audit-table{min-width:360px}
+.nen-live-status-breakdown .nen-audit-table td:last-child{text-align:right;font-variant-numeric:tabular-nums;color:#8ee1e7}
+}
