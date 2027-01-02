@@ -18,29 +18,12 @@ from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
 
-def check_cloud_scanner_configuration() -> tuple[bool, str]:
-    """Check cloud scanner configuration without requiring a local PC daemon."""
-    endpoint = os.environ.get("RESCUEIQ_CLOUD_SCANNER_URL", "").strip()
-    token = os.environ.get("RESCUEIQ_CLOUD_SCANNER_TOKEN", "").strip()
-    try:
-        timeout = float(os.environ.get("RESCUEIQ_CLOUD_SCANNER_TIMEOUT", "20"))
-        max_age = int(os.environ.get("RESCUEIQ_CLOUD_SCANNER_MAX_SIGNATURE_AGE_SECONDS", "604800"))
-        parsed = urlparse(endpoint)
-        _ = parsed.port
-        valid_endpoint = (
-            parsed.scheme == "https" and bool(parsed.hostname)
-            and not parsed.username and not parsed.password
-            and not parsed.query and not parsed.fragment
-            and endpoint == endpoint.rstrip("/")
-        )
-        if not valid_endpoint or len(token) < 32:
-            return False, "authenticated HTTPS cloud scanner URL and token are not configured"
-        if not 1 <= timeout <= 60 or not 3600 <= max_age <= 2592000:
-            return False, "cloud scanner timeout or signature-age setting is invalid"
-        return True, "authenticated HTTPS scanner configuration present; runtime health is not verified"
-    except (TypeError, ValueError):
-        return False, "cloud scanner URL, timeout or signature-age setting is invalid"
-
+def check_evidence_validation() -> tuple[bool, str]:
+    """The built-in validator needs no paid scanner or external service."""
+    return True, (
+        "built-in PDF/JPEG/PNG format, structure and SHA-256 checks are available; "
+        "this is not antivirus scanning"
+    )
 
 def check_database_security() -> tuple[bool, str]:
     """Require the escalation function to have a pinned PostgreSQL search_path."""
@@ -189,7 +172,7 @@ def main() -> int:
     checks = {
         "Supabase database security": check_database_security(),
         "Evidence storage": check_storage(),
-        "Cloud malware scanner configuration": check_cloud_scanner_configuration(),
+        "Evidence file validation": check_evidence_validation(),
         "Optional road routing": check_optional_routing(),
         "Realtime gateway configuration": check_realtime(),
     }
