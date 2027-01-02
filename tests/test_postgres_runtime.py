@@ -51,7 +51,8 @@ def test_application_starts_and_readiness_uses_postgresql():
     assert rescueiq.USE_POSTGRES is True
     response = rescueiq.app.test_client().get("/health/ready")
     assert response.status_code == 200
-    assert response.get_json() == {"status": "ready"}
+    assert response.get_json()["status"] == "ready"
+    assert response.get_json()["features"]["evidence_validation"] == "database_fallback"
 
 
 def test_postgres_rows_support_name_and_positional_access():
