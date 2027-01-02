@@ -147,7 +147,7 @@ def test_tenant_rls_filters_organizations_by_request_user():
             organization_ids = []
             for index, user_id in enumerate(user_ids):
                 db.execute(
-                    "SELECT pg_catalog.set_config('rescueiq.user_id', ?, true)",
+                    "SELECT pg_catalog.set_config('rescueiq.user_id', ?, false)",
                     (str(user_id),),
                 )
                 organization_id = db.execute("""
@@ -165,7 +165,7 @@ def test_tenant_rls_filters_organizations_by_request_user():
                 """, (organization_id, user_id))
 
             db.execute(
-                "SELECT pg_catalog.set_config('rescueiq.user_id', ?, true)",
+                "SELECT pg_catalog.set_config('rescueiq.user_id', ?, false)",
                 (str(user_ids[0]),),
             )
             visible = db.execute("SELECT id FROM organizations ORDER BY id").fetchall()
