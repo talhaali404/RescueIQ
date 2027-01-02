@@ -995,16 +995,23 @@ def process_escalations():
         db.commit()
 
 
-@app.route("/api/cron/evidence-rescan", methods=["POST"])
+@app.route("/api/cron/evidence-rescan", methods=["GET", "POST"])
 @limiter.exempt
 @csrf.exempt
 def vercel_cron_evidence_rescan():
     """Scan at most one due evidence object per authenticated cloud invocation."""
-    expected = os.environ.get("RESCUEIQ_EVIDENCE_CRON_SECRET", "").strip()
+    expected = (
+        os.environ.get("RESCUEIQ_EVIDENCE_CRON_SECRET", "").strip()
+        or os.environ.get("CRON_SECRET", "").strip()
+    )
     supplied = request.headers.get("X-RescueIQ-Evidence-Cron-Secret", "").strip()
+    if not supplied:
+        supplied = request.headers.get("Authorization", "").strip()
+    if supplied == expected:
+        supplied = f"Bearer {supplied}"
     if len(expected) < 32:
         return jsonify({"error": "evidence scheduler is not configured"}), 503
-    if not supplied or not secrets.compare_digest(supplied, expected):
+    if not secrets.compare_digest(supplied, f"Bearer {expected}"):
         return jsonify({"error": "unauthorized"}), 401
 
     try:
@@ -1062,7 +1069,7 @@ def vercel_cron_evidence_rescan():
         return jsonify({"status": "error"}), 500
 
 
-@app.route("/api/cron/escalations", methods=["POST"])
+@app.route("/api/cron/escalations", methods=["GET", "POST"])
 @limiter.exempt
 @csrf.exempt
 def vercel_cron_escalations():
@@ -2565,11 +2572,11 @@ def health_schedulers():
         return -5 <= age_seconds <= stale_after
 
     try:
-        raw_threshold = os.environ.get("RESCUEIQ_SCHEDULER_STALE_SECONDS", "180").strip()
+        raw_threshold = os.environ.get("RESCUEIQ_SCHEDULER_STALE_SECONDS", "90000").strip()
         if not raw_threshold.isascii() or not raw_threshold.isdecimal():
             raise RuntimeError("Scheduler heartbeat threshold is invalid.")
         stale_after = int(raw_threshold)
-        if not 60 <= stale_after <= 86400:
+        if not 60 <= stale_after <= 172800:
             raise RuntimeError("Scheduler heartbeat threshold is outside the allowed range.")
 
         evidence_secret = os.environ.get("RESCUEIQ_EVIDENCE_CRON_SECRET", "").strip()
