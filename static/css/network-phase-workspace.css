@@ -230,3 +230,6 @@
 .nen-unit-filters select{min-width:105px;max-width:145px;padding:7px 9px;border:1px solid #29495d;border-radius:7px;background:#0a1b2a;color:#d9e9ef;font:inherit;text-transform:none;letter-spacing:normal}
 .nen-unit-filters .nen-unit-search{min-width:150px}
 .nen-unit-filters .nen-unit-search input{width:100%;padding:7px 9px;border:1px solid #29495d;border-radius:7px;background:#0a1b2a;color:#d9e9ef;font:inherit}
+
+/* Phase 04 message composer counter */
+.nen-chat-char-count{align-self:center;color:#64869a;font-size:8px;white-space:nowrap;font-variant-numeric:tabular-nums}
