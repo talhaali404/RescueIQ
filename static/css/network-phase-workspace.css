@@ -237,3 +237,7 @@
 /* Human-review gate for dispatch offer preparation */
 .nen-action-btn:disabled,.nen-action-btn[aria-disabled="true"]{opacity:.42;cursor:not-allowed;filter:saturate(.45);box-shadow:none}
 .nen-action-btn:disabled:hover,.nen-action-btn[aria-disabled="true"]:hover{transform:none}
+
+/* Phase 07 audit event-type filter */
+.nen-audit-type select{min-width:112px;padding:7px 9px;border:1px solid #29495d;border-radius:7px;background:#0a1b2a;color:#d9e9ef;font:inherit;font-size:9px}
+.nen-agency-draft .nen-action-btn{justify-self:start;padding:5px 8px;font-size:8px}
