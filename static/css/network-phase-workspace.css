@@ -249,3 +249,6 @@
 /* Phase 02 operator review draft actions */
 .nen-review-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
 .nen-review-actions .nen-action-btn{font-size:8px;padding:7px 10px}
+
+/* Tracking map fallback when the map library cannot load */
+.nen-leaflet-map:not(:has(.leaflet-container)){display:flex;align-items:center;justify-content:center;padding:28px;color:#9ab4c3;text-align:center;font-size:11px;line-height:1.7}
