@@ -206,3 +206,11 @@
 .nen-chat-main>header .nen-chat-search{width:170px;min-width:120px;min-height:32px;padding:7px 9px;border:1px solid #29465c;border-radius:7px;background:#071625;color:#e4f1f7;font:9px 'DM Sans',sans-serif}
 .nen-chat-main>header .nen-chat-search:focus{outline:2px solid rgba(74,199,216,.24);border-color:#4ac7d8}
 .nen-chat-message[hidden]{display:none}
+
+/* Phase 05 agency engagement draft history */
+.nen-agency-draft-list{display:grid;gap:7px;margin-top:12px}
+.nen-agency-draft-list>small{color:#6f8da0;font-size:8px}
+.nen-agency-draft{display:grid;gap:4px;padding:9px 10px;border:1px solid #24475c;border-radius:8px;background:#0a1c2b}
+.nen-agency-draft>b{color:#d9edf2;font-size:10px}
+.nen-agency-draft>small{color:#77b9c4;font-size:8px}
+.nen-agency-draft>p{margin:2px 0;color:#a4bac7;font-size:9px;line-height:1.5;overflow-wrap:anywhere}
