@@ -2337,15 +2337,42 @@ def install_organization_network(
         if page is None:
             return json_error("limit must be 1–500 and offset must be between 0 and 1000000.")
         limit, offset = page
+        raw_search = request.args.get("q", "")
+        if not isinstance(raw_search, str) or len(raw_search) > 200:
+            return json_error("Unit search must be 200 characters or fewer.")
+        search = raw_search.strip().lower()
+        unit_type = request.args.get("unit_type", "ALL").strip().upper()
+        availability = request.args.get("availability", "ALL").strip().upper()
+        if unit_type not in {"ALL", *unit_types}:
+            return json_error("Select a valid response unit type.")
+        if availability not in {"ALL", "AVAILABLE", "BUSY", "OFFLINE", "MAINTENANCE"}:
+            return json_error("Select a valid unit availability filter.")
+        where = ["organization_id=?"]
+        params = [organization_id]
+        if search:
+            pattern = f"%{search}%"
+            where.append("(LOWER(unit_name) LIKE ? OR LOWER(COALESCE(registration_code, '')) LIKE ? OR LOWER(unit_type) LIKE ?)")
+            params.extend((pattern, pattern, pattern))
+        if unit_type != "ALL":
+            where.append("unit_type=?")
+            params.append(unit_type)
+        if availability != "ALL":
+            where.append("availability=?")
+            params.append(availability)
+        where_sql = " AND ".join(where)
         with connect() as db:
-            rows = db.execute("""
+            rows = db.execute(f"""
                 SELECT id, CAST(id AS TEXT) AS id_string,
                        unit_name, unit_type, registration_code, latitude,
                        longitude, availability, last_seen_at, created_at
-                FROM organization_units WHERE organization_id=?
+                FROM organization_units WHERE {where_sql}
                 ORDER BY unit_name, id LIMIT ? OFFSET ?
-            """, (organization_id, limit + 1, offset)).fetchall()
-        return page_response("units", rows, limit, offset)
+            """, (*params, limit + 1, offset)).fetchall()
+            total_count = db.execute(
+                f"SELECT COUNT(*) AS total_count FROM organization_units WHERE {where_sql}",
+                tuple(params),
+            ).fetchone()["total_count"]
+        return page_response("units", rows, limit, offset, {"total_count": int(total_count)})
 
     @bp.post("/api/network/units/<int(min=1,max=9223372036854775807):unit_id>/location")
     @login_required
