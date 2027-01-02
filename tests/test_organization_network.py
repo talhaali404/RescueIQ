@@ -477,15 +477,23 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     assert received.status_code == 200
     assert received.get_json()["dispatch_requests"][0]["status"] == "PENDING"
 
-    # Inbox filters return matching totals, validate lifecycle states, and
-    # never expose a different organization's offers.
+    # The filtered total must count all matches, not just the requested page.
+    for index in range(2):
+        extra_incident = rescueiq.create_incident_for_test if hasattr(rescueiq, "create_incident_for_test") else None
+        with rescueiq.connect() as db:
+            extra = db.execute("""
+                INSERT INTO dispatch_requests(
+                    incident_id, organization_id, requested_by, status, message, created_at
+                ) VALUES (?, ?, ?, 'PENDING', ?, ?) RETURNING id
+            """, (incident_id, organization_id, user_id, f"Please review follow-up {index}", rescueiq.utc_text())).fetchone()
+        assert extra is not None
     filtered_inbox = client.get(
         f"/api/network/dispatch-requests?organization_id={organization_id}"
         "&q=Please%20review&status=PENDING&limit=1&offset=0"
     )
     assert filtered_inbox.status_code == 200
-    assert filtered_inbox.get_json()["pagination"]["total_count"] == 1
-    assert filtered_inbox.get_json()["dispatch_requests"][0]["id"] == request_id
+    assert len(filtered_inbox.get_json()["dispatch_requests"]) == 1
+    assert filtered_inbox.get_json()["pagination"]["total_count"] == 3
     empty_inbox = client.get(
         f"/api/network/dispatch-requests?organization_id={organization_id}"
         "&q=does-not-match&status=ALL"
@@ -501,6 +509,7 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
         f"/api/network/dispatch-requests?organization_id={organization_id}"
     )
     assert unrelated_inbox.status_code == 403
+
     oversized_organization_filter = client.get(
         "/api/network/dispatch-requests?organization_id=9223372036854775808"
     )
