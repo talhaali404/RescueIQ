@@ -49,10 +49,10 @@ PR: #53 — keep OPEN and DRAFT.
 
 ## Remaining implementation / acceptance work
 
-1. [pending] Complete authorized evidence upload/download acceptance. The source now falls back to storing bounded evidence bytes in the existing database when Supabase Storage S3 credentials are absent, so separate storage keys are not a university-demo prerequisite.
-2. [optional] Verify SMTP delivery. Invitation creation already has a private one-time token fallback, so email delivery is not required for the university demonstration.
-3. [pending] Confirm Vercel Preview/Production environment separation and runtime connectivity without exposing secrets.
-4. [pending] Complete browser and integration acceptance when explicitly requested; no tests/builds/QA have been run under the current instruction.
+1. [pending runtime acceptance] Confirm evidence upload, rescan and download in the existing Preview environment. If Supabase Storage S3 credentials are absent, apply migration 019 first; if Storage is fully configured, the existing Storage path does not require migration 019. No live migration or evidence test object has been run.
+2. [optional / out of demo scope] SMTP delivery verification. Invitation creation has a private one-time token fallback, so email is not required for the university demonstration.
+3. [production-only] Preview/Production isolation and runtime connectivity review. The university demo does not require a production-grade multi-environment setup.
+4. [pending acceptance] Browser and integration acceptance remains unrun under the user's no-tests/no-QA instruction.
 5. [out of demo scope] Real agency identity and operating agreements. Government/agency planning remains clearly labelled as a concept and no external agency is represented as connected.
 
 ## University demonstration scope — 2027-01-02
@@ -126,3 +126,11 @@ PR: #53 — keep OPEN and DRAFT.
 
 - Readiness now distinguishes configured Supabase Storage from the database fallback. The dependency preflight accepts the existing PostgreSQL fallback when optional Storage keys are absent and reports migration 019 as the only prerequisite for that path.
 - Evidence upload inserts and rescan/download reads access `content_bytes` only for `database://` objects. The existing Supabase Storage path remains independent of migration 019.
+
+## Current source implementation estimate — university demo
+
+- Frontend source: approximately 99%.
+- Backend source and API wiring: approximately 98%.
+- Evidence and database fallback integration source: approximately 98%.
+- Overall university-demo source implementation: approximately 98%.
+- These are code-completion estimates only. They are not runtime acceptance or production-readiness claims.
