@@ -4260,6 +4260,11 @@ def install_organization_network(
         with connect() as db:
             if not conversation_access(db, conversation_id):
                 return json_error("You do not have access to this incident conversation.", 403)
+            raw_search = request.args.get("search", "")
+            if not isinstance(raw_search, str) or len(raw_search) > 200:
+                return json_error("search must be 200 characters or fewer.")
+            search_term = raw_search.strip()
+            search_pattern = "%" + search_term.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
             raw_after_id = request.args.get("after_id")
             raw_before_id = request.args.get("before_id")
             if raw_after_id is not None and raw_before_id is not None:
@@ -4275,8 +4280,9 @@ def install_organization_network(
                            m.message_text, m.created_at
                     FROM network_messages m JOIN users u ON u.id=m.sender_user_id
                     WHERE m.conversation_id=? AND m.id<?
+                      AND (?='' OR LOWER(m.message_text) LIKE LOWER(?) ESCAPE '!')
                     ORDER BY m.id DESC LIMIT 101
-                """, (conversation_id, cursor_id)).fetchall()
+                """, (conversation_id, cursor_id, search_term, search_pattern)).fetchall()
                 has_more = len(rows) > 100
                 rows = list(reversed(rows[:100]))
             elif raw_after_id is None:
@@ -4284,8 +4290,10 @@ def install_organization_network(
                     SELECT m.id, CAST(m.id AS TEXT) AS id_string, m.sender_user_id, u.name AS sender_name,
                            m.message_text, m.created_at
                     FROM network_messages m JOIN users u ON u.id=m.sender_user_id
-                    WHERE m.conversation_id=? ORDER BY m.id DESC LIMIT 101
-                """, (conversation_id,)).fetchall()
+                    WHERE m.conversation_id=?
+                      AND (?='' OR LOWER(m.message_text) LIKE LOWER(?) ESCAPE '!')
+                    ORDER BY m.id DESC LIMIT 101
+                """, (conversation_id, search_term, search_pattern)).fetchall()
                 has_more = len(rows) > 100
                 rows = list(reversed(rows[:100]))
             else:
@@ -4294,8 +4302,9 @@ def install_organization_network(
                            m.message_text, m.created_at
                     FROM network_messages m JOIN users u ON u.id=m.sender_user_id
                     WHERE m.conversation_id=? AND m.id>?
+                      AND (?='' OR LOWER(m.message_text) LIKE LOWER(?) ESCAPE '!')
                     ORDER BY m.id ASC LIMIT 101
-                """, (conversation_id, cursor_id)).fetchall()
+                """, (conversation_id, cursor_id, search_term, search_pattern)).fetchall()
                 has_more = len(rows) > 100
                 rows = rows[:100]
         messages = [dict(row) for row in rows]
