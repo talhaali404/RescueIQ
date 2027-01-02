@@ -34,25 +34,13 @@ Inspection date: 2027-01-02. Only variable names, types and target scopes were i
 | `GEMINI_API_KEY` | Preview, Production (separate entries) | Values not read |
 | `RESCUEIQ_ADMIN_EMAIL`, `RESCUEIQ_ADMIN_PASSWORD` | Preview, Production (separate entries) | Values not read |
 
-## Missing cloud-infrastructure variables
+## Optional advanced integrations (not required for the university demo)
 
-The current environment-name inventory does not include:
+- `RESCUEIQ_CLOUD_SCANNER_URL` and `RESCUEIQ_CLOUD_SCANNER_TOKEN`: optional external antivirus adapter for a future advanced deployment. The demo uses built-in PDF/JPEG/PNG format, structure and SHA-256 checks and does not require these values.
+- `RESCUEIQ_RATE_LIMIT_STORAGE_URI`: optional shared rate-limit backend; the configured fallback must be reviewed before real production traffic.
+- Cloud backup/replication/KMS configuration: deferred beyond the university demonstration. Do not provision Cloud Run, GCP or another provider for this demo.
 
-- `RESCUEIQ_CLOUD_SCANNER_URL`
-- `RESCUEIQ_CLOUD_SCANNER_TOKEN`
-- `RESCUEIQ_CLOUD_SCANNER_TIMEOUT`
-- `RESCUEIQ_CLOUD_SCANNER_MAX_SIGNATURE_AGE_SECONDS`
-- `RESCUEIQ_CLOUD_SCANNER_AUTH_MODE`
-- `RESCUEIQ_GOOGLE_WIF_AUDIENCE`
-- `RESCUEIQ_VERCEL_OIDC_AUDIENCE`
-- `RESCUEIQ_GOOGLE_SERVICE_ACCOUNT_EMAIL`
-- `RESCUEIQ_CLOUD_SCANNER_IAM_AUDIENCE`
-
-Vercel's per-request OIDC token is supplied in the `x-vercel-oidc-token` request header after enabling OIDC in project Security settings; do not create a `VERCEL_OIDC_TOKEN` environment variable.
-- `RESCUEIQ_RATE_LIMIT_STORAGE_URI`
-- Cloud backup/replication/KMS configuration (these belong in Secret Manager for Cloud Run Jobs, not Vercel request functions)
-
-No placeholder values were inserted. The cloud scanner is source-prepared but not provisioned; the shared PostgreSQL rate-limit migration is not applied.
+No placeholder values were inserted and no environment values were changed.
 
 ## Evidence rescan scheduler variables (new source contract)
 
@@ -75,7 +63,7 @@ Before any preview or production deployment:
 2. Split `SECRET_KEY`, cron secrets, and `RESCUEIQ_PUBLIC_BASE_URL` between Preview and Production after explicit authorization and after all callers are inventoried.
 3. Use a separate private evidence bucket (or an explicitly isolated prefix with verified policies) for Preview; production evidence must never be mixed with preview data.
 4. Keep S3 credentials server-only. They bypass Supabase Storage RLS and must never be placed in client bundles.
-5. Configure the cloud scanner URL/token only after its Cloud Run service and ingress/auth model are approved.
+5. No cloud scanner configuration is required for the university demo; built-in file validation is the selected scope.
 6. Configure a shared PostgreSQL or managed distributed rate-limit backend before real production traffic; do not use per-instance memory counters.
 7. Keep `RESCUEIQ_DEMO_MODE=0` for both hosted environments and verify the actual value in Vercel without disclosing secrets.
 
