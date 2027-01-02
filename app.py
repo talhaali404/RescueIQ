@@ -2140,9 +2140,18 @@ def login():
             return render_template("login.html")
 
         with connect() as db:
-            user = db.execute(
-                "SELECT * FROM users WHERE email=?", (email,)
-            ).fetchone()
+            if USE_POSTGRES:
+                # The tenant runtime role intentionally has no direct access to
+                # the legacy users table. This narrowly scoped SECURITY DEFINER
+                # function returns only the matching account needed for login.
+                user = db.execute(
+                    "SELECT * FROM rescueiq_private.find_user_for_login(?)",
+                    (email,),
+                ).fetchone()
+            else:
+                user = db.execute(
+                    "SELECT * FROM users WHERE email=?", (email,)
+                ).fetchone()
 
         if user and verify_password(user["password"], password):
             if user["role"] == "admin" and (ADMIN_MFA_REQUIRED or user["totp_enabled"]):
