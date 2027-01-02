@@ -2046,38 +2046,40 @@ def install_organization_network(
         if not isinstance(raw_search, str) or len(raw_search) > 200:
             return json_error("Invitation search must be 200 characters or fewer.")
         search = raw_search.strip().lower()
+        status_filter = request.args.get("status", "ALL").strip().upper()
+        if status_filter not in {"ALL", "PENDING", "ACCEPTED", "EXPIRED", "REVOKED"}:
+            return json_error("Select a valid invitation status filter.")
+        where = ["organization_id=?"]
+        params = [organization_id]
+        if search:
+            pattern = f"%{search}%"
+            where.append("(LOWER(invited_email) LIKE ? OR LOWER(member_role) LIKE ?)")
+            params.extend((pattern, pattern))
+        now = utc_text()
+        status_conditions = {
+            "PENDING": "accepted_at IS NULL AND revoked_at IS NULL AND expires_at>?",
+            "ACCEPTED": "accepted_at IS NOT NULL",
+            "EXPIRED": "accepted_at IS NULL AND revoked_at IS NULL AND expires_at<=?",
+            "REVOKED": "revoked_at IS NOT NULL",
+        }
+        if status_filter != "ALL":
+            where.append(status_conditions[status_filter])
+            if status_filter in {"PENDING", "EXPIRED"}:
+                params.append(now)
+        where_sql = " AND ".join(where)
         with connect() as db:
-            if search:
-                pattern = f"%{search}%"
-                rows = db.execute("""
-                    SELECT id, CAST(id AS TEXT) AS id_string,
-                           invited_email, member_role, invited_by, created_at,
-                           expires_at, revoked_at, accepted_at, accepted_by
-                    FROM organization_invitations
-                    WHERE organization_id=?
-                      AND (LOWER(invited_email) LIKE ? OR LOWER(member_role) LIKE ?)
-                    ORDER BY id DESC LIMIT ? OFFSET ?
-                """, (organization_id, pattern, pattern, limit + 1, offset)).fetchall()
-            else:
-                rows = db.execute("""
-                    SELECT id, CAST(id AS TEXT) AS id_string,
-                           invited_email, member_role, invited_by, created_at,
-                           expires_at, revoked_at, accepted_at, accepted_by
-                    FROM organization_invitations
-                    WHERE organization_id=?
-                    ORDER BY id DESC LIMIT ? OFFSET ?
-                """, (organization_id, limit + 1, offset)).fetchall()
-            if search:
-                total_count = db.execute("""
-                    SELECT COUNT(*) AS total_count FROM organization_invitations
-                    WHERE organization_id=?
-                      AND (LOWER(invited_email) LIKE ? OR LOWER(member_role) LIKE ?)
-                """, (organization_id, pattern, pattern)).fetchone()["total_count"]
-            else:
-                total_count = db.execute(
-                    "SELECT COUNT(*) AS total_count FROM organization_invitations WHERE organization_id=?",
-                    (organization_id,),
-                ).fetchone()["total_count"]
+            rows = db.execute(f"""
+                SELECT id, CAST(id AS TEXT) AS id_string,
+                       invited_email, member_role, invited_by, created_at,
+                       expires_at, revoked_at, accepted_at, accepted_by
+                FROM organization_invitations
+                WHERE {where_sql}
+                ORDER BY id DESC LIMIT ? OFFSET ?
+            """, (*params, limit + 1, offset)).fetchall()
+            total_count = db.execute(
+                f"SELECT COUNT(*) AS total_count FROM organization_invitations WHERE {where_sql}",
+                tuple(params),
+            ).fetchone()["total_count"]
         return page_response("invitations", rows, limit, offset, {"total_count": int(total_count)})
 
     @bp.post("/api/network/organizations/<int(min=1,max=9223372036854775807):organization_id>/invitations")
