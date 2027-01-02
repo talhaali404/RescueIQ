@@ -4261,31 +4261,48 @@ def install_organization_network(
             if not conversation_access(db, conversation_id):
                 return json_error("You do not have access to this incident conversation.", 403)
             raw_after_id = request.args.get("after_id")
-            after_id = request.args.get("after_id", default=0, type=int)
-            if (after_id < 0 or after_id > 9223372036854775807
-                    or (raw_after_id is not None and str(after_id) != raw_after_id)):
-                return json_error("after_id must be a non-negative 64-bit integer.")
-            if raw_after_id is None:
+            raw_before_id = request.args.get("before_id")
+            if raw_after_id is not None and raw_before_id is not None:
+                return json_error("Use either after_id or before_id, not both.")
+            raw_cursor = raw_before_id if raw_before_id is not None else raw_after_id
+            cursor_id = request.args.get("before_id" if raw_before_id is not None else "after_id", default=0, type=int)
+            if (cursor_id < 0 or cursor_id > 9223372036854775807
+                    or (raw_cursor is not None and str(cursor_id) != raw_cursor)):
+                return json_error("Message cursor must be a non-negative 64-bit integer.")
+            if raw_before_id is not None:
                 rows = db.execute("""
                     SELECT m.id, CAST(m.id AS TEXT) AS id_string, m.sender_user_id, u.name AS sender_name,
                            m.message_text, m.created_at
                     FROM network_messages m JOIN users u ON u.id=m.sender_user_id
-                    WHERE m.conversation_id=? ORDER BY m.id DESC LIMIT 100
+                    WHERE m.conversation_id=? AND m.id<?
+                    ORDER BY m.id DESC LIMIT 101
+                """, (conversation_id, cursor_id)).fetchall()
+                has_more = len(rows) > 100
+                rows = list(reversed(rows[:100]))
+            elif raw_after_id is None:
+                rows = db.execute("""
+                    SELECT m.id, CAST(m.id AS TEXT) AS id_string, m.sender_user_id, u.name AS sender_name,
+                           m.message_text, m.created_at
+                    FROM network_messages m JOIN users u ON u.id=m.sender_user_id
+                    WHERE m.conversation_id=? ORDER BY m.id DESC LIMIT 101
                 """, (conversation_id,)).fetchall()
-                rows = list(reversed(rows))
+                has_more = len(rows) > 100
+                rows = list(reversed(rows[:100]))
             else:
                 rows = db.execute("""
                     SELECT m.id, CAST(m.id AS TEXT) AS id_string, m.sender_user_id, u.name AS sender_name,
                            m.message_text, m.created_at
                     FROM network_messages m JOIN users u ON u.id=m.sender_user_id
                     WHERE m.conversation_id=? AND m.id>?
-                    ORDER BY m.id ASC LIMIT 100
-                """, (conversation_id, after_id)).fetchall()
+                    ORDER BY m.id ASC LIMIT 101
+                """, (conversation_id, cursor_id)).fetchall()
+                has_more = len(rows) > 100
+                rows = rows[:100]
         messages = [dict(row) for row in rows]
-        next_after_id = messages[-1]["id"] if messages else after_id
+        next_after_id = messages[-1]["id"] if messages else cursor_id
         return jsonify({"messages": messages, "next_after_id": next_after_id,
                         "next_after_id_string": str(next_after_id),
-                        "has_more": raw_after_id is not None and len(messages) == 100})
+                        "has_more": has_more})
 
     @bp.route("/api/network/conversations/<int(min=1,max=9223372036854775807):conversation_id>/read", methods=["GET", "POST"])
     @login_required
