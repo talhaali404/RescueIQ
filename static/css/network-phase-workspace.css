@@ -450,3 +450,9 @@
   .nen-workspace .nen-chat-load-more{width:100%;justify-content:center;margin:7px 0 10px;min-height:32px;font-size:9px}
   .nen-workspace .nen-chat-load-more[hidden]{display:none!important}
 }
+
+/* Conversation history paging — desktop only. */
+@media(min-width:901px){
+  .nen-workspace .nen-chat-load-older{display:block;margin:0 auto 8px;min-height:30px;font-size:9px}
+  .nen-workspace .nen-chat-load-older[hidden]{display:none!important}
+}
