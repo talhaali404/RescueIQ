@@ -135,7 +135,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn secondary" type="submit">Mark all as read</button>
     </form>{% endif %}
-    {% if notifications %}<form method="post" action="{{ url_for('delete_all_notifications') }}">
+    {% if notifications %}<form method="post" action="{{ url_for('delete_all_notifications') }}" onsubmit="return confirm('Clear your entire notification history? This cannot be undone.');">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn danger" type="submit">Clear history</button>
     </form>{% endif %}
