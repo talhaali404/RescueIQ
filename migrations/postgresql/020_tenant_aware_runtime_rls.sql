@@ -19,8 +19,39 @@ END
 $grant_runtime$;
 
 GRANT USAGE ON SCHEMA public TO rescueiq_app_runtime;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO rescueiq_app_runtime;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO rescueiq_app_runtime;
+
+-- Grant data access only to tables protected by the policies below. Do not
+-- grant schema-wide privileges: unrelated legacy tables (users, incidents,
+-- reset tokens, audit records, etc.) must remain inaccessible to this role.
+DO $runtime_grants$
+DECLARE
+    t TEXT;
+    sequence_name TEXT;
+BEGIN
+    FOREACH t IN ARRAY ARRAY[
+        'butterfly_runs','drone_missions','rescue_drones','simulated_victims',
+        'organizations','organization_members','organization_invitations',
+        'organization_units','dispatch_requests','vehicle_location_history',
+        'organization_unit_devices','organization_device_telemetry_receipts',
+        'network_conversations','network_messages',
+        'organization_conversation_reads','organization_evidence'
+    ] LOOP
+        EXECUTE format(
+            'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.%I TO rescueiq_app_runtime',
+            t
+        );
+        sequence_name := pg_catalog.pg_get_serial_sequence(
+            format('public.%I', t), 'id'
+        );
+        IF sequence_name IS NOT NULL THEN
+            EXECUTE format(
+                'GRANT USAGE, SELECT ON SEQUENCE %s TO rescueiq_app_runtime',
+                sequence_name
+            );
+        END IF;
+    END LOOP;
+END
+$runtime_grants$;
 
 CREATE SCHEMA IF NOT EXISTS rescueiq_private;
 REVOKE ALL ON SCHEMA rescueiq_private FROM PUBLIC, anon, authenticated;
