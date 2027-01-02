@@ -6,9 +6,6 @@
 .audit-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .audit-controls label{display:flex;align-items:center;gap:8px;color:var(--muted,#9aa4b2);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
 .audit-controls select{min-width:150px;max-width:100%}
-.audit-controls input{min-width:220px;max-width:100%}
-.audit-controls label:first-child{flex:1 1 240px}
-.audit-controls label:first-child input{width:100%;margin-top:5px}
 .audit-item[hidden]{display:none!important}
 @media(max-width:700px){
  .audit-subtitle{font-size:clamp(9px,2.7vw,12px);letter-spacing:-.02em}
@@ -26,9 +23,6 @@
   <span class="mini-pill"><span id="auditVisibleCount">{{ events|length }}</span> / {{ events|length }} EVENTS</span>
  </div>
  <div class="audit-controls" style="padding:0 0 16px">
-  <label>Search activity
-   <input id="auditSearch" type="search" maxlength="120" placeholder="Search event, user or record…" aria-label="Search audit activity">
-  </label>
   <label>Filter type
    <select id="auditTypeFilter" aria-label="Filter activity type">
     <option value="all">All activity</option>
@@ -64,7 +58,6 @@
  const list=document.getElementById('auditList');
  if(!list)return;
  const typeFilter=document.getElementById('auditTypeFilter');
- const searchInput=document.getElementById('auditSearch');
  const sortSelect=document.getElementById('auditSort');
  const count=document.getElementById('auditVisibleCount');
  const empty=document.getElementById('auditNoResults');
@@ -78,8 +71,7 @@
  };
  const apply=()=>{
   const selected=typeFilter.value;
-  const query=(searchInput?.value||'').trim().toLocaleLowerCase();
-  const visible=items.filter(item=>(selected==='all'||classify(item)===selected)&&(!query||item.textContent.toLocaleLowerCase().includes(query)));
+  const visible=items.filter(item=>selected==='all'||classify(item)===selected);
   items.forEach(item=>item.hidden=!visible.includes(item));
   visible.sort((a,b)=>{
    const ta=Date.parse(a.dataset.date)||0;
@@ -91,7 +83,6 @@
   empty.hidden=visible.length!==0;
   list.hidden=visible.length===0;
  };
- searchInput?.addEventListener('input',apply);
  typeFilter.addEventListener('change',apply);
  sortSelect.addEventListener('change',apply);
  apply();
