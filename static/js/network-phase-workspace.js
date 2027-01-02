@@ -52,6 +52,9 @@ function updateAnalytics(){const period=$('nenAnalyticsPeriod').value,region=$('
 ['nenAnalyticsPeriod','nenAnalyticsRegion'].forEach(id=>$(id)?.addEventListener('change',updateAnalytics));
 updateAnalytics();
 root.querySelectorAll('.nen-checklist input[type="checkbox"]').forEach(box=>box.addEventListener('change',()=>{const total=root.querySelectorAll('.nen-checklist input[type="checkbox"]').length,done=root.querySelectorAll('.nen-checklist input[type="checkbox"]:checked').length;$('nenAgencyFeedback').textContent='Readiness checklist: '+done+' of '+total+' items reviewed. This is a local planning aid, not agency authorization.';}));
+const securityChecks=[...root.querySelectorAll('.nen-security-check')];
+function updateSecurityProgress(){const done=securityChecks.filter(item=>item.checked).length;$('nenSecurityProgress').textContent=done+' / '+securityChecks.length+' reviewed';}
+securityChecks.forEach(item=>item.addEventListener('change',updateSecurityProgress));
 $('nenAuditExport')?.addEventListener('click',()=>{const rows=[...$('nenAuditRows').querySelectorAll('tr:not([hidden])')].map(row=>[...row.cells].map(cell=>'"'+cell.textContent.trim().replace(/"/g,'""')+'"').join(','));const csv=['Event,Actor,Resource,Result,Time',...rows].join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));const link=document.createElement('a');link.href=url;link.download='rescueiq-sample-audit.csv';link.click();URL.revokeObjectURL(url);});
 $('nenAuditSearch')?.addEventListener('input',event=>{const q=event.target.value.trim().toLowerCase();$('nenAuditRows').querySelectorAll('tr').forEach(row=>{row.hidden=!row.textContent.toLowerCase().includes(q);});});
 tabs.forEach(tab=>{tab.setAttribute('aria-selected',String(tab.classList.contains('is-active')));tab.tabIndex=tab.classList.contains('is-active')?0:-1;});
