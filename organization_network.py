@@ -1711,12 +1711,19 @@ def install_organization_network(
                     SELECT id FROM organization_evidence
                     WHERE organization_id=? AND status='APPROVED'{lock_clause}
                 """, (organization_id,)).fetchall()
-                approved_evidence = db.execute("""
-                    SELECT COUNT(*) FROM organization_evidence
-                    WHERE organization_id=? AND status='APPROVED' AND scan_status='CLEAN'
-                """, (organization_id,)).fetchone()[0]
-                if approved_evidence < 1:
-                    return json_error("Approve at least one private verification document with a CLEAN malware-scan status before activating this organization.", 409)
+                evidence_state = db.execute("""
+                    SELECT COUNT(*) AS approved_count,
+                           SUM(CASE WHEN scan_status='CLEAN' THEN 1 ELSE 0 END) AS clean_count
+                    FROM organization_evidence
+                    WHERE organization_id=? AND status='APPROVED'
+                """, (organization_id,)).fetchone()
+                approved_count = int(evidence_state["approved_count"] or 0)
+                clean_count = int(evidence_state["clean_count"] or 0)
+                if approved_count < 1 or clean_count != approved_count:
+                    return json_error(
+                        "Every approved verification document must have a CLEAN malware-scan status before activating this organization. Resolve any pending or quarantined scan first.",
+                        409,
+                    )
             updated = db.execute("""
                 UPDATE organizations SET status=?, reviewed_by=?, reviewed_at=?, review_note=?
                 WHERE id=? AND status=?
