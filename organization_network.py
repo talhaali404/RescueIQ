@@ -3904,12 +3904,23 @@ def install_organization_network(
         status = str(request.args.get("status", "ALL")).strip().upper()
         if status not in {"PENDING", "ACCEPTED", "REJECTED", "CONFIRMED", "CANCELLED", "ALL"}:
             return json_error("Invalid dispatch request status.")
+        raw_search = request.args.get("q", "")
+        if not isinstance(raw_search, str) or len(raw_search) > 200:
+            return json_error("Dispatch search must be 200 characters or fewer.")
+        search = raw_search.strip().lower()
         page = page_window(default_limit=200)
         if page is None:
             return json_error("limit must be 1–500 and offset must be between 0 and 1000000.")
         limit, offset = page
+        where = ["(?='ALL' OR d.status=?)"]
+        params = [status, status]
+        if search:
+            pattern = f"%{search}%"
+            where.append("(LOWER(COALESCE(i.title, '')) LIKE ? OR LOWER(COALESCE(i.location, '')) LIKE ? OR LOWER(COALESCE(o.name, '')) LIKE ? OR LOWER(COALESCE(i.category, '')) LIKE ?)")
+            params.extend((pattern, pattern, pattern, pattern))
+        where_sql = " AND ".join(where)
         with connect() as db:
-            rows = db.execute("""
+            rows = db.execute(f"""
                 SELECT d.id, CAST(d.id AS TEXT) AS id_string,
                        d.incident_id, CAST(d.incident_id AS TEXT) AS incident_id_string,
                        d.organization_id, CAST(d.organization_id AS TEXT) AS organization_id_string,
@@ -3922,10 +3933,16 @@ def install_organization_network(
                 JOIN incidents i ON i.id=d.incident_id
                 JOIN organizations o ON o.id=d.organization_id
                 LEFT JOIN organization_units u ON u.id=d.unit_id
-                WHERE (?='ALL' OR d.status=?)
+                WHERE {where_sql}
                 ORDER BY d.id DESC LIMIT ? OFFSET ?
-            """, (status, status, limit + 1, offset)).fetchall()
-        return page_response("dispatch_requests", rows, limit, offset)
+            """, (*params, limit + 1, offset)).fetchall()
+            total_count = db.execute(f"""
+                SELECT COUNT(*) AS total_count FROM dispatch_requests d
+                JOIN incidents i ON i.id=d.incident_id
+                JOIN organizations o ON o.id=d.organization_id
+                WHERE {where_sql}
+            """, tuple(params)).fetchone()["total_count"]
+        return page_response("dispatch_requests", rows, limit, offset, {"total_count": int(total_count)})
 
     def conversation_access(db, conversation_id, lock_member=False):
         row = db.execute("""
