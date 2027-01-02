@@ -241,3 +241,7 @@
 /* Phase 07 audit event-type filter */
 .nen-audit-type select{min-width:112px;padding:7px 9px;border:1px solid #29495d;border-radius:7px;background:#0a1b2a;color:#d9e9ef;font:inherit;font-size:9px}
 .nen-agency-draft .nen-action-btn{justify-self:start;padding:5px 8px;font-size:8px}
+
+/* Phase 05 selected agency readiness card */
+.nen-agency-card.is-selected{border-color:#3b9db0;background:linear-gradient(135deg,rgba(24,92,112,.22),rgba(8,27,42,.96));box-shadow:0 0 0 1px rgba(59,157,176,.12) inset}
+.nen-agency-card.is-selected button{border-color:#4aa6b8;color:#dffaff}
