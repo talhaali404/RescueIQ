@@ -3877,8 +3877,13 @@ def install_organization_network(
     def organization_dispatch_requests():
         organization_id = request.args.get("organization_id", type=int)
         if (not organization_id or organization_id <= 0 or organization_id > 9223372036854775807
-                or not organization_member(organization_id)):
-            return json_error("Active organization membership is required.", 403)
+                or not organization_member(
+                    organization_id, {"OWNER", "ADMIN", "DISPATCHER"}
+                )):
+            return json_error(
+                "Active organization owner, administrator or dispatcher access is required.",
+                403,
+            )
         page = page_window(default_limit=200)
         if page is None:
             return json_error("limit must be 1–500 and offset must be between 0 and 1000000.")
