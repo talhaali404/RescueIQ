@@ -32,14 +32,15 @@ if USE_POSTGRES and (psycopg is None or ConnectionPool is None):
 def apply_request_identity(connection):
     """Select a server-only backend role and set transaction-local session identity.
 
-    Prefer the dedicated non-BYPASSRLS rescueiq_app_runtime role whenever the
-    database login has membership. Keep service_role only as a compatibility
-    fallback for databases that have not yet applied the tenant-RLS migration.
-    Both roles remain server-only; browser and Android clients never receive
-    database credentials.
+    Use the dedicated non-BYPASSRLS role for HTTP requests so tenant policies
+    are enforced. Trusted background workers without a Flask request context
+    retain the server-only service_role for maintenance jobs that have no user
+    identity. The compatibility fallback is service_role when the migration
+    has not yet provisioned the dedicated role.
     """
-    # Supabase's database login can assume the dedicated role after migration.
-    # Prefer it over service_role so the Network policies are actually enforced.
+    # Requests must use the tenant-aware role. A trusted worker without an
+    # HTTP request has no end-user identity and may need cross-tenant maintenance.
+    preferred_role = "rescueiq_app_runtime" if has_request_context() else "service_role"
     connection.execute(
         """
         SELECT pg_catalog.set_config('role', backend_role.rolname, true)
@@ -48,12 +49,10 @@ def apply_request_identity(connection):
           AND pg_catalog.pg_has_role(
               session_user, backend_role.oid, 'MEMBER'
           )
-        ORDER BY CASE backend_role.rolname
-            WHEN 'rescueiq_app_runtime' THEN 0
-            ELSE 1
-        END
+        ORDER BY CASE WHEN backend_role.rolname = %s THEN 0 ELSE 1 END
         LIMIT 1
-        """
+        """,
+        (preferred_role,),
     )
 
     value = ""

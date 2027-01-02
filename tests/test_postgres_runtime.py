@@ -122,50 +122,52 @@ def test_postgres_generated_ids_use_returning_and_are_committed():
 
 
 def test_postgres_uses_non_bypassrls_runtime_role():
-    with rescueiq.connect() as db:
-        identity = db.execute("""
-            SELECT current_user AS role_name, role.rolbypassrls
-            FROM pg_catalog.pg_roles AS role
-            WHERE role.rolname = current_user
-        """).fetchone()
+    with rescueiq.app.test_request_context("/health/ready"):
+        with rescueiq.connect() as db:
+            identity = db.execute("""
+                SELECT current_user AS role_name, role.rolbypassrls
+                FROM pg_catalog.pg_roles AS role
+                WHERE role.rolname = current_user
+            """).fetchone()
 
     assert identity["role_name"] == "rescueiq_app_runtime"
     assert identity["rolbypassrls"] is False
 
 
 def test_tenant_rls_filters_organizations_by_request_user():
-    with rescueiq.connect() as db:
-        user_ids = []
-        for suffix in ("rls-a", "rls-b"):
-            user_ids.append(db.execute("""
-                INSERT INTO users(name, email, password, role)
-                VALUES (?, ?, ?, 'user') RETURNING id
-            """, (suffix, f"{suffix}@example.test", "test-only-password-hash")).fetchone()[0])
+    with rescueiq.app.test_request_context("/api/network/organizations"):
+        with rescueiq.connect() as db:
+            user_ids = []
+            for suffix in ("rls-a", "rls-b"):
+                user_ids.append(db.execute("""
+                    INSERT INTO users(name, email, password, role)
+                    VALUES (?, ?, ?, 'user') RETURNING id
+                """, (suffix, f"{suffix}@example.test", "test-only-password-hash")).fetchone()[0])
 
-        organization_ids = []
-        for index, user_id in enumerate(user_ids):
+            organization_ids = []
+            for index, user_id in enumerate(user_ids):
+                db.execute(
+                    "SELECT pg_catalog.set_config('rescueiq.user_id', ?, true)",
+                    (str(user_id),),
+                )
+                organization_id = db.execute("""
+                    INSERT INTO organizations(
+                        name, organization_type, province, district, contact_email,
+                        created_by, created_at
+                    ) VALUES (?, 'HOSPITAL', 'Sindh', 'Hyderabad', ?, ?, '2027-01-02T00:00:00+00:00')
+                    RETURNING id
+                """, (f"RLS Test Org {index}", f"{index}@example.test", user_id)).fetchone()[0]
+                organization_ids.append(organization_id)
+                db.execute("""
+                    INSERT INTO organization_members(
+                        organization_id, user_id, member_role, status, created_at
+                    ) VALUES (?, ?, 'OWNER', 'PENDING', '2027-01-02T00:00:00+00:00')
+                """, (organization_id, user_id))
+
             db.execute(
                 "SELECT pg_catalog.set_config('rescueiq.user_id', ?, true)",
-                (str(user_id),),
+                (str(user_ids[0]),),
             )
-            organization_id = db.execute("""
-                INSERT INTO organizations(
-                    name, organization_type, province, district, contact_email,
-                    created_by, created_at
-                ) VALUES (?, 'HOSPITAL', 'Sindh', 'Hyderabad', ?, ?, '2027-01-02T00:00:00+00:00')
-                RETURNING id
-            """, (f"RLS Test Org {index}", f"{index}@example.test", user_id)).fetchone()[0]
-            organization_ids.append(organization_id)
-            db.execute("""
-                INSERT INTO organization_members(
-                    organization_id, user_id, member_role, status, created_at
-                ) VALUES (?, ?, 'OWNER', 'PENDING', '2027-01-02T00:00:00+00:00')
-            """, (organization_id, user_id))
-
-        db.execute(
-            "SELECT pg_catalog.set_config('rescueiq.user_id', ?, true)",
-            (str(user_ids[0]),),
-        )
-        visible = db.execute("SELECT id FROM organizations ORDER BY id").fetchall()
+            visible = db.execute("SELECT id FROM organizations ORDER BY id").fetchall()
 
     assert [row["id"] for row in visible] == [organization_ids[0]]
