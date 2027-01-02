@@ -24,18 +24,22 @@
       <div><span class="nen-eyebrow">PAKISTAN · NATIONAL RESPONSE CONCEPT</span><h3>One coordinated view of emergency resources</h3><p>Connect verified organizations, incident intelligence, response resources and human-approved coordination in one operational workspace.</p></div>
       <div class="nen-overview-emblem" aria-hidden="true"><b>RIQ</b><span>NATIONAL<br>NETWORK</span></div>
     </div>
-    <div class="nen-stat-grid">
-      <article class="nen-stat-card"><span>Network phases</span><strong>7</strong><small>Frontend workspaces</small></article>
-      <article class="nen-stat-card"><span>Core modules</span><strong>28</strong><small>Planned interface areas</small></article>
-      <article class="nen-stat-card"><span>Dispatch control</span><strong>Human</strong><small>Operator confirmation required</small></article>
-      <article class="nen-stat-card"><span>Integration mode</span><strong>Staged</strong><small>Agency authorization required</small></article>
+    <div class="nen-panel">
+      <div class="nen-panel-head"><div><span class="nen-eyebrow">AUTHENTICATED NETWORK DATA</span><h3>Live national network overview</h3></div><button type="button" class="nen-action-btn" id="nenOverviewRefresh">Refresh live metrics</button></div>
+      <div class="nen-stat-grid" id="nenOverviewLiveCards" aria-live="polite">
+        <article class="nen-stat-card"><span>Organizations</span><strong>—</strong><small>Loading live records…</small></article>
+        <article class="nen-stat-card"><span>Response units</span><strong>—</strong><small>Loading live records…</small></article>
+        <article class="nen-stat-card"><span>Dispatch offers</span><strong>—</strong><small>Loading live records…</small></article>
+        <article class="nen-stat-card"><span>Coordination</span><strong>—</strong><small>Loading live records…</small></article>
+      </div>
+      <p class="nen-feedback" id="nenOverviewFeedback" role="status" aria-live="polite">Live metrics are retrieved from the authenticated network overview API. Values are not sample statistics.</p>
     </div>
     <div class="nen-two-col">
-      <article class="nen-panel"><div class="nen-panel-head"><div><span class="nen-eyebrow">DELIVERY ORDER</span><h3>Frontend before backend</h3></div><span class="nen-mini-state">ACTIVE PLAN</span></div>
+      <article class="nen-panel"><div class="nen-panel-head"><div><span class="nen-eyebrow">DELIVERY ORDER</span><h3>Seven-phase frontend completion</h3></div><span class="nen-mini-state">IN PROGRESS</span></div>
         <ol class="nen-roadmap">
-          <li class="is-current"><b>01</b><div><strong>Complete all seven frontend phases</strong><small>Pages, layouts, navigation and prototype interactions</small></div><em>NOW</em></li>
-          <li><b>02</b><div><strong>Build backend for all phases</strong><small>APIs, data models, permissions and integrations</small></div><em>NEXT</em></li>
-          <li><b>03</b><div><strong>Run final verification</strong><small>Functional, integration, security and browser testing</small></div><em>LAST</em></li>
+          <li class="is-current"><b>01</b><div><strong>Complete every phase workspace</strong><small>Finish layouts, actions, empty states, filters and desktop interactions across all seven phases</small></div><em>NOW</em></li>
+          <li><b>02</b><div><strong>Connect and reconcile live workflows</strong><small>Ensure each operational screen uses authenticated APIs and clearly labels unavailable integrations</small></div><em>ACTIVE</em></li>
+          <li><b>03</b><div><strong>Final acceptance and release readiness</strong><small>Run requested functional, browser, integration and security verification before release</small></div><em>NEXT</em></li>
         </ol>
       </article>
       <article class="nen-panel"><div class="nen-panel-head"><div><span class="nen-eyebrow">SYSTEM PRINCIPLES</span><h3>National network guardrails</h3></div></div>
