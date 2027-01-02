@@ -289,9 +289,10 @@ $('nenDispatchReset')?.addEventListener('click',()=>{['nenDispatchSearch','nenDi
 function applyAuditFilters(){const q=($('nenAuditSearch')?.value||'').toLowerCase().trim(),type=$('nenAuditType')?.value||'';let count=0;root.querySelectorAll('#nenAuditRows tr').forEach(row=>{const match=(!q||row.textContent.toLowerCase().includes(q))&&(!type||row.dataset.eventType===type);row.hidden=!match;if(match)count++;});$('nenAuditEmpty').hidden=count>0;$('nenAuditResultCount').textContent=count+' of '+root.querySelectorAll('#nenAuditRows tr').length+' audit events shown';}
 $('nenAuditSearch')?.addEventListener('input',applyAuditFilters);
 $('nenAuditType')?.addEventListener('change',applyAuditFilters);
-let poll=null;function startPolling(){if(poll)return;poll=window.setInterval(()=>{if(document.visibilityState!=='visible')return;const panel=visiblePanel();if(panel==='dispatch')void loadIncidents();if(panel==='tracking')void loadUnits();if(panel==='intelligence')void loadAnalyticsAndAudit();if(panel==='overview')void loadNetworkOverview();},30000);}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')startPolling();});
-void loadIncidents();void loadUnits();void loadAnalyticsAndAudit();void loadNetworkOverview();void loadDispatch();startPolling();
+let poll=null;function syncPolling(){const panel=visiblePanel(),shouldPoll=document.visibilityState==='visible'&&['dispatch','tracking','intelligence','overview'].includes(panel);if(!shouldPoll){if(poll){window.clearInterval(poll);poll=null;}return;}if(poll)return;poll=window.setInterval(()=>{const active=visiblePanel();if(document.visibilityState!=='visible'||!['dispatch','tracking','intelligence','overview'].includes(active)){syncPolling();return;}if(active==='dispatch')void loadIncidents();if(active==='tracking')void loadUnits();if(active==='intelligence')void loadAnalyticsAndAudit();if(active==='overview')void loadNetworkOverview();},30000);}
+root.querySelectorAll('[data-nen-tab]').forEach(tab=>tab.addEventListener('click',()=>window.setTimeout(syncPolling,0)));
+document.addEventListener('visibilitychange',syncPolling);
+void loadIncidents();void loadUnits();void loadAnalyticsAndAudit();void loadNetworkOverview();void loadDispatch();syncPolling();
 })();
 </script>
   if(cards[1])cards[1].textContent=filtered.filter(i=>i.status==='Resolved').length;
