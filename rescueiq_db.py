@@ -46,10 +46,15 @@ def apply_request_identity(connection):
         """
         SELECT pg_catalog.set_config('role', backend_role.rolname, true)
         FROM pg_catalog.pg_roles AS backend_role
-        WHERE backend_role.rolname = 'service_role'
+        WHERE backend_role.rolname IN ('rescueiq_app_runtime', 'service_role')
           AND pg_catalog.pg_has_role(
               session_user, backend_role.oid, 'MEMBER'
           )
+        ORDER BY CASE backend_role.rolname
+            WHEN 'rescueiq_app_runtime' THEN 0
+            ELSE 1
+        END
+        LIMIT 1
         """
     )
 
@@ -187,6 +192,19 @@ class PostgresConnection:
             raise RuntimeError("Database connection must be used inside a context manager.")
         self.connection.commit()
         apply_request_identity(self.connection)
+
+
+def set_device_rls_context(db, token_hash):
+    """Attach a verified, hashed device credential to the current transaction.
+
+    Call only after hashing the bearer token received by a device endpoint.
+    The value is transaction-local and never persisted on a pooled connection.
+    """
+    if USE_POSTGRES:
+        db.execute(
+            "SELECT pg_catalog.set_config('rescueiq.device_token_hash', ?, true)",
+            (token_hash,),
+        )
 
 
 def connect_database(sqlite_path, timeout=15, foreign_keys=True):
