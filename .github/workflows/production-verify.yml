@@ -36,7 +36,7 @@ jobs:
         continue-on-error: true
       - name: After report
         run: python scripts/run_report.py reports/after
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: before-after-test-reports
