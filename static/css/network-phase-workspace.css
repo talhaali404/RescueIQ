@@ -233,3 +233,7 @@
 
 /* Phase 04 message composer counter */
 .nen-chat-char-count{align-self:center;color:#64869a;font-size:8px;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* Human-review gate for dispatch offer preparation */
+.nen-action-btn:disabled,.nen-action-btn[aria-disabled="true"]{opacity:.42;cursor:not-allowed;filter:saturate(.45);box-shadow:none}
+.nen-action-btn:disabled:hover,.nen-action-btn[aria-disabled="true"]:hover{transform:none}
