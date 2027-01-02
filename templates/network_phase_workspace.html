@@ -271,8 +271,8 @@ async function loadAnalyticsAndAudit(){
  try{
   const data=await api('/api/dashboard-data');
   if(analyticsVersion!==analyticsLoadVersion)return;
-  const items=data.incidents||[],period=$('nenAnalyticsPeriod').value,region=$('nenAnalyticsRegion').value,days=period==='Last 7 days'?7:period==='Last 90 days'?90:30,cutoff=Date.now()-days*86400000;
-  const filtered=items.filter(i=>{const date=Date.parse(i.created_at||'');const withinPeriod=Number.isFinite(date)&&date>=cutoff;const location=String(i.location||'').toLowerCase();const withinRegion=region==='All Pakistan'||(region==='ICT & other'?/islamabad|ict/i.test(location):location.includes(region.toLowerCase()));return withinPeriod&&withinRegion;});latestAnalyticsRows=filtered;const exportButton=$('nenAnalyticsExport');if(exportButton){exportButton.disabled=!filtered.length;exportButton.textContent=filtered.length?'Export '+filtered.length+' filtered incident(s)':'Export filtered incidents';}
+  const items=data.incidents||[],period=$('nenAnalyticsPeriod').value,region=$('nenAnalyticsRegion').value,days=period==='Last 7 days'?7:period==='Last 90 days'?90:30,rangeEnd=Date.now(),cutoff=rangeEnd-days*86400000;
+  const filtered=items.filter(i=>{const date=Date.parse(i.created_at||'');const withinPeriod=Number.isFinite(date)&&date>=cutoff&&date<=rangeEnd;const location=String(i.location||'').toLowerCase();const withinRegion=region==='All Pakistan'||(region==='ICT & other'?/islamabad|ict/i.test(location):location.includes(region.toLowerCase()));return withinPeriod&&withinRegion;});latestAnalyticsRows=filtered;const exportButton=$('nenAnalyticsExport');if(exportButton){exportButton.disabled=!filtered.length;exportButton.textContent=filtered.length?'Export '+filtered.length+' filtered incident(s)':'Export filtered incidents';}
   const cards=root.querySelectorAll('[data-nen-analytics-value]');
   if(cards[0])cards[0].textContent=filtered.length;
   if(cards[1])cards[1].textContent=filtered.filter(i=>String(i.status||'').toLowerCase()==='resolved').length;
