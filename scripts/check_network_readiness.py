@@ -62,12 +62,32 @@ def check_storage() -> tuple[bool, str]:
     region = os.environ.get("RESCUEIQ_EVIDENCE_S3_REGION", "").strip()
     access = os.environ.get("RESCUEIQ_EVIDENCE_S3_ACCESS_KEY_ID", "").strip() or None
     secret = os.environ.get("RESCUEIQ_EVIDENCE_S3_SECRET_ACCESS_KEY", "") or None
-    if provider != "supabase" or not bucket:
-        return False, "Supabase Storage provider and private bucket must be configured"
-    if not endpoint:
-        return False, "S3-compatible storage endpoint is missing"
-    if not region:
-        return False, "Supabase Storage project region is missing"
+
+    # The university demo does not require Supabase Storage S3 keys. If the
+    # optional provider is not fully configured, verify the existing database
+    # fallback column instead of failing the preflight.
+    if not (provider == "supabase" and bucket and endpoint and region and access and secret):
+        database_url = os.environ.get("RESCUEIQ_DATABASE_URL", "").strip()
+        if not database_url.startswith(("postgresql://", "postgres://")):
+            return False, "Supabase Storage is optional, but PostgreSQL database fallback is not configured"
+        try:
+            with psycopg.connect(database_url, connect_timeout=5, sslmode="require") as connection:
+                has_fallback = connection.execute(
+                    """
+                    SELECT EXISTS (
+                        SELECT 1 FROM information_schema.columns
+                        WHERE table_schema = 'public'
+                          AND table_name = 'organization_evidence'
+                          AND column_name = 'content_bytes'
+                    )
+                    """
+                ).fetchone()[0]
+            if has_fallback:
+                return True, "existing Supabase PostgreSQL database fallback is available; no storage service or paid keys required"
+            return False, "apply migration 019_organization_evidence_database_fallback.sql to enable the database evidence fallback"
+        except Exception:
+            return False, "database evidence fallback could not be verified; check the existing Supabase connection"
+
     try:
         parsed_endpoint = urlparse(endpoint or "")
         if (
