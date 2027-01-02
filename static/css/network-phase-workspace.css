@@ -321,3 +321,16 @@
 .nen-org-unit-panel .nen-audit-table td:last-child{min-width:140px}
 .nen-org-unit-panel .nen-audit-table td .nen-action-btn{margin:2px 4px 2px 0}
 }
+
+@media(min-width:901px){
+.nen-audit-panel{display:grid;gap:12px}
+.nen-audit-panel .nen-panel-head{align-items:start;flex-wrap:wrap}
+.nen-audit-panel .nen-audit-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.nen-audit-panel .nen-audit-table{min-width:760px}
+.nen-audit-panel .nen-audit-table details{margin-top:5px;color:#8db3c5;font-size:9px}
+.nen-audit-panel .nen-audit-table details summary{cursor:pointer;color:#66cbd6}
+.nen-audit-panel .nen-audit-table pre{max-width:460px;max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:9px;border:1px solid #25475d;border-radius:7px;background:#071625;color:#b8dce8;font-size:9px}
+.nen-invitation-panel .nen-invite-token{max-width:760px}
+.nen-device-enrollment{margin-top:10px}
+.nen-device-enrollment .nen-audit-table{min-width:560px}
+}
