@@ -257,3 +257,4 @@
 }
 
 @media(min-width:901px){.nen-workspace .nen-chat-result-count{margin:7px 0 0;color:#7898aa;font-size:8px;font-variant-numeric:tabular-nums}.nen-workspace .nen-chat-result-count:empty{display:none}}
+@media(min-width:901px){.nen-workspace .nen-agency-draft-count{margin:9px 0 0;color:#7898aa;font-size:8px;font-variant-numeric:tabular-nums}}
