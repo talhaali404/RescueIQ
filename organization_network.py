@@ -3856,6 +3856,7 @@ def install_organization_network(
                        (SELECT MAX(m.created_at) FROM network_messages m WHERE m.conversation_id=c.id) AS last_message_at,
                        (SELECT COUNT(*) FROM network_messages unread
                         WHERE unread.conversation_id=c.id
+                          AND unread.sender_user_id<>?
                           AND unread.id > COALESCE((
                               SELECT r.last_read_message_id
                               FROM organization_conversation_reads r
@@ -3865,7 +3866,7 @@ def install_organization_network(
                 JOIN incidents i ON i.id=c.incident_id
                 JOIN organizations o ON o.id=c.organization_id
                 ORDER BY COALESCE(last_message_id, 0) DESC, c.id DESC LIMIT ? OFFSET ?
-            """, (session["user_id"], limit + 1, offset)).fetchall()
+            """, (session["user_id"], session["user_id"], limit + 1, offset)).fetchall()
         return page_response("conversations", rows, limit, offset)
 
     @bp.get("/api/network/my/conversations")
