@@ -2512,7 +2512,12 @@ def install_organization_network(
                 f"SELECT COUNT(*) AS total_count FROM organization_unit_devices WHERE {where_sql}",
                 tuple(params),
             ).fetchone()["total_count"]
-        return page_response("devices", rows, limit, offset, {"total_count": int(total_count)})
+        response = page_response("devices", rows, limit, offset, {"total_count": int(total_count)})
+        # Device inventory contains operational identifiers and activity
+        # timestamps; authenticated responses must not be retained by caches.
+        response.headers["Cache-Control"] = "no-store, private"
+        response.headers["Pragma"] = "no-cache"
+        return response
 
     @bp.patch("/api/network/devices/<int(min=1,max=9223372036854775807):device_id>")
     @login_required
