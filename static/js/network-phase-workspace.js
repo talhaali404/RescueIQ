@@ -10,6 +10,39 @@ function showRegionMarkers(region){if(!nationalMap)return;Object.entries(nationa
 function initNationalMap(){const host=$('nenNationalMap');if(!host||nationalMap)return;if(!window.L){host.textContent='Interactive map library is unavailable. Use the regional unit directory below to review the illustrative resource records.';return;}try{nationalMap=window.L.map(host,{scrollWheelZoom:false,preferCanvas:true}).setView([30.6,69.2],5);window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; OpenStreetMap contributors'}).addTo(nationalMap);const points=[['Islamabad',33.6844,73.0479,'available','ICT & other'],['Lahore',31.5204,74.3587,'busy','Punjab'],['Multan',30.1575,71.5249,'available','Punjab'],['Peshawar',34.0151,71.5249,'offline','Khyber Pakhtunkhwa'],['Quetta',30.1798,66.975,'available','Balochistan'],['Hyderabad',25.396,68.358,'available','Sindh'],['Karachi',24.8607,67.0011,'busy','Sindh'],['Sukkur',27.7052,68.8574,'offline','Sindh']];points.forEach(point=>{const icon=window.L.divIcon({className:'',html:'<span class="nen-map-pin-icon '+point[3]+'"></span>',iconSize:[13,13],iconAnchor:[6,6]});const marker=window.L.marker([point[1],point[2]],{icon}).bindPopup('<b>'+point[0]+'</b><br>Illustrative '+point[3]+' resource marker<br><small>Not live or verified telemetry</small>');nationalMarkerGroups[point[4]]=nationalMarkerGroups[point[4]]||window.L.layerGroup();nationalMarkerGroups[point[4]].addLayer(marker);});showRegionMarkers('All regions');}catch(error){if(nationalMap){nationalMap.remove();nationalMap=null;}Object.keys(nationalMarkerGroups).forEach(key=>delete nationalMarkerGroups[key]);host.textContent='Map preview unavailable. Regional resource panel remains available.';}}
 
 
+// The live API workspace is initialized by the template's authenticated data
+// controller. Keep this file responsible for tabs and the illustrative map
+// only in that mode; do not attach the legacy sample-data handlers to live UI.
+if(root.dataset.backendConnected==='true'){
+ root.querySelectorAll('.nen-region-row[data-region]').forEach(button=>{
+  button.setAttribute('aria-pressed',String(button.classList.contains('is-active')));
+  button.addEventListener('click',()=>{
+   root.querySelectorAll('.nen-region-row[data-region]').forEach(item=>{
+    const active=item===button;item.classList.toggle('is-active',active);item.setAttribute('aria-pressed',String(active));
+   });
+   const selection=$('nenMapSelection'),title=document.createElement('b'),note=document.createElement('small');
+   title.textContent=button.dataset.region+' selected';
+   note.textContent='Illustrative regional map preview. The live unit directory below is sourced from authenticated telemetry APIs.';
+   selection.replaceChildren(title,note);
+   if(nationalMap){
+    const views={'All regions':[[30.6,69.2],5],'Punjab':[[31.2,72.5],6],'Sindh':[[26.8,68.2],6],'Khyber Pakhtunkhwa':[[34.2,71.5],7],'Balochistan':[[28.8,66.8],6],'ICT & other':[[33.7,73.1],8]};
+    const view=views[button.dataset.region];if(view)nationalMap.setView(view[0],view[1]);showRegionMarkers(button.dataset.region);
+   }
+  });
+ });
+ $('nenMapReset')?.addEventListener('click',()=>{
+  root.querySelectorAll('.nen-region-row[data-region]').forEach(item=>{
+   const active=item.dataset.region==='All regions';item.classList.toggle('is-active',active);item.setAttribute('aria-pressed',String(active));
+  });
+  const selection=$('nenMapSelection'),title=document.createElement('b'),note=document.createElement('small');
+  title.textContent='All regions selected';note.textContent='Illustrative regional map preview. Live unit counts are shown in the authenticated directory.';
+  selection.replaceChildren(title,note);
+  if(nationalMap){nationalMap.setView([30.6,69.2],5);showRegionMarkers('All regions');}
+ });
+ return;
+}
+
+
 root.querySelectorAll('[data-nen-jump]').forEach(button=>button.addEventListener('click',()=>{const target=document.getElementById(button.dataset.nenJump);if(!target){$('nenDispatchFeedback').textContent='The requested organization workspace is not available on this page.';return;}let node=target;while(node&&node!==document.body){if(node.hidden)node.hidden=false;node=node.parentElement;}target.scrollIntoView({behavior:'smooth',block:'center'});target.classList.add('nen-focus-target');const focusTarget=target.matches('input,select,textarea,button,[tabindex]')?target:target.querySelector('input:not([disabled]),select:not([disabled]),textarea:not([disabled]),button:not([disabled]),[tabindex]:not([tabindex="-1"])');if(focusTarget)focusTarget.focus({preventScroll:true});else{target.setAttribute('tabindex','-1');target.focus({preventScroll:true});}window.setTimeout(()=>target.classList.remove('nen-focus-target'),1400);}));
 const incidentRows=[...root.querySelectorAll('.nen-incident-row')];
 const reviewChecks=[...root.querySelectorAll('.nen-review-check')];
