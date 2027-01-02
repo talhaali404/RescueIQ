@@ -425,20 +425,37 @@ def _scan_evidence_cloud(stream, expected_sha256=None):
     }
 
 
+def _scan_evidence_basic(stream, expected_sha256=None):
+    """Perform bounded format, structure and integrity checks without an external service.
+
+    This is suitable for a university demonstration, not antivirus protection.
+    """
+    detected = _detected_document(stream)
+    if not detected:
+        raise EvidenceMalwareScanUnavailable(
+            "The document did not pass built-in PDF/JPEG/PNG validation."
+        )
+    _content_type, _extension, _size, digest = detected
+    if expected_sha256 and not hmac.compare_digest(digest, expected_sha256):
+        raise EvidenceMalwareScanUnavailable("Evidence bytes changed before validation.")
+    return {
+        "verdict": "CLEAN",
+        "provider": "builtin_validation",
+        "scanner": "RescueIQ built-in file validator",
+        "sha256": digest,
+        "scanned_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
 def _scan_evidence(stream, expected_sha256=None):
-    """Use the cloud scanner in production; allow ClamAV only in development."""
+    """Prefer optional cloud/ClamAV scanning; otherwise use built-in safe-file checks."""
     if os.environ.get("RESCUEIQ_CLOUD_SCANNER_URL", "").strip():
         return _scan_evidence_cloud(stream, expected_sha256)
-    if (
-        os.environ.get("RESCUEIQ_ENV", "").strip().lower() == "production"
-        or os.environ.get("VERCEL", "").strip() == "1"
-    ):
-        raise EvidenceMalwareScanUnavailable(
-            "An approved cloud malware scanner is required in production; local ClamAV is disabled."
-        )
     host = os.environ.get("RESCUEIQ_CLAMAV_HOST", "").strip()
-    if not host:
-        raise EvidenceMalwareScanUnavailable("Evidence malware scanning is not configured.")
+    if not host or os.environ.get("VERCEL", "").strip() == "1" or (
+        os.environ.get("RESCUEIQ_ENV", "").strip().lower() == "production"
+    ):
+        return _scan_evidence_basic(stream, expected_sha256)
     try:
         port = int(os.environ.get("RESCUEIQ_CLAMAV_PORT", "3310"))
         timeout = float(os.environ.get("RESCUEIQ_CLAMAV_TIMEOUT", "10"))
@@ -880,32 +897,32 @@ def install_organization_network(
     @bp.get("/health/evidence")
     @network_limit("30 per minute", methods=("GET",))
     def evidence_scanner_health():
-        """Expose scanner/signature readiness without disclosing provider details."""
+        """Report the active evidence validation mode without exposing provider details."""
         try:
             if os.environ.get("RESCUEIQ_CLOUD_SCANNER_URL", "").strip():
                 _cloud_scanner_health()
+                response = jsonify({"status": "ready", "mode": "cloud_antivirus"})
             elif (
-                os.environ.get("RESCUEIQ_ENV", "").strip().lower() == "production"
-                or os.environ.get("VERCEL", "").strip() == "1"
+                os.environ.get("RESCUEIQ_CLAMAV_HOST", "").strip()
+                and os.environ.get("VERCEL", "").strip() != "1"
+                and os.environ.get("RESCUEIQ_ENV", "").strip().lower() != "production"
             ):
-                # Match _scan_evidence(): local ClamAV is development-only.
-                # A production health probe must never report a local scanner
-                # as an acceptable substitute for the authenticated cloud path.
-                raise EvidenceMalwareScanUnavailable(
-                    "An approved cloud malware scanner is required in production."
-                )
-            else:
                 host = os.environ.get("RESCUEIQ_CLAMAV_HOST", "").strip()
                 port = int(os.environ.get("RESCUEIQ_CLAMAV_PORT", "3310"))
                 timeout = float(os.environ.get("RESCUEIQ_CLAMAV_TIMEOUT", "10"))
-                if not host or not 1 <= port <= 65535 or not 1 <= timeout <= 60:
+                if not 1 <= port <= 65535 or not 1 <= timeout <= 60:
                     raise EvidenceMalwareScanUnavailable("scanner configuration is invalid")
                 _clamav_signature_freshness(host, port, timeout)
+                response = jsonify({"status": "ready", "mode": "clamav"})
+            else:
+                response = jsonify({
+                    "status": "ready",
+                    "mode": "basic_validation",
+                    "antivirus": False,
+                })
         except (EvidenceMalwareScanUnavailable, OSError, ValueError, TypeError):
             response = jsonify({"status": "not_ready"})
             response.status_code = 503
-        else:
-            response = jsonify({"status": "ready"})
         response.headers["Cache-Control"] = "no-store, max-age=0"
         return response
 
@@ -1358,9 +1375,13 @@ def install_organization_network(
             app.logger.exception("Organization evidence upload failed")
             return json_error("Evidence upload could not be completed.", 503)
         message = (
-            "Document is stored privately and awaiting the local malware-scanning worker."
+            "Document is stored privately and awaiting validation."
             if initial_scan_status == "UNKNOWN"
-            else "Document passed malware scanning and is awaiting administrator review."
+            else (
+                "Document passed built-in file and integrity checks (no antivirus scan) and is awaiting administrator review."
+                if _scan_metadata(scan_result).get("provider") == "builtin_validation"
+                else "Document passed malware scanning and is awaiting administrator review."
+            )
         )
         return jsonify({"evidence_id": row[0], "status": "PENDING",
                         "scan_status": initial_scan_status, "message": message}), 201
@@ -1379,7 +1400,7 @@ def install_organization_network(
             rows = db.execute("""
                 SELECT id, CAST(id AS TEXT) AS id_string,
                        original_filename, content_type, size_bytes, status,
-                       scan_status, scanned_at, created_at, reviewed_at, review_note
+                       scan_status, scanned_at, created_at, reviewed_at, review_note, scan_provider
                 FROM organization_evidence WHERE organization_id=?
                 ORDER BY id DESC LIMIT ? OFFSET ?
             """, (organization_id, limit + 1, offset)).fetchall()
@@ -1416,7 +1437,7 @@ def install_organization_network(
             if evidence["status"] != "PENDING":
                 return json_error("Evidence has already been reviewed.", 409)
             if decision == "APPROVE" and evidence["scan_status"] != "CLEAN":
-                return json_error("Evidence must pass malware scanning before it can be approved.", 409)
+                return json_error("Evidence must pass the configured file-validation checks before it can be approved.", 409)
             updated = db.execute("""
                 UPDATE organization_evidence
                 SET status=?, reviewed_by=?, reviewed_at=?, review_note=?
@@ -1503,14 +1524,21 @@ def install_organization_network(
             try:
                 scan_result = _scan_evidence(io.BytesIO(raw), expected_sha256=evidence["sha256"])
                 scan_status = "CLEAN" if _scan_verdict(scan_result) == "CLEAN" else "QUARANTINED"
-                result = "Evidence passed malware and integrity rescan." if scan_status == "CLEAN" else "Malware was detected."
+                result = (
+                    "Evidence passed built-in file and integrity checks (no antivirus scan)."
+                    if scan_status == "CLEAN" and _scan_metadata(scan_result).get("provider") == "builtin_validation"
+                    else (
+                        "Evidence passed malware and integrity rescan."
+                        if scan_status == "CLEAN" else "Malware was detected."
+                    )
+                )
             except EvidenceMalwareScanUnavailable:
                 scan_status = "UNKNOWN"
-                result = "Malware scanner unavailable; evidence remains blocked."
+                result = "Evidence validation is unavailable; the document remains blocked."
             except Exception:
                 app.logger.exception("Organization evidence malware rescan failed")
                 scan_status = "UNKNOWN"
-                result = "Evidence scan could not be completed; evidence remains blocked."
+                result = "Evidence validation could not be completed; the document remains blocked."
 
         with connect() as db:
             updated = db.execute("""
@@ -1562,7 +1590,7 @@ def install_organization_network(
                                    {"organization_id": evidence["organization_id"],
                                     "scan_status": scan_status})
         return jsonify({"evidence_id": evidence_id, "scan_status": scan_status,
-                        "message": result if scan_status != "CLEAN" else "Evidence passed malware rescan."})
+                        "message": result})
 
     @bp.get("/api/network/evidence/<int(min=1,max=9223372036854775807):evidence_id>/download")
     @login_required
