@@ -223,3 +223,10 @@
 /* Phase 02 dispatch queue empty state */
 .nen-empty-state{margin:0;padding:18px;border:1px dashed #31556a;border-radius:10px;background:#0a1b2a;color:#91adbc;font-size:10px;line-height:1.5}
 .nen-empty-state[hidden]{display:none!important}
+
+/* Phase 03 unit directory filters */
+.nen-unit-filters{display:flex;align-items:end;gap:8px;flex-wrap:wrap}
+.nen-unit-filters>label{display:grid;gap:4px;color:#83a4b5;font-size:8px;text-transform:uppercase;letter-spacing:.07em}
+.nen-unit-filters select{min-width:105px;max-width:145px;padding:7px 9px;border:1px solid #29495d;border-radius:7px;background:#0a1b2a;color:#d9e9ef;font:inherit;text-transform:none;letter-spacing:normal}
+.nen-unit-filters .nen-unit-search{min-width:150px}
+.nen-unit-filters .nen-unit-search input{width:100%;padding:7px 9px;border:1px solid #29495d;border-radius:7px;background:#0a1b2a;color:#d9e9ef;font:inherit}
