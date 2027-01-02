@@ -7,8 +7,7 @@
 .analytics-filter .profile-grid{flex:1 1 320px;min-width:0}
 .analytics-filter .dashboard-head-actions{display:flex;align-items:center;justify-content:center;gap:8px;margin:0;align-self:center}
 .analytics-subtitle{white-space:nowrap}
-.analytics-visual-grid{display:grid;grid-template-columns:1fr;gap:16px;margin-top:16px}
-@media(min-width:901px){.analytics-visual-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.analytics-visual-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
 .analytics-visual-panel{min-width:0}
 .analytics-chart-wrap{position:relative;height:250px;min-width:0;margin:4px 0 16px}
 .analytics-chart-wrap canvas{width:100%!important;height:100%!important}
@@ -46,13 +45,15 @@
   dateTo?.setCustomValidity(invalid?'End date must be on or after the start date.':'');
   return !invalid;
  };
- dateFrom?.addEventListener('change',validateDateRange);
- dateTo?.addEventListener('change',validateDateRange);
- dateForm?.addEventListener('submit',event=>{
-  if(validateDateRange())return;
-  event.preventDefault();
-  (dateFrom.value>dateTo.value?dateFrom:dateTo).reportValidity();
- });
+ if(window.matchMedia&&window.matchMedia('(min-width: 761px)').matches){
+  dateFrom?.addEventListener('change',validateDateRange);
+  dateTo?.addEventListener('change',validateDateRange);
+  dateForm?.addEventListener('submit',event=>{
+   if(validateDateRange())return;
+   event.preventDefault();
+   (dateFrom.value>dateTo.value?dateFrom:dateTo).reportValidity();
+  });
+ }
  const chartSets=[
   {id:'categoryChart',emptyId:'categoryChartEmpty',labels:{{ categories|map(attribute='category')|list|tojson }},values:{{ categories|map(attribute='total')|list|tojson }},type:'bar',label:'Incidents'},
   {id:'statusChart',emptyId:'statusChartEmpty',labels:{{ statuses|map(attribute='status')|list|tojson }},values:{{ statuses|map(attribute='total')|list|tojson }},type:'doughnut',label:'Incidents'},
