@@ -1820,43 +1820,31 @@ def install_organization_network(
         if not isinstance(raw_search, str) or len(raw_search) > 200:
             return json_error("Member search must be 200 characters or fewer.")
         search = raw_search.strip().lower()
+        status_filter = request.args.get("status", "ALL").strip().upper()
+        if status_filter not in {"ALL", "ACTIVE", "PENDING", "SUSPENDED", "REVOKED"}:
+            return json_error("Select a valid membership status filter.")
+        where = ["m.organization_id=?"]
+        params = [organization_id]
+        if search:
+            pattern = f"%{search}%"
+            where.append("(LOWER(COALESCE(u.name, '')) LIKE ? OR LOWER(COALESCE(u.email, '')) LIKE ? OR LOWER(m.member_role) LIKE ? OR LOWER(m.status) LIKE ?)")
+            params.extend((pattern, pattern, pattern, pattern))
+        if status_filter != "ALL":
+            where.append("m.status=?")
+            params.append(status_filter)
+        where_sql = " AND ".join(where)
         with connect() as db:
-            if search:
-                pattern = f"%{search}%"
-                rows = db.execute("""
-                    SELECT m.user_id, CAST(m.user_id AS TEXT) AS user_id_string,
-                           u.name, u.email, m.member_role, m.status, m.created_at
-                    FROM organization_members m JOIN users u ON u.id=m.user_id
-                    WHERE m.organization_id=?
-                      AND (LOWER(COALESCE(u.name, '')) LIKE ?
-                           OR LOWER(COALESCE(u.email, '')) LIKE ?
-                           OR LOWER(m.member_role) LIKE ?
-                           OR LOWER(m.status) LIKE ?)
-                    ORDER BY m.member_role, u.name, m.user_id LIMIT ? OFFSET ?
-                """, (organization_id, pattern, pattern, pattern, pattern, limit + 1, offset)).fetchall()
-            else:
-                rows = db.execute("""
-                    SELECT m.user_id, CAST(m.user_id AS TEXT) AS user_id_string,
-                           u.name, u.email, m.member_role, m.status, m.created_at
-                    FROM organization_members m JOIN users u ON u.id=m.user_id
-                    WHERE m.organization_id=?
-                    ORDER BY m.member_role, u.name, m.user_id LIMIT ? OFFSET ?
-                """, (organization_id, limit + 1, offset)).fetchall()
-            if search:
-                total_count = db.execute("""
-                    SELECT COUNT(*) AS total_count
-                    FROM organization_members m JOIN users u ON u.id=m.user_id
-                    WHERE m.organization_id=?
-                      AND (LOWER(COALESCE(u.name, '')) LIKE ?
-                           OR LOWER(COALESCE(u.email, '')) LIKE ?
-                           OR LOWER(m.member_role) LIKE ?
-                           OR LOWER(m.status) LIKE ?)
-                """, (organization_id, pattern, pattern, pattern, pattern)).fetchone()["total_count"]
-            else:
-                total_count = db.execute(
-                    "SELECT COUNT(*) AS total_count FROM organization_members WHERE organization_id=?",
-                    (organization_id,),
-                ).fetchone()["total_count"]
+            rows = db.execute(f"""
+                SELECT m.user_id, CAST(m.user_id AS TEXT) AS user_id_string,
+                       u.name, u.email, m.member_role, m.status, m.created_at
+                FROM organization_members m JOIN users u ON u.id=m.user_id
+                WHERE {where_sql}
+                ORDER BY m.member_role, u.name, m.user_id LIMIT ? OFFSET ?
+            """, (*params, limit + 1, offset)).fetchall()
+            total_count = db.execute(
+                f"SELECT COUNT(*) AS total_count FROM organization_members m JOIN users u ON u.id=m.user_id WHERE {where_sql}",
+                tuple(params),
+            ).fetchone()["total_count"]
         return page_response("members", rows, limit, offset, {"total_count": int(total_count)})
 
     @bp.post("/api/network/organizations/<int(min=1,max=9223372036854775807):organization_id>/members")
