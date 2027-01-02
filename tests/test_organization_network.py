@@ -476,13 +476,9 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     received = client.get(f"/api/network/dispatch-requests?organization_id={organization_id}")
     assert received.status_code == 200
     assert received.get_json()["dispatch_requests"][0]["status"] == "PENDING"
-    oversized_organization_filter = client.get(
-        "/api/network/dispatch-requests?organization_id=9223372036854775808"
-    )
-    assert oversized_organization_filter.status_code == 403
 
-    # Dispatch inbox filtering is organization-scoped and reports totals over
-    # the full matching set rather than only the current page.
+    # Inbox filters return matching totals, validate lifecycle states, and
+    # never expose a different organization's offers.
     filtered_inbox = client.get(
         f"/api/network/dispatch-requests?organization_id={organization_id}"
         "&q=Please%20review&status=PENDING&limit=1&offset=0"
@@ -505,7 +501,10 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
         f"/api/network/dispatch-requests?organization_id={organization_id}"
     )
     assert unrelated_inbox.status_code == 403
-
+    oversized_organization_filter = client.get(
+        "/api/network/dispatch-requests?organization_id=9223372036854775808"
+    )
+    assert oversized_organization_filter.status_code == 403
 
     accepted = client.post(
         f"/api/network/dispatch-requests/{request_id}/decision",
