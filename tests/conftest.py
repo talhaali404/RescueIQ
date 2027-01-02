@@ -4,7 +4,7 @@ import tempfile
 _TEST_DB_DIR = tempfile.mkdtemp(prefix="rescueiq-pytest-")
 
 os.environ["RESCUEIQ_ENV"] = "development"
-os.environ["RESCUEIQ_DEMO_MODE"] = "1"
+os.environ["RESCUEIQ_DEMO_MODE"] = "0"
 os.environ["SECRET_KEY"] = "test-only-secret-key-never-use-in-production"
 os.environ["FLASK_DEBUG"] = "0"
 os.environ["RESCUEIQ_ADMIN_EMAIL"] = "admin@rescueiq.local"
