@@ -2987,15 +2987,15 @@ def install_organization_network(
                 JOIN organizations o ON o.id=u.organization_id
                 WHERE d.id=? AND d.token_hash=?
             """, (device_id, token_hash)).fetchone()
-            if not device or device["status"] != "ACTIVE":
-                return json_error("Device credential is invalid or revoked.", 401)
+            if not device:
+                return json_error("Device credential is invalid.", 401)
             if device["organization_status"] != "ACTIVE":
                 return json_error("Device telemetry is disabled while the organization is not active.", 403)
         response = jsonify({
             "device_id": device["id"],
             "unit_id": device["unit_id"],
             "status": device["status"],
-            "revoked": device["status"] != "ACTIVE",
+            "revoked": device["status"] == "REVOKED",
             "last_sequence": device["last_sequence"],
             "device_last_seen_at": device["last_seen_at"],
             "unit_availability": device["availability"],
