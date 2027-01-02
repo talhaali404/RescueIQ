@@ -2462,39 +2462,55 @@ def forgot_password():
             "a password reset link will be sent shortly."
         )
         delivery = None
-        if PASSWORD_RESET_EMAIL_CONFIGURED and len(email) <= 254:
+        if PASSWORD_RESET_EMAIL_CONFIGURED and 0 < len(email) <= 254:
+            raw_token = secrets.token_urlsafe(32)
+            token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+            created = utc_text()
+            expires = utc_text(utc_now() + timedelta(minutes=30))
             with connect() as db:
-                user = db.execute(
-                    "SELECT id, email FROM users WHERE email=?", (email,)
-                ).fetchone()
-                if user:
-                    recent_requests = db.execute("""
-                        SELECT COUNT(*) FROM password_reset_tokens
-                        WHERE user_id=? AND created_at>?
-                    """, (user["id"], utc_text(utc_now() - timedelta(hours=1)))).fetchone()[0]
-                    if recent_requests < 3:
-                        raw_token = secrets.token_urlsafe(32)
-                        token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
-                        created = utc_text()
-                        expires = utc_text(utc_now() + timedelta(minutes=30))
-                        db.execute("""
-                            INSERT INTO password_reset_tokens(
-                                user_id, token_hash, expires_at, used_at, created_at
-                            ) VALUES (?, ?, ?, NULL, ?)
-                        """, (user["id"], token_hash, expires, created))
-                        reset_url = PUBLIC_BASE_URL + url_for("reset_password", token=raw_token)
-                        delivery = (user["email"], reset_url, token_hash)
-        if delivery:
-            recipient, reset_url, token_hash = delivery
-            try:
-                _send_password_reset_email(recipient, reset_url)
-            except Exception:
-                app.logger.exception("Password reset email delivery failed")
-                with connect() as db:
-                    db.execute(
-                        "UPDATE password_reset_tokens SET used_at=? WHERE token_hash=? AND used_at IS NULL",
-                        (utc_text(), token_hash),
-                    )
+                if USE_POSTGRES:
+                    issued = db.execute(
+                        "SELECT * FROM rescueiq_private.issue_password_reset_token(?, ?, ?, ?)",
+                        (email, token_hash, expires, created),
+                    ).fetchone()
+                    if issued:
+                        delivery = (issued["recipient_email"], token_hash)
+                else:
+                    user = db.execute(
+                        "SELECT id, email FROM users WHERE email=?", (email,)
+                    ).fetchone()
+                    if user:
+                        recent_requests = db.execute("""
+                            SELECT COUNT(*) FROM password_reset_tokens
+                            WHERE user_id=? AND created_at>?
+                        """, (user["id"], utc_text(utc_now() - timedelta(hours=1)))).fetchone()[0]
+                        if recent_requests < 3:
+                            db.execute("""
+                                INSERT INTO password_reset_tokens(
+                                    user_id, token_hash, expires_at, used_at, created_at
+                                ) VALUES (?, ?, ?, NULL, ?)
+                            """, (user["id"], token_hash, expires, created))
+                            delivery = (user["email"], token_hash)
+            if delivery:
+                recipient, issued_hash = delivery
+                reset_url = PUBLIC_BASE_URL + url_for("reset_password", token=raw_token)
+                try:
+                    _send_password_reset_email(recipient, reset_url)
+                except Exception:
+                    app.logger.exception("Password reset email delivery failed")
+                    if USE_POSTGRES:
+                        # Leave the token unusable if delivery failed.
+                        with connect() as db:
+                            db.execute(
+                                "SELECT rescueiq_private.invalidate_password_reset_token(?, ?)",
+                                (issued_hash, utc_text()),
+                            )
+                    else:
+                        with connect() as db:
+                            db.execute(
+                                "UPDATE password_reset_tokens SET used_at=? WHERE token_hash=? AND used_at IS NULL",
+                                (utc_text(), issued_hash),
+                            )
         flash(generic_message, "info")
         return redirect(url_for("forgot_password"))
     response = app.make_response(render_template("forgot_password.html"))
@@ -2502,11 +2518,20 @@ def forgot_password():
     response.headers["Pragma"] = "no-cache"
     return response
 
+
 @app.route("/reset-password/<token>", methods=["GET", "POST"])
 @limiter.limit("5 per hour", methods=["POST"])
 def reset_password(token):
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest() if token and len(token) <= 256 else ""
     with connect() as db:
-        valid_token = _valid_password_reset_token(db, token)
+        if USE_POSTGRES:
+            valid_token = db.execute(
+                "SELECT rescueiq_private.password_reset_token_is_valid(?, ?) AS is_valid",
+                (token_hash, utc_text()),
+            ).fetchone()
+            valid_token = valid_token if valid_token and valid_token["is_valid"] else None
+        else:
+            valid_token = _valid_password_reset_token(db, token)
     if not valid_token:
         response = app.make_response(render_template(
             "reset_password.html", token_invalid=True
@@ -2524,33 +2549,40 @@ def reset_password(token):
         elif password != confirm:
             flash("Password confirmation does not match.", "error")
         else:
-            token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
             now = utc_text()
+            new_hash = hash_password(password)
             with connect() as db:
-                if not USE_POSTGRES:
+                if USE_POSTGRES:
+                    consumed = db.execute(
+                        "SELECT rescueiq_private.consume_password_reset_token(?, ?, ?) AS user_id",
+                        (token_hash, new_hash, now),
+                    ).fetchone()
+                    user_id = consumed["user_id"] if consumed else None
+                else:
                     db.execute("BEGIN IMMEDIATE")
-                consumed = db.execute("""
-                    UPDATE password_reset_tokens SET used_at=?
-                    WHERE id=? AND token_hash=? AND used_at IS NULL AND expires_at>?
-                    RETURNING user_id
-                """, (now, valid_token["id"], token_hash, now)).fetchone()
-                if not consumed:
-                    flash("This reset link is invalid, expired, or already used.", "error")
-                    return redirect(url_for("forgot_password"))
-                user_id = consumed["user_id"]
-                db.execute("""
-                    UPDATE users SET password=?, session_version=session_version+1
-                    WHERE id=?
-                """, (hash_password(password), user_id))
-                db.execute("""
-                    UPDATE password_reset_tokens SET used_at=?
-                    WHERE user_id=? AND used_at IS NULL
-                """, (now, user_id))
-                db.execute("""
-                    INSERT INTO audit_events(
-                        actor_user_id, action, entity_type, entity_id, details_json, created_at
-                    ) VALUES (NULL, 'security.password_reset', 'user', ?, ?, ?)
-                """, (user_id, '{"method":"email_token"}', now))
+                    consumed = db.execute("""
+                        UPDATE password_reset_tokens SET used_at=?
+                        WHERE id=? AND token_hash=? AND used_at IS NULL AND expires_at>?
+                        RETURNING user_id
+                    """, (now, valid_token["id"], token_hash, now)).fetchone()
+                    user_id = consumed["user_id"] if consumed else None
+                    if user_id is not None:
+                        db.execute("""
+                            UPDATE users SET password=?, session_version=session_version+1
+                            WHERE id=?
+                        """, (new_hash, user_id))
+                        db.execute("""
+                            UPDATE password_reset_tokens SET used_at=?
+                            WHERE user_id=? AND used_at IS NULL
+                        """, (now, user_id))
+                        db.execute("""
+                            INSERT INTO audit_events(
+                                actor_user_id, action, entity_type, entity_id, details_json, created_at
+                            ) VALUES (NULL, 'security.password_reset', 'user', ?, ?, ?)
+                        """, (user_id, '{"method":"email_token"}', now))
+            if user_id is None:
+                flash("This reset link is invalid, expired, or already used.", "error")
+                return redirect(url_for("forgot_password"))
             session.clear()
             flash("Password updated. Please sign in with your new password.", "success")
             return redirect(url_for("login"))
