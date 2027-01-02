@@ -1142,3 +1142,29 @@ footer nav[aria-label="Legal and info"] a{
  .triage-owner-pill{display:inline-flex;align-items:center;margin:6px 0 0 6px;padding:5px 8px;border:1px solid #356078;border-radius:999px;background:#112c3b;color:#a6e8f2;font-size:9px;font-weight:700;letter-spacing:.2px}
 }
 @media(max-width:900px){#incidentTriageOwnerFilter{display:none!important}}
+
+
+/* Desktop incident verification: keep the operator's verified category aligned
+   with the existing review controls without changing compact/mobile layouts. */
+@media(min-width:901px){
+ .incident-review-card .incident-verified-category{
+  display:block;
+  width:100%;
+  min-height:42px;
+  margin:0 0 14px;
+  padding:10px 12px;
+  border:1px solid #2b4056;
+  border-radius:9px;
+  background:#091522;
+  color:#edf4fc;
+  font:12px/1.5 'DM Sans',sans-serif;
+ }
+ .incident-review-card .incident-verified-category:focus-visible{
+  outline:2px solid #54d9e8;
+  outline-offset:2px;
+  border-color:#54d9e8;
+ }
+ .incident-review-card .incident-verified-category:invalid{
+  border-color:#8c6c39;
+ }
+}
