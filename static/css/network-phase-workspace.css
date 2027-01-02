@@ -302,3 +302,22 @@
 .nen-dispatch-inbox .nen-audit-table td:last-child{min-width:150px}
 .nen-dispatch-inbox .nen-audit-table td .nen-action-btn{margin:2px 5px 2px 0}
 }
+
+/* Organization invitations, fleet registry and device credentials — desktop only. */
+@media(min-width:901px){
+.nen-invitation-panel,.nen-org-unit-panel{display:grid;gap:12px;margin:12px 0;padding:16px;border:1px solid #24506a;border-radius:12px;background:linear-gradient(145deg,#102b40,#0a1c2d)}
+.nen-invitation-panel .nen-panel-head,.nen-org-unit-panel .nen-panel-head{margin-bottom:0}
+.nen-invitation-panel h3,.nen-org-unit-panel h3{margin:4px 0 0;color:#e6f1f7;font:700 15px 'Space Grotesk',sans-serif}
+.nen-invitation-panel>.nen-field,.nen-org-unit-panel>.nen-field{max-width:460px}
+.nen-invitation-form,.nen-org-unit-form{display:grid;grid-template-columns:minmax(190px,1fr) minmax(160px,.7fr) minmax(190px,1fr) auto;align-items:end;gap:10px;padding:13px;border:1px solid #1b394f;border-radius:10px;background:#0a1b2b}
+.nen-invitation-form{grid-template-columns:minmax(220px,1fr) minmax(180px,.7fr) auto}
+.nen-invitation-form .nen-field,.nen-org-unit-form .nen-field{min-width:0}
+.nen-invite-token,.nen-device-enrollment{display:grid;gap:9px;padding:13px;border:1px solid rgba(65,190,208,.35);border-radius:9px;background:rgba(10,43,59,.7)}
+.nen-invite-token p,.nen-device-enrollment p{margin:0;overflow-wrap:anywhere;color:#bcecf2;font:11px ui-monospace,monospace;user-select:all}
+.nen-invite-token small,.nen-device-enrollment small{color:#8ca8b8;font-size:9px}
+.nen-device-enrollment form{display:flex;align-items:end;gap:10px;max-width:520px}
+.nen-device-enrollment form .nen-field{flex:1}
+.nen-invitation-panel .nen-audit-table,.nen-org-unit-panel .nen-audit-table{min-width:760px}
+.nen-org-unit-panel .nen-audit-table td:last-child{min-width:140px}
+.nen-org-unit-panel .nen-audit-table td .nen-action-btn{margin:2px 4px 2px 0}
+}
