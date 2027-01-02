@@ -8,7 +8,6 @@ BEGIN
     END IF;
 END
 $role$;
-ALTER ROLE rescueiq_app_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
 
 -- The migration executor is the only login granted membership. The application
 -- switches to this role transaction-locally; no browser receives DB credentials.
