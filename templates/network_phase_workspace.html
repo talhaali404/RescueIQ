@@ -289,7 +289,8 @@ async function loadAnalyticsAndAudit(){
   const hotspots=[...locationCounts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,root.querySelectorAll('[data-nen-city]').length);
   root.querySelectorAll('[data-nen-city]').forEach((node,index)=>{const place=hotspots[index],label=node.firstChild,level=node.querySelector('b');if(place){if(label)label.textContent=place[0];if(level)level.textContent=place[1]+' incident'+(place[1]===1?'':'s');node.hidden=false;node.setAttribute('aria-label',place[0]+': '+place[1]+' live incidents in the selected period');}else{node.hidden=true;}});
   announce('nenAnalyticsFeedback',period+' · '+region+' · '+filtered.length+' live incidents. Category distribution and hotspots use returned incident records; response-time estimates are omitted.');
- }catch(e){if(analyticsVersion===analyticsLoadVersion)announce('nenAnalyticsFeedback','Live dashboard API unavailable: '+e.message);}
+ }catch(e){if(analyticsVersion===analyticsLoadVersion){root.querySelectorAll('[data-nen-analytics-value]').forEach(node=>node.textContent='—');root.querySelectorAll('[data-nen-category]').forEach(row=>{const value=row.querySelector('strong'),bar=row.querySelector('i');if(value)value.textContent='—';if(bar)bar.style.setProperty('--bar','0%');});root.querySelectorAll('[data-nen-city]').forEach(node=>{node.hidden=true;});announce('nenAnalyticsFeedback','Live dashboard API unavailable: '+e.message+' · Previous results cleared; no stale metrics are being displayed.');}
+ }
 }
 async function loadNetworkOverview(){
  const version=++overviewLoadVersion,host=$('nenOverviewLiveCards'),refresh=$('nenOverviewRefresh');
@@ -315,6 +316,7 @@ async function loadNetworkOverview(){
  finally{if(version===overviewLoadVersion&&refresh)refresh.disabled=false;}
 }
 $('nenOverviewRefresh')?.addEventListener('click',()=>void loadNetworkOverview());
+$('nenLiveOverviewRefresh')?.addEventListener('click',()=>void loadNetworkOverview());
 async function loadDispatch(){
  try{const data=await api('/api/network/admin/dispatch-requests');state.dispatches=data.dispatch_requests||[];const host=$('nenLiveDispatchList');if(host){host.replaceChildren();if(!state.dispatches.length)host.textContent='No dispatch offers recorded.';state.dispatches.forEach(item=>{const card=document.createElement('article');card.className='nen-stat-card';card.innerHTML='<span>#'+esc(item.incident_id)+' · '+esc(item.organization_name)+'</span><strong>'+esc(item.status)+'</strong><small>'+esc(item.incident_title)+' · '+esc(item.incident_location)+'</small>';host.append(card);});}}
  catch(e){announce('nenDispatchFeedback','Live dispatch records could not be loaded: '+e.message);}
