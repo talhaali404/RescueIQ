@@ -114,6 +114,18 @@ function getLocation() {
  fields.concat(['category']).forEach(id=>document.getElementById(id)?.addEventListener('input',update));
  fields.concat(['category']).forEach(id=>document.getElementById(id)?.addEventListener('change',update));
  update();
+ // Desktop-only submit feedback prevents accidental repeat submissions while
+ // the server performs the incident assessment. Mobile behavior is unchanged.
+ if(window.matchMedia&&window.matchMedia('(min-width: 901px)').matches){
+  form.addEventListener('submit',()=>{
+   if(!form.reportValidity())return;
+   const submit=form.querySelector('button[type="submit"]');
+   if(!submit)return;
+   submit.disabled=true;
+   submit.setAttribute('aria-busy','true');
+   submit.textContent='Analyzing demo incident…';
+  });
+ }
 })();
 </script>
 {% endblock %}
