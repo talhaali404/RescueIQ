@@ -9,6 +9,7 @@
   </div>
   <nav class="nen-phase-nav" aria-label="National Emergency Network phases">
     <button type="button" class="nen-phase-tab is-active" data-nen-tab="overview"><span>00</span> Overview</button>
+    <button type="button" class="nen-phase-tab" data-nen-tab="foundation"><span>01</span> Foundation</button>
     <button type="button" class="nen-phase-tab" data-nen-tab="dispatch"><span>02</span> AI Dispatch</button>
     <button type="button" class="nen-phase-tab" data-nen-tab="tracking"><span>03</span> Live Tracking</button>
     <button type="button" class="nen-phase-tab" data-nen-tab="communications"><span>04</span> Communication</button>
@@ -40,6 +41,14 @@
         <div class="nen-principle-list"><div><b>01</b><span><strong>Verified participation</strong><small>Organizations require independent verification.</small></span></div><div><b>02</b><span><strong>Human-controlled dispatch</strong><small>AI assists; authorized operators make decisions.</small></span></div><div><b>03</b><span><strong>Trusted information</strong><small>Live, stale and illustrative data are clearly separated.</small></span></div><div><b>04</b><span><strong>Auditable operations</strong><small>Critical actions must be attributable and reviewable.</small></span></div></div>
       </article>
     </div>
+  </div>
+
+  <div class="nen-phase-panel" data-nen-panel="foundation">
+    <div class="nen-section-heading"><div><span class="nen-eyebrow">PHASE 01 · ORGANIZATION & NETWORK FOUNDATION</span><h3>Organization onboarding and access management</h3><p>Start with verified organizations, authorized representatives, membership roles, response units and evidence review.</p></div><span class="nen-live-tag">FOUNDATION</span></div>
+    <div class="nen-stat-grid"><article class="nen-stat-card"><span>Organization onboarding</span><strong>Ready UI</strong><small>Registration and authorization form</small></article><article class="nen-stat-card"><span>Verification</span><strong>Review</strong><small>Private evidence workflow</small></article><article class="nen-stat-card"><span>Access control</span><strong>RBAC</strong><small>Members, roles and invitations</small></article><article class="nen-stat-card"><span>Response resources</span><strong>Units</strong><small>Ambulance, fire, police and rescue</small></article></div>
+    <div class="nen-two-col"><article class="nen-panel"><div class="nen-panel-head"><div><span class="nen-eyebrow">ORGANIZATION LIFECYCLE</span><h3>Foundation workspaces</h3></div></div><div class="nen-principle-list"><div><b>01</b><span><strong>Register organization</strong><small>Legal identity, service area and authorized representative</small></span><button type="button" class="nen-action-btn" data-nen-jump="organizationForm">Open form</button></div><div><b>02</b><span><strong>Review verification</strong><small>Evidence upload, scan status and administrator decision</small></span><button type="button" class="nen-action-btn" data-nen-jump="reviewList">Open queue</button></div><div><b>03</b><span><strong>Manage members</strong><small>Organization roles, invitations and membership status</small></span><button type="button" class="nen-action-btn" data-nen-jump="memberPanel">Open members</button></div><div><b>04</b><span><strong>Register response units</strong><small>Unit types, availability and field-device enrollment</small></span><button type="button" class="nen-action-btn" data-nen-jump="unitPanel">Open units</button></div></div></article>
+    <article class="nen-panel"><div class="nen-panel-head"><div><span class="nen-eyebrow">ACCESS & VERIFICATION</span><h3>Governance rules</h3></div></div><div class="nen-security-list"><div><span class="nen-security-icon">ID</span><span><b>Pending by default</b><small>New organizations remain pending until administrator verification.</small></span><em>REQUIRED</em></div><div><span class="nen-security-icon">DOC</span><span><b>Evidence review</b><small>Activation requires approved and clean verification evidence.</small></span><em>REQUIRED</em></div><div><span class="nen-security-icon">RB</span><span><b>Scoped membership</b><small>Organization roles do not replace citizen or administrator accounts.</small></span><em>REQUIRED</em></div></div></article></div>
+    <p class="nen-feedback">These links open the existing Phase 1 portal sections on this page. Organization and evidence actions remain subject to current backend availability.</p>
   </div>
 
   <div class="nen-phase-panel" data-nen-panel="dispatch">
