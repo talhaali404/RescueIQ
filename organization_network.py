@@ -1842,7 +1842,22 @@ def install_organization_network(
                     WHERE m.organization_id=?
                     ORDER BY m.member_role, u.name, m.user_id LIMIT ? OFFSET ?
                 """, (organization_id, limit + 1, offset)).fetchall()
-        return page_response("members", rows, limit, offset)
+            if search:
+                total_count = db.execute("""
+                    SELECT COUNT(*) AS total_count
+                    FROM organization_members m JOIN users u ON u.id=m.user_id
+                    WHERE m.organization_id=?
+                      AND (LOWER(COALESCE(u.name, '')) LIKE ?
+                           OR LOWER(COALESCE(u.email, '')) LIKE ?
+                           OR LOWER(m.member_role) LIKE ?
+                           OR LOWER(m.status) LIKE ?)
+                """, (organization_id, pattern, pattern, pattern, pattern)).fetchone()["total_count"]
+            else:
+                total_count = db.execute(
+                    "SELECT COUNT(*) AS total_count FROM organization_members WHERE organization_id=?",
+                    (organization_id,),
+                ).fetchone()["total_count"]
+        return page_response("members", rows, limit, offset, {"total_count": int(total_count)})
 
     @bp.post("/api/network/organizations/<int(min=1,max=9223372036854775807):organization_id>/members")
     @login_required
@@ -2052,7 +2067,18 @@ def install_organization_network(
                     WHERE organization_id=?
                     ORDER BY id DESC LIMIT ? OFFSET ?
                 """, (organization_id, limit + 1, offset)).fetchall()
-        return page_response("invitations", rows, limit, offset)
+            if search:
+                total_count = db.execute("""
+                    SELECT COUNT(*) AS total_count FROM organization_invitations
+                    WHERE organization_id=?
+                      AND (LOWER(invited_email) LIKE ? OR LOWER(member_role) LIKE ?)
+                """, (organization_id, pattern, pattern)).fetchone()["total_count"]
+            else:
+                total_count = db.execute(
+                    "SELECT COUNT(*) AS total_count FROM organization_invitations WHERE organization_id=?",
+                    (organization_id,),
+                ).fetchone()["total_count"]
+        return page_response("invitations", rows, limit, offset, {"total_count": int(total_count)})
 
     @bp.post("/api/network/organizations/<int(min=1,max=9223372036854775807):organization_id>/invitations")
     @login_required
