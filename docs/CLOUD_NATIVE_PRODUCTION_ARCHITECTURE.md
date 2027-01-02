@@ -14,7 +14,7 @@
 | Evidence | Existing private Supabase Storage bucket | Provisioned; access and Preview isolation acceptance pending |
 | Escalation scheduling | Supabase pg_cron calling database function | Provisioned and operationally verified |
 | Global API rate limits | Shared Supabase PostgreSQL counter table | Implemented in source; runtime/cross-instance acceptance pending |
-| Malware scanning | Vercel + Supabase only; no approved managed scanner is currently available within this boundary | Blocked; evidence remains UNKNOWN/fail-closed until an approved Vercel/Supabase-native scanning path exists |
+| Evidence validation | Built-in PDF/JPEG/PNG format, structure and SHA-256 checks inside the Flask app | Available without a paid provider; explicitly not antivirus or malware detection |
 | Database backups | Supabase-managed backup features available on the approved plan | Current Supabase Free plan lacks automatic backups/PITR; complete scheduled export and restore workflow is not yet available within the approved platform boundary |
 | Backup encryption | Supabase-managed encryption at rest; application-level backup key custody requires an approved Supabase-native mechanism | Independent backup encryption/key escrow is not implemented; do not claim disaster-recovery readiness |
 | Off-site copy | Separate Supabase project/storage destination, if explicitly approved and independently administered | No approved independent destination exists; same-project copies are not off-site disaster recovery |
@@ -52,18 +52,17 @@
 - This is the production-cloud scheduler for escalation processing; no Windows Task Scheduler or developer-PC worker is required for this path.
 - The function has an open mutable-search-path security finding: live `pg_proc.proconfig` is NULL. The function is not SECURITY DEFINER. A new forward migration must pin its search path and verify the resulting catalog state.
 
-## 3. Malware scanning — Vercel + Supabase boundary
+## 3. Evidence validation — university demonstration scope
 
-The approved production runtime boundary is Vercel and Supabase only. A separate Cloud Run service, GCP project, third-party scanner, developer-PC ClamAV daemon, or other hosting platform is not an approved dependency.
+The university demonstration does not require a paid malware-scanning provider, a separate Cloud Run/GCP service, a third-party scanner, or a developer-PC daemon.
 
-The current source includes scanner adapters and deployment templates, but those templates do not satisfy the approved platform boundary. No Vercel/Supabase-native managed ClamAV service is currently provisioned or verified. Until a compatible scanner capability is selected and approved within the boundary:
-- New evidence uploads are rejected when no approved scanner is configured; any legacy/deferred object with an UNKNOWN scan state remains private and unavailable.
-- Approval and download remain blocked unless the existing server-side policy has a verified CLEAN result.
-- The core `/health/ready` endpoint reports database, rate-limit and private-storage readiness independently of scanner readiness. When the scanner is unavailable it reports `features.evidence_scanning=blocked` while keeping incident, dispatch, dashboard and organization service readiness available. Evidence endpoints continue to fail closed.
-- Do not weaken the fail-closed behavior or label an unscanned object CLEAN.
-- Do not deploy a local scanner or introduce an additional cloud provider as a workaround.
+Evidence uploads use the built-in Flask validator:
+- Only PDF, JPEG and PNG files are accepted, with bounded file size.
+- File signatures, document structure, PDF active-content markers, image decoding/dimensions and SHA-256 integrity are checked before private storage.
+- Administrator review is still required before an organization can be activated.
+- The UI clearly labels this as **basic file validation**, not antivirus scanning. A file passing these checks is not guaranteed malware-free.
 
-This is an explicit capability blocker, not a completed production control.
+Optional Cloud scanner/ClamAV adapters may remain available for a future advanced deployment, but they are not required for the university demo and are not a release blocker. Do not describe built-in validation as malware detection.
 
 ## 4. Database backup and disaster recovery — Vercel + Supabase boundary
 
@@ -135,7 +134,7 @@ Do not declare production-ready until all of the following have actual evidence:
 3. Supabase connection role is least-privilege and runtime-tested.
 4. Network schema is migrated in staging, then separately approved for production.
 5. Tenant-aware RLS and private Storage access are tested with multiple synthetic organizations.
-6. Cloud scanner is provisioned and clean/infected/unavailable/stale-signature paths are verified.
+6. For the university demonstration, built-in file validation and private evidence upload/review are verified; external antivirus integration is out of scope.
 7. Automated encrypted backups, key recovery, retention and independent replication are operationally verified.
 8. A real encrypted artifact is restored to an isolated target and schema/record relationships are checked.
 9. Supabase Realtime private-channel authorization and reconnect/replay behavior are verified, or the polling fallback is explicitly accepted.
@@ -154,4 +153,4 @@ Until then RescueIQ is not approved for real emergency dispatch.
 - The Vercel Flask connection adapter now transaction-locally assumes Supabase `service_role` when the login role is allowed to assume it, and otherwise leaves the dedicated `rescueiq_app_runtime` role unchanged. A rolled-back live SQL check confirmed the current Supabase `postgres` login can assume `service_role`. This is server-only compatibility, not tenant-aware database RLS: `service_role` has BYPASSRLS, so organization membership and resource authorization remain enforced by Flask. Never expose this role or its credentials to browser/mobile clients.
 - Source changes are committed to the feature branch, but no Vercel deployment has been started. The live Vercel runtime has therefore not yet executed the new adapter/readiness code.
 
-Remaining platform-capability blocker: an authenticated malware-scanning service is not available/provisioned within the approved Vercel + Supabase-only footprint. Production evidence uploads therefore remain fail-closed. Independent automated backup/DR is deferred outside Phase 1 and is not an acceptance blocker.
+University-demo scope update: evidence upload no longer depends on a paid or separately hosted malware scanner. The built-in validator checks supported file formats, structure and integrity, while explicitly making no antivirus guarantee. Independent automated backup/DR remains outside the university demonstration scope.
