@@ -135,35 +135,35 @@ def test_postgres_uses_non_bypassrls_runtime_role():
 
 
 def test_tenant_rls_filters_organizations_by_request_user():
+    # Seed fixtures through the trusted background role, then exercise reads
+    # through the non-bypass HTTP runtime role. This keeps setup privileges
+    # separate from the tenant-isolation assertion.
+    with rescueiq.connect() as db:
+        user_ids = []
+        for suffix in ("rls-a", "rls-b"):
+            user_ids.append(db.execute("""
+                INSERT INTO users(name, email, password, role)
+                VALUES (?, ?, ?, 'user') RETURNING id
+            """, (suffix, f"{suffix}@example.test", "test-only-password-hash")).fetchone()[0])
+
+        organization_ids = []
+        for index, user_id in enumerate(user_ids):
+            organization_id = db.execute("""
+                INSERT INTO organizations(
+                    name, organization_type, province, district, contact_email,
+                    created_by, created_at
+                ) VALUES (?, 'HOSPITAL', 'Sindh', 'Hyderabad', ?, ?, '2027-01-02T00:00:00+00:00')
+                RETURNING id
+            """, (f"RLS Test Org {index}", f"{index}@example.test", user_id)).fetchone()[0]
+            organization_ids.append(organization_id)
+            db.execute("""
+                INSERT INTO organization_members(
+                    organization_id, user_id, member_role, status, created_at
+                ) VALUES (?, ?, 'OWNER', 'PENDING', '2027-01-02T00:00:00+00:00')
+            """, (organization_id, user_id))
+
     with rescueiq.app.test_request_context("/api/network/organizations"):
         with rescueiq.connect() as db:
-            user_ids = []
-            for suffix in ("rls-a", "rls-b"):
-                user_ids.append(db.execute("""
-                    INSERT INTO users(name, email, password, role)
-                    VALUES (?, ?, ?, 'user') RETURNING id
-                """, (suffix, f"{suffix}@example.test", "test-only-password-hash")).fetchone()[0])
-
-            organization_ids = []
-            for index, user_id in enumerate(user_ids):
-                db.execute(
-                    "SELECT pg_catalog.set_config('rescueiq.user_id', ?, false)",
-                    (str(user_id),),
-                )
-                organization_id = db.execute("""
-                    INSERT INTO organizations(
-                        name, organization_type, province, district, contact_email,
-                        created_by, created_at
-                    ) VALUES (?, 'HOSPITAL', 'Sindh', 'Hyderabad', ?, ?, '2027-01-02T00:00:00+00:00')
-                    RETURNING id
-                """, (f"RLS Test Org {index}", f"{index}@example.test", user_id)).fetchone()[0]
-                organization_ids.append(organization_id)
-                db.execute("""
-                    INSERT INTO organization_members(
-                        organization_id, user_id, member_role, status, created_at
-                    ) VALUES (?, ?, 'OWNER', 'PENDING', '2027-01-02T00:00:00+00:00')
-                """, (organization_id, user_id))
-
             db.execute(
                 "SELECT pg_catalog.set_config('rescueiq.user_id', ?, false)",
                 (str(user_ids[0]),),
