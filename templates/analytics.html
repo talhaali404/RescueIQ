@@ -22,7 +22,7 @@
  .analytics-filter .dashboard-head-actions{width:100%;justify-content:center}
 }
 </style>
-<form class="panel analytics-filter" method="get"><div class="profile-grid"><label>FROM<input type="date" name="from" value="{{ date_from }}"></label><label>TO<input type="date" name="to" value="{{ date_to }}"></label></div><div class="dashboard-head-actions"><button class="btn primary" type="submit">Apply date range</button><a class="btn secondary" href="{{ url_for('analytics') }}">Reset</a></div></form>
+<form id="analyticsDateFilter" class="panel analytics-filter" method="get"><div class="profile-grid"><label>FROM<input id="analyticsDateFrom" type="date" name="from" value="{{ date_from }}"></label><label>TO<input id="analyticsDateTo" type="date" name="to" value="{{ date_to }}"></label></div><div class="dashboard-head-actions"><button class="btn primary" type="submit">Apply date range</button><a class="btn secondary" href="{{ url_for('analytics') }}">Reset</a></div></form>
 <div class="stat-grid"><div class="stat-card"><small>TOTAL INCIDENTS</small><strong>{{ total }}</strong><span>In selected period</span></div><div class="stat-card"><small>RESOLVED</small><strong class="green">{{ resolved }}</strong><span>Marked resolved</span></div><div class="stat-card"><small>ACTIVE</small><strong>{{ total-resolved }}</strong><span>Still requiring attention</span></div><div class="stat-card"><small>RESOLUTION RATE</small><strong>{{ ((resolved / total * 100)|round|int) if total else 0 }}%</strong><span>Resolved / total</span></div></div>
 <section class="panel triage-sla-panel" aria-labelledby="triageSlaHeading"><div class="panel-heading"><div><div class="panel-kicker">OPERATOR WORKLOAD</div><h2 id="triageSlaHeading">Active incident review age</h2></div><span class="muted">Age indicators · no automatic escalation</span></div><div class="stat-grid triage-sla-grid"><div class="stat-card"><small>UNVERIFIED</small><strong>{{ triage_sla.unverified }}</strong><span>Awaiting human decision</span></div><div class="stat-card"><small>SUSPECTED</small><strong>{{ triage_sla.suspected }}</strong><span>Requires evidence review</span></div><div class="stat-card"><small>OVER 60 MIN</small><strong>{{ triage_sla.over_60m }}</strong><span>Active incidents older than 1 hour</span></div><div class="stat-card"><small>OLDEST ACTIVE</small><strong>{% if triage_sla.oldest_minutes is not none %}{{ (triage_sla.oldest_minutes // 60) }}h {{ (triage_sla.oldest_minutes % 60) }}m{% else %}—{% endif %}</strong><span>Age of oldest active incident</span></div></div><p class="muted triage-sla-note">These are elapsed-time indicators for active incidents in the selected date range, not response-time guarantees. They do not change verification states, label reports as false, or trigger dispatch.</p><div class="triage-workload"><div class="panel-kicker">OWNERSHIP DISTRIBUTION</div><div class="table-wrap"><table><thead><tr><th>TRIAGE OWNER</th><th>ACTIVE INCIDENTS</th></tr></thead><tbody>{% for owner_id, owner in triage_workload.values()|sort(attribute='name') %}<tr><td>{{ owner.name }}</td><td>{{ owner.active_count }}</td></tr>{% else %}<tr><td colspan="2" class="empty">No active incidents are assigned to an administrator.</td></tr>{% endfor %}<tr><td><strong>Unassigned / inactive owner</strong></td><td><strong>{{ triage_unassigned }}</strong></td></tr></tbody></table></div></div></section>
 <style>@media(min-width:901px){.triage-sla-panel{margin-top:16px}.triage-sla-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.triage-sla-note{margin:12px 0 0}.triage-workload{margin-top:18px}.triage-workload .panel-kicker{margin-bottom:8px}.national-resource-panel{margin-top:16px}.national-resource-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.national-resource-table{margin-top:14px}.national-resource-note{margin:12px 0 0;line-height:1.6}}</style>
@@ -37,6 +37,22 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 <script>
 (()=>{
+ const dateForm=document.getElementById('analyticsDateFilter');
+ const dateFrom=document.getElementById('analyticsDateFrom');
+ const dateTo=document.getElementById('analyticsDateTo');
+ const validateDateRange=()=>{
+  const invalid=Boolean(dateFrom?.value&&dateTo?.value&&dateFrom.value>dateTo.value);
+  dateFrom?.setCustomValidity(invalid?'Start date must be on or before the end date.':'');
+  dateTo?.setCustomValidity(invalid?'End date must be on or after the start date.':'');
+  return !invalid;
+ };
+ dateFrom?.addEventListener('change',validateDateRange);
+ dateTo?.addEventListener('change',validateDateRange);
+ dateForm?.addEventListener('submit',event=>{
+  if(validateDateRange())return;
+  event.preventDefault();
+  (dateFrom.value>dateTo.value?dateFrom:dateTo).reportValidity();
+ });
  const chartSets=[
   {id:'categoryChart',emptyId:'categoryChartEmpty',labels:{{ categories|map(attribute='category')|list|tojson }},values:{{ categories|map(attribute='total')|list|tojson }},type:'bar',label:'Incidents'},
   {id:'statusChart',emptyId:'statusChartEmpty',labels:{{ statuses|map(attribute='status')|list|tojson }},values:{{ statuses|map(attribute='total')|list|tojson }},type:'doughnut',label:'Incidents'},
