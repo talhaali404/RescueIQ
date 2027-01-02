@@ -183,7 +183,7 @@
 .nen-workspace .nen-audit-tools .nen-action-btn{white-space:nowrap}
 .nen-workspace .nen-checklist input:checked+span{text-decoration:line-through;opacity:.72}
 .nen-workspace .nen-stat-card strong[data-nen-analytics-value]{font-variant-numeric:tabular-nums}
-.nen-workspace .nen-workspace .nen-audit-tools{justify-content:flex-end}
+.nen-workspace .nen-audit-tools{justify-content:flex-end}
 
 /* Phase 02 operator review workspace */
 .nen-workspace .nen-review-workspace{display:grid;grid-template-columns:1fr 1.15fr;gap:10px;margin:13px 0;padding:12px;border:1px solid #23465c;border-radius:9px;background:#0a1b2a}
