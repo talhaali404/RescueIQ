@@ -270,3 +270,17 @@
 .nen-audit-table td select{max-width:132px;margin:2px 5px 2px 0}
 .nen-audit-table td:last-child{min-width:190px}
 }
+
+/* Live dispatch and verified telemetry additions — desktop only. */
+@media(min-width:901px){
+.nen-live-dispatch,.nen-live-unit-panel{display:grid;gap:12px;margin-top:12px;padding:16px;border:1px solid #24506a;border-radius:12px;background:linear-gradient(145deg,#102b40,#0a1c2d)}
+.nen-live-dispatch .nen-panel-head{margin-bottom:0}
+.nen-live-dispatch h4{margin:4px 0 0;color:#e6f1f7;font:700 15px 'Space Grotesk',sans-serif}
+.nen-live-dispatch>.nen-field{max-width:720px}
+.nen-live-dispatch select[multiple]{min-height:104px;padding:8px;border:1px solid #29465c;border-radius:8px;background:#071625;color:#e4f1f7;font:11px 'DM Sans',sans-serif}
+.nen-live-dispatch>small{margin-top:-7px;color:#7895a8;font-size:9px}
+.nen-live-dispatch textarea{width:100%;padding:9px;border:1px solid #29465c;border-radius:8px;background:#071625;color:#e4f1f7;font:11px 'DM Sans',sans-serif;resize:vertical}
+.nen-live-units-map{height:290px;min-height:290px;overflow:hidden;border:1px solid #25475d;border-radius:10px;background:#0b1d2d}
+.nen-live-unit-panel .nen-audit-table{min-width:760px}
+.nen-live-unit-panel .nen-audit-table td{font-size:10px}
+}
