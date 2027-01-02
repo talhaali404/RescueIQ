@@ -183,3 +183,15 @@
 .nen-checklist input:checked+span{text-decoration:line-through;opacity:.72}
 .nen-stat-card strong[data-nen-analytics-value]{font-variant-numeric:tabular-nums}
 @media(min-width:901px){.nen-audit-tools{justify-content:flex-end}}
+
+/* Phase 02 operator review workspace */
+.nen-review-workspace{display:grid;grid-template-columns:1fr 1.15fr;gap:10px;margin:13px 0;padding:12px;border:1px solid #23465c;border-radius:9px;background:#0a1b2a}
+.nen-review-checks{display:grid;align-content:start;gap:9px}
+.nen-review-head{display:flex;justify-content:space-between;gap:8px;color:#d5e8ef;font-size:10px}
+.nen-review-head small{color:#72d4d8;font-size:8px}
+.nen-review-checks label{display:flex;align-items:center;gap:8px;color:#9eb6c4;font-size:9px}
+.nen-review-checks input{accent-color:#38c4c9}
+.nen-review-notes{display:grid;gap:6px;color:#9eb6c4;font-size:9px;font-weight:700}
+.nen-review-notes textarea{width:100%;min-height:74px;resize:vertical;padding:9px;border:1px solid #29465c;border-radius:7px;background:#071625;color:#e4f1f7;font:10px/1.5 'DM Sans',sans-serif}
+.nen-review-notes textarea:focus{outline:2px solid rgba(74,199,216,.3);border-color:#4ac7d8}
+.nen-review-workspace>.nen-action-btn{justify-self:start}
