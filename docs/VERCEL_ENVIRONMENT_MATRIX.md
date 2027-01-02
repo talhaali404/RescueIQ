@@ -1,6 +1,6 @@
 # Vercel Environment Matrix — RescueIQ
 
-Inspection date: 2026-12-31. Only variable names, types and target scopes were inspected. Secret values were not decrypted or copied.
+Inspection date: 2027-01-02. Only variable names, types and target scopes were inspected. Secret values were not decrypted or copied.
 
 ## Existing project
 
@@ -24,13 +24,13 @@ Inspection date: 2026-12-31. Only variable names, types and target scopes were i
 | `RESCUEIQ_ALLOW_EPHEMERAL_RATE_LIMIT` | Preview + Production | Value not read; do not assume memory limiter is enabled or disabled |
 | `RESCUEIQ_PUBLIC_BASE_URL` | Preview + Production (one shared entry) | Environment-specific callback/base URLs should be reviewed |
 | `RESCUEIQ_EVIDENCE_STORAGE_PROVIDER` | Development, Preview, Production | Shared provider selection |
-| `RESCUEIQ_EVIDENCE_S3_BUCKET` | Development, Preview, Production | One shared bucket value across environments; separate preview bucket/prefix isolation needs review |
+| `RESCUEIQ_EVIDENCE_S3_BUCKET` | Development, Preview, Production | One shared bucket value across environments; new object keys are now namespaced by Vercel environment, but this is not a substitute for separate bucket/database isolation or provider acceptance |
 | `RESCUEIQ_EVIDENCE_S3_ENDPOINT_URL` | Development, Preview, Production | Shared endpoint |
 | `RESCUEIQ_EVIDENCE_S3_REGION` | Development, Preview, Production | Shared region |
 | `RESCUEIQ_EVIDENCE_S3_ACCESS_KEY_ID` | Development, Preview, Production (separate entries) | Values not read |
 | `RESCUEIQ_EVIDENCE_S3_SECRET_ACCESS_KEY` | Development, Preview, Production (separate entries) | Values not read |
 | `RESCUEIQ_GATEWAY_SECRET` | Production | Shared secret for the configured origin gateway |
-| `RESCUEIQ_SMTP_HOST`, `PORT`, `USERNAME`, `PASSWORD`, `FROM`, `USE_SSL` | Production | Mail integration is production-only |
+| `RESCUEIQ_SMTP_HOST`, `PORT`, `USERNAME`, `PASSWORD`, `FROM`, `USE_SSL` | Preview and Production (separate entries) | Current Vercel inventory contains all six names in both environments; secret values were not decrypted and SMTP delivery/authentication has not been verified |
 | `GEMINI_API_KEY` | Preview, Production (separate entries) | Values not read |
 | `RESCUEIQ_ADMIN_EMAIL`, `RESCUEIQ_ADMIN_PASSWORD` | Preview, Production (separate entries) | Values not read |
 
@@ -85,3 +85,10 @@ Before any preview or production deployment:
 - No environment variable was created, changed, rotated, or deleted.
 - No deployment was triggered.
 - No production DNS, database, bucket, or cloud service was changed.
+
+
+## 2027-01-02 read-only follow-up
+
+- Re-inspected the existing `rescueiq-command-center` Vercel project and environment-variable metadata without decrypting secret values. All six SMTP variable names are present in both Preview and Production. This confirms configuration entries exist, not that credentials are valid or mail delivery works.
+- The existing project is still not linked to `talhaali404/RescueIQ`; linking it may trigger a deployment and remains owner-authorized work only.
+- New evidence object keys now include the Vercel deployment environment (`production`, `preview`, or `development`) beneath their existing private evidence prefix. This reduces accidental key collisions across environments but does not replace separate bucket/database isolation or cross-environment access testing.
