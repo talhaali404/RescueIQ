@@ -797,7 +797,7 @@ def init_organization_schema(connect, use_postgres=False):
             SET scan_claimed_at=?
             WHERE scan_token IS NOT NULL AND scan_claimed_at IS NULL
         """, (claim_now,))
-        # Legacy evidence predates malware-scan metadata. Never treat it as clean.
+        # Legacy evidence predates file-validation metadata. Never treat it as clean.
         # Newly uploaded and successfully scanned evidence always has scanned_at set.
         db.execute("""
             UPDATE organization_evidence
@@ -1277,23 +1277,27 @@ def install_organization_network(
             )
         content_type, extension, size, digest = detected
         scan_mode = os.environ.get("RESCUEIQ_EVIDENCE_SCAN_MODE", "inline").strip().lower()
+        if scan_mode == "deferred_local" and (
+            os.environ.get("VERCEL", "").strip() == "1"
+            or os.environ.get("RESCUEIQ_ENV", "").strip().lower() == "production"
+        ):
+            # Hosted university demos cannot depend on a developer-PC worker.
+            # Fall back to the built-in bounded validator instead.
+            scan_mode = "inline"
         scan_result = None
         if scan_mode == "inline":
             try:
                 scan_result = _scan_evidence(uploaded.stream, expected_sha256=digest)
             except EvidenceMalwareScanUnavailable:
-                return json_error("Evidence malware scanning is unavailable; upload was not stored.", 503)
+                return json_error("Built-in evidence validation is unavailable; upload was not stored.", 503)
             if _scan_verdict(scan_result) != "CLEAN":
-                return json_error("The uploaded document was flagged by malware scanning and was not stored.", 400)
+                return json_error("The uploaded document failed file validation and was not stored.", 400)
             initial_scan_status = "CLEAN"
             initial_scanned_at = utc_text()
             object_prefix = "private/organization-evidence"
         elif scan_mode == "deferred_local":
             # Local deferred scanning is a development-only compatibility path.
-            # Production and Vercel must never depend on a developer PC or a
-            # local clamd daemon. Keep the upload blocked until a cloud scanner
-            # integration is configured; do not create a pending object that
-            # requires a workstation worker to become usable.
+            # Hosted deployments are converted to inline built-in validation above.
             if (
                 os.environ.get("VERCEL", "").strip() == "1"
                 or os.environ.get("RESCUEIQ_ENV", "").strip().lower() == "production"
@@ -1529,7 +1533,7 @@ def install_organization_network(
                     if scan_status == "CLEAN" and _scan_metadata(scan_result).get("provider") == "builtin_validation"
                     else (
                         "Evidence passed malware and integrity rescan."
-                        if scan_status == "CLEAN" else "Malware was detected."
+                        if scan_status == "CLEAN" else "The configured scanner flagged the document."
                     )
                 )
             except EvidenceMalwareScanUnavailable:
@@ -1605,7 +1609,7 @@ def install_organization_network(
             if not evidence or not evidence_organization(db, evidence["organization_id"]):
                 return json_error("Evidence document not found.", 404)
             if evidence["scan_status"] != "CLEAN":
-                return json_error("Evidence is quarantined pending a successful malware rescan.", 423)
+                return json_error("Evidence is quarantined pending successful file and integrity validation.", 423)
         try:
             _, bucket, client = _evidence_store()
             stored = client.get_object(Bucket=bucket, Key=evidence["object_key"])
@@ -1796,7 +1800,7 @@ def install_organization_network(
                 clean_count = int(evidence_state["clean_count"] or 0)
                 if approved_count < 1 or clean_count != approved_count:
                     return json_error(
-                        "Every approved verification document must have a CLEAN malware-scan status before activating this organization. Resolve any pending or quarantined scan first.",
+                        "Every approved verification document must pass file validation before activating this organization. Resolve any pending or quarantined document first.",
                         409,
                     )
             updated = db.execute("""
