@@ -255,3 +255,5 @@
 .nen-workspace .nen-leaflet-map:not(:has(.leaflet-container)){display:flex;align-items:center;justify-content:center;padding:28px;color:#9ab4c3;text-align:center;font-size:11px;line-height:1.7}
 
 }
+
+@media(min-width:901px){.nen-workspace .nen-chat-result-count{margin:7px 0 0;color:#7898aa;font-size:8px;font-variant-numeric:tabular-nums}.nen-workspace .nen-chat-result-count:empty{display:none}}
