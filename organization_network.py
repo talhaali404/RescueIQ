@@ -2474,6 +2474,23 @@ def install_organization_network(
         if page is None:
             return json_error("limit must be 1–500 and offset must be between 0 and 1000000.")
         limit, offset = page
+        raw_search = request.args.get("q", "")
+        if not isinstance(raw_search, str) or len(raw_search) > 200:
+            return json_error("Device search must be 200 characters or fewer.")
+        search = raw_search.strip().lower()
+        status_filter = request.args.get("status", "ALL").strip().upper()
+        if status_filter not in {"ALL", "ACTIVE", "REVOKED"}:
+            return json_error("Select a valid device status filter.")
+        where = ["unit_id=?"]
+        params = [unit_id]
+        if search:
+            pattern = f"%{search}%"
+            where.append("LOWER(device_name) LIKE ?")
+            params.append(pattern)
+        if status_filter != "ALL":
+            where.append("status=?")
+            params.append(status_filter)
+        where_sql = " AND ".join(where)
         with connect() as db:
             unit = db.execute(
                 "SELECT id, organization_id FROM organization_units WHERE id=?", (unit_id,)
@@ -2484,12 +2501,17 @@ def install_organization_network(
                 unit["organization_id"], {"OWNER", "ADMIN", "DISPATCHER"}, db=db
             ):
                 return json_error("You cannot view device credentials for this response unit.", 403)
-            rows = db.execute("""
+            rows = db.execute(f"""
                 SELECT id, CAST(id AS TEXT) AS id_string,
                        device_name, status, created_at, last_seen_at, revoked_at, last_sequence
-                FROM organization_unit_devices WHERE unit_id=? ORDER BY id DESC LIMIT ? OFFSET ?
-            """, (unit_id, limit + 1, offset)).fetchall()
-        return page_response("devices", rows, limit, offset)
+                FROM organization_unit_devices WHERE {where_sql}
+                ORDER BY id DESC LIMIT ? OFFSET ?
+            """, (*params, limit + 1, offset)).fetchall()
+            total_count = db.execute(
+                f"SELECT COUNT(*) AS total_count FROM organization_unit_devices WHERE {where_sql}",
+                tuple(params),
+            ).fetchone()["total_count"]
+        return page_response("devices", rows, limit, offset, {"total_count": int(total_count)})
 
     @bp.patch("/api/network/devices/<int(min=1,max=9223372036854775807):device_id>")
     @login_required
