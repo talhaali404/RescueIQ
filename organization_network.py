@@ -3078,14 +3078,19 @@ def install_organization_network(
             return json_error("A valid device bearer token is required.", 401)
         raw_after = request.args.get("after_id", "0")
         raw_offer_after = request.args.get("after_offer_id", "0")
-        raw_status_after = request.args.get("after_status_id", "9223372036854775807")
-        cursors = (raw_after, raw_offer_after, raw_status_after)
+        raw_status_after = request.args.get("after_status_id")
+        required_cursors = (raw_after, raw_offer_after)
         if any(not value.isascii() or not value.isdecimal() or len(value) > 19
-               for value in cursors):
-            return json_error("Dispatch, offer and status cursors must be non-negative 64-bit decimal integers.")
-        after_id, after_offer_id, after_status_id = map(int, cursors)
-        if any(value > 9223372036854775807 for value in
-               (after_id, after_offer_id, after_status_id)):
+               for value in required_cursors):
+            return json_error("Dispatch and offer cursors must be non-negative 64-bit decimal integers.")
+        if raw_status_after is not None and (
+                not raw_status_after.isascii() or not raw_status_after.isdecimal()
+                or len(raw_status_after) > 19):
+            return json_error("Status cursor must be a non-negative 64-bit decimal integer.")
+        after_id, after_offer_id = map(int, required_cursors)
+        after_status_id = int(raw_status_after) if raw_status_after is not None else None
+        if (after_id > 9223372036854775807 or after_offer_id > 9223372036854775807
+                or (after_status_id is not None and after_status_id > 9223372036854775807)):
             return json_error("Dispatch, offer or status cursor exceeds the supported 64-bit range.")
         token_hash = hashlib.sha256(supplied_token.encode("utf-8")).hexdigest()
         with connect() as db:
@@ -3127,15 +3132,20 @@ def install_organization_network(
                   AND dr.id>? AND LOWER(TRIM(COALESCE(i.status, ''))) NOT IN ('resolved', 'closed', 'cancelled')
                 ORDER BY dr.id ASC LIMIT 21
             """, (device["organization_id"], after_offer_id)).fetchall()
-            offer_status_rows = db.execute("""
+            status_cursor_clause = " AND dr.id<?" if after_status_id is not None else ""
+            status_cursor_params = (
+                (device["organization_id"], after_status_id)
+                if after_status_id is not None else (device["organization_id"],)
+            )
+            offer_status_rows = db.execute(f"""
                 SELECT dr.id AS offer_id, dr.incident_id, dr.status,
                        dr.responded_at, dr.response_note, dr.confirmed_at,
                        dr.unit_id, i.status AS incident_status
                 FROM dispatch_requests dr
                 JOIN incidents i ON i.id=dr.incident_id
-                WHERE dr.organization_id=? AND dr.id<?
+                WHERE dr.organization_id=?{status_cursor_clause}
                 ORDER BY dr.id DESC LIMIT 101
-            """, (device["organization_id"], after_status_id)).fetchall()
+            """, status_cursor_params).fetchall()
         has_more = len(rows) > 20
         selected = rows[:20]
         next_after = selected[-1]["dispatch_id"] if selected else after_id
@@ -3146,7 +3156,7 @@ def install_organization_network(
         selected_offer_statuses = offer_status_rows[:100]
         next_status_after = (
             selected_offer_statuses[-1]["offer_id"]
-            if selected_offer_statuses else after_status_id
+            if selected_offer_statuses else (after_status_id or 0)
         )
         response = jsonify({
             "device_id": device_id,
