@@ -1,12 +1,19 @@
 {% extends "base.html" %}
 {% block title %}Analytics | RescueIQ{% endblock %}
 {% block content %}
-<div class="section-head"><div><div class="eyebrow">COMMAND CENTER / INTELLIGENCE</div><h1>Incident <span>analytics.</span></h1><p class="analytics-subtitle">Review incident volume and outcomes for a selected reporting period.</p></div><div class="dashboard-head-actions"><a class="btn secondary" href="{{ url_for('export_incidents_csv') }}">Export CSV</a></div></div>
+<div class="section-head"><div><div class="eyebrow">COMMAND CENTER / INTELLIGENCE</div><h1>Incident <span>analytics.</span></h1><p class="analytics-subtitle">Explore incident trends and outcomes from the RescueIQ showcase dataset.</p></div><div class="dashboard-head-actions"><a class="btn secondary" href="{{ url_for('export_incidents_csv') }}">Export CSV</a></div></div>
 <style>
 .analytics-filter{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .analytics-filter .profile-grid{flex:1 1 320px;min-width:0}
 .analytics-filter .dashboard-head-actions{display:flex;align-items:center;justify-content:center;gap:8px;margin:0;align-self:center}
 .analytics-subtitle{white-space:nowrap}
+.analytics-visual-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+.analytics-visual-panel{min-width:0}
+.analytics-chart-wrap{position:relative;height:250px;min-width:0;margin:4px 0 16px}
+.analytics-chart-wrap canvas{width:100%!important;height:100%!important}
+.analytics-chart-empty{display:none;min-height:210px;align-items:center;justify-content:center;text-align:center;padding:20px;color:var(--muted);font-size:12px;line-height:1.6}
+.analytics-chart-empty.is-visible{display:flex}
+.analytics-table-heading{margin:8px 0 10px;color:var(--muted);font-size:10px;font-weight:700;letter-spacing:1.1px}
 @media(max-width:700px){
  .analytics-subtitle{font-size:clamp(9px,2.7vw,12px);letter-spacing:-.02em}
  .analytics-filter{gap:12px}
@@ -14,11 +21,60 @@
  .analytics-filter .dashboard-head-actions{width:100%;justify-content:center}
 }
 </style>
-<form class="panel analytics-filter" method="get"><div class="profile-grid"><label>FROM<input type="date" name="from" value="{{ date_from }}"></label><label>TO<input type="date" name="to" value="{{ date_to }}"></label></div><div class="dashboard-head-actions"><button class="btn primary" type="submit">Apply date range</button><a class="btn secondary" href="{{ url_for('analytics') }}">Reset</a></div></form>
+<form id="analyticsDateFilter" class="panel analytics-filter" method="get"><div class="profile-grid"><label>FROM<input id="analyticsDateFrom" type="date" name="from" value="{{ date_from }}"></label><label>TO<input id="analyticsDateTo" type="date" name="to" value="{{ date_to }}"></label></div><div class="dashboard-head-actions"><button class="btn primary" type="submit">Apply date range</button><a class="btn secondary" href="{{ url_for('analytics') }}">Reset</a></div></form>
 <div class="stat-grid"><div class="stat-card"><small>TOTAL INCIDENTS</small><strong>{{ total }}</strong><span>In selected period</span></div><div class="stat-card"><small>RESOLVED</small><strong class="green">{{ resolved }}</strong><span>Marked resolved</span></div><div class="stat-card"><small>ACTIVE</small><strong>{{ total-resolved }}</strong><span>Still requiring attention</span></div><div class="stat-card"><small>RESOLUTION RATE</small><strong>{{ ((resolved / total * 100)|round|int) if total else 0 }}%</strong><span>Resolved / total</span></div></div>
-<div class="grid-two" style="margin-top:16px">
-<section class="panel table-panel"><div class="panel-heading"><div><div class="panel-kicker">INCIDENT MIX</div><h2>By category</h2></div></div><div class="table-wrap"><table><thead><tr><th>CATEGORY</th><th>COUNT</th></tr></thead><tbody>{% for row in categories %}<tr><td>{{ row.category }}</td><td>{{ row.total }}</td></tr>{% else %}<tr><td colspan="2" class="empty">No incidents in this period.</td></tr>{% endfor %}</tbody></table></div></section>
-<section class="panel table-panel"><div class="panel-heading"><div><div class="panel-kicker">WORKFLOW</div><h2>By status</h2></div></div><div class="table-wrap"><table><thead><tr><th>STATUS</th><th>COUNT</th></tr></thead><tbody>{% for row in statuses %}<tr><td>{{ row.status }}</td><td>{{ row.total }}</td></tr>{% else %}<tr><td colspan="2" class="empty">No incidents in this period.</td></tr>{% endfor %}</tbody></table></div></section>
-<section class="panel table-panel"><div class="panel-heading"><div><div class="panel-kicker">PRIORITY PROFILE</div><h2>By severity</h2></div></div><div class="table-wrap"><table><thead><tr><th>SEVERITY</th><th>COUNT</th></tr></thead><tbody>{% for row in priorities %}<tr><td>{{ row.severity }}</td><td>{{ row.total }}</td></tr>{% else %}<tr><td colspan="2" class="empty">No incidents in this period.</td></tr>{% endfor %}</tbody></table></div></section>
+<section class="panel triage-sla-panel" aria-labelledby="triageSlaHeading"><div class="panel-heading"><div><div class="panel-kicker">OPERATOR WORKLOAD</div><h2 id="triageSlaHeading">Active incident review age</h2></div><span class="muted">Age indicators · no automatic escalation</span></div><div class="stat-grid triage-sla-grid"><div class="stat-card"><small>UNVERIFIED</small><strong>{{ triage_sla.unverified }}</strong><span>Awaiting human decision</span></div><div class="stat-card"><small>SUSPECTED</small><strong>{{ triage_sla.suspected }}</strong><span>Requires evidence review</span></div><div class="stat-card"><small>OVER 60 MIN</small><strong>{{ triage_sla.over_60m }}</strong><span>Active incidents older than 1 hour</span></div><div class="stat-card"><small>OLDEST ACTIVE</small><strong>{% if triage_sla.oldest_minutes is not none %}{{ (triage_sla.oldest_minutes // 60) }}h {{ (triage_sla.oldest_minutes % 60) }}m{% else %}—{% endif %}</strong><span>Age of oldest active incident</span></div></div><p class="muted triage-sla-note">These are elapsed-time indicators for active incidents in the selected date range, not response-time guarantees. They do not change verification states, label reports as false, or trigger dispatch.</p><div class="triage-workload"><div class="panel-kicker">OWNERSHIP DISTRIBUTION</div><div class="table-wrap"><table><thead><tr><th>TRIAGE OWNER</th><th>ACTIVE INCIDENTS</th></tr></thead><tbody>{% for owner_id, owner in triage_workload.values()|sort(attribute='name') %}<tr><td>{{ owner.name }}</td><td>{{ owner.active_count }}</td></tr>{% else %}<tr><td colspan="2" class="empty">No active incidents are assigned to an administrator.</td></tr>{% endfor %}<tr><td><strong>Unassigned / inactive owner</strong></td><td><strong>{{ triage_unassigned }}</strong></td></tr></tbody></table></div></div></section>
+<style>@media(min-width:901px){.triage-sla-panel{margin-top:16px}.triage-sla-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.triage-sla-note{margin:12px 0 0}.triage-workload{margin-top:18px}.triage-workload .panel-kicker{margin-bottom:8px}.national-resource-panel{margin-top:16px}.national-resource-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.national-resource-table{margin-top:14px}.national-resource-note{margin:12px 0 0;line-height:1.6}}</style>
+<section class="panel national-resource-panel" aria-labelledby="nationalResourceHeading"><div class="panel-heading"><div><div class="panel-kicker">SHOWCASE NETWORK SNAPSHOT</div><h2 id="nationalResourceHeading">Registered demo resources</h2></div><span class="muted">Saved showcase inventory · not live agency data</span></div><div class="stat-grid national-resource-stats"><div class="stat-card"><small>ACTIVE DEMO ORGANIZATIONS</small><strong>{{ resource_totals.active_organizations or 0 }}</strong><span>Registered and active in this demo</span></div><div class="stat-card"><small>FRESH AVAILABLE DEMO UNITS</small><strong>{{ resource_totals.fresh_available or 0 }}</strong><span>Recent saved location update</span></div><div class="stat-card"><small>BUSY DEMO UNITS</small><strong>{{ resource_totals.busy_units or 0 }}</strong><span>Marked assigned in the demo</span></div></div><div class="table-wrap national-resource-table"><table><thead><tr><th>PROVINCE</th><th>DISTRICT</th><th>REGISTERED UNITS</th><th>FRESH AVAILABLE</th><th>BUSY</th><th>OFFLINE / STALE / OTHER</th></tr></thead><tbody>{% for region in resource_regions %}<tr><td>{{ region.province }}</td><td>{{ region.district }}</td><td>{{ region.total_units or 0 }}</td><td>{{ region.fresh_available or 0 }}</td><td>{{ region.busy_units or 0 }}</td><td>{{ region.not_fresh_available or 0 }}</td></tr>{% else %}<tr><td colspan="6" class="empty">No active verified organizations or units are registered.</td></tr>{% endfor %}</tbody></table></div><p class="muted national-resource-note">This snapshot reflects only organizations and units registered in the RescueIQ showcase database. It is not a census of emergency capacity, does not confirm real-world agency integration, and does not guarantee operational availability.</p></section>
+<div class="analytics-visual-grid" aria-label="Incident analytics charts">
+ <section class="panel analytics-visual-panel" aria-labelledby="categoryChartHeading"><div class="panel-heading"><div><div class="panel-kicker">INCIDENT MIX</div><h2 id="categoryChartHeading">Incidents by category</h2></div></div><div class="analytics-chart-wrap"><canvas id="categoryChart" role="img" aria-label="Bar chart showing incident counts by category"></canvas><div class="analytics-chart-empty" id="categoryChartEmpty">No category data is available for this date range.</div></div><div class="analytics-table-heading">CATEGORY BREAKDOWN</div><div class="table-wrap"><table><thead><tr><th>CATEGORY</th><th>COUNT</th></tr></thead><tbody>{% for row in categories %}<tr><td>{{ row.category }}</td><td>{{ row.total }}</td></tr>{% else %}<tr><td colspan="2" class="empty">No incidents in this period.</td></tr>{% endfor %}</tbody></table></div></section>
+ <section class="panel analytics-visual-panel" aria-labelledby="statusChartHeading"><div class="panel-heading"><div><div class="panel-kicker">WORKFLOW</div><h2 id="statusChartHeading">Incidents by status</h2></div></div><div class="analytics-chart-wrap"><canvas id="statusChart" role="img" aria-label="Doughnut chart showing incident counts by status"></canvas><div class="analytics-chart-empty" id="statusChartEmpty">No status data is available for this date range.</div></div><div class="analytics-table-heading">STATUS BREAKDOWN</div><div class="table-wrap"><table><thead><tr><th>STATUS</th><th>COUNT</th></tr></thead><tbody>{% for row in statuses %}<tr><td>{{ row.status }}</td><td>{{ row.total }}</td></tr>{% else %}<tr><td colspan="2" class="empty">No incidents in this period.</td></tr>{% endfor %}</tbody></table></div></section>
+ <section class="panel analytics-visual-panel" aria-labelledby="severityChartHeading"><div class="panel-heading"><div><div class="panel-kicker">PRIORITY PROFILE</div><h2 id="severityChartHeading">Incidents by severity</h2></div></div><div class="analytics-chart-wrap"><canvas id="severityChart" role="img" aria-label="Doughnut chart showing incident counts by severity"></canvas><div class="analytics-chart-empty" id="severityChartEmpty">No severity data is available for this date range.</div></div><div class="analytics-table-heading">SEVERITY BREAKDOWN</div><div class="table-wrap"><table><thead><tr><th>SEVERITY</th><th>COUNT</th></tr></thead><tbody>{% for row in priorities %}<tr><td>{{ row.severity }}</td><td>{{ row.total }}</td></tr>{% else %}<tr><td colspan="2" class="empty">No incidents in this period.</td></tr>{% endfor %}</tbody></table></div></section>
 </div>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+(()=>{
+ const dateForm=document.getElementById('analyticsDateFilter');
+ const dateFrom=document.getElementById('analyticsDateFrom');
+ const dateTo=document.getElementById('analyticsDateTo');
+ const validateDateRange=()=>{
+  const invalid=Boolean(dateFrom?.value&&dateTo?.value&&dateFrom.value>dateTo.value);
+  dateFrom?.setCustomValidity(invalid?'Start date must be on or before the end date.':'');
+  dateTo?.setCustomValidity(invalid?'End date must be on or after the start date.':'');
+  return !invalid;
+ };
+ if(window.matchMedia&&window.matchMedia('(min-width: 761px)').matches){
+  dateFrom?.addEventListener('change',validateDateRange);
+  dateTo?.addEventListener('change',validateDateRange);
+  dateForm?.addEventListener('submit',event=>{
+   if(validateDateRange())return;
+   event.preventDefault();
+   (dateFrom.value>dateTo.value?dateFrom:dateTo).reportValidity();
+  });
+ }
+ const chartSets=[
+  {id:'categoryChart',emptyId:'categoryChartEmpty',labels:{{ categories|map(attribute='category')|list|tojson }},values:{{ categories|map(attribute='total')|list|tojson }},type:'bar',label:'Incidents'},
+  {id:'statusChart',emptyId:'statusChartEmpty',labels:{{ statuses|map(attribute='status')|list|tojson }},values:{{ statuses|map(attribute='total')|list|tojson }},type:'doughnut',label:'Incidents'},
+  {id:'severityChart',emptyId:'severityChartEmpty',labels:{{ priorities|map(attribute='severity')|list|tojson }},values:{{ priorities|map(attribute='total')|list|tojson }},type:'doughnut',label:'Incidents'}
+ ];
+ const palette=['#53d9e8','#6aa8ff','#55d9b2','#ffc56b','#ff6b83','#a78bfa','#f0abfc','#94a3b8'];
+ chartSets.forEach(config=>{
+  const canvas=document.getElementById(config.id),empty=document.getElementById(config.emptyId);
+  const values=config.values.map(value=>Math.max(0,Number(value)||0));
+  if(!canvas||!empty)return;
+  if(!config.labels.length||!values.some(value=>value>0)||typeof window.Chart!=='function'){
+   canvas.hidden=true;empty.classList.add('is-visible');
+   if(typeof window.Chart!=='function')empty.textContent='Chart library could not load. The data table below remains available.';
+   return;
+  }
+  new Chart(canvas,{
+   type:config.type,
+   data:{labels:config.labels,datasets:[{label:config.label,data:values,backgroundColor:palette,borderColor:'#102033',borderWidth:2,borderRadius:config.type==='bar'?7:0,maxBarThickness:44}]},
+   options:{responsive:true,maintainAspectRatio:false,animation:{duration:350},plugins:{legend:{display:config.type==='doughnut',position:'bottom',labels:{color:'#aebfd2',padding:16,usePointStyle:true,pointStyle:'circle'}},tooltip:{backgroundColor:'#0b192a',titleColor:'#edf5ff',bodyColor:'#c8d8e8',borderColor:'#2b4560',borderWidth:1}},scales:config.type==='bar'?{x:{grid:{display:false},ticks:{color:'#9aacc1'},border:{color:'#263d56'}},y:{beginAtZero:true,ticks:{precision:0,color:'#9aacc1'},grid:{color:'rgba(148,163,184,.12)'},border:{display:false}}}:{}}
+  });
+ });
+})();
+</script>
 {% endblock %}

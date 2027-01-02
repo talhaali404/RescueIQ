@@ -91,7 +91,11 @@ def _json_fetch(page, path, payload):
 def test_browser_public_admin_citizen_and_simulation_workflows(running_app):
     base_url, data_dir = running_app
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True, args=["--no-sandbox"])
+        launch_options = {"headless": True, "args": ["--no-sandbox"]}
+        installed_chromium = os.environ.get("RESCUEIQ_E2E_CHROMIUM_EXECUTABLE")
+        if installed_chromium:
+            launch_options["executable_path"] = installed_chromium
+        browser = playwright.chromium.launch(**launch_options)
         context = browser.new_context()
         page = context.new_page()
 
@@ -113,12 +117,21 @@ def test_browser_public_admin_citizen_and_simulation_workflows(running_app):
         admin_pages = (
             "/dashboard", "/report", "/profile", "/notifications",
             "/admin/teams", "/admin/users", "/admin/analytics",
-            "/admin/audit", "/simulation-3d", "/drone-rescue",
+            "/admin/audit", "/network", "/simulation-3d", "/drone-rescue",
             "/butterfly-effect",
         )
         for path in admin_pages:
             response = page.goto(base_url + path, wait_until="domcontentloaded")
             assert response is not None and response.status == 200, path
+
+        # The network's new controls are desktop-only; existing mobile layout stays intact.
+        page.goto(base_url + "/network", wait_until="domcontentloaded")
+        page.set_viewport_size({"width": 390, "height": 844})
+        assert page.locator("#routeIncidentId").is_visible() is False
+        assert page.locator("#adminDispatchForm").is_visible() is False
+        page.set_viewport_size({"width": 1280, "height": 720})
+        assert page.locator("#routeIncidentId").is_visible()
+        assert page.locator("#adminDispatchForm").is_visible()
 
         # Consent wording must identify the actual cloud AI providers.
         page.goto(base_url + "/report", wait_until="domcontentloaded")

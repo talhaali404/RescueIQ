@@ -34,7 +34,7 @@ def test_password_guessing_is_still_blocked(client):
 
 def test_alert_sent_once_per_problem(monkeypatch):
     sent = []
-    monkeypatch.setenv("RESCUEIQ_ALERT_WEBHOOK_URL", "http://unused.invalid")
+    monkeypatch.setenv("RESCUEIQ_ALERT_WEBHOOK_URL", "https://unused.invalid/webhook")
     monkeypatch.setattr(alerts, "_post", lambda url, body: sent.append(body) or True)
     alerts._last_sent.clear()
     assert alerts.send_alert("boom", key="k", wait=True)

@@ -1098,3 +1098,73 @@ footer nav[aria-label="Legal and info"] a{
 
 /* Desktop nav: keep a single divider before the account group. */
 @media(min-width:901px){.main-nav .nav-account{border-left:1px solid #294057;padding-left:16px}.main-nav .nav-account .nav-user{border-left:0;padding-left:0;margin-left:0}}
+
+/* Desktop incident verification panel: explicit operator decision and audit feedback. */
+.incident-review-card{margin-top:22px;padding:20px;border:1px solid #29445b;border-radius:13px;background:linear-gradient(145deg,rgba(17,34,52,.96),rgba(12,23,37,.96));box-shadow:0 12px 32px #0002}
+.incident-review-card .panel-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:12px}
+.incident-review-card .panel-heading h2{margin:0;font-size:19px}
+.incident-review-card .panel-kicker{margin-bottom:7px}
+.review-guidance{margin:0 0 16px;color:#a9b9ca;font-size:12px;line-height:1.65}
+.incident-review-card>label{display:block;margin:0 0 7px;color:#d9e5f2;font-size:12px;font-weight:700}
+.incident-review-card>label .muted{font-weight:400}
+.incident-review-card textarea{display:block;width:100%;min-height:76px;resize:vertical;padding:11px 12px;border:1px solid #2b4056;border-radius:9px;background:#091522;color:#edf4fc;font:12px/1.5 'DM Sans',sans-serif}
+.incident-review-card textarea:focus{outline:2px solid #54d9e8;outline-offset:2px;border-color:#54d9e8}
+.incident-review-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:13px}
+.incident-review-actions .btn{min-height:37px;padding:9px 13px;font-size:11px}
+.incident-review-actions .btn:disabled{opacity:.55;cursor:wait}
+.incident-review-actions .btn.danger{border:1px solid #874353;background:#3b1c2a;color:#ffb7c4}
+.incident-review-actions .btn.danger:hover{background:#522337;border-color:#bd6075}
+.review-state-pill{display:inline-flex;align-items:center;justify-content:center;padding:6px 10px;border:1px solid #52647a;border-radius:999px;background:#263447;color:#d5e0ed;font-size:10px;font-weight:800;letter-spacing:.7px;white-space:nowrap}
+.review-state-suspected{border-color:#a94e61;background:#431e2a;color:#ffb9c5}
+.review-state-confirmed{border-color:#348a70;background:#12372e;color:#a6f3d5}
+.review-state-unverified{border-color:#8c6c39;background:#382d1b;color:#f4d59a}
+.review-feedback{min-height:18px;margin:12px 0 0;color:#92a6bb;font-size:11px;line-height:1.5}
+.review-feedback.is-error{color:#ff9dad}.review-feedback.is-success{color:#8de8c7}
+
+/* The human-verification queue controls are desktop-only by project requirement. */
+@media(max-width:900px){.desktop-review-filter,.desktop-review-state{display:none!important}}
+
+
+/* Desktop triage ownership: auditable human handoff, independent of dispatch. */
+@media(min-width:901px){
+ .incident-triage-owner{margin-top:16px;padding:18px;border:1px solid #29445b;border-radius:13px;background:linear-gradient(145deg,rgba(17,34,52,.94),rgba(12,23,37,.94))}
+ .incident-triage-owner h2{margin:5px 0 8px;font-size:18px}
+ .incident-triage-owner>label{display:block;margin:12px 0 6px;color:#d9e5f2;font-size:12px;font-weight:700}
+ .incident-triage-owner select,.incident-triage-owner textarea{display:block;width:100%;padding:10px 12px;border:1px solid #2b4056;border-radius:9px;background:#091522;color:#edf4fc;font:12px/1.5 'DM Sans',sans-serif}
+ .incident-triage-owner textarea{resize:vertical;min-height:54px}
+ .incident-triage-owner select:focus,.incident-triage-owner textarea:focus{outline:2px solid #54d9e8;outline-offset:2px}
+ .incident-triage-owner [data-triage-save]{margin-top:12px}
+ .incident-triage-owner [data-triage-save]:disabled{opacity:.55;cursor:wait}
+}
+@media(max-width:900px){.incident-triage-owner{display:none!important}}
+
+@media(min-width:901px){
+ .triage-owner-pill{display:inline-flex;align-items:center;margin:6px 0 0 6px;padding:5px 8px;border:1px solid #356078;border-radius:999px;background:#112c3b;color:#a6e8f2;font-size:9px;font-weight:700;letter-spacing:.2px}
+}
+@media(max-width:900px){#incidentTriageOwnerFilter{display:none!important}}
+
+
+/* Desktop incident verification: keep the operator's verified category aligned
+   with the existing review controls without changing compact/mobile layouts. */
+@media(min-width:901px){
+ .incident-review-card .incident-verified-category{
+  display:block;
+  width:100%;
+  min-height:42px;
+  margin:0 0 14px;
+  padding:10px 12px;
+  border:1px solid #2b4056;
+  border-radius:9px;
+  background:#091522;
+  color:#edf4fc;
+  font:12px/1.5 'DM Sans',sans-serif;
+ }
+ .incident-review-card .incident-verified-category:focus-visible{
+  outline:2px solid #54d9e8;
+  outline-offset:2px;
+  border-color:#54d9e8;
+ }
+ .incident-review-card .incident-verified-category:invalid{
+  border-color:#8c6c39;
+ }
+}

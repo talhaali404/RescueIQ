@@ -19,19 +19,44 @@
 .delete-incident-form{display:inline;margin-left:8px}
 .delete-incident-btn{border:0;background:transparent;color:#ff647c;cursor:pointer;font:inherit;padding:4px}
 .delete-incident-btn:hover{text-decoration:underline}
+.showcase-launchpad{display:none}
+@media(min-width:901px){
+ .showcase-launchpad{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,.85fr);gap:18px;align-items:center;margin:0 0 18px;padding:18px 20px;border:1px solid rgba(56,189,248,.22);border-radius:14px;background:linear-gradient(115deg,rgba(8,47,73,.58),rgba(15,23,42,.9) 58%,rgba(30,41,59,.72));box-shadow:0 12px 34px rgba(2,8,23,.18)}
+ .showcase-launchpad h2{margin:4px 0 6px;font:700 20px 'Space Grotesk',sans-serif;color:#e6f6ff}
+ .showcase-launchpad p{margin:0;color:#a9bfd0;font-size:12px;line-height:1.6}
+ .showcase-launchpad-actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap}
+ .showcase-launchpad-actions .btn{white-space:nowrap}
+ .showcase-launchpad-steps{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+ .showcase-launchpad-steps span{padding:5px 8px;border:1px solid rgba(125,211,252,.16);border-radius:7px;color:#b9d8e9;background:rgba(8,145,178,.08);font-size:10px}
+}
 </style>
 {% endblock %}
 {% block content %}
 <div id="live-alerts" class="live-alerts" aria-live="polite" aria-atomic="false"></div>
 <div class="section-head">
- <div><div class="eyebrow"><i class="live-dot"></i> COMMAND CENTER / OVERVIEW</div><h1>Incident <span>overview.</span></h1><p class="dashboard-subtitle">Monitor incoming reports, review AI assessments and coordinate response.</p></div>
+ <div><div class="eyebrow"><i class="live-dot"></i> SHOWCASE COMMAND CENTER / OVERVIEW</div><h1>Incident <span>overview.</span></h1><p class="dashboard-subtitle">Review saved showcase reports, inspect AI decision-support results and walk through simulated response workflows.</p></div>
  <div class="dashboard-head-actions"><a class="btn secondary" href="{{ url_for('analytics') }}">Analytics</a><a class="btn secondary" href="{{ url_for('export_incidents_csv') }}">Export CSV</a><a class="btn primary dashboard-new-incident" href="{{ url_for('report') }}">＋ New incident</a></div>
 </div>
+<section class="showcase-launchpad" aria-label="Showcase quick start">
+ <div>
+  <div class="panel-kicker">EXHIBITION QUICK START · DEMO DATA ONLY</div>
+  <h2>Show RescueIQ in action</h2>
+  <p>Walk through an AI-assisted incident, explore a simulated disaster and finish with the command-centre analytics. No real emergency service is contacted.</p>
+  <div class="showcase-launchpad-steps"><span>01 · Report</span><span>02 · AI triage</span><span>03 · Simulated response</span><span>04 · Analytics</span></div>
+ </div>
+ <div class="showcase-launchpad-actions">
+  <a class="btn primary" href="{{ url_for('report') }}">Create demo incident</a>
+  <a class="btn secondary" href="{{ url_for('triage_queue') }}">Review AI triage queue</a>
+  <a class="btn secondary" href="{{ url_for('simulation_3d') }}">Open 3D simulation</a>
+<a class="btn secondary" href="{{ url_for('drone.drone_home') }}">Open drone rescue demo</a>
+  <a class="btn secondary" href="{{ url_for('analytics') }}">View analytics</a>
+ </div>
+</section>
 <div class="stat-grid">
- <div class="stat-card"><small>TOTAL INCIDENTS</small><strong id="liveTotal">{{ stats.total }}</strong><span>All submitted reports</span></div>
- <div class="stat-card"><small>CRITICAL CASES</small><strong class="red" id="liveCritical">{{ stats.critical }}</strong><span>Priority review required</span></div>
- <div class="stat-card"><small>PENDING REVIEW</small><strong id="livePending">{{ stats.pending }}</strong><span>Awaiting action</span></div>
- <div class="stat-card"><small>RESOLVED</small><strong class="green" id="liveResolved">{{ stats.resolved }}</strong><span>Marked complete</span></div>
+ <div class="stat-card"><small>TOTAL INCIDENTS</small><strong id="liveTotal">{{ stats.total }}</strong><span>Reports saved in this showcase</span></div>
+ <div class="stat-card"><small>CRITICAL-PRIORITY DEMO CASES</small><strong class="red" id="liveCritical">{{ stats.critical }}</strong><span>Priority review required</span></div>
+ <div class="stat-card"><small>PENDING REVIEW</small><strong id="livePending">{{ stats.pending }}</strong><span>Awaiting human review</span></div>
+ <div class="stat-card"><small>RESOLVED</small><strong class="green" id="liveResolved">{{ stats.resolved }}</strong><span>Marked resolved in the demo</span></div>
 </div>
 <div class="dashboard-grid">
  <section class="panel map-panel">
@@ -47,21 +72,24 @@
  <section class="panel chart-panel"><div class="panel-heading"><div><div class="panel-kicker">SITUATION SNAPSHOT</div><h2>Incident status</h2></div></div><div class="chart-visual"><canvas id="statusChart"></canvas><div id="statusChartEmpty" class="chart-empty-state" {% if incidents|length %}hidden{% endif %}><div class="chart-empty-icon">◎</div><h3>No incidents yet</h3><p>When emergency reports arrive, their status breakdown will appear here.</p></div></div><div class="chart-note" id="chartNote">{% if incidents|length %}Status distribution from the local incident database.{% else %}Waiting for the first emergency report.{% endif %}</div></section>
 </div>
 <section class="panel table-panel">
- <div class="panel-heading"><div><div class="panel-kicker">LIVE INCIDENT REGISTER</div><h2>Recent incidents</h2></div><span class="mini-pill">{{ incidents|length }} RECORDS</span></div>
+ <div class="panel-heading"><div><div class="panel-kicker">SAVED SHOWCASE INCIDENTS</div><h2>Recent demo incidents</h2></div><a class="table-link" href="{{ url_for('triage_queue') }}">Open AI triage queue →</a><span class="mini-pill">{{ incidents|length }} RECORDS</span></div>
  <div class="dashboard-filters" role="search" aria-label="Filter incidents">
   <input id="incidentSearch" type="search" placeholder="Search title, location or ID" aria-label="Search incidents">
   <select id="incidentStatusFilter" aria-label="Filter by status"><option value="">All statuses</option><option>Pending</option><option>Assigned</option><option>In Progress</option><option>Resolved</option></select>
   <select id="incidentSeverityFilter" aria-label="Filter by severity"><option value="">All priorities</option><option>Critical</option><option>High</option><option>Medium</option><option>Low</option></select>
   <select id="incidentCategoryFilter" aria-label="Filter by category"><option value="">All categories</option><option>Fire</option><option>Medical</option><option>Road Accident</option><option>Security</option><option>Flood</option><option>Other</option></select>
+  <select id="incidentReviewFilter" class="desktop-review-filter" aria-label="Filter by human verification"><option value="">All verification states</option><option value="UNVERIFIED">Unverified</option><option value="SUSPECTED">Suspected</option><option value="CONFIRMED">Confirmed</option></select>
+  <select id="incidentTriageOwnerFilter" class="desktop-review-filter" aria-label="Filter by triage owner"><option value="">All triage owners</option><option value="__unassigned__">Unassigned</option>{% for owner in triage_owners %}<option value="{{ owner.id }}">{{ owner.name }}</option>{% endfor %}</select>
   <span id="incidentFilterCount" class="filter-count" aria-live="polite"></span>
  </div>
  <div class="table-wrap"><table><thead><tr><th>INCIDENT</th><th>CATEGORY</th><th>PRIORITY</th><th>STATUS</th><th>REPORTED</th><th>ACTIONS</th></tr></thead><tbody id="recentIncidentsBody">
  {% for i in incidents %}
- <tr>
-  <td><b>{{ i.title }}</b><small>#{{ i.id }} · {{ i.location }}</small></td>
+ <tr data-review-state="{{ review_states.get(i.id, 'UNVERIFIED') }}" data-triage-owner="{{ triage_assignments.get(i.id, {}).get('id', '') }}">
+  <td><b>{{ i.title }}</b><small>#{{ i.id }} · {{ i.location }}</small><span class="desktop-review-state review-state-pill review-state-{{ review_states.get(i.id, 'UNVERIFIED')|lower }}">{{ review_states.get(i.id, 'UNVERIFIED') }}</span>{% if triage_assignments.get(i.id, {}).get('name') %}<span class="desktop-review-state triage-owner-pill">Owner · {{ triage_assignments.get(i.id, {}).get('name') }}</span>{% endif %}</td>
   <td>{{ i.category }}</td>
   <td><span class="severity {{ i.severity|lower }}">{{ i.severity }} · {{ i.priority }}</span></td>
   <td><span class="status">{{ i.status }}</span></td>
+  
   <td>{{ i.created_at }}</td>
   <td><button class="table-link locate-incident-btn" type="button" onclick="focusIncident({{ i.id }})">Locate ↗</button> <a class="table-link" href="{{ url_for('incident_detail', incident_id=i.id) }}">Open →</a>
    <form class="delete-incident-form" method="post" action="{{ url_for('delete_incident', incident_id=i.id) }}" onsubmit="return confirm('Permanently delete incident #{{ i.id }}? This cannot be undone.');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -80,23 +108,38 @@
 <script>
 (async function initDashboard() {
  const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+ const initialReviewStates={{ review_states|tojson }};
+ const initialTriageAssignments={{ triage_assignments|tojson }};
  function applyIncidentFilters(){
   const query=(document.getElementById('incidentSearch')?.value||'').trim().toLowerCase();
   const status=document.getElementById('incidentStatusFilter')?.value||'';
   const severity=document.getElementById('incidentSeverityFilter')?.value||'';
   const category=document.getElementById('incidentCategoryFilter')?.value||'';
+  const review=document.getElementById('incidentReviewFilter')?.value||'';
+  const owner=document.getElementById('incidentTriageOwnerFilter')?.value||'';
   let visible=0,total=0;
   document.querySelectorAll('#recentIncidentsBody tr').forEach(row=>{
    if(row.querySelector('.empty')) return;
    total++;
    const cells=row.cells, text=row.textContent.toLowerCase();
-   const ok=(!query||text.includes(query))&&(!status||cells[3]?.textContent.trim()===status)&&(!severity||cells[2]?.textContent.includes(severity))&&(!category||cells[1]?.textContent.trim()===category);
+   const ok=(!query||text.includes(query))&&(!status||cells[3]?.textContent.trim()===status)&&(!severity||cells[2]?.textContent.includes(severity))&&(!category||cells[1]?.textContent.trim()===category)&&(!review||row.dataset.reviewState===review)&&(!owner||(owner==='__unassigned__'?!row.dataset.triageOwner:row.dataset.triageOwner===owner));
    row.hidden=!ok;if(ok)visible++;
   });
   const count=document.getElementById('incidentFilterCount');
   if(count)count.textContent=visible+' of '+total+' incidents';
+  const body=document.getElementById('recentIncidentsBody');
+  if(body&&window.matchMedia&&window.matchMedia('(min-width: 761px)').matches){
+   let noMatches=body.querySelector('#incidentNoMatches');
+   if(!noMatches){
+    noMatches=document.createElement('tr');
+    noMatches.id='incidentNoMatches';
+    noMatches.innerHTML='<td colspan="6" class="empty">No incidents match the selected filters.</td>';
+    body.appendChild(noMatches);
+   }
+   noMatches.hidden=visible!==0||total===0;
+  }
  }
- ['incidentSearch','incidentStatusFilter','incidentSeverityFilter','incidentCategoryFilter'].forEach(id=>{
+ ['incidentSearch','incidentStatusFilter','incidentSeverityFilter','incidentCategoryFilter','incidentReviewFilter','incidentTriageOwnerFilter'].forEach(id=>{
   document.getElementById(id)?.addEventListener(id==='incidentSearch'?'input':'change',applyIncidentFilters);
  });
  applyIncidentFilters();
@@ -488,10 +531,20 @@
  const chartCanvas=document.getElementById('statusChart');
  const chartEmpty=document.getElementById('statusChartEmpty');
  const chartNote=document.getElementById('chartNote');
- const statusChart=new Chart(chartCanvas,{type:'doughnut',data:{labels:['Pending','Assigned','In Progress','Resolved'],datasets:[{data:[{{ incidents|selectattr('status','equalto','Pending')|list|length }},{{ incidents|selectattr('status','equalto','Assigned')|list|length }},{{ incidents|selectattr('status','equalto','In Progress')|list|length }},{{ stats.resolved }}],backgroundColor:['#ff647c','#5d9cff','#f6b94b','#4ed6ad'],borderWidth:0}]},options:{plugins:{legend:{position:'bottom',labels:{color:'#aab7c8',padding:18}}},cutout:'68%',maintainAspectRatio:false}});
+ let statusChart=null;
+ if(typeof window.Chart==='function'){
+  statusChart=new Chart(chartCanvas,{type:'doughnut',data:{labels:['Pending','Assigned','In Progress','Resolved'],datasets:[{data:[{{ incidents|selectattr('status','equalto','Pending')|list|length }},{{ incidents|selectattr('status','equalto','Assigned')|list|length }},{{ incidents|selectattr('status','equalto','In Progress')|list|length }},{{ stats.resolved }}],backgroundColor:['#ff647c','#5d9cff','#f6b94b','#4ed6ad'],borderWidth:0}]},options:{plugins:{legend:{position:'bottom',labels:{color:'#aab7c8',padding:18}}},cutout:'68%',maintainAspectRatio:false}});
+ }else{
+  chartCanvas.hidden=true;
+  chartEmpty.hidden=false;
+  chartEmpty.querySelector('h3').textContent='Chart unavailable';
+  chartEmpty.querySelector('p').textContent='The chart library could not load. Incident records and live dashboard updates are still available below.';
+  chartNote.textContent='Chart library unavailable; incident data remains accessible in the table.';
+ }
  function updateStatusChart(counts){
   const values=[Number(counts.Pending||0),Number(counts.Assigned||0),Number(counts['In Progress']||0),Number(counts.Resolved||0)];
   const hasIncidents=values.some(value=>value>0);
+  if(!statusChart)return;
   chartCanvas.hidden=!hasIncidents;
   chartEmpty.hidden=hasIncidents;
   chartNote.textContent=hasIncidents?'Status distribution from the local incident database.':'Waiting for the first emergency report.';
@@ -502,7 +555,12 @@
  updateStatusChart({Pending:{{ incidents|selectattr('status','equalto','Pending')|list|length }},Assigned:{{ incidents|selectattr('status','equalto','Assigned')|list|length }},'In Progress':{{ incidents|selectattr('status','equalto','In Progress')|list|length }},Resolved:{{ stats.resolved }}});
  async function refreshLiveData(){try{const r=await fetch("{{ url_for('api_dashboard_data') }}",{headers:{'Accept':'application/json'},cache:'no-store'});if(!r.ok)return;const d=await r.json();const c=d.status_counts||{}, st=d.stats||{};updateStatusChart(c);
   const put=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=Number(value||0).toLocaleString();};put('liveTotal',st.total);put('liveCritical',st.critical);put('livePending',st.pending);put('liveResolved',st.resolved);
-  const body=document.getElementById('recentIncidentsBody');if(body&&Array.isArray(d.incidents)){const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));body.innerHTML=d.incidents.length?d.incidents.map(i=>`<tr><td><b>${esc(i.title)}</b><small>#${i.id} · ${esc(i.location)}</small></td><td>${esc(i.category)}</td><td><span class="severity ${esc(i.severity).toLowerCase()}">${esc(i.severity)} · ${esc(i.priority)}</span></td><td><span class="status">${esc(i.status)}</span></td><td>${esc(i.created_at)}</td><td><button class="table-link locate-incident-btn" type="button" onclick="focusIncident(${Number(i.id)})">Locate ↗</button> <a class="table-link" href="/incident/${Number(i.id)}">Open →</a><form class="delete-incident-form" method="post" action="/admin/incidents/${i.id}/delete" onsubmit="return confirm('Permanently delete incident #${i.id}? This cannot be undone.');"><input type="hidden" name="csrf_token" value="${csrfToken}"><button class="delete-incident-btn" type="submit">Delete</button></form></td></tr>`).join(''):'<tr><td colspan="6" class="empty">No incidents yet. Submit the first report.</td></tr>';applyIncidentFilters(); }
+  const body=document.getElementById('recentIncidentsBody');if(body&&Array.isArray(d.incidents)){const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));body.innerHTML=d.incidents.length?d.incidents.map(i=>{
+   const reviewState=String(initialReviewStates[String(i.id)]||'UNVERIFIED').toUpperCase();
+   const triageOwner=initialTriageAssignments[String(i.id)]||{};
+   const ownerBadge=triageOwner.name?'<span class="desktop-review-state triage-owner-pill">Owner · '+esc(triageOwner.name)+'</span>':'';
+   return `<tr data-review-state="${esc(reviewState)}" data-triage-owner="${esc(triageOwner.id||'')}"><td><b>${esc(i.title)}</b><small>#${i.id} · ${esc(i.location)}</small><span class="desktop-review-state review-state-pill review-state-${esc(reviewState.toLowerCase())}">${esc(reviewState)}</span>${ownerBadge}</td><td>${esc(i.category)}</td><td><span class="severity ${esc(i.severity).toLowerCase()}">${esc(i.severity)} · ${esc(i.priority)}</span></td><td><span class="status">${esc(i.status)}</span></td><td>${esc(i.created_at)}</td><td><button class="table-link locate-incident-btn" type="button" onclick="focusIncident(${Number(i.id)})">Locate ↗</button> <a class="table-link" href="/incident/${Number(i.id)}">Open →</a><form class="delete-incident-form" method="post" action="/admin/incidents/${i.id}/delete" onsubmit="return confirm('Permanently delete incident #${i.id}? This cannot be undone.');"><input type="hidden" name="csrf_token" value="${csrfToken}"><button class="delete-incident-btn" type="submit">Delete</button></form></td></tr>`;
+  }).join(''):'<tr><td colspan="6" class="empty">No incidents yet. Submit the first report.</td></tr>';applyIncidentFilters(); }
   await loadIncidents(false);
  }catch(e){console.warn('Live dashboard refresh failed:',e);}}
 

@@ -1,0 +1,115 @@
+# Dedicated malware scanner and evidence-rescan worker
+#
+# Run this stack on a private VM/container host. Do not publish port 3310 to
+# the public internet. The web application must reach clamd over a private
+# network or an authenticated private tunnel; a Vercel function cannot resolve
+# the Compose-only service name "clamav".
+#
+# Required variables are loaded from the operator-managed .env file:
+# RESCUEIQ_DATABASE_URL (or the app's supported SQLite settings),
+# RESCUEIQ_EVIDENCE_STORAGE_PROVIDER, RESCUEIQ_EVIDENCE_S3_BUCKET,
+# RESCUEIQ_EVIDENCE_S3_REGION, RESCUEIQ_EVIDENCE_S3_ENDPOINT_URL,
+# RESCUEIQ_EVIDENCE_S3_ACCESS_KEY_ID, RESCUEIQ_EVIDENCE_S3_SECRET_ACCESS_KEY.
+# Never commit that .env file.
+
+services:
+  clamav:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    environment:
+      # The official image runs clamd and FreshClam together. Keep both enabled.
+      CLAMAV_NO_CLAMD: "false"
+      CLAMAV_NO_FRESHCLAMD: "false"
+      CLAMAV_NO_MILTERD: "true"
+      CLAMD_STARTUP_TIMEOUT: "1800"
+      FRESHCLAM_CHECKS: "24"
+      # The official entrypoint applies these to /etc/clamav/clamd.conf.
+      CLAMD_CONF_TCPAddr: "0.0.0.0"
+      CLAMD_CONF_TCPSocket: "3310"
+      CLAMD_CONF_MaxThreads: "8"
+      CLAMD_CONF_MaxQueue: "64"
+      CLAMD_CONF_ReadTimeout: "120"
+      CLAMD_CONF_CommandReadTimeout: "30"
+      CLAMD_CONF_LogTime: "yes"
+      CLAMD_CONF_LogClean: "no"
+      # FreshClam config is applied by the same official entrypoint.
+      FRESHCLAM_CONF_ConnectTimeout: "30"
+      FRESHCLAM_CONF_ReceiveTimeout: "60"
+      FRESHCLAM_CONF_Checks: "24"
+      FRESHCLAM_CONF_TestDatabases: "yes"
+    init: true
+    expose:
+      - "3310"
+    # Host Flask processes may connect locally; never bind this to 0.0.0.0.
+    ports:
+      - "127.0.0.1:3310:3310"
+    volumes:
+      - clamav-signatures:/var/lib/clamav
+    healthcheck:
+      test: ["CMD-SHELL", "clamdscan --ping 5 >/dev/null 2>&1 && ps | grep -q '[f]reshclam' >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 1800s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - NET_RAW
+      - SYS_CHROOT
+    pids_limit: 256
+    mem_limit: 4g
+    cpus: 2.0
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - rescueiq-private
+
+  evidence-worker:
+    build:
+      context: ../..
+      dockerfile: deploy/evidence-worker/Dockerfile
+    restart: unless-stopped
+    # Let an in-flight scan finish and release its database claim on shutdown.
+    stop_grace_period: 30m
+    env_file:
+      - ../../.env
+    environment:
+      RESCUEIQ_CLAMAV_HOST: clamav
+      RESCUEIQ_CLAMAV_PORT: "3310"
+      RESCUEIQ_CLAMAV_TIMEOUT: "30"
+      RESCUEIQ_CLAMAV_MAX_SIGNATURE_AGE_SECONDS: "604800"
+      RESCUEIQ_EVIDENCE_WORKER_INTERVAL_SECONDS: "86400"
+      RESCUEIQ_EVIDENCE_WORKER_RETRY_SECONDS: "300"
+      RESCUEIQ_EVIDENCE_WORKER_BATCH_LIMIT: "50"
+      RESCUEIQ_EVIDENCE_WORKER_STALE_DAYS: "30"
+    depends_on:
+      clamav:
+        condition: service_healthy
+    command: ["python", "scripts/evidence_worker_loop.py"]
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    pids_limit: 64
+    mem_limit: 512m
+    cpus: 1.0
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - rescueiq-private
+
+volumes:
+  clamav-signatures:
+
+networks:
+  rescueiq-private:
+    driver: bridge

@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/rescueiq-logo.svg', v='20261221') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='responsive-desktop-mobile-20261224') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='frontend-final-20270102-1') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile-ui-overhaul.css', v='mobile-ui-20261224') }}">
   {% block head %}{% endblock %}
 </head>
@@ -19,6 +19,7 @@
   <nav class="main-nav" id="mainNavigation" aria-label="Main navigation">
     {% if session.get('user_id') %}
       <a class="nav-primary" href="{{ url_for('dashboard') }}">{% if session.get('role') == 'admin' %}Command Center{% else %}Home{% endif %}</a>
+      <a class="network-nav-link" href="{{ url_for('network.network_portal') }}">Network</a>
       <a class="nav-notifications-link" href="{{ url_for('notifications_page') }}"><span>Notifications</span><span class="notification-count" id="navUnreadCount" {% if not nav_unread_notifications %}hidden{% endif %}>{{ nav_unread_notifications if nav_unread_notifications < 100 else '99+' }}</span></a>
       {% if session.get('role') == 'admin' %}
       <details class="nav-menu">
@@ -53,15 +54,29 @@
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% if messages %}{% for category, message in messages %}<div class="flash toast-notification {{ category }}" role="{% if category == 'error' %}alert{% else %}status{% endif %}" aria-live="{% if category == 'error' %}assertive{% else %}polite{% endif %}"><span>{{ message }}</span><button class="toast-close" type="button" aria-label="Dismiss notification">×</button><i class="toast-progress" aria-hidden="true"></i></div>{% endfor %}{% endif %}
   {% endwith %}
+  {% if session.get('user_id') %}
+  <div class="showcase-mode-banner" role="note" aria-label="Academic showcase mode">
+    <span class="showcase-mode-indicator" aria-hidden="true"></span>
+    <strong>SHOWCASE MODE</strong>
+    <span>Academic demonstration · simulated coordination · not for real emergency dispatch</span>
+  </div>
+  {% endif %}
   {% block content %}{% endblock %}
 </main>
 <style>
+.showcase-mode-banner{display:flex;align-items:center;gap:10px;margin:0 0 18px;padding:10px 14px;border:1px solid rgba(56,189,248,.24);border-radius:10px;background:linear-gradient(90deg,rgba(8,145,178,.12),rgba(30,41,59,.48));color:#c7d9e9;font-size:11px;letter-spacing:.02em}
+.showcase-mode-banner strong{color:#67e8f9;font-size:10px;letter-spacing:.12em;white-space:nowrap}
+.showcase-mode-indicator{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#38bdf8;box-shadow:0 0 10px rgba(56,189,248,.7)}
+
 .mobile-quick-profile-link{display:flex;align-items:center;gap:12px}
 .mobile-quick-profile-photo,.mobile-quick-profile-initial{width:42px;height:42px;flex:0 0 42px;border-radius:50%;object-fit:cover;display:grid;place-items:center;border:1px solid rgba(75,213,229,.4);background:#14283d;color:#b8eaf0;font-weight:800}
 .mfa-management-panel{max-width:100%;margin-top:16px}
 .mfa-management-panel .mfa-password-label{display:grid;gap:7px;margin:12px 0;color:#b9cadd;font-size:10px;font-weight:800;letter-spacing:.75px}
 .mfa-management-panel .mfa-password-label input{width:100%;min-height:44px;padding:11px 12px;border:1px solid #2b4057;border-radius:9px;background:#091525;color:#edf5ff;font:13px 'DM Sans';letter-spacing:0}
 .mfa-management-panel>.btn{align-self:flex-start}
+.network-nav-link{color:var(--muted,#a9b7c9);font-size:12px;font-weight:700;text-decoration:none;padding:8px 10px;border-radius:8px}
+.network-nav-link:hover{color:#fff;background:rgba(65,190,220,.10)}
+@media(max-width:700px){.network-nav-link{display:none!important}}
 @media(max-width:600px){.mfa-management-panel>.btn{width:100%}}
 </style>
 {% if session.get('user_id') %}
@@ -416,6 +431,6 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape'){close();nav
 window.addEventListener('resize',()=>{if(window.innerWidth>760)close();});
 })();
 </script>
-<script src="{{ url_for('static', filename='js/main.js', v='mobile-tab-loader-fix-1') }}"></script>
+<script src="{{ url_for('static', filename='js/main.js', v='frontend-lifecycle-20270102-1') }}"></script>
 {% block scripts %}{% endblock %}
 </body></html>

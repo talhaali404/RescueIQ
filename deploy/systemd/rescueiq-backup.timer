@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily RescueIQ encrypted database backup schedule
+[Timer]
+OnCalendar=*-*-* 02:17:00 UTC
+Persistent=true
+RandomizedDelaySec=20m
+Unit=rescueiq-backup.service
+[Install]
+WantedBy=timers.target

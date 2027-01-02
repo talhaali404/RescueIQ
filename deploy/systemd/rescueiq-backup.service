@@ -1,0 +1,34 @@
+[Unit]
+Description=RescueIQ authenticated encrypted database backup
+Documentation=file:/opt/rescueiq/docs/PRODUCTION_OPERATIONS_RUNBOOK.md
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=1h
+StartLimitBurst=3
+[Service]
+Type=oneshot
+User=rescueiq
+Group=rescueiq
+WorkingDirectory=/opt/rescueiq
+EnvironmentFile=-/etc/rescueiq/backup.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+UMask=0077
+ExecStart=/opt/rescueiq/.venv/bin/python /opt/rescueiq/scripts/backup_orchestrator.py
+TimeoutStartSec=2h
+TimeoutStopSec=2m
+Restart=on-failure
+RestartSec=5m
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/var/backups/rescueiq /var/backups/rescueiq-encrypted /var/lib/rescueiq-backup

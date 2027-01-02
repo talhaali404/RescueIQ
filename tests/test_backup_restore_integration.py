@@ -29,14 +29,14 @@ def test_complete_three_database_backup_verify_restore_drill(tmp_path, monkeypat
     backup_dir = create_backup(tmp_path / "backups")
     verified_files = verify_backup(backup_dir)
     assert verified_files == [
-        "primary.sqlite3",
+        "core.sqlite3",
         "butterfly.sqlite3",
         "drone.sqlite3",
     ]
 
     restored_dir = restore_sqlite_backup(backup_dir, tmp_path / "restore-drill")
     expected = {
-        "primary.sqlite3": "primary-data",
+        "core.sqlite3": "primary-data",
         "butterfly.sqlite3": "butterfly-data",
         "drone.sqlite3": "drone-data",
     }

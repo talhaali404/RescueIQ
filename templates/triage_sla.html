@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Triage SLA Policies · RescueIQ{% endblock %}
+{% block content %}
+<section class="page-header">
+  <div><div class="panel-kicker">ADMINISTRATOR CONTROLLED</div><h1>Triage SLA Policies</h1><p>Configure review and response target minutes by incident severity. Deadlines are calculated from the incident's UTC creation timestamp.</p></div>
+  <a class="table-link" href="{{ url_for('triage_queue') }}">Back to triage queue →</a>
+</section>
+<section class="panel table-panel">
+  <div class="panel-heading"><div><div class="panel-kicker">SERVICE TARGETS</div><h2>Severity-based deadlines</h2></div></div>
+  <form method="post" action="{{ url_for('triage_sla_settings') }}" class="dashboard-filters">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for severity in ['Critical','High','Medium','Low'] %}
+      <fieldset class="panel" style="min-width:220px;flex:1">
+        <legend><strong>{{ severity }}</strong></legend>
+        <label for="{{ severity }}_review">Review deadline (minutes)</label>
+        <input id="{{ severity }}_review" name="{{ severity }}_review" type="number" min="1" max="10080" step="1" required value="{{ policies[severity].review }}">
+        <label for="{{ severity }}_response">Response deadline (minutes)</label>
+        <input id="{{ severity }}_response" name="{{ severity }}_response" type="number" min="1" max="10080" step="1" required value="{{ policies[severity].response }}">
+      </fieldset>
+    {% endfor %}
+    <button type="submit">Save SLA policies</button>
+  </form>
+  <p class="muted">A deadline is marked approaching at 80% of its configured interval and breached after the deadline. Changing a policy recalculates the target for all existing incidents using their original creation time. These are operational targets, not a guarantee of emergency response.</p>
+</section>
+{% endblock %}

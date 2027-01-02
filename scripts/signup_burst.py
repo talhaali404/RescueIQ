@@ -71,4 +71,10 @@ if times:
     print(f"wait: median {times[len(times)//2]:.2f}s, slowest {times[-1]:.2f}s")
 print(f"all workers peak memory (sum of RSS): {peak[0]} MB")
 print(f"server crashes/tracebacks: {errors}")
+if errors:
+    log_lines = open(f"{tmp}/server.log", errors="replace").read().splitlines()
+    traceback_indexes = [i for i, line in enumerate(log_lines) if "Traceback" in line]
+    for index in traceback_indexes[-3:]:
+        print("--- server traceback context ---")
+        print("\n".join(log_lines[max(0, index - 4):min(len(log_lines), index + 24)]))
 sys.exit(0 if saved == N and not errors else 1)

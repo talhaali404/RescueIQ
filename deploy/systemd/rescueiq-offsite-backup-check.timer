@@ -1,0 +1,11 @@
+[Unit]
+Description=Weekly RescueIQ encrypted off-site repository integrity check
+
+[Timer]
+OnCalendar=Sun *-*-* 04:17:00 UTC
+Persistent=true
+RandomizedDelaySec=30m
+Unit=rescueiq-offsite-backup-check.service
+
+[Install]
+WantedBy=timers.target

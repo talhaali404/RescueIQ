@@ -1,0 +1,1006 @@
+{% extends "base.html" %}
+{% block title %}Emergency Network | RescueIQ{% endblock %}
+{% block content %}
+<style>
+.network-shell{display:grid;gap:18px}
+.network-intro{display:flex;align-items:flex-end;justify-content:space-between;gap:20px}
+.network-intro p{max-width:720px;color:var(--muted,#9aa4b2);margin:8px 0 0}
+.network-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,.8fr);gap:18px;align-items:start}
+.network-panel{min-width:0}
+.network-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.network-authorization-declaration{display:flex;align-items:flex-start;gap:10px;margin:14px 0;padding:14px;border:1px solid var(--line,rgba(148,163,184,.22));border-radius:12px;font-size:13px;line-height:1.55;color:var(--muted,#aab6c8)}
+.network-authorization-declaration input{flex:0 0 auto;margin-top:3px;accent-color:var(--accent,#38bdf8)}
+.network-field{display:grid;gap:6px;margin-bottom:12px}
+.network-field label{font-size:10px;font-weight:800;letter-spacing:.08em;color:var(--muted,#9aa4b2)}
+.network-field input,.network-field select,.network-field textarea{width:100%;min-height:42px;padding:10px 12px;border:1px solid var(--border,#2a3b50);border-radius:9px;background:var(--panel-2,#111d2d);color:inherit;font:inherit}
+.network-field textarea{min-height:76px;resize:vertical}
+.network-list{display:grid;gap:10px}
+.network-item{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px;border:1px solid var(--border,#2a3b50);border-radius:10px;background:var(--panel-2,#111d2d)}
+.network-item-main{min-width:0;display:grid;gap:4px}
+.network-item-main strong{overflow-wrap:anywhere}
+.network-item-main small{color:var(--muted,#9aa4b2)}
+.network-actions{display:flex;gap:7px;flex-wrap:wrap}
+.network-actions select{min-height:36px;padding:6px 9px;border:1px solid var(--border,#2a3b50);border-radius:8px;background:var(--panel-2,#111d2d);color:inherit;font:inherit}
+.network-status{font-size:10px;font-weight:800;letter-spacing:.06em;border-radius:999px;padding:5px 8px;background:rgba(148,163,184,.13);color:#cbd5e1;white-space:nowrap}
+.network-status.active,.network-status.accepted{background:rgba(34,197,94,.13);color:#86efac}
+.network-status.pending{background:rgba(245,158,11,.13);color:#fbbf24}
+.network-status.rejected,.network-status.suspended{background:rgba(239,68,68,.13);color:#fca5a5}
+.network-feedback{min-height:18px;color:var(--muted,#9aa4b2);font-size:12px}
+.network-empty{padding:18px;border:1px dashed var(--border,#2a3b50);border-radius:10px;color:var(--muted,#9aa4b2);font-size:13px}
+.network-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.network-section-head h2{margin:0}
+.network-live-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.network-unit-card{padding:12px;border:1px solid var(--border,#2a3b50);border-radius:10px;background:var(--panel-2,#111d2d)}
+.network-unit-card strong,.network-unit-card small{display:block}
+.network-unit-card small{margin-top:5px;color:var(--muted,#9aa4b2)}
+.network-desktop-only{display:none!important}
+.network-message-list{display:grid;gap:8px;max-height:340px;overflow:auto;padding:4px}
+.network-message{padding:10px 12px;border:1px solid var(--border,#2a3b50);border-radius:9px;background:var(--panel-2,#111d2d)}
+.network-message small{display:block;margin-bottom:4px;color:var(--muted,#9aa4b2)}
+.network-message p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.network-inline-form{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+.network-inline-form[hidden]{display:none!important}
+.network-inline-form .network-field{flex:1 1 180px}
+.network-inline-form .network-field input,.network-inline-form .network-field select{min-width:0}
+.network-route-result{padding:9px 11px;border-radius:8px;background:rgba(77,210,228,.08);color:#a8e8ef;font-size:12px}
+@media(min-width:901px){.network-desktop-only:not([hidden]){display:block!important}.network-actions .network-desktop-only:not([hidden]){display:inline-flex!important}}
+@media(max-width:900px){.network-grid{grid-template-columns:1fr}.network-live-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.network-intro{align-items:flex-start;flex-direction:column}.network-form-grid{grid-template-columns:1fr}.network-item{align-items:flex-start;flex-direction:column}.network-live-grid{grid-template-columns:1fr}}
+.network-showcase-note{display:none}
+@media(min-width:901px){.network-showcase-note{display:flex;align-items:center;gap:12px;margin:0 0 2px;padding:12px 15px;border:1px solid rgba(56,189,248,.2);border-radius:11px;background:rgba(8,47,73,.22);color:#b9d2e2;font-size:11px;line-height:1.55}.network-showcase-note strong{color:#67e8f9;letter-spacing:.08em;white-space:nowrap}.network-showcase-note span{flex:1}.network-showcase-note em{font-style:normal;color:#fcd34d;font-weight:700}}
+</style>
+
+<div class="network-shell">
+ <div class="network-intro">
+  <div>
+   <div class="eyebrow">RESCUEIQ / NATIONAL COORDINATION</div>
+   <h1>Emergency <span>network.</span></h1>
+   <p>Showcase a connected emergency network with demo organizations, simulated response units and human-reviewed dispatch workflows. No real agency or vehicle is contacted.</p>
+  </div>
+  <span class="mini-pill">DEMO NETWORK SIMULATION</span>
+ </div>
+ <section class="panel network-panel network-desktop-only" id="acceptInvitationPanel">
+  <div class="network-section-head"><div><div class="panel-kicker">ORGANIZATION ACCESS</div><h2>Accept an invitation</h2></div></div>
+  <form id="acceptInvitationForm" class="network-inline-form">
+   <div class="network-field"><label for="acceptInvitationToken">ONE-TIME INVITATION TOKEN</label><input id="acceptInvitationToken" type="text" minlength="32" maxlength="128" autocomplete="off" required placeholder="Paste the private invitation token"></div>
+   <button class="btn primary" type="submit">Accept invitation</button>
+  </form>
+  <p class="network-feedback" id="acceptInvitationFeedback" role="status"></p>
+ </section>
+ <div class="network-showcase-note" role="note">
+  <strong>SHOWCASE SCENARIO</strong>
+  <span>Use sample organizations and virtual response units to demonstrate onboarding, team coordination and incident response.</span>
+  <em>No real dispatch</em>
+ </div>
+
+ <div class="network-grid">
+  <section class="panel network-panel">
+   <div class="network-section-head"><div><div class="panel-kicker">DEMO PARTNER ONBOARDING</div><h2>Register a demo organization</h2></div></div>
+   <form id="organizationForm">
+    <div class="network-field"><label for="orgName">ORGANIZATION NAME</label><input id="orgName" name="name" maxlength="160" required placeholder="Demo organization name"></div>
+    <div class="network-form-grid">
+     <div class="network-field"><label for="orgType">ORGANIZATION TYPE</label><select id="orgType" name="organization_type" required><option value="">Select type</option><option value="HOSPITAL">Hospital</option><option value="AMBULANCE_SERVICE">Ambulance service</option><option value="FIRE_SERVICE">Fire service</option><option value="POLICE">Police</option><option value="RESCUE_SERVICE">Rescue service</option><option value="GOVERNMENT_AGENCY">Government agency</option><option value="NGO">NGO</option><option value="OTHER">Other</option></select></div>
+     <div class="network-field"><label for="orgRegistration">REGISTRATION NUMBER</label><input id="orgRegistration" name="registration_number" maxlength="100" placeholder="Registration / license ID"></div>
+     <div class="network-field"><label for="orgProvince">PROVINCE</label><input id="orgProvince" name="province" required maxlength="100" placeholder="Sindh"></div>
+     <div class="network-field"><label for="orgDistrict">DISTRICT</label><input id="orgDistrict" name="district" required maxlength="100" placeholder="Hyderabad"></div>
+     <div class="network-field"><label for="orgEmail">OFFICIAL CONTACT EMAIL</label><input id="orgEmail" name="contact_email" type="email" required maxlength="254" placeholder="operations@example.org"></div>
+     <div class="network-field"><label for="orgPhone">CONTACT PHONE</label><input id="orgPhone" name="contact_phone" maxlength="40" placeholder="+92..."></div>
+    </div>
+    <div class="network-field"><label for="orgArea">SERVICE AREA</label><textarea id="orgArea" name="service_area" maxlength="500" placeholder="Districts, stations or service coverage"></textarea></div>
+    <div class="network-section-head"><div><div class="panel-kicker">UNIVERSAL AUTHORIZATION</div><h3>Authorized representative</h3></div></div>
+    <div class="network-form-grid">
+     <div class="network-field"><label for="orgRepresentative">REPRESENTATIVE FULL NAME</label><input id="orgRepresentative" name="authorized_representative" maxlength="160" required autocomplete="name" placeholder="Full legal name"></div>
+     <div class="network-field"><label for="orgDesignation">DESIGNATION / POSITION</label><input id="orgDesignation" name="representative_designation" maxlength="120" required placeholder="Director, CEO, Medical Superintendent..."></div>
+     <div class="network-field"><label for="orgAuthorizationBasis">AUTHORITY BASIS</label><select id="orgAuthorizationBasis" name="authorization_basis" required><option value="">Select authorization basis</option><option value="OWNER">Owner / proprietor</option><option value="BOARD_RESOLUTION">Board resolution</option><option value="GOVERNMENT_APPOINTMENT">Government appointment / delegation</option><option value="POWER_OF_ATTORNEY">Power of attorney</option><option value="OTHER">Other documented authority</option></select></div>
+    </div>
+    <label class="network-authorization-declaration"><input type="checkbox" name="authorization_confirmed" value="true" required><span>I confirm that I am authorized to submit this application on behalf of the organization, that the information and documents supplied are accurate to the best of my knowledge, and that RescueIQ may contact the organization to verify this submission. I understand that submission does not itself establish government recognition or legal authorization.</span></label>
+    <button class="btn primary" type="submit">Submit authorization & organization for verification</button>
+    <p class="network-feedback" id="organizationFeedback" role="status"></p>
+   </form>
+  </section>
+
+  <section class="panel network-panel">
+   <div class="network-section-head"><div><div class="panel-kicker">YOUR ACCESS</div><h2>Organizations</h2></div><button class="btn secondary" type="button" id="refreshOrganizations">Refresh</button></div>
+   <div class="network-list" id="organizationList"><div class="network-empty">Loading organization memberships…</div></div>
+   <p class="network-feedback" id="organizationStatus" role="status"></p>
+  </section>
+ </div>
+
+ <section class="panel network-panel network-desktop-only" id="evidencePanel" hidden>
+  <div class="network-section-head"><div><div class="panel-kicker">PRIVATE VERIFICATION FILES</div><h2 id="evidenceOrganizationTitle">Organization documents</h2></div><button class="btn secondary" type="button" id="closeEvidencePanel">Close</button></div>
+  {% if not network_is_admin %}
+  <form id="evidenceUploadForm" class="network-inline-form">
+   <div class="network-field"><label for="evidenceDocument">PDF, JPEG OR PNG · MAX 3 MiB ON VERCEL / 10 MiB ON OTHER HOSTS</label><input id="evidenceDocument" type="file" accept="application/pdf,image/jpeg,image/png" required></div>
+   <button class="btn primary" type="submit">Upload privately</button>
+  </form>
+  {% endif %}
+  <div class="network-list" id="evidenceList"><div class="network-empty">Select an organization to review documents.</div></div>
+  <p class="network-feedback" id="evidenceFeedback" role="status"></p>
+ </section>
+
+ <section class="panel network-panel network-desktop-only" id="memberPanel" hidden>
+  <div class="network-section-head"><div><div class="panel-kicker">ROLE BASED ACCESS</div><h2 id="memberOrganizationTitle">Organization members</h2></div><button class="btn secondary" type="button" id="closeMemberPanel">Close</button></div>
+  <form id="memberForm" class="network-inline-form">
+   <div class="network-field"><label for="memberEmail">EXISTING RESCUEIQ ACCOUNT EMAIL</label><input id="memberEmail" type="email" required maxlength="254"></div>
+   <div class="network-field"><label for="memberRole">ORGANIZATION ROLE</label><select id="memberRole"><option value="VIEWER">Viewer</option><option value="DRIVER">Driver</option><option value="DISPATCHER">Dispatcher</option><option value="ADMIN" data-owner-only>Administrator</option></select></div>
+   <button class="btn primary" type="submit">Add member</button>
+  </form>
+  <div class="network-list" id="memberList"><div class="network-empty">Select an organization to view members.</div></div>
+  <div class="network-section-head" style="margin-top:18px"><h3>Invite a member</h3></div>
+  <form id="memberInvitationForm" class="network-inline-form">
+   <div class="network-field"><label for="memberInvitationEmail">INVITATION EMAIL</label><input id="memberInvitationEmail" type="email" required maxlength="254" placeholder="person@example.com"></div>
+   <div class="network-field"><label for="memberInvitationRole">INVITED ROLE</label><select id="memberInvitationRole"><option value="VIEWER">Viewer</option><option value="DRIVER">Driver</option><option value="DISPATCHER">Dispatcher</option><option value="ADMIN" data-invite-owner-only>Administrator</option></select></div>
+   <button class="btn primary" type="submit">Create invitation</button>
+  </form>
+  <p class="network-feedback" id="memberInvitationFeedback" role="status"></p><button class="btn secondary" type="button" id="copyMemberInvitationToken" hidden>Copy one-time invitation token</button>
+  <div class="network-list" id="memberInvitationList"><div class="network-empty">No invitations loaded.</div></div>
+  <p class="network-feedback" id="memberFeedback" role="status"></p>
+ </section>
+
+ <section class="panel network-panel" id="unitPanel" hidden>
+  <div class="network-section-head"><div><div class="panel-kicker">RESOURCE MANAGEMENT</div><h2 id="selectedOrganizationTitle">Response units</h2></div><span class="network-status active">VERIFIED ORGANIZATION</span></div>
+  <div class="network-grid">
+   <form id="unitForm">
+    <div class="network-field"><label for="unitName">UNIT NAME</label><input id="unitName" maxlength="120" required placeholder="Ambulance 01"></div>
+    <div class="network-field"><label for="unitType">UNIT TYPE</label><select id="unitType" required><option value="AMBULANCE">Ambulance</option><option value="FIRE_ENGINE">Fire engine</option><option value="POLICE_VEHICLE">Police vehicle</option><option value="RESCUE_VEHICLE">Rescue vehicle</option><option value="MEDICAL_UNIT">Medical unit</option><option value="BOAT">Boat</option><option value="OTHER">Other</option></select></div>
+    <div class="network-field"><label for="unitCode">REGISTRATION / FLEET CODE</label><input id="unitCode" maxlength="100" placeholder="Optional unit identifier"></div>
+    <button class="btn primary" type="submit">Register response unit</button>
+    <p class="network-feedback" id="unitFeedback" role="status"></p>
+   </form>
+   <div><div class="network-section-head"><h2>Registered units</h2></div><div class="network-list" id="unitList"><div class="network-empty">Select an organization to view units.</div></div></div>
+  </div>
+ </section>
+
+  <section class="network-desktop-only" id="unitDevicePanel" hidden style="margin-top:18px">
+   <div class="network-section-head"><div><div class="panel-kicker">OPTIONAL FIELD DEVICE DEMO</div><h2 id="unitDeviceTitle">Enrolled devices</h2></div><button class="btn secondary" type="button" id="closeUnitDevices">Close</button></div>
+   <form id="unitDeviceForm" class="network-inline-form">
+    <div class="network-field"><label for="unitDeviceName">DEVICE NAME</label><input id="unitDeviceName" maxlength="100" required placeholder="Ambulance tablet 01"></div>
+    <button class="btn primary" type="submit">Enroll device</button>
+   </form>
+   <p class="network-feedback" id="unitDeviceToken" role="status"></p><div class="network-actions"><button class="btn secondary" type="button" id="copyUnitDeviceToken" hidden>Copy device token</button><button class="btn secondary" type="button" id="copyUnitDeviceSetup" hidden>Copy device integration details</button></div>
+   <div class="network-list" id="unitDeviceList"><div class="network-empty">Select a response unit to manage devices.</div></div>
+   <p class="network-feedback" id="unitDeviceFeedback" role="status"></p>
+  </section>
+
+ <section class="panel network-panel" id="dispatchPanel" hidden>
+  <div class="network-section-head"><div><div class="panel-kicker">SIMULATED COORDINATION INBOX</div><h2>Simulated dispatch offers</h2></div><button class="btn secondary" type="button" id="refreshDispatch">Refresh</button></div>
+  <div class="network-list" id="dispatchList"><div class="network-empty">No dispatch offers loaded.</div></div>
+  <p class="network-feedback" id="dispatchFeedback" role="status"></p>
+ </section>
+
+ <section class="panel network-panel network-desktop-only" id="conversationPanel" hidden>
+  <div class="network-section-head"><div><div class="panel-kicker">INCIDENT COORDINATION</div><h2>Demo coordination messages</h2></div><div class="network-actions"><button class="btn secondary" type="button" id="refreshConversations">Refresh</button><button class="btn secondary" type="button" id="closeConversationPanel">Close</button></div></div>
+  {% if network_is_admin %}
+  <form id="conversationCreateForm" class="network-inline-form">
+   <div class="network-field"><label for="conversationIncidentId">INCIDENT ID</label><input id="conversationIncidentId" type="number" min="1" required></div>
+   <div class="network-field"><label for="conversationOrganizationId">VERIFIED ORGANIZATION</label><select id="conversationOrganizationId" required><option value="">Select organization</option></select></div>
+   <button class="btn primary" type="submit">Open conversation</button>
+  </form>
+  {% endif %}
+  <div class="network-list" id="conversationList"><div class="network-empty">Select an organization or refresh to load conversations.</div></div>
+  <div class="network-message-list" id="networkMessageList" aria-live="polite"><div class="network-empty">Select a conversation to read messages.</div></div>
+  <form id="networkMessageForm" class="network-inline-form" hidden>
+   <div class="network-field"><label for="networkMessageText">MESSAGE · MAX 4,000 CHARACTERS</label><textarea id="networkMessageText" maxlength="4000" required></textarea></div>
+   <button class="btn primary" type="submit">Send message</button>
+  </form>
+  <p class="network-feedback" id="conversationFeedback" role="status"></p>
+ </section>
+
+ {% if network_is_admin %}
+ <section class="panel network-panel" id="networkOverviewPanel">
+  <div class="network-section-head"><div><div class="panel-kicker">NATIONAL OPERATIONS</div><h2>Network command overview</h2></div><button class="btn secondary" type="button" id="refreshNetworkOverview">Refresh metrics</button></div>
+  <div class="network-live-grid" id="networkOverviewCards" aria-live="polite">
+   <div class="network-unit-card"><strong>Loading overview…</strong><small>Fetching live network totals</small></div>
+  </div>
+  <div class="network-section-head" style="margin-top:16px"><h3>Incident status distribution</h3><span class="network-feedback" id="networkOverviewUpdated"></span></div>
+  <div class="network-list" id="networkOverviewIncidents"><div class="network-empty">Loading incident status totals…</div></div>
+  <p class="network-feedback" id="networkOverviewFeedback" role="status"></p>
+ </section>
+ <section class="panel network-panel">
+  <div class="network-section-head"><div><div class="panel-kicker">ADMINISTRATOR WORKFLOW</div><h2>Organization verification queue</h2></div><button class="btn secondary" type="button" id="refreshReviews">Refresh queue</button></div>
+  <div class="network-list" id="reviewList"><div class="network-empty">Loading pending organizations…</div></div>
+  <p class="network-feedback" id="reviewFeedback" role="status"></p>
+ </section>
+ <section class="panel network-panel network-desktop-only">
+  <div class="network-section-head"><div><div class="panel-kicker">HUMAN ISSUED OFFERS</div><h2>Create and review dispatch offers</h2></div><button class="btn secondary" type="button" id="refreshAdminDispatch">Refresh offers</button></div>
+  <form id="adminDispatchForm">
+   <div class="network-form-grid">
+    <div class="network-field"><label for="adminDispatchIncidentId">INCIDENT ID</label><input id="adminDispatchIncidentId" type="number" min="1" required></div>
+    <div class="network-field"><label for="adminDispatchMessage">DISPATCH NOTE</label><input id="adminDispatchMessage" maxlength="1000" placeholder="Instructions for invited organizations"></div>
+   </div>
+   <div class="network-field"><label>VERIFIED ORGANIZATIONS</label><div class="network-list" id="dispatchOrganizationChoices"><div class="network-empty">Loading verified organizations.</div></div></div>
+   <button class="btn primary" type="submit">Send response offers</button>
+   <p class="network-feedback" id="adminDispatchFeedback" role="status"></p>
+  </form>
+  <div class="network-list" id="adminDispatchList"><div class="network-empty">No dispatch offers loaded.</div></div>
+ </section>
+ <section class="panel network-panel">
+  <div class="network-section-head"><div><div class="panel-kicker">FRESH TELEMETRY ONLY</div><h2>Live response units</h2></div><button class="btn secondary" type="button" id="refreshLiveUnits">Refresh locations</button></div>
+  <div class="network-inline-form network-desktop-only"><div class="network-field"><label for="routeIncidentId">INCIDENT ID FOR ROAD ROUTE ESTIMATE</label><input id="routeIncidentId" type="number" min="1"></div><span class="network-feedback">Estimates are on request and do not include verified traffic or closures.</span></div>
+  <p class="network-feedback network-desktop-only" id="routeFeedback" role="status"></p>
+  <div class="network-inline-form network-desktop-only" style="margin:12px 0">
+   <div class="network-field"><label for="liveUnitSearch">SEARCH UNITS OR ORGANIZATIONS</label><input id="liveUnitSearch" type="search" maxlength="120" placeholder="Unit, organization, district or province"></div>
+   <div class="network-field"><label for="liveUnitAvailability">AVAILABILITY</label><select id="liveUnitAvailability"><option value="">All statuses</option><option value="AVAILABLE">Available</option><option value="BUSY">Busy</option><option value="OFFLINE">Offline</option><option value="MAINTENANCE">Maintenance</option></select></div>
+  </div>
+  <p class="network-feedback network-desktop-only" id="liveUnitFilterSummary" aria-live="polite"></p>
+  <div class="network-live-grid" id="liveUnitList"><div class="network-empty">No recent unit telemetry.</div></div>
+ </section>
+ {% endif %}
+</div>
+
+{% include 'network_phase_workspace.html' %}
+
+<script>
+(()=>{
+ const IS_ADMIN = {{ 'true' if network_is_admin else 'false' }};
+ const REALTIME_WS_URL = {{ network_realtime_ws_url|tojson }};
+ const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+ let selectedOrganizationId = null;
+ let selectedOrganizationName = '';
+ let selectedOrganizationRole = '';
+ let selectedConversationId = null;
+ let lastMessageId = '0';
+ let messagePollTimer = null;
+ let messageEventStream = null;
+ let realtimeConnectTimer = null;
+ let realtimeRenewTimer = null;
+ let dispatchEventStream = null;
+ let dispatchPollTimer = null;
+ let latestInvitationToken = '';
+ let latestEnrolledDeviceToken = '';
+ let latestEnrolledDeviceId = '';
+ let unitDeviceCredentialRequestPending = false;
+ let pendingMessageRequestId = '';
+ let pendingMessageText = '';
+ let pendingMessageConversationId = 0;
+ const $ = id => document.getElementById(id);
+ const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+ async function api(url, options={}){
+  const headers = {'Accept':'application/json', ...(options.headers||{})};
+  if(options.method && options.method !== 'GET'){headers['Content-Type']='application/json';headers['X-CSRFToken']=csrf;}
+  const response = await fetch(url,{...options,headers,credentials:'same-origin'});
+  let data={};try{data=await response.json()}catch(_){}
+  if(!response.ok)throw new Error(data.error || 'Request failed ('+response.status+')');
+  return data;
+ }
+ function statusPill(status){return '<span class="network-status '+esc(String(status).toLowerCase())+'">'+esc(status)+'</span>'}
+ let organizationListLoadVersion=0;
+ async function loadOrganizations(){
+  const host=$('organizationList');
+  const loadVersion=++organizationListLoadVersion;
+  try{
+   const data=await api('/api/network/organizations');
+   if(loadVersion!==organizationListLoadVersion)return;
+   if(!data.organizations.length){host.innerHTML='<div class="network-empty">No organization memberships yet. Submit an organization for verification.</div>';return;}
+   host.innerHTML=data.organizations.map(org=>'<article class="network-item"><div class="network-item-main"><strong>'+esc(org.name)+'</strong><small>'+esc(org.organization_type.replaceAll('_',' '))+' · '+esc(org.district)+', '+esc(org.province)+' · '+esc(org.member_role)+'</small></div>'+statusPill(org.status)+'<div class="network-actions">'+(org.status==='ACTIVE'?'<button class="btn secondary" type="button" data-org="'+(org.id_string||org.id)+'" data-name="'+esc(org.name)+'" data-role="'+esc(org.member_role)+'">Manage</button><button class="btn secondary network-desktop-only" type="button" data-evidence="'+(org.id_string||org.id)+'" data-name="'+esc(org.name)+'">Documents</button>'+(['OWNER','ADMIN'].includes(org.member_role)?'<button class="btn secondary network-desktop-only" type="button" data-members="'+(org.id_string||org.id)+'" data-name="'+esc(org.name)+'" data-role="'+esc(org.member_role)+'">Members</button>':'')+'<button class="btn secondary network-desktop-only" type="button" data-conversations="'+(org.id_string||org.id)+'" data-name="'+esc(org.name)+'">Messages</button>':(org.status==='PENDING'&&org.member_role==='OWNER'?'<button class="btn secondary network-desktop-only" type="button" data-evidence="'+(org.id_string||org.id)+'" data-name="'+esc(org.name)+'">Upload documents</button>':'')+'</div></article>').join('');
+   host.querySelectorAll('[data-org]').forEach(button=>button.addEventListener('click',()=>selectOrganization(button.dataset.org,button.dataset.name,button.dataset.role)));
+   host.querySelectorAll('[data-evidence]').forEach(button=>button.addEventListener('click',()=>openEvidence(button.dataset.evidence,button.dataset.name)));
+   host.querySelectorAll('[data-members]').forEach(button=>button.addEventListener('click',()=>openMembers(button.dataset.members,button.dataset.name,button.dataset.role)));
+   host.querySelectorAll('[data-conversations]').forEach(button=>button.addEventListener('click',()=>openConversations(button.dataset.conversations,button.dataset.name)));
+  }catch(error){if(loadVersion===organizationListLoadVersion)host.innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
+ }
+ async function selectOrganization(id,name,role){
+  closeDispatchEventStream();
+  selectedOrganizationId=id;selectedOrganizationName=name;selectedOrganizationRole=role||'';
+  $('unitPanel').hidden=false;$('dispatchPanel').hidden=false;
+  $('selectedOrganizationTitle').textContent=name+' · response units';
+  $('unitList').innerHTML='<div class="network-empty">Loading response units…</div>';
+  $('dispatchList').innerHTML='<div class="network-empty">Loading dispatch offers…</div>';
+  await Promise.all([loadUnits(),loadDispatch()]);
+  connectDispatchEventStream(id);
+ }
+ let unitLoadVersion=0;
+ async function loadUnits(){
+  const organizationId=selectedOrganizationId;
+  if(!organizationId)return;
+  const loadVersion=++unitLoadVersion;
+  try{
+   const data=await api('/api/network/organizations/'+organizationId+'/units');
+   if(loadVersion!==unitLoadVersion||organizationId!==selectedOrganizationId||$('unitPanel').hidden)return;
+   $('unitList').innerHTML=data.units.length?data.units.map(unit=>{
+    const canUpdate=['OWNER','ADMIN','DISPATCHER','DRIVER'].includes(selectedOrganizationRole)&&unit.availability!=='BUSY';
+    const maintenanceOption=selectedOrganizationRole==='DRIVER'?'':'<option value="MAINTENANCE">Set maintenance</option>';
+    const controls=canUpdate?'<div class="network-actions network-desktop-only"><select aria-label="Availability for '+esc(unit.unit_name)+'" data-unit-availability="'+(unit.id_string||unit.id)+'"><option value="">Change availability</option><option value="AVAILABLE">Mark available</option><option value="OFFLINE">Mark offline</option>'+maintenanceOption+'</select></div>':'';
+    const deviceControl=['OWNER','ADMIN','DISPATCHER'].includes(selectedOrganizationRole)?'<button class="btn secondary network-desktop-only" type="button" data-unit-devices="'+(unit.id_string||unit.id)+'">Manage devices</button>':'';
+    return '<article class="network-item"><div class="network-item-main"><strong>'+esc(unit.unit_name)+'</strong><small>'+esc(unit.unit_type.replaceAll('_',' '))+' · '+esc(unit.registration_code||'No fleet code')+'</small></div>'+statusPill(unit.availability)+controls+deviceControl+'</article>';
+   }).join(''):'<div class="network-empty">No response units registered.</div>';
+   $('unitList').querySelectorAll('[data-unit-devices]').forEach(button=>button.addEventListener('click',()=>openUnitDevices(button.dataset.unitDevices,button.closest('.network-item').querySelector('strong').textContent)));
+   $('unitList').querySelectorAll('[data-unit-availability]').forEach(select=>select.addEventListener('change',async()=>{
+    if(!select.value)return;
+    const unitOrganizationId=organizationId;
+    try{
+     await api('/api/network/units/'+select.dataset.unitAvailability+'/availability',{method:'POST',body:JSON.stringify({availability:select.value})});
+     if(unitOrganizationId!==selectedOrganizationId||$('unitPanel').hidden)return;
+     $('unitFeedback').textContent='Unit availability updated.';await loadUnits();
+    }catch(error){if(unitOrganizationId===selectedOrganizationId&&!$('unitPanel').hidden){$('unitFeedback').textContent=error.message;await loadUnits();}}
+   }));
+  }catch(error){if(loadVersion===unitLoadVersion&&organizationId===selectedOrganizationId&&!$('unitPanel').hidden)$('unitList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
+ }
+ async function openUnitDevices(unitId,unitName){
+  if(unitDeviceCredentialRequestPending){$('unitDeviceFeedback').textContent='Please wait for the credential operation to finish before switching devices.';return;}
+  $('unitDevicePanel').hidden=false;
+  $('unitDeviceTitle').textContent=unitName+' · enrolled devices';
+  $('unitDevicePanel').dataset.unitId=String(unitId);
+  // A one-time credential belongs only to the unit where it was issued.
+  // Clear the previous unit's token and copy action before switching context.
+  latestEnrolledDeviceToken='';
+  $('unitDeviceToken').textContent='';
+  $('copyUnitDeviceToken').hidden=true;
+  $('unitDeviceFeedback').textContent='';
+  await loadUnitDevices(unitId);
+ }
+ async function loadUnitDevices(unitId){
+  try{
+   const data=await api('/api/network/units/'+unitId+'/devices');
+   if(String($('unitDevicePanel').dataset.unitId)!==unitId||$('unitDevicePanel').hidden)return;
+   $('unitDeviceList').innerHTML=data.devices.length?data.devices.map(device=>
+    '<article class="network-item"><div class="network-item-main"><strong>'+esc(device.device_name)+'</strong><small>Device ID '+esc(device.id_string||device.id)+' · '+esc(device.status)+' · Enrolled '+esc(device.created_at)+' · Last seen '+esc(device.last_seen_at||'Never')+' · Last sequence '+esc(device.last_sequence||0)+'</small></div>'+
+    (device.status==='ACTIVE'?'<div class="network-actions"><button class="btn secondary" type="button" data-rename-device="'+(device.id_string||device.id)+'" data-device-name="'+esc(device.device_name)+'">Rename</button><button class="btn secondary" type="button" data-rotate-device="'+(device.id_string||device.id)+'">Rotate token</button><button class="btn secondary" type="button" data-revoke-device="'+(device.id_string||device.id)+'">Revoke access</button></div>':'')+'</article>'
+   ).join(''):'<div class="network-empty">No devices enrolled for this unit.</div>';
+   $('unitDeviceList').querySelectorAll('[data-rename-device]').forEach(button=>button.addEventListener('click',async()=>{
+    const currentName=button.dataset.deviceName||'';
+    const nextName=window.prompt('Enter a new device name (1–100 characters):',currentName);
+    if(nextName===null)return;
+    if(!nextName.trim()||nextName.trim().length>100){$('unitDeviceFeedback').textContent='Device name must contain 1–100 characters.';return;}
+    try{await api('/api/network/devices/'+button.dataset.renameDevice,{method:'PATCH',body:JSON.stringify({device_name:nextName.trim()})});if(String($('unitDevicePanel').dataset.unitId)!==unitId)return;$('unitDeviceFeedback').textContent='Device renamed. Its credential and telemetry sequence were preserved.';await loadUnitDevices(unitId);}
+    catch(error){if(String($('unitDevicePanel').dataset.unitId)===unitId)$('unitDeviceFeedback').textContent=error.message;}
+   }));
+   $('unitDeviceList').querySelectorAll('[data-rotate-device]').forEach(button=>button.addEventListener('click',async()=>{
+    if(unitDeviceCredentialRequestPending)return;
+    if(!window.confirm('Rotate this device token? The old token will stop working immediately.'))return;
+    unitDeviceCredentialRequestPending=true;
+    try{
+     const result=await api('/api/network/devices/'+button.dataset.rotateDevice+'/rotate-token',{method:'POST',body:JSON.stringify({})});
+     if(String($('unitDevicePanel').dataset.unitId)!==unitId)return;
+     latestEnrolledDeviceToken=result.device_token||'';
+     latestEnrolledDeviceId=String(button.dataset.rotateDevice||'');
+     $('copyUnitDeviceSetup').hidden=!latestEnrolledDeviceToken||!latestEnrolledDeviceId;
+     $('unitDeviceToken').textContent='NEW DEVICE TOKEN — copy it now. It will not be shown again: '+latestEnrolledDeviceToken;
+     $('copyUnitDeviceToken').hidden=!latestEnrolledDeviceToken;
+     $('unitDeviceFeedback').textContent='Credential rotated. The previous token is invalid; the telemetry sequence was preserved.';
+     await loadUnitDevices(unitId);
+    }catch(error){if(String($('unitDevicePanel').dataset.unitId)===unitId)$('unitDeviceFeedback').textContent=error.message;}
+    finally{unitDeviceCredentialRequestPending=false;}
+   }));
+   $('unitDeviceList').querySelectorAll('[data-revoke-device]').forEach(button=>button.addEventListener('click',async()=>{
+    if(!window.confirm('Revoke this device credential? The device will immediately lose telemetry access.'))return;
+    try{await api('/api/network/devices/'+button.dataset.revokeDevice,{method:'DELETE'});if(String($('unitDevicePanel').dataset.unitId)!==unitId)return;$('unitDeviceFeedback').textContent='Device access revoked.';await loadUnitDevices(unitId);}
+    catch(error){if(String($('unitDevicePanel').dataset.unitId)===unitId)$('unitDeviceFeedback').textContent=error.message;}
+   }));
+  }catch(error){if(String($('unitDevicePanel').dataset.unitId)===unitId&&!$('unitDevicePanel').hidden)$('unitDeviceList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
+ }
+ function closeDispatchEventStream(){
+  if(dispatchPollTimer){clearInterval(dispatchPollTimer);dispatchPollTimer=null;}
+  if(dispatchEventStream){dispatchEventStream.close();dispatchEventStream=null;}
+ }
+ function connectDispatchEventStream(organizationId){
+  closeDispatchEventStream();
+  // Keep this new live panel behavior desktop-only; mobile workflows remain unchanged.
+  if(!window.matchMedia||!window.matchMedia('(min-width: 1024px)').matches)return;
+  const stream=new EventSource('/api/network/organizations/'+encodeURIComponent(organizationId)+'/dispatch-events');
+  dispatchEventStream=stream;
+  stream.addEventListener('dispatch',event=>{
+   if(String(organizationId)!==String(selectedOrganizationId)||dispatchEventStream!==stream)return;
+   try{
+    const notice=JSON.parse(event.data);
+    if(String(notice.organization_id_string||notice.organization_id)===String(organizationId))void loadDispatch();
+   }catch(_){}
+  });
+  stream.addEventListener('access_revoked',()=>{
+   if(dispatchEventStream!==stream)return;
+   closeDispatchEventStream();
+   if(String(organizationId)===String(selectedOrganizationId))$('dispatchFeedback').textContent='Live dispatch access ended. Refresh organization access.';
+  });
+  stream.addEventListener('unavailable',()=>{
+   if(dispatchEventStream===stream){stream.close();dispatchEventStream=null;}
+   if(String(organizationId)===String(selectedOrganizationId))$('dispatchFeedback').textContent='Live dispatch updates unavailable; periodic refresh remains active.';
+  });
+  stream.onerror=()=>{
+   if(String(organizationId)===String(selectedOrganizationId))$('dispatchFeedback').textContent='Live dispatch updates reconnecting; periodic refresh remains active.';
+  };
+  // REST remains authoritative and recovers Pub/Sub gaps or Redis outages.
+  dispatchPollTimer=setInterval(()=>{
+   if(String(organizationId)===String(selectedOrganizationId)&&!$('dispatchPanel').hidden)void loadDispatch();
+  },15000);
+ }
+ let dispatchLoadVersion=0;
+ async function loadDispatch(){
+  const organizationId=selectedOrganizationId;
+  if(!organizationId)return;
+  const loadVersion=++dispatchLoadVersion;
+  try{
+   const data=await api('/api/network/dispatch-requests?organization_id='+organizationId);
+   if(loadVersion!==dispatchLoadVersion||organizationId!==selectedOrganizationId||$('dispatchPanel').hidden)return;
+   $('dispatchList').innerHTML=data.dispatch_requests.length?data.dispatch_requests.map(item=>'<article class="network-item"><div class="network-item-main"><strong>#'+(item.incident_id_string||item.incident_id)+' · '+esc(item.title)+'</strong><small>'+esc(item.category)+' · '+esc(item.severity)+' · '+esc(item.location)+'</small><small>'+esc(item.message||'No additional instructions')+'</small></div>'+statusPill(item.status)+(item.status==='PENDING'?'<div class="network-actions"><button class="btn primary" type="button" data-accept="'+(item.id_string||item.id)+'">Accept</button><button class="btn secondary" type="button" data-reject="'+(item.id_string||item.id)+'">Decline</button></div>':'')+'</article>').join(''):'<div class="network-empty">No dispatch offers for this organization.</div>';
+   $('dispatchList').querySelectorAll('[data-accept]').forEach(button=>button.addEventListener('click',()=>decideOffer(button.dataset.accept,'ACCEPT')));
+   $('dispatchList').querySelectorAll('[data-reject]').forEach(button=>button.addEventListener('click',()=>decideOffer(button.dataset.reject,'REJECT')));
+  }catch(error){if(loadVersion===dispatchLoadVersion&&organizationId===selectedOrganizationId&&!$('dispatchPanel').hidden)$('dispatchList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
+ }
+ async function decideOffer(id,decision){
+  const organizationId=selectedOrganizationId;
+  if(!organizationId)return;
+  try{
+   await api('/api/network/dispatch-requests/'+id+'/decision',{method:'POST',body:JSON.stringify({decision})});
+   if(organizationId!==selectedOrganizationId||$('dispatchPanel').hidden)return;
+   $('dispatchFeedback').textContent='Dispatch offer '+decision.toLowerCase()+'ed. Human dispatcher confirmation is still required.';await loadDispatch();
+  }catch(error){if(organizationId===selectedOrganizationId&&!$('dispatchPanel').hidden)$('dispatchFeedback').textContent=error.message;}
+ }
+ async function openEvidence(id,name){
+  selectedOrganizationId=id;$('evidenceOrganizationTitle').textContent=name+' · verification documents';
+  $('evidencePanel').hidden=false;$('evidenceFeedback').textContent='';await loadEvidence();
+ }
+ let evidenceLoadVersion=0;
+ async function loadEvidence(){
+  const organizationId=selectedOrganizationId;
+  if(!organizationId)return;
+  const loadVersion=++evidenceLoadVersion;
+  try{
+   const data=await api('/api/network/organizations/'+organizationId+'/evidence');
+   if(loadVersion!==evidenceLoadVersion||organizationId!==selectedOrganizationId||$('evidencePanel').hidden)return;
+   $('evidenceList').innerHTML=data.evidence.length?data.evidence.map(doc=>'<article class="network-item"><div class="network-item-main"><strong>'+esc(doc.original_filename)+'</strong><small>'+esc(doc.content_type)+' · '+Math.ceil(Number(doc.size_bytes)/1024)+' KiB · '+esc(doc.created_at)+'</small>'+(doc.review_note?'<small>'+esc(doc.review_note)+'</small>':'')+'<small>Malware scan: '+esc(doc.scan_status||'UNKNOWN')+(doc.scanned_at?' · '+esc(doc.scanned_at):' · scan required')+'</small></div>'+statusPill(doc.status)+'<div class="network-actions">'+(doc.scan_status==='CLEAN'?'<a class="btn secondary" href="/api/network/evidence/'+(doc.id_string||doc.id)+'/download">Download</a>':'<small>Download unavailable until scan is clean.</small>')+(IS_ADMIN&&doc.scan_status!=='CLEAN'?'<button class="btn secondary" type="button" data-rescan-evidence="'+(doc.id_string||doc.id)+'">Rescan</button>':'')+(IS_ADMIN&&doc.status==='PENDING'?(doc.scan_status==='CLEAN'?'<button class="btn primary" type="button" data-review-evidence="'+(doc.id_string||doc.id)+'" data-decision="APPROVE">Approve</button>':'')+'<button class="btn secondary" type="button" data-review-evidence="'+(doc.id_string||doc.id)+'" data-decision="REJECT">Reject</button>':'')+'</div></article>').join(''):'<div class="network-empty">No verification documents uploaded.</div>';
+   $('evidenceList').querySelectorAll('[data-rescan-evidence]').forEach(button=>button.addEventListener('click',async()=>{
+    const evidenceOrganizationId=organizationId;
+    button.disabled=true;button.textContent='Scanning…';
+    try{
+     const result=await api('/api/network/admin/evidence/'+button.dataset.rescanEvidence+'/rescan',{method:'POST',body:JSON.stringify({})});
+     if(evidenceOrganizationId!==selectedOrganizationId||$('evidencePanel').hidden)return;
+     $('evidenceFeedback').textContent='Malware rescan result: '+result.scan_status+'. '+result.message;await loadEvidence();
+    }catch(error){
+     if(evidenceOrganizationId===selectedOrganizationId&&!$('evidencePanel').hidden){$('evidenceFeedback').textContent=error.message;button.disabled=false;button.textContent='Rescan';}
+    }
+   }));
+   $('evidenceList').querySelectorAll('[data-review-evidence]').forEach(button=>button.addEventListener('click',async()=>{
+    const note=window.prompt('Review note (optional):')||'';
+    const evidenceOrganizationId=organizationId;
+    try{
+     await api('/api/network/admin/evidence/'+button.dataset.reviewEvidence+'/review',{method:'POST',body:JSON.stringify({decision:button.dataset.decision,note})});
+     if(evidenceOrganizationId!==selectedOrganizationId||$('evidencePanel').hidden)return;
+     $('evidenceFeedback').textContent='Document '+button.dataset.decision.toLowerCase()+'d.';await loadEvidence();if(IS_ADMIN)$('refreshReviews').click();
+    }catch(error){if(evidenceOrganizationId===selectedOrganizationId&&!$('evidencePanel').hidden)$('evidenceFeedback').textContent=error.message;}
+   }));
+  }catch(error){if(loadVersion===evidenceLoadVersion&&organizationId===selectedOrganizationId&&!$('evidencePanel').hidden)$('evidenceList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
+ }
+ async function openMembers(id,name,role){
+  selectedOrganizationId=id;selectedOrganizationRole=role;$('memberOrganizationTitle').textContent=name+' · members';
+  const adminOption=$('memberRole').querySelector('[data-owner-only]');if(adminOption)adminOption.hidden=role!=='OWNER';
+  $('memberPanel').hidden=false;$('memberFeedback').textContent='';$('memberInvitationFeedback').textContent='';
+  const inviteAdminOption=$('memberInvitationRole').querySelector('[data-invite-owner-only]');if(inviteAdminOption)inviteAdminOption.hidden=role!=='OWNER';
+  await Promise.all([loadMembers(),loadMemberInvitations()]);
+ }
+ let memberLoadVersion=0;
+ async function loadMembers(){
+  const organizationId=selectedOrganizationId;
+  if(!organizationId)return;
+  const loadVersion=++memberLoadVersion;
+  try{
+   const data=await api('/api/network/organizations/'+organizationId+'/members');
+   if(loadVersion!==memberLoadVersion||organizationId!==selectedOrganizationId||$('memberPanel').hidden)return;
+   $('memberList').innerHTML=data.members.length?data.members.map(member=>'<article class="network-item"><div class="network-item-main"><strong>'+esc(member.name)+'</strong><small>'+esc(member.email)+' · '+esc(member.status)+'</small></div>'+statusPill(member.member_role)+(member.status==='ACTIVE'&&member.member_role!=='OWNER'?'<div class="network-actions"><select aria-label="Role for '+esc(member.name)+'" data-member-role="'+(member.user_id_string||member.user_id)+'">'+['VIEWER','DRIVER','DISPATCHER','ADMIN'].filter(role=>selectedOrganizationRole==='OWNER'||role!=='ADMIN'||role===member.member_role).map(role=>'<option value="'+role+'"'+(role===member.member_role?' selected':'')+'>'+role+'</option>').join('')+'</select><button class="btn secondary" type="button" data-revoke-member="'+(member.user_id_string||member.user_id)+'">Remove</button></div>':'')+'</article>').join(''):'<div class="network-empty">No organization members found.</div>';
+   $('memberList').querySelectorAll('[data-member-role]').forEach(select=>select.addEventListener('change',async()=>{
+    const memberOrganizationId=organizationId;
+    try{await api('/api/network/organizations/'+memberOrganizationId+'/members/'+select.dataset.memberRole,{method:'PATCH',body:JSON.stringify({member_role:select.value})});if(memberOrganizationId!==selectedOrganizationId||$('memberPanel').hidden)return;$('memberFeedback').textContent='Member role updated.';await loadMembers();}
+    catch(error){if(memberOrganizationId===selectedOrganizationId&&!$('memberPanel').hidden){$('memberFeedback').textContent=error.message;await loadMembers();}}
+   }));
+   $('memberList').querySelectorAll('[data-revoke-member]').forEach(button=>button.addEventListener('click',async()=>{
+    if(!window.confirm('Remove this person from the organization?'))return;
+    const memberOrganizationId=organizationId;
+    try{await api('/api/network/organizations/'+memberOrganizationId+'/members/'+button.dataset.revokeMember,{method:'DELETE'});if(memberOrganizationId!==selectedOrganizationId||$('memberPanel').hidden)return;$('memberFeedback').textContent='Organization access removed.';await loadMembers();}
+    catch(error){if(memberOrganizationId===selectedOrganizationId&&!$('memberPanel').hidden)$('memberFeedback').textContent=error.message;}
+   }));
+  }catch(error){if(loadVersion===memberLoadVersion&&organizationId===selectedOrganizationId&&!$('memberPanel').hidden)$('memberList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
+ }
+ async function loadMemberInvitations(){
+  const organizationId=selectedOrganizationId;
+  if(!organizationId)return;
+  try{
+   const data=await api('/api/network/organizations/'+organizationId+'/invitations');
+   if(organizationId!==selectedOrganizationId||$('memberPanel').hidden)return;
+   $('memberInvitationList').innerHTML=data.invitations.length?data.invitations.map(invite=>{
+    const state=invite.accepted_at?'ACCEPTED':(invite.revoked_at?'REVOKED':(new Date(invite.expires_at)<=new Date()?'EXPIRED':'PENDING'));
+    return '<article class="network-item"><div class="network-item-main"><strong>'+esc(invite.invited_email)+'</strong><small>'+esc(invite.member_role)+' · Expires '+esc(invite.expires_at)+'</small></div>'+statusPill(state)+(state==='PENDING'?'<button class="btn secondary" type="button" data-revoke-invitation="'+(invite.id_string||invite.id)+'">Revoke</button>':'')+'</article>';
+   }).join(''):'<div class="network-empty">No invitations have been created.</div>';
+   $('memberInvitationList').querySelectorAll('[data-revoke-invitation]').forEach(button=>button.addEventListener('click',async()=>{
+    if(!window.confirm('Revoke this unused invitation?'))return;
+    try{await api('/api/network/organizations/'+organizationId+'/invitations/'+button.dataset.revokeInvitation,{method:'DELETE'});if(organizationId!==selectedOrganizationId||$('memberPanel').hidden)return;$('memberInvitationFeedback').textContent='Invitation revoked.';await loadMemberInvitations();}
+    catch(error){if(organizationId===selectedOrganizationId&&!$('memberPanel').hidden)$('memberInvitationFeedback').textContent=error.message;}
+   }));
+  }catch(error){if(organizationId===selectedOrganizationId&&!$('memberPanel').hidden)$('memberInvitationList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
+ }
+ $('memberInvitationForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const organizationId=selectedOrganizationId;
+  if(!organizationId)return;
+  const email=$('memberInvitationEmail').value.trim();
+  const member_role=$('memberInvitationRole').value;
+  $('memberInvitationFeedback').textContent='Creating invitation…';
+  try{
+   const data=await api('/api/network/organizations/'+organizationId+'/invitations',{method:'POST',body:JSON.stringify({email,member_role})});
+   if(organizationId!==selectedOrganizationId||$('memberPanel').hidden)return;
+   $('memberInvitationEmail').value='';
+   const delivery=String(data.delivery||'');
+   latestInvitationToken=delivery==='Invitation email sent successfully.'?'':String(data.invite_token||'');
+   $('copyMemberInvitationToken').hidden=!latestInvitationToken;
+   $('memberInvitationFeedback').textContent=delivery==='Invitation email sent successfully.'?delivery+' The recipient must sign in with the invited email address and accept the one-time invitation in the Network portal.':(latestInvitationToken?delivery+' Copy the one-time token and share it privately. It will not be shown again.':'Invitation created, but no usable delivery method or token was returned. Check invitation status before proceeding.');
+   await loadMemberInvitations();
+  }catch(error){if(organizationId===selectedOrganizationId&&!$('memberPanel').hidden)$('memberInvitationFeedback').textContent=error.message;}
+ });
+ $('copyMemberInvitationToken').addEventListener('click',async()=>{
+  if(!latestInvitationToken)return;
+  try{await navigator.clipboard.writeText(latestInvitationToken);$('memberInvitationFeedback').textContent='One-time invitation token copied. Share it only with the invited account through a private channel.';}
+  catch(error){$('memberInvitationFeedback').textContent='Clipboard access was blocked. The one-time token is no longer displayed; revoke this invitation and create a new one if it was not saved.';latestInvitationToken='';$('copyMemberInvitationToken').hidden=true;}
+ });
+ $('acceptInvitationForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const token=$('acceptInvitationToken').value.trim();
+  $('acceptInvitationFeedback').textContent='Validating invitation…';
+  try{
+   await api('/api/network/invitations/accept',{method:'POST',body:JSON.stringify({invite_token:token})});
+   $('acceptInvitationToken').value='';
+   $('acceptInvitationFeedback').textContent='Invitation accepted. Your organization membership is now active.';
+   await loadOrganizations();
+  }catch(error){$('acceptInvitationFeedback').textContent=error.message;}
+ });
+ async function openConversations(organizationId,name){
+  selectedOrganizationId=organizationId;selectedOrganizationName=name;$('conversationPanel').hidden=false;
+  $('conversationFeedback').textContent='';$('conversationList').innerHTML='<div class="network-empty">Loading conversations…</div>';await loadConversations();
+ }
+ let conversationListLoadVersion=0;
+ async function loadConversations(){
+  const organizationId=selectedOrganizationId;
+  const organizationName=selectedOrganizationName;
+  const loadVersion=++conversationListLoadVersion;
+  if(!IS_ADMIN&&!organizationId)return;
+  try{
+   const url=IS_ADMIN?'/api/network/admin/conversations':'/api/network/organizations/'+organizationId+'/conversations';
+   const data=await api(url);
+   if(loadVersion!==conversationListLoadVersion||$('conversationPanel').hidden||(!IS_ADMIN&&organizationId!==selectedOrganizationId))return;
+   $('conversationList').innerHTML=data.conversations.length?data.conversations.map(item=>'<article class="network-item"><div class="network-item-main"><strong>#'+(item.incident_id_string||item.incident_id)+' · '+esc(item.incident_title||'Incident')+'</strong><small>'+esc(item.organization_name||organizationName)+' · '+(item.last_message_at?'Latest message '+esc(item.last_message_at):'No messages yet')+'</small></div><button class="btn secondary" type="button" data-conversation="'+(item.id_string||item.id)+'">Open</button></article>').join(''):'<div class="network-empty">No incident conversations yet.</div>';
+   $('conversationList').querySelectorAll('[data-conversation]').forEach(button=>button.addEventListener('click',()=>openConversation(button.dataset.conversation)));
+  }catch(error){if(loadVersion===conversationListLoadVersion&&!$('conversationPanel').hidden&& (IS_ADMIN||organizationId===selectedOrganizationId))$('conversationList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
+ }
+ function closeMessageEventStream(){
+  if(realtimeConnectTimer){clearTimeout(realtimeConnectTimer);realtimeConnectTimer=null;}
+  if(realtimeRenewTimer){clearInterval(realtimeRenewTimer);realtimeRenewTimer=null;}
+  if(messageEventStream){messageEventStream.close();messageEventStream=null;}
+ }
+ function connectMessageEventStream(conversationId){
+  closeMessageEventStream();
+  let fallbackStarted=false;
+  const fallback=()=>{
+   if(conversationId!==selectedConversationId||fallbackStarted)return;
+   fallbackStarted=true;
+   const stream=new EventSource('/api/network/conversations/'+conversationId+'/events');
+   messageEventStream=stream;
+   stream.addEventListener('message',event=>{
+    if(conversationId!==selectedConversationId)return;
+    try{const notice=JSON.parse(event.data);if(String(notice.conversation_id)===String(conversationId))void pollMessages(false);}catch(_){}
+   });
+   stream.addEventListener('access_revoked',()=>{
+    if(conversationId!==selectedConversationId)return;
+    closeMessageEventStream();
+    $('conversationFeedback').textContent='Live access ended. Refresh the conversation to verify access.';
+   });
+   stream.addEventListener('unavailable',()=>{
+    if(conversationId===selectedConversationId)$('conversationFeedback').textContent='Live updates unavailable; periodic refresh remains active.';
+    closeMessageEventStream();
+   });
+   stream.onerror=()=>{
+    if(conversationId===selectedConversationId)$('conversationFeedback').textContent='Live updates reconnecting; periodic refresh remains active.';
+   };
+  };
+  if(!REALTIME_WS_URL){fallback();return;}
+  void (async()=>{
+   try{
+    const grant=await api('/api/network/realtime-ticket',{method:'POST',body:JSON.stringify({conversation_ids:[conversationId]})});
+    if(conversationId!==selectedConversationId)return;
+    const socket=new WebSocket(REALTIME_WS_URL);
+    messageEventStream=socket;
+    let realtimeReady=false;
+    realtimeConnectTimer=setTimeout(()=>{
+     if(messageEventStream!==socket||realtimeReady)return;
+     realtimeConnectTimer=null;
+     messageEventStream=null;
+     try{socket.close();}catch(_){}
+     $('conversationFeedback').textContent='Secure live connection timed out; switching to event fallback.';
+     fallback();
+    },8000);
+    socket.addEventListener('open',()=>{if(conversationId===selectedConversationId&&messageEventStream===socket){socket.send(JSON.stringify({type:'auth',ticket:grant.ticket}));$('conversationFeedback').textContent='Authenticating secure live connection…';}});
+    socket.addEventListener('message',event=>{
+     if(conversationId!==selectedConversationId)return;
+     try{const notice=JSON.parse(event.data);if(notice.type==='network.message.created'&&String(notice.conversation_id)===String(conversationId))void pollMessages(false);}catch(_){}
+    });
+    socket.addEventListener('message',event=>{try{
+     const state=JSON.parse(event.data);
+     if(state.type==='ready'&&conversationId===selectedConversationId&&messageEventStream===socket){
+      realtimeReady=true;
+      if(realtimeConnectTimer){clearTimeout(realtimeConnectTimer);realtimeConnectTimer=null;}
+      $('conversationFeedback').textContent='Secure live connection active.';
+      if(realtimeRenewTimer)clearInterval(realtimeRenewTimer);
+      // Reissue a short-lived ticket through Flask every 20 seconds. The API
+      // rechecks active membership and organization status; the gateway only
+      // renews the same user/conversation scope and consumes each ticket once.
+      realtimeRenewTimer=setInterval(async()=>{
+       if(conversationId!==selectedConversationId||messageEventStream!==socket||socket.readyState!==WebSocket.OPEN)return;
+       try{
+        const renewal=await api('/api/network/realtime-ticket',{method:'POST',body:JSON.stringify({conversation_ids:[conversationId]})});
+        if(conversationId===selectedConversationId&&messageEventStream===socket&&socket.readyState===WebSocket.OPEN){
+         socket.send(JSON.stringify({type:'renew',ticket:renewal.ticket}));
+        }
+       }catch(_){
+        if(messageEventStream===socket){$('conversationFeedback').textContent='Live authorization changed; checking access…';try{socket.close(4001,'authorization renewal failed');}catch(_){}}
+       }
+      },20000);
+     }
+    }catch(_){}});
+    socket.addEventListener('close',()=>{
+     if(realtimeConnectTimer){clearTimeout(realtimeConnectTimer);realtimeConnectTimer=null;}
+     if(realtimeRenewTimer){clearInterval(realtimeRenewTimer);realtimeRenewTimer=null;}
+     if(conversationId!==selectedConversationId)return;
+     $('conversationFeedback').textContent='Live connection ended; switching to secure event fallback.';
+     fallback();
+    });
+    socket.addEventListener('error',()=>{try{socket.close();}catch(_){}});
+   }catch(_){fallback();}
+  })();
+ }
+ async function openConversation(id){
+  selectedConversationId=String(id);lastMessageId='0';$('networkMessageList').innerHTML='';$('networkMessageForm').hidden=false;
+  closeMessageEventStream();
+  if(messagePollTimer)clearInterval(messagePollTimer);
+  if(messagePollInFlight)messagePollQueuedInitial=true;
+  else await pollMessages(true);
+  if(selectedConversationId!==id)return;
+  connectMessageEventStream(id);
+  messagePollTimer=setInterval(()=>pollMessages(false),5000);
+ }
+ let messagePollInFlight=false;
+ let messagePollQueuedInitial=false;
+ async function pollMessages(initial){
+  const conversationId=selectedConversationId;
+  if(!conversationId||messagePollInFlight)return;
+  messagePollInFlight=true;
+  try{
+   const suffix=initial?'':'?after_id='+encodeURIComponent(lastMessageId);const data=await api('/api/network/conversations/'+conversationId+'/messages'+suffix);
+   // Ignore a response from a conversation that was closed or switched while
+   // the request was in flight, and prevent overlapping polls from duplicating messages.
+   if(conversationId!==selectedConversationId)return;
+   if(initial&&data.messages.length)$('networkMessageList').innerHTML='';
+   if(!data.messages.length&&initial)$('networkMessageList').innerHTML='<div class="network-empty">No messages yet. Send a coordination update.</div>';
+   data.messages.forEach(message=>{
+    const incomingMessageId=String(message.id_string||message.id);try{if(BigInt(incomingMessageId)>BigInt(lastMessageId||'0'))lastMessageId=incomingMessageId;}catch(_){}
+    const item=document.createElement('article');item.className='network-message';
+    item.innerHTML='<small>'+esc(message.sender_name)+' · '+esc(message.created_at)+'</small><p>'+esc(message.message_text)+'</p>';
+    $('networkMessageList').appendChild(item);
+   });
+   if(data.messages.length){
+    $('networkMessageList').scrollTop=$('networkMessageList').scrollHeight;
+    if(!document.hidden){
+     try{await api('/api/network/conversations/'+conversationId+'/read',{method:'POST',body:JSON.stringify({message_id:lastMessageId})});}
+     catch(readError){if(conversationId===selectedConversationId)$('conversationFeedback').textContent='Messages loaded, but read status could not be saved: '+readError.message;}
+    }
+   }
+  }catch(error){if(conversationId===selectedConversationId)$('conversationFeedback').textContent=error.message;}
+  finally{
+   messagePollInFlight=false;
+   if(messagePollQueuedInitial&&selectedConversationId){
+    messagePollQueuedInitial=false;
+    void pollMessages(true);
+   }
+  }
+ }
+ $('closeEvidencePanel').addEventListener('click',()=>{$('evidencePanel').hidden=true;evidenceLoadVersion++;});
+ $('closeMemberPanel').addEventListener('click',()=>{$('memberPanel').hidden=true;memberLoadVersion++;latestInvitationToken='';$('copyMemberInvitationToken').hidden=true;$('memberInvitationFeedback').textContent='';});
+ $('closeConversationPanel').addEventListener('click',()=>{ $('conversationPanel').hidden=true;conversationListLoadVersion++;selectedConversationId=null;messagePollQueuedInitial=false;closeMessageEventStream();if(messagePollTimer)clearInterval(messagePollTimer);messagePollTimer=null; });
+ $('refreshConversations').addEventListener('click',loadConversations);
+ if($('evidenceUploadForm'))$('evidenceUploadForm').addEventListener('submit',async event=>{
+  event.preventDefault();const file=$('evidenceDocument').files[0];const evidenceOrganizationId=selectedOrganizationId;if(!file||!evidenceOrganizationId)return;
+  const form=new FormData();form.append('document',file);
+  try{
+   const response=await fetch('/api/network/organizations/'+evidenceOrganizationId+'/evidence',{method:'POST',body:form,credentials:'same-origin',headers:{'X-CSRFToken':csrf,'Accept':'application/json'}});
+   let data={};try{data=await response.json()}catch(_){}if(!response.ok)throw new Error(data.error||'Upload failed ('+response.status+')');
+   if(evidenceOrganizationId!==selectedOrganizationId||$('evidencePanel').hidden)return;
+   $('evidenceFeedback').textContent=data.message;$('evidenceUploadForm').reset();await loadEvidence();
+  }catch(error){if(evidenceOrganizationId===selectedOrganizationId&&!$('evidencePanel').hidden)$('evidenceFeedback').textContent=error.message;}
+ });
+ $('memberForm').addEventListener('submit',async event=>{
+  event.preventDefault();const memberOrganizationId=selectedOrganizationId;if(!memberOrganizationId)return;
+  try{
+   await api('/api/network/organizations/'+memberOrganizationId+'/members',{method:'POST',body:JSON.stringify({email:$('memberEmail').value,member_role:$('memberRole').value})});
+   if(memberOrganizationId!==selectedOrganizationId||$('memberPanel').hidden)return;
+   $('memberFeedback').textContent='Member added.';event.currentTarget.reset();await loadMembers();
+  }catch(error){if(memberOrganizationId===selectedOrganizationId&&!$('memberPanel').hidden)$('memberFeedback').textContent=error.message;}
+ });
+ $('networkMessageForm').addEventListener('submit',async event=>{
+  event.preventDefault();const conversationId=selectedConversationId;if(!conversationId)return;
+  const messageText=$('networkMessageText').value;
+  if(!pendingMessageRequestId||pendingMessageText!==messageText||pendingMessageConversationId!==conversationId){
+   pendingMessageRequestId=crypto.randomUUID();pendingMessageText=messageText;pendingMessageConversationId=conversationId;
+  }
+  const submitButton=$('networkMessageForm').querySelector('button[type="submit"]');
+  if(submitButton)submitButton.disabled=true;
+  try{
+   await api('/api/network/conversations/'+conversationId+'/messages',{method:'POST',headers:{'Idempotency-Key':pendingMessageRequestId},body:JSON.stringify({message:messageText})});
+   pendingMessageRequestId='';pendingMessageText='';pendingMessageConversationId=0;
+   if(conversationId!==selectedConversationId||$('conversationPanel').hidden)return;
+   if($('networkMessageText').value===messageText)$('networkMessageText').value='';
+   await pollMessages(false);
+  }catch(error){if(conversationId===selectedConversationId&&!$('conversationPanel').hidden)$('conversationFeedback').textContent=error.message;}
+  finally{if(submitButton)submitButton.disabled=false;}
+ });
+ $('organizationForm').addEventListener('submit',async event=>{
+  event.preventDefault();const form=new FormData(event.currentTarget);const data=Object.fromEntries(form.entries());
+  try{const result=await api('/api/network/organizations',{method:'POST',body:JSON.stringify(data)});$('organizationFeedback').textContent=result.message;event.currentTarget.reset();await loadOrganizations();}
+  catch(error){$('organizationFeedback').textContent=error.message;}
+ });
+ $('unitDeviceForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(unitDeviceCredentialRequestPending)return;
+  const unitId=String($('unitDevicePanel').dataset.unitId);
+  const deviceName=$('unitDeviceName').value.trim();
+  if(!unitId||!deviceName)return;
+  unitDeviceCredentialRequestPending=true;
+  try{
+   const data=await api('/api/network/units/'+unitId+'/devices',{method:'POST',body:JSON.stringify({device_name:deviceName})});
+   // The enrollment request may finish after the operator has opened another
+   // unit. Never reveal a one-time credential in the wrong unit's panel.
+   if(String($('unitDevicePanel').dataset.unitId)!==unitId||$('unitDevicePanel').hidden)return;
+   latestEnrolledDeviceToken=data.device_token;
+   latestEnrolledDeviceId=String(data.device_id||'');
+   $('unitDeviceToken').textContent='Copy the token or device integration details now. The credential will not be shown again.';
+   $('copyUnitDeviceToken').hidden=false;
+   $('copyUnitDeviceSetup').hidden=!latestEnrolledDeviceId;
+   $('unitDeviceName').value='';
+   $('unitDeviceFeedback').textContent='Device enrolled. Store the token securely on the field device.';
+   await loadUnitDevices(unitId);
+  }catch(error){
+   if(String($('unitDevicePanel').dataset.unitId)===unitId&&!$('unitDevicePanel').hidden)$('unitDeviceFeedback').textContent=error.message;
+  }finally{unitDeviceCredentialRequestPending=false;}
+ });
+ $('copyUnitDeviceSetup').addEventListener('click',async()=>{
+  if(!latestEnrolledDeviceToken)return;
+  if(!latestEnrolledDeviceId){$('unitDeviceFeedback').textContent='Device ID was not returned. Copy the token and use the enrolled device ID from the device list.';return;}
+  const setup={api_base:window.location.origin,device_id:latestEnrolledDeviceId,token:latestEnrolledDeviceToken};
+  try{await navigator.clipboard.writeText(JSON.stringify(setup,null,2));$('unitDeviceFeedback').textContent='Device integration details copied. Import them only into an authorized field-device integration.';}
+  catch(error){$('unitDeviceFeedback').textContent='Clipboard access was blocked. Use the one-time token and device ID shown in the device list.';}
+ });
+ $('copyUnitDeviceToken').addEventListener('click',async()=>{
+  if(!latestEnrolledDeviceToken)return;
+  try{await navigator.clipboard.writeText(latestEnrolledDeviceToken);$('unitDeviceFeedback').textContent='Device token copied. Store it securely; it cannot be viewed again.';}
+  catch(error){$('unitDeviceFeedback').textContent='Clipboard access was blocked. Copy the token from the one-time display above.';}
+ });
+ $('closeUnitDevices').addEventListener('click',()=>{if(unitDeviceCredentialRequestPending){$('unitDeviceFeedback').textContent='Please wait for the credential operation to finish before closing this panel.';return;}$('unitDevicePanel').hidden=true;$('unitDeviceToken').textContent='';$('copyUnitDeviceToken').hidden=true;$('copyUnitDeviceSetup').hidden=true;latestEnrolledDeviceToken='';latestEnrolledDeviceId='';});
+ $('unitForm').addEventListener('submit',async event=>{
+  event.preventDefault();const unitOrganizationId=selectedOrganizationId;if(!unitOrganizationId)return;
+  const form=new FormData(event.currentTarget);const data=Object.fromEntries(form.entries());
+  try{
+   await api('/api/network/organizations/'+unitOrganizationId+'/units',{method:'POST',body:JSON.stringify(data)});
+   if(unitOrganizationId!==selectedOrganizationId||$('unitPanel').hidden)return;
+   $('unitFeedback').textContent='Response unit registered. Submit GPS telemetry from an authorized organization device.';event.currentTarget.reset();await loadUnits();
+  }catch(error){if(unitOrganizationId===selectedOrganizationId&&!$('unitPanel').hidden)$('unitFeedback').textContent=error.message;}
+ });
+ $('refreshOrganizations').addEventListener('click',loadOrganizations);
+ $('refreshDispatch').addEventListener('click',loadDispatch);
+ if(IS_ADMIN){
+  let reviewLoadVersion=0;
+  async function loadReviews(){
+   const loadVersion=++reviewLoadVersion;
+   try{
+    const data=await api('/api/network/admin/organizations?status=PENDING');
+    if(loadVersion!==reviewLoadVersion)return;
+    $('reviewList').innerHTML=data.organizations.length?data.organizations.map(org=>'<article class="network-item"><div class="network-item-main"><strong>'+esc(org.name)+'</strong><small>'+esc(org.organization_type.replaceAll('_',' '))+' · '+esc(org.district)+', '+esc(org.province)+'</small><small>'+esc(org.contact_email)+' · '+esc(org.registration_number||'No registration number supplied')+'</small><small>'+esc(org.service_area||'No service area supplied')+'</small></div><div class="network-actions"><button class="btn primary" type="button" data-approve="'+(org.id_string||org.id)+'">Approve</button><button class="btn secondary" type="button" data-reject-org="'+(org.id_string||org.id)+'">Reject</button><button class="btn secondary network-desktop-only" type="button" data-review-docs="'+(org.id_string||org.id)+'" data-name="'+esc(org.name)+'">Review documents</button></div></article>').join(''):'<div class="network-empty">No pending organization applications.</div>';
+    $('reviewList').querySelectorAll('[data-approve]').forEach(button=>button.addEventListener('click',()=>reviewOrg(button.dataset.approve,'APPROVE',button)));
+    $('reviewList').querySelectorAll('[data-reject-org]').forEach(button=>button.addEventListener('click',()=>reviewOrg(button.dataset.rejectOrg,'REJECT',button)));
+    $('reviewList').querySelectorAll('[data-review-docs]').forEach(button=>button.addEventListener('click',()=>openEvidence(button.dataset.reviewDocs,button.dataset.name)));
+   }catch(error){if(loadVersion===reviewLoadVersion)$('reviewList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
+  }
+  const organizationReviewInFlight=new Set();
+  async function reviewOrg(id,decision,button){
+   const organizationId=String(id);
+   if(organizationReviewInFlight.has(organizationId))return;
+   organizationReviewInFlight.add(organizationId);
+   const reviewVersion=reviewLoadVersion;
+   if(button)button.disabled=true;
+   try{
+    await api('/api/network/admin/organizations/'+encodeURIComponent(organizationId)+'/review',{method:'POST',body:JSON.stringify({decision})});
+    if(reviewVersion!==reviewLoadVersion)return;
+    $('reviewFeedback').textContent='Organization '+decision.toLowerCase()+'d.';
+    await loadReviews();
+   }catch(error){
+    if(reviewVersion===reviewLoadVersion)$('reviewFeedback').textContent=error.message;
+   }finally{
+    organizationReviewInFlight.delete(organizationId);
+    if(button&&button.isConnected)button.disabled=false;
+   }
+  }
+  let liveUnitLoadVersion=0;
+  let latestLiveUnits=[];
+  function renderLiveUnits(){
+   const query=($('liveUnitSearch')?.value||'').trim().toLocaleLowerCase();
+   const availability=$('liveUnitAvailability')?.value||'';
+   const filtered=latestLiveUnits.filter(unit=>{
+    const haystack=[unit.unit_name,unit.organization_name,unit.district,unit.province,unit.unit_type].join(' ').toLocaleLowerCase();
+    return (!query||haystack.includes(query))&&(!availability||unit.availability===availability);
+   });
+   $('liveUnitFilterSummary').textContent='Showing '+filtered.length+' of '+latestLiveUnits.length+' units with fresh GPS telemetry.';
+   $('liveUnitList').innerHTML=filtered.length?filtered.map(unit=>'<article class="network-unit-card"><strong>'+esc(unit.unit_name)+'</strong><small>'+esc(unit.organization_name)+' · '+esc(unit.district)+', '+esc(unit.province)+'</small><small>'+esc(unit.unit_type)+' · '+esc(unit.availability)+'</small><small>'+Number(unit.latitude).toFixed(5)+', '+Number(unit.longitude).toFixed(5)+'</small><small>Last update: '+esc(unit.last_seen_at)+'</small>'+(unit.availability==='AVAILABLE'?'<div class="network-actions"><button class="btn secondary network-desktop-only" type="button" data-route-unit="'+(unit.id_string||unit.id)+'">Estimate road route</button></div>':'')+'</article>').join(''):'<div class="network-empty">'+(latestLiveUnits.length?'No units match these filters.':'No fresh vehicle GPS updates in the last two minutes.')+'</div>';
+  }
+  $('liveUnitSearch').addEventListener('input',renderLiveUnits);
+  $('liveUnitAvailability').addEventListener('change',renderLiveUnits);
+  async function loadLiveUnits(){
+   const loadVersion=++liveUnitLoadVersion;
+   try{
+    const data=await api('/api/network/units/live');
+    if(loadVersion!==liveUnitLoadVersion)return;
+    latestLiveUnits=data.units||[];
+    renderLiveUnits();
+   }catch(error){if(loadVersion===liveUnitLoadVersion)$('liveUnitList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
+  }
+  let networkOverviewLoadVersion=0;
+  async function loadNetworkOverview(){
+   const version=++networkOverviewLoadVersion;
+   $('networkOverviewFeedback').textContent='';
+   try{
+    const data=await api('/api/network/admin/overview');
+    if(version!==networkOverviewLoadVersion||$('networkOverviewPanel').hidden)return;
+    const cards=[
+     ['Organizations',data.organizations.total,data.organizations.active+' active · '+data.organizations.pending+' pending'],
+     ['Response units',data.units.total,data.units.available+' available · '+data.units.busy+' busy'],
+     ['Dispatch offers',data.dispatches.total,data.dispatches.pending+' pending · '+data.dispatches.confirmed+' confirmed'],
+     ['Coordination',data.coordination.conversations,data.coordination.messages_24h+' messages in 24h'],
+     ['Fresh GPS units',data.units.fresh_telemetry,data.units.fresh_telemetry+' reporting within '+Math.round(data.units.telemetry_freshness_seconds/60)+' min'],
+     ['Stale GPS units',data.units.stale_telemetry,data.units.without_location+' units without coordinates'],
+     ['Offline / maintenance',data.units.offline+' / '+data.units.maintenance,'Units by operational availability'],
+     ['Suspended partners',data.organizations.suspended,'Organization access currently suspended']
+    ];
+    $('networkOverviewCards').innerHTML=cards.map(item=>'<article class="network-unit-card"><small>'+esc(item[0])+'</small><strong style="font-size:25px;margin-top:7px">'+esc(item[1])+'</strong><small>'+esc(item[2])+'</small></article>').join('');
+    $('networkOverviewIncidents').innerHTML=data.incidents_by_status.length?data.incidents_by_status.map(item=>'<article class="network-item"><div class="network-item-main"><strong>'+esc(item.status||'Unknown status')+'</strong></div>'+statusPill(item.status||'UNKNOWN')+'<strong>'+esc(item.count)+'</strong></article>').join(''):'<div class="network-empty">No incidents are recorded.</div>';
+    $('networkOverviewUpdated').textContent='Updated '+new Date(data.generated_at).toLocaleTimeString();
+   }catch(error){
+    if(version===networkOverviewLoadVersion)$('networkOverviewFeedback').textContent=error.message;
+   }
+  }
+  $('refreshNetworkOverview').addEventListener('click',loadNetworkOverview);
+  let networkOverviewTimer=setInterval(()=>{
+   if(document.visibilityState==='visible'&&!$('networkOverviewPanel').hidden)void loadNetworkOverview();
+  },60000);
+  loadNetworkOverview();
+  let adminOrganizationsLoadVersion=0;
+  async function loadAdminOrganizations(){
+   const loadVersion=++adminOrganizationsLoadVersion;
+   try{
+    const data=await api('/api/network/admin/organizations?status=ACTIVE');
+    if(loadVersion!==adminOrganizationsLoadVersion)return;
+    $('conversationOrganizationId').innerHTML='<option value="">Select organization</option>'+data.organizations.map(org=>'<option value="'+(org.id_string||org.id)+'">'+esc(org.name)+'</option>').join('');
+    $('dispatchOrganizationChoices').innerHTML=data.organizations.length?data.organizations.map(org=>'<label class="network-item"><span><input type="checkbox" name="dispatchOrganizationId" value="'+(org.id_string||org.id)+'"> '+esc(org.name)+' · '+esc(org.district)+', '+esc(org.province)+'</span></label>').join(''):'<div class="network-empty">No verified organizations are available.</div>';
+   }catch(error){if(loadVersion===adminOrganizationsLoadVersion)$('dispatchOrganizationChoices').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
+  }
+  let adminDispatchLoadVersion=0;
+  async function loadAdminDispatch(){
+   const loadVersion=++adminDispatchLoadVersion;
+   try{
+    const data=await api('/api/network/admin/dispatch-requests');
+    if(loadVersion!==adminDispatchLoadVersion)return;
+    const rows=await Promise.all(data.dispatch_requests.map(async item=>{
+     let unitSelect='';
+     if(item.status==='ACCEPTED'||item.status==='CONFIRMED'){
+      try{
+       const available=await api('/api/network/admin/organizations/'+(item.organization_id_string||item.organization_id)+'/units/available');
+       if(item.status==='ACCEPTED'){
+        unitSelect=available.units.length?'<div class="network-actions"><select aria-label="Fresh available unit for dispatch '+(item.id_string||item.id)+'" data-confirm-unit="'+(item.id_string||item.id)+'">'+available.units.map(unit=>'<option value="'+(unit.id_string||unit.id)+'">'+esc(unit.unit_name)+' · '+esc(unit.unit_type)+'</option>').join('')+'</select><button class="btn primary" type="button" data-confirm-dispatch="'+(item.id_string||item.id)+'">Confirm human assignment</button></div>':'<small>No fresh available unit is currently eligible for confirmation.</small>';
+       }else{
+        unitSelect=available.units.length?'<div class="network-actions"><select aria-label="Replacement unit for dispatch '+(item.id_string||item.id)+'" data-reassign-unit="'+(item.id_string||item.id)+'">'+available.units.map(unit=>'<option value="'+(unit.id_string||unit.id)+'">'+esc(unit.unit_name)+' · '+esc(unit.unit_type)+'</option>').join('')+'</select><button class="btn secondary" type="button" data-reassign-dispatch="'+(item.id_string||item.id)+'">Reassign unit</button></div>':'<small>No fresh available replacement unit is currently eligible.</small>';
+       }
+      }catch(error){unitSelect='<small>'+esc(error.message)+'</small>';}
+     }
+     const cancelAction=['PENDING','ACCEPTED','CONFIRMED'].includes(item.status)?'<button class="btn secondary" type="button" data-cancel-dispatch="'+(item.id_string||item.id)+'">Cancel offer</button>':'';
+     const retryAction=['CANCELLED','REJECTED'].includes(item.status)?'<button class="btn primary" type="button" data-retry-dispatch="'+(item.id_string||item.id)+'">Retry offer</button>':'';
+     return '<article class="network-item"><div class="network-item-main"><strong>#'+(item.incident_id_string||item.incident_id)+' · '+esc(item.incident_title)+' — '+esc(item.organization_name)+'</strong><small>'+esc(item.incident_location)+' · '+esc(item.message||'No dispatch note')+'</small><small>'+(item.unit_name?'Assigned unit: '+esc(item.unit_name)+' · ':'')+esc(item.created_at)+'</small></div>'+statusPill(item.status)+unitSelect+cancelAction+retryAction+'</article>';
+    }));
+    if(loadVersion!==adminDispatchLoadVersion)return;
+    $('adminDispatchList').innerHTML=rows.length?rows.join(''):'<div class="network-empty">No dispatch offers have been created.</div>';
+    $('adminDispatchList').querySelectorAll('[data-confirm-dispatch]').forEach(button=>button.addEventListener('click',async()=>{
+     const select=$('adminDispatchList').querySelector('[data-confirm-unit="'+button.dataset.confirmDispatch+'"]');
+     if(!select)return;
+     const dispatchLoadAtAction=loadVersion;
+     try{
+      await api('/api/network/dispatch-requests/'+button.dataset.confirmDispatch+'/confirm',{method:'POST',body:JSON.stringify({unit_id:select.value})});
+      if(dispatchLoadAtAction!==adminDispatchLoadVersion||!button.isConnected)return;
+      $('adminDispatchFeedback').textContent='Human dispatcher confirmation recorded; no external dispatch was sent.';await loadAdminDispatch();await loadLiveUnits();
+     }catch(error){if(dispatchLoadAtAction===adminDispatchLoadVersion&&button.isConnected)$('adminDispatchFeedback').textContent=error.message;}
+    }));
+    $('adminDispatchList').querySelectorAll('[data-reassign-dispatch]').forEach(button=>button.addEventListener('click',async()=>{
+     const select=$('adminDispatchList').querySelector('[data-reassign-unit="'+button.dataset.reassignDispatch+'"]');
+     if(!select)return;
+     const note=window.prompt('Reason for reassigning this confirmed dispatch (optional):');if(note===null)return;
+     const dispatchLoadAtAction=loadVersion;
+     try{
+      await api('/api/network/dispatch-requests/'+button.dataset.reassignDispatch+'/reassign',{method:'POST',body:JSON.stringify({unit_id:select.value,note})});
+      if(dispatchLoadAtAction!==adminDispatchLoadVersion||!button.isConnected)return;
+      $('adminDispatchFeedback').textContent='Confirmed dispatch reassigned; the previous unit is offline for operator review.';await loadAdminDispatch();await loadLiveUnits();
+     }catch(error){if(dispatchLoadAtAction===adminDispatchLoadVersion&&button.isConnected)$('adminDispatchFeedback').textContent=error.message;}
+    }));
+    $('adminDispatchList').querySelectorAll('[data-retry-dispatch]').forEach(button=>button.addEventListener('click',async()=>{
+     if(!window.confirm('Retry this dispatch offer to the same organization?'))return;
+     const dispatchLoadAtAction=loadVersion;
+     button.disabled=true;
+     try{
+      await api('/api/network/dispatch-requests/'+button.dataset.retryDispatch+'/retry',{method:'POST',body:JSON.stringify({})});
+      if(dispatchLoadAtAction!==adminDispatchLoadVersion||!button.isConnected)return;
+      $('adminDispatchFeedback').textContent='Dispatch offer returned to PENDING. The organization must respond before any unit can be assigned.';
+      await loadAdminDispatch();
+     }catch(error){
+      if(dispatchLoadAtAction===adminDispatchLoadVersion&&button.isConnected){
+       $('adminDispatchFeedback').textContent=error.message;
+       button.disabled=false;
+      }
+     }
+    }));
+    $('adminDispatchList').querySelectorAll('[data-cancel-dispatch]').forEach(button=>button.addEventListener('click',async()=>{
+     const note=window.prompt('Reason for cancelling this offer or assignment (optional):');if(note===null)return;
+     const dispatchLoadAtAction=loadVersion;
+     try{
+      await api('/api/network/dispatch-requests/'+button.dataset.cancelDispatch+'/cancel',{method:'POST',body:JSON.stringify({note})});
+      if(dispatchLoadAtAction!==adminDispatchLoadVersion||!button.isConnected)return;
+      $('adminDispatchFeedback').textContent='Dispatch offer cancelled; any assigned unit is offline for operator review.';await loadAdminDispatch();await loadLiveUnits();
+     }catch(error){if(dispatchLoadAtAction===adminDispatchLoadVersion&&button.isConnected)$('adminDispatchFeedback').textContent=error.message;}
+    }));
+   }catch(error){if(loadVersion===adminDispatchLoadVersion)$('adminDispatchList').innerHTML='<div class="network-empty">'+esc(error.message)+'</div>';}
+  }
+  let adminDispatchSubmitInFlight=false;
+  $('adminDispatchForm').addEventListener('submit',async event=>{
+   event.preventDefault();
+   if(adminDispatchSubmitInFlight)return;
+   const incidentId=$('adminDispatchIncidentId').value.trim();
+   const organizationIds=Array.from(document.querySelectorAll('input[name="dispatchOrganizationId"]:checked')).map(input=>input.value.trim());
+   const message=$('adminDispatchMessage').value;
+   const submitButton=$('adminDispatchForm').querySelector('button[type="submit"]');
+   if(!incidentId||!organizationIds.length){$('adminDispatchFeedback').textContent='Enter an incident ID and select at least one verified organization.';return;}
+   adminDispatchSubmitInFlight=true;
+   if(submitButton)submitButton.disabled=true;
+   try{
+    const result=await api('/api/network/incidents/'+incidentId+'/dispatch-offers',{method:'POST',body:JSON.stringify({organization_ids:organizationIds,message})});
+    const existingCount=Array.isArray(result.existing_offers)?result.existing_offers.length:0;
+    const skippedCount=Array.isArray(result.skipped_organization_ids)?result.skipped_organization_ids.length:0;
+    $('adminDispatchFeedback').textContent=result.created_count+' new offer(s); '+existingCount+' already existed; '+skippedCount+' inactive/missing target(s) skipped.';
+    await loadAdminDispatch();
+   }catch(error){$('adminDispatchFeedback').textContent=error.message;}
+   finally{adminDispatchSubmitInFlight=false;if(submitButton&&submitButton.isConnected)submitButton.disabled=false;}
+  });
+  $('refreshAdminDispatch').addEventListener('click',loadAdminDispatch);
+  $('refreshAdminDispatch').addEventListener('click',loadAdminOrganizations);
+  $('conversationCreateForm').addEventListener('submit',async event=>{
+   event.preventDefault();const incidentId=$('conversationIncidentId').value.trim();const organizationId=$('conversationOrganizationId').value.trim();
+   const conversationLoadAtAction=conversationListLoadVersion;
+   try{
+    await api('/api/network/incidents/'+incidentId+'/conversations',{method:'POST',body:JSON.stringify({organization_id:organizationId})});
+    if($('conversationPanel').hidden||conversationLoadAtAction!==conversationListLoadVersion)return;
+    $('conversationFeedback').textContent='Incident conversation is ready.';await loadConversations();
+   }catch(error){if(!$('conversationPanel').hidden&&conversationLoadAtAction===conversationListLoadVersion)$('conversationFeedback').textContent=error.message;}
+  });
+  let routeEstimateVersion=0;
+  $('liveUnitList').addEventListener('click',async event=>{
+   const button=event.target.closest('[data-route-unit]');if(!button)return;
+   const incidentId=$('routeIncidentId').value.trim();
+   const unitId=String(button.dataset.routeUnit);
+   if(!incidentId){$('routeFeedback').textContent='Enter an incident ID first.';return;}
+   const requestVersion=++routeEstimateVersion;
+   const incidentInput=$('routeIncidentId');
+   const incidentValue=incidentInput.value;
+   button.disabled=true;
+   $('routeFeedback').textContent='Requesting GraphHopper road estimate…';
+   try{
+    const route=await api('/api/network/routes/estimate?incident_id='+encodeURIComponent(incidentId)+'&unit_id='+encodeURIComponent(unitId));
+    if(requestVersion!==routeEstimateVersion||incidentInput.value!==incidentValue)return;
+    $('routeFeedback').textContent=(route.distance_meters/1000).toFixed(1)+' km · about '+Math.ceil(route.duration_seconds/60)+' min by '+route.profile+'. '+route.limitations;
+   }catch(error){
+    if(requestVersion===routeEstimateVersion&&incidentInput.value===incidentValue)$('routeFeedback').textContent=error.message;
+   }finally{if(button.isConnected)button.disabled=false;}
+  });
+  $('refreshReviews').addEventListener('click',loadReviews);
+  $('refreshLiveUnits').addEventListener('click',loadLiveUnits);
+  loadReviews();loadLiveUnits();loadAdminOrganizations();loadAdminDispatch();
+ }
+ loadOrganizations();
+})();
+</script>
+{% endblock %}

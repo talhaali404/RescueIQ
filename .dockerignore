@@ -1,0 +1,45 @@
+# Never send credentials or local environment files to the Docker build context.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials/
+
+# Git metadata and local developer tooling.
+.git/
+.gitignore
+.github/
+.vscode/
+.idea/
+venv/
+.venv/
+env/
+node_modules/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local databases, runtime state, uploads and generated artifacts.
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.log
+instance/
+uploads/
+evidence/
+backups/
+deployment/
+dist/
+build/
+*.py[cod]
+
+# Test-only files are not required in runtime images.
+tests/

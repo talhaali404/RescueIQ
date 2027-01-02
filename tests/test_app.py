@@ -129,7 +129,8 @@ def test_health_liveness_and_readiness_endpoints():
 
     ready = client.get("/health/ready")
     assert ready.status_code == 200
-    assert ready.get_json() == {"status": "ready"}
+    assert ready.get_json()["status"] == "ready"
+    assert ready.get_json()["features"]["evidence_validation"] == "database_fallback"
     assert ready.headers["Cache-Control"] == "no-store, max-age=0"
 
 

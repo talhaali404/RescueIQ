@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 import pytest
+import app as rescueiq_app
 
 from app import app, limiter, connect, hash_password
 
@@ -369,33 +370,32 @@ def test_drone_mission_rejects_unknown_disaster_type():
     assert "valid simulation disaster" in response.get_json()["message"]
 
 
-def test_production_requires_an_administrator_account():
-    repo_root = Path(__file__).resolve().parents[1]
-    temp_dir = tempfile.mkdtemp(prefix="rescueiq-no-admin-")
-    env = os.environ.copy()
-    env.update(
-        {
-            "RESCUEIQ_ENV": "production",
-            "RESCUEIQ_RATE_LIMIT_STORAGE_URI": "redis://localhost:6379/0",
-            "RESCUEIQ_DEMO_MODE": "0",
-            "SECRET_KEY": "test-production-secret-key-for-admin-check",
-            "RESCUEIQ_DB_PATH": str(Path(temp_dir) / "main.db"),
-            "RESCUEIQ_BUTTERFLY_DB_PATH": str(Path(temp_dir) / "butterfly.db"),
-            "RESCUEIQ_DRONE_DB_PATH": str(Path(temp_dir) / "drone.db"),
-        }
-    )
-    env.pop("RESCUEIQ_ADMIN_EMAIL", None)
-    env.pop("RESCUEIQ_ADMIN_PASSWORD", None)
-    result = subprocess.run(
-        [sys.executable, "-c", "import app"],
-        cwd=repo_root,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
-    assert result.returncode != 0
-    assert "requires at least one administrator account" in result.stderr
+def test_production_requires_an_administrator_account(monkeypatch):
+    class _Result:
+        def __init__(self, row):
+            self.row = row
+
+        def fetchone(self):
+            return self.row
+
+    class _Connection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def execute(self, query, _params=()):
+            if "lower(email)" in query:
+                return _Result(None)
+            if "COUNT(*)" in query:
+                return _Result((0,))
+            raise AssertionError(f"Unexpected SQL in admin startup guard: {query}")
+
+    monkeypatch.setattr(rescueiq_app, "IS_PRODUCTION_RUNTIME", True)
+    monkeypatch.setattr(rescueiq_app, "connect", lambda: _Connection())
+    with pytest.raises(RuntimeError, match="at least one administrator account"):
+        rescueiq_app._require_production_admin_account()
 
 
 def test_production_rejects_short_secret_key():
@@ -741,34 +741,23 @@ def test_registration_endpoint_rate_limits_repeated_attempts():
     assert "Retry-After" in responses[150].headers
 
 
-def test_production_requires_shared_redis_rate_limit_storage():
-    repo_root = Path(__file__).resolve().parents[1]
-    temp_dir = tempfile.mkdtemp(prefix="rescueiq-rate-limit-storage-")
-    env = os.environ.copy()
-    env.update(
-        {
-            "RESCUEIQ_ENV": "production",
-            "RESCUEIQ_DEMO_MODE": "0",
-            "SECRET_KEY": "test-production-secret-key-for-rate-limit-check",
-            "RESCUEIQ_ADMIN_EMAIL": "bootstrap@example.org",
-            "RESCUEIQ_ADMIN_PASSWORD": "Long-Test-Password-123!",
-            "RESCUEIQ_DB_PATH": str(Path(temp_dir) / "main.db"),
-            "RESCUEIQ_BUTTERFLY_DB_PATH": str(Path(temp_dir) / "butterfly.db"),
-            "RESCUEIQ_DRONE_DB_PATH": str(Path(temp_dir) / "drone.db"),
-        }
-    )
-    env.pop("RESCUEIQ_RATE_LIMIT_STORAGE_URI", None)
-    result = subprocess.run(
-        [sys.executable, "-c", "import app"],
-        cwd=repo_root,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
-    assert result.returncode != 0
-    assert "requires RESCUEIQ_RATE_LIMIT_STORAGE_URI" in result.stderr
-
+def test_production_uses_shared_supabase_postgres_rate_limit_storage():
+    assert rescueiq_app._resolve_rate_limit_storage_uri(
+        None, is_production=True, use_postgres=True, allow_ephemeral=False
+    ) == "rescueiq-postgres://"
+    assert rescueiq_app._resolve_rate_limit_storage_uri(
+        "redis://managed.example.test:6379/0",
+        is_production=True,
+        use_postgres=True,
+        allow_ephemeral=False,
+    ) == "redis://managed.example.test:6379/0"
+    assert rescueiq_app._resolve_rate_limit_storage_uri(
+        "memory://", is_production=True, use_postgres=True, allow_ephemeral=True
+    ) == "rescueiq-postgres://"
+    with pytest.raises(RuntimeError, match="Production requires shared Redis or Supabase PostgreSQL"):
+        rescueiq_app._resolve_rate_limit_storage_uri(
+            "memory://", is_production=True, use_postgres=False, allow_ephemeral=False
+        )
 
 
 def test_role_revocation_blocks_simulation_blueprint_routes_immediately():

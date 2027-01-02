@@ -1,4 +1,5 @@
 import os
+import atexit
 import csv
 import io
 import math
@@ -23,36 +24,44 @@ from functools import wraps
 
 from flask import (
     Flask, render_template, request, redirect,
-    url_for, session, flash, jsonify
+    url_for, session, flash, jsonify, has_request_context
 )
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_wtf.csrf import CSRFProtect, CSRFError, generate_csrf
 from dotenv import load_dotenv
+from incident_intelligence import build_incident_assessment, format_assessment_reason
+from rescueiq_db import apply_request_identity
+from organization_network import (
+    MAX_EVIDENCE_BYTES,
+    init_organization_schema,
+    install_organization_network,
+)
 
-load_dotenv()  # Load local API keys without committing .env
+# Hosted production must use platform-injected configuration only. Never load a
+# developer .env file in Vercel or any production runtime.
+IS_PRODUCTION_RUNTIME = (
+    os.environ.get("RESCUEIQ_ENV", "").strip().lower() == "production"
+)
+if not IS_PRODUCTION_RUNTIME and os.environ.get("VERCEL", "").strip() != "1":
+    load_dotenv()
 
-# PostgreSQL is an optional runtime backend. SQLite remains the local-demo default.
+# SQLite is a local-development/demo backend only. Every production deployment,
+# regardless of hosting provider, must connect to the existing Supabase database.
 DATABASE_URL = os.environ.get("RESCUEIQ_DATABASE_URL", "").strip()
 USE_POSTGRES = bool(DATABASE_URL)
-if (
-    os.environ.get("RESCUEIQ_ENV", "").strip().lower() == "production"
-    and os.environ.get("VERCEL", "").strip() == "1"
-    and not USE_POSTGRES
-):
-    raise RuntimeError(
-        "Vercel production requires RESCUEIQ_DATABASE_URL pointing to Supabase PostgreSQL."
-    )
 if USE_POSTGRES and not DATABASE_URL.startswith(("postgresql://", "postgres://")):
     raise RuntimeError("RESCUEIQ_DATABASE_URL must be a PostgreSQL connection URL.")
 
 try:
     import psycopg
+    from psycopg_pool import ConnectionPool
 except ImportError:
     psycopg = None
+    ConnectionPool = None
 
-if USE_POSTGRES and psycopg is None:
+if USE_POSTGRES and (psycopg is None or ConnectionPool is None):
     raise RuntimeError(
-        "PostgreSQL runtime selected but psycopg is not installed. "
+        "PostgreSQL runtime selected but psycopg and psycopg-pool are not installed. "
         "Install requirements-postgres.txt."
     )
 
@@ -80,24 +89,30 @@ def postgres_row_factory(cursor):
 
 
 class PostgresConnection:
-    """Small connection adapter for the app's existing execute/fetch API."""
-    def __init__(self, database_url):
-        self.connection = psycopg.connect(
-            database_url, row_factory=postgres_row_factory, connect_timeout=5
-        )
+    """Pooled connection adapter for the app's existing execute/fetch API."""
+    def __init__(self, pool):
+        self._pool_context = pool.connection(timeout=POSTGRES_POOL_TIMEOUT)
+        self.connection = self._pool_context.__enter__()
+        try:
+            self._apply_request_identity()
+        except Exception as exc:
+            self._pool_context.__exit__(type(exc), exc, exc.__traceback__)
+            self.connection = None
+            raise
+
+    def _apply_request_identity(self):
+        # Shared with auxiliary pooled connections to prevent identity parsing
+        # drift between database access paths. Policies still require a verified
+        # non-BYPASSRLS runtime role before they provide tenant isolation.
+        apply_request_identity(self.connection)
 
     def __enter__(self):
         return self
 
     def __exit__(self, exc_type, exc_value, traceback):
-        try:
-            if exc_type is None:
-                self.connection.commit()
-            else:
-                self.connection.rollback()
-        finally:
-            self.connection.close()
-        return False
+        # The pool context commits or rolls back the transaction and returns
+        # the connection to the pool, including when application code raises.
+        return self._pool_context.__exit__(exc_type, exc_value, traceback)
 
     @staticmethod
     def _sql(statement):
@@ -122,11 +137,84 @@ class PostgresConnection:
 
     def commit(self):
         self.connection.commit()
+        # commit() starts a new transaction on the next statement; re-establish
+        # the request identity before any subsequent query in this context.
+        self._apply_request_identity()
 
 
 DB_INTEGRITY_ERRORS = (sqlite3.IntegrityError,) + (
     (psycopg.IntegrityError,) if psycopg is not None else ()
 )
+
+# A pool is created lazily inside each WSGI/worker process, after process
+# forking. Size the per-process maximum against the database's global
+# connection budget (process_count * max_size).
+def _bounded_database_pool_setting(name, default, minimum, maximum):
+    raw = os.environ.get(name, str(default)).strip() or str(default)
+    if not raw.isascii() or not raw.isdecimal():
+        raise RuntimeError(f"{name} must be an integer from {minimum} to {maximum}.")
+    value = int(raw)
+    if not minimum <= value <= maximum:
+        raise RuntimeError(f"{name} must be between {minimum} and {maximum}.")
+    return value
+
+
+POSTGRES_POOL_MIN_SIZE = _bounded_database_pool_setting(
+    "RESCUEIQ_DB_POOL_MIN_SIZE", 1, 1, 16
+) if USE_POSTGRES else 1
+POSTGRES_POOL_MAX_SIZE = _bounded_database_pool_setting(
+    "RESCUEIQ_DB_POOL_MAX_SIZE",
+    1 if os.environ.get("VERCEL", "").strip() == "1" else 8,
+    1, 32
+) if USE_POSTGRES else 8
+POSTGRES_POOL_TIMEOUT = _bounded_database_pool_setting(
+    "RESCUEIQ_DB_POOL_TIMEOUT_SECONDS", 5, 1, 30
+) if USE_POSTGRES else 5
+if USE_POSTGRES and POSTGRES_POOL_MIN_SIZE > POSTGRES_POOL_MAX_SIZE:
+    raise RuntimeError("RESCUEIQ_DB_POOL_MIN_SIZE cannot exceed RESCUEIQ_DB_POOL_MAX_SIZE.")
+
+_postgres_pool = None
+_postgres_pool_lock = threading.Lock()
+
+
+def _get_postgres_pool():
+    global _postgres_pool
+    if _postgres_pool is None:
+        with _postgres_pool_lock:
+            if _postgres_pool is None:
+                pool = ConnectionPool(
+                    conninfo=DATABASE_URL,
+                    min_size=POSTGRES_POOL_MIN_SIZE,
+                    max_size=POSTGRES_POOL_MAX_SIZE,
+                    timeout=POSTGRES_POOL_TIMEOUT,
+                    kwargs={
+                        "row_factory": postgres_row_factory,
+                        "connect_timeout": 5,
+                        # Vercel uses Supabase's shared transaction pooler:
+                        # one client connection per warm function instance,
+                        # TLS required, and server-prepared statements disabled.
+                        **({
+                            "sslmode": "require",
+                            "prepare_threshold": None,
+                        } if os.environ.get("VERCEL", "").strip() == "1" else {}),
+                    },
+                    open=False,
+                    name="rescueiq-web",
+                )
+                # Start the pool's connection manager without blocking the
+                # request/import path; connection acquisition below has its
+                # own bounded timeout and the pool can recover after outages.
+                pool.open(wait=False)
+                _postgres_pool = pool
+    return _postgres_pool
+
+def _close_postgres_pool():
+    """Close this process's pool during graceful interpreter shutdown."""
+    if _postgres_pool is not None:
+        _postgres_pool.close()
+
+
+atexit.register(_close_postgres_pool)
 
 try:
     from sklearn.feature_extraction.text import TfidfVectorizer
@@ -137,6 +225,7 @@ except Exception:
     ML_AVAILABLE = False
 
 app = Flask(__name__)
+app.config["RESCUEIQ_USE_POSTGRES"] = USE_POSTGRES
 
 # Vercel is the public production entry point. Cloudflare Worker gateway
 # enforcement has been removed so the Vercel domains can serve traffic directly.
@@ -146,15 +235,26 @@ install_alerts(app)
 
 # Behind nginx/Cloudflare/a load balancer every visitor shares the proxy's IP.
 # Set this to the number of proxies in front of the app (never more).
-_trusted_proxies = int(os.environ.get("RESCUEIQ_TRUSTED_PROXIES", "0"))
+_raw_trusted_proxies = os.environ.get("RESCUEIQ_TRUSTED_PROXIES", "0").strip() or "0"
+if not _raw_trusted_proxies.isascii() or not _raw_trusted_proxies.isdecimal():
+    raise RuntimeError("RESCUEIQ_TRUSTED_PROXIES must be an integer from 0 to 10.")
+_trusted_proxies = int(_raw_trusted_proxies)
+if not 0 <= _trusted_proxies <= 10:
+    raise RuntimeError("RESCUEIQ_TRUSTED_PROXIES must be between 0 and 10.")
 if _trusted_proxies > 0:
     from werkzeug.middleware.proxy_fix import ProxyFix
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=_trusted_proxies, x_proto=_trusted_proxies)
 
-# Each scrypt hash uses about 32 MB. Unbounded, a signup burst exhausts memory.
-_HASH_SLOTS = threading.BoundedSemaphore(
-    int(os.environ.get("RESCUEIQ_MAX_PARALLEL_HASHES", "0")) or max(2, os.cpu_count() or 1)
-)
+# Each scrypt hash uses about 32 MB. Bound operator overrides and the
+# automatic default so a high-core host cannot multiply memory use without limit.
+_raw_hash_slots = os.environ.get("RESCUEIQ_MAX_PARALLEL_HASHES", "0").strip() or "0"
+if not _raw_hash_slots.isascii() or not _raw_hash_slots.isdecimal():
+    raise RuntimeError("RESCUEIQ_MAX_PARALLEL_HASHES must be an integer from 0 to 16.")
+_configured_hash_slots = int(_raw_hash_slots)
+if not 0 <= _configured_hash_slots <= 16:
+    raise RuntimeError("RESCUEIQ_MAX_PARALLEL_HASHES must be between 0 and 16.")
+_default_hash_slots = min(8, max(2, os.cpu_count() or 1))
+_HASH_SLOTS = threading.BoundedSemaphore(_configured_hash_slots or _default_hash_slots)
 
 
 def hash_password(password):
@@ -186,11 +286,23 @@ if IS_PRODUCTION and (not _secret_key or len(_secret_key) < 32):
     )
 app.secret_key = _secret_key or secrets.token_hex(32)
 
+if IS_PRODUCTION and __name__ == "__main__":
+    raise RuntimeError(
+        "Do not use Flask's development server in production. "
+        "Serve the app through a production WSGI server."
+    )
+
+if IS_PRODUCTION_RUNTIME and not USE_POSTGRES:
+    raise RuntimeError(
+        "Production requires RESCUEIQ_DATABASE_URL to point to Supabase PostgreSQL. "
+        "SQLite is supported only for local development and tests."
+    )
+
 # Administrator MFA and password-reset email configuration.
 # Set RESCUEIQ_ADMIN_MFA_REQUIRED=1 to enforce enrollment for every admin.
 # Otherwise, admins can manage MFA themselves from Account Settings.
 ADMIN_MFA_REQUIRED = os.environ.get(
-    "RESCUEIQ_ADMIN_MFA_REQUIRED", "0"
+    "RESCUEIQ_ADMIN_MFA_REQUIRED", "1" if IS_PRODUCTION else "0"
 ).strip().lower() in {"1", "true", "yes"}
 
 SMTP_HOST = os.environ.get("RESCUEIQ_SMTP_HOST", "").strip()
@@ -204,6 +316,9 @@ TEST_EMAIL_OTP_FILE = os.environ.get("RESCUEIQ_TEST_EMAIL_OTP_FILE", "").strip()
 if IS_PRODUCTION and TEST_EMAIL_OTP_FILE:
     raise RuntimeError("RESCUEIQ_TEST_EMAIL_OTP_FILE is not permitted in production.")
 PUBLIC_BASE_URL = os.environ.get("RESCUEIQ_PUBLIC_BASE_URL", "").strip().rstrip("/")
+
+if IS_PRODUCTION and PUBLIC_BASE_URL and urlparse(PUBLIC_BASE_URL).scheme != "https":
+    raise RuntimeError("RESCUEIQ_PUBLIC_BASE_URL must use HTTPS in production.")
 
 if not 1 <= SMTP_PORT <= 65535:
     raise RuntimeError("RESCUEIQ_SMTP_PORT must be between 1 and 65535.")
@@ -225,23 +340,40 @@ app.config.update(
 
 # Login throttling must use shared storage in production so limits remain
 # effective across multiple WSGI processes and application instances.
-RATE_LIMIT_STORAGE_URI = os.environ.get(
-    "RESCUEIQ_RATE_LIMIT_STORAGE_URI", "memory://"
-).strip()
 ALLOW_EPHEMERAL_RATE_LIMIT = (
     os.environ.get("VERCEL", "").strip() == "1"
+    and DEMO_MODE
     and os.environ.get("RESCUEIQ_ALLOW_EPHEMERAL_RATE_LIMIT", "0").strip().lower()
     in {"1", "true", "yes"}
 )
-if IS_PRODUCTION and not RATE_LIMIT_STORAGE_URI.startswith(("redis://", "rediss://")) and not ALLOW_EPHEMERAL_RATE_LIMIT:
-    raise RuntimeError(
-        "Production requires RESCUEIQ_RATE_LIMIT_STORAGE_URI to point to shared Redis "
-        "storage. For a limited Vercel exhibition deployment only, explicitly set "
-        "RESCUEIQ_ALLOW_EPHEMERAL_RATE_LIMIT=1."
-    )
+
+
+def _resolve_rate_limit_storage_uri(configured_uri, is_production, use_postgres, allow_ephemeral):
+    uri = (configured_uri or "memory://").strip() or "memory://"
+    # Supabase PostgreSQL is the shared, atomic serverless backend; no separate
+    # Redis service is required for the Vercel production profile.
+    if is_production and use_postgres and uri == "memory://":
+        return "rescueiq-postgres://"
+    if (
+        is_production
+        and not uri.startswith(("redis://", "rediss://", "rescueiq-postgres://"))
+        and not allow_ephemeral
+    ):
+        raise RuntimeError(
+            "Production requires shared Redis or Supabase PostgreSQL rate-limit storage. "
+            "In-memory limits are permitted only for an explicitly enabled Vercel demo."
+        )
+    return uri
+
+
+RATE_LIMIT_STORAGE_URI = _resolve_rate_limit_storage_uri(
+    os.environ.get("RESCUEIQ_RATE_LIMIT_STORAGE_URI"),
+    IS_PRODUCTION,
+    USE_POSTGRES,
+    ALLOW_EPHEMERAL_RATE_LIMIT,
+)
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
-
 
 
 def client_key():
@@ -250,15 +382,22 @@ def client_key():
     return f"user:{user_id}" if user_id else get_remote_address()
 
 
-limiter = Limiter(
-    client_key,
-    app=app,
-    application_limits=[os.environ.get("RESCUEIQ_GLOBAL_RATE_LIMIT", "600 per minute")],
-    in_memory_fallback_enabled=True,
-    storage_uri=RATE_LIMIT_STORAGE_URI,
-    strategy="fixed-window",
-    headers_enabled=True,
-)
+def report_rate_limit_key():
+    """Apply citizen-report limits per signed-in account, not shared public IP."""
+    user_id = session.get("user_id")
+    return f"account:{user_id}" if user_id is not None else get_remote_address()
+
+
+@app.before_request
+def set_network_evidence_upload_limit():
+    # This runs before Flask-WTF parses multipart form data, so verification
+    # documents can use their dedicated bounded limit while other requests keep
+    # the application's 1 MiB ceiling.
+    if (request.method == "POST"
+            and re.fullmatch(r"/api/network/organizations/\d+/evidence", request.path)):
+        request.max_content_length = MAX_EVIDENCE_BYTES + 1024 * 1024
+
+
 csrf = CSRFProtect(app)
 
 # High enough for a school or office that shares one public IP.
@@ -318,7 +457,10 @@ def add_security_headers(response):
     # scoped records. Prevent browsers and shared intermediaries from caching
     # those responses, even when a route forgets to set the header explicitly.
     if request.path.startswith("/api/"):
-        response.headers["Cache-Control"] = "no-store, max-age=0"
+        # Preserve stricter route-specific cache directives (for example,
+        # device reconciliation responses use "no-store, private"). Apply
+        # the baseline only when a route has not already set its own policy.
+        response.headers.setdefault("Cache-Control", "no-store, max-age=0")
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
@@ -390,12 +532,49 @@ if ML_AVAILABLE:
 
 def connect():
     if USE_POSTGRES:
-        return PostgresConnection(DATABASE_URL)
+        return PostgresConnection(_get_postgres_pool())
     conn = sqlite3.connect(DB_PATH, timeout=15)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA busy_timeout = 15000")
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
+
+
+def _require_production_admin_account():
+    if not IS_PRODUCTION_RUNTIME:
+        return
+    with connect() as db:
+        demo_admin = db.execute(
+            "SELECT id FROM users WHERE lower(email)=?",
+            ("admin@rescueiq.local",),
+        ).fetchone()
+        if demo_admin:
+            raise RuntimeError(
+                "The demo administrator account must be removed before production startup."
+            )
+        row = db.execute("SELECT COUNT(*) FROM users WHERE role='admin'").fetchone()
+        admin_count = int(row[0]) if row else 0
+    if admin_count < 1:
+        raise RuntimeError("Production requires at least one administrator account.")
+
+
+import rescueiq_rate_limit_storage  # noqa: F401 - registers the custom limits storage scheme
+
+_rate_limit_storage_options = (
+    {"connect_factory": connect}
+    if RATE_LIMIT_STORAGE_URI.startswith("rescueiq-postgres://")
+    else None
+)
+limiter = Limiter(
+    client_key,
+    app=app,
+    application_limits=[os.environ.get("RESCUEIQ_GLOBAL_RATE_LIMIT", "600 per minute")],
+    in_memory_fallback_enabled=(not IS_PRODUCTION or ALLOW_EPHEMERAL_RATE_LIMIT),
+    storage_uri=RATE_LIMIT_STORAGE_URI,
+    storage_options=_rate_limit_storage_options,
+    strategy="fixed-window",
+    headers_enabled=True,
+)
 
 
 def _totp_cipher():
@@ -660,6 +839,8 @@ def process_escalations():
               AND escalated_at IS NULL
               AND escalation_started_at IS NOT NULL
               AND escalation_started_at <= ?
+            ORDER BY id ASC
+            LIMIT 250
             {lock_clause}
         """, (cutoff,)).fetchall()
 
@@ -687,10 +868,16 @@ def process_escalations():
 
         # Record when an escalated incident is no longer awaiting assignment.
         cleared = db.execute("""
-            SELECT id FROM incidents
-            WHERE escalated_at IS NOT NULL
-              AND (assigned_to IS NOT NULL AND TRIM(assigned_to) != ''
-                   OR status != 'Pending')
+            SELECT i.id FROM incidents i
+            WHERE i.escalated_at IS NOT NULL
+              AND (i.assigned_to IS NOT NULL AND TRIM(i.assigned_to) != ''
+                   OR i.status != 'Pending')
+              AND NOT EXISTS (
+                  SELECT 1 FROM escalation_history eh
+                  WHERE eh.incident_id=i.id AND eh.event_type='CLEARED'
+              )
+            ORDER BY i.id ASC
+            LIMIT 250
         """).fetchall()
 
         for item in cleared:
@@ -710,7 +897,176 @@ def process_escalations():
                 stamp, item["id"]
             ))
 
+        # Severity-based review and response SLA notifications share the
+        # existing scheduler and escalation_history idempotency ledger.
+        # Process a bounded, rotating page of active incidents per scheduler
+        # invocation. A persistent cursor avoids repeatedly scanning the oldest
+        # rows and starving later incidents when the active queue grows.
+        sla_batch_size = 250
+        cursor_row = db.execute(
+            "SELECT setting_value FROM app_settings WHERE setting_key='triage_sla_scan_cursor'"
+        ).fetchone()
+        try:
+            sla_cursor = max(0, int(cursor_row["setting_value"])) if cursor_row else 0
+        except (TypeError, ValueError, KeyError):
+            sla_cursor = 0
+
+        sla_query = f"""
+            SELECT i.id, i.title, i.severity, i.status, i.created_at,
+                   (SELECT rv.details_json FROM audit_events rv
+                    WHERE rv.entity_type='incident' AND rv.entity_id=i.id
+                      AND rv.action='incident.review_state_changed'
+                    ORDER BY rv.id DESC LIMIT 1) AS review_details
+            FROM incidents i
+            WHERE i.status <> 'Resolved' AND i.id > ?
+            ORDER BY i.id ASC
+            LIMIT ?
+            {lock_clause}
+        """
+        sla_rows = db.execute(sla_query, (sla_cursor, sla_batch_size)).fetchall()
+        if not sla_rows and sla_cursor:
+            # Wrap only after reaching the end, so every active incident is
+            # revisited even when IDs are sparse or earlier rows were resolved.
+            sla_cursor = 0
+            sla_rows = db.execute(sla_query, (sla_cursor, sla_batch_size)).fetchall()
+        next_cursor = int(sla_rows[-1]["id"]) if sla_rows else 0
+        db.execute("""
+            INSERT INTO app_settings(setting_key, setting_value)
+            VALUES ('triage_sla_scan_cursor', ?)
+            ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value
+        """, (str(next_cursor),))
+        policies = load_triage_sla_policies(db)
+        administrators = db.execute(
+            "SELECT id FROM users WHERE role='admin'"
+        ).fetchall()
+        for item in sla_rows:
+            try:
+                created = datetime.fromisoformat(str(item["created_at"]).replace("Z", "+00:00"))
+                if created.tzinfo is None:
+                    created = created.replace(tzinfo=timezone.utc)
+                created = created.astimezone(timezone.utc)
+                policy = policies.get(item["severity"], DEFAULT_TRIAGE_SLA_MINUTES["Low"])
+                review_due = created + timedelta(minutes=policy["review"])
+                response_due = created + timedelta(minutes=policy["response"])
+                review_state = "UNVERIFIED"
+                if item["review_details"]:
+                    try:
+                        candidate = json.loads(item["review_details"] or "{}").get("review_state")
+                        if candidate in {"UNVERIFIED", "SUSPECTED", "CONFIRMED"}:
+                            review_state = candidate
+                    except (TypeError, ValueError, AttributeError):
+                        pass
+            except (TypeError, ValueError, OverflowError):
+                continue
+
+            due_events = []
+            if review_state != "CONFIRMED":
+                if now >= review_due:
+                    due_events.append(("SLA_REVIEW_BREACHED", "Review deadline breached"))
+                elif now >= created + (review_due - created) * 0.8:
+                    due_events.append(("SLA_REVIEW_APPROACHING", "Review deadline approaching"))
+            if now >= response_due:
+                due_events.append(("SLA_RESPONSE_BREACHED", "Response deadline breached"))
+            elif now >= created + (response_due - created) * 0.8:
+                due_events.append(("SLA_RESPONSE_APPROACHING", "Response deadline approaching"))
+
+            for event_type, label in due_events:
+                inserted = db.execute("""
+                    INSERT INTO escalation_history(incident_id, event_type, message, created_at)
+                    SELECT ?, ?, ?, ?
+                    WHERE NOT EXISTS (
+                        SELECT 1 FROM escalation_history
+                        WHERE incident_id=? AND event_type=?
+                    )
+                """, (
+                    item["id"], event_type,
+                    f"{label} for incident #{item['id']} ({item['severity']}).",
+                    utc_text(now), item["id"], event_type,
+                ))
+                if inserted.rowcount:
+                    for administrator in administrators:
+                        create_notification(
+                            db, administrator["id"], item["id"],
+                            "incident." + event_type.lower(),
+                            f"{label}: incident #{item['id']}",
+                            f"{item['title']} · {item['severity']} · {label.lower()}. Open the triage queue to review.",
+                        )
+
         db.commit()
+
+
+@app.route("/api/cron/evidence-rescan", methods=["GET", "POST"])
+@limiter.exempt
+@csrf.exempt
+def vercel_cron_evidence_rescan():
+    """Scan at most one due evidence object per authenticated cloud invocation."""
+    expected = (
+        os.environ.get("RESCUEIQ_EVIDENCE_CRON_SECRET", "").strip()
+        or os.environ.get("CRON_SECRET", "").strip()
+    )
+    supplied = request.headers.get("X-RescueIQ-Evidence-Cron-Secret", "").strip()
+    if not supplied:
+        supplied = request.headers.get("Authorization", "").strip()
+    if supplied == expected:
+        supplied = f"Bearer {supplied}"
+    if len(expected) < 32:
+        return jsonify({"error": "evidence scheduler is not configured"}), 503
+    if not secrets.compare_digest(supplied, f"Bearer {expected}"):
+        return jsonify({"error": "unauthorized"}), 401
+
+    try:
+        from scripts.rescan_organization_evidence import rescan_one
+
+        raw_stale_days = os.environ.get("RESCUEIQ_EVIDENCE_RESCAN_STALE_DAYS", "30").strip()
+        if not raw_stale_days.isascii() or not raw_stale_days.isdecimal():
+            return jsonify({"error": "evidence rescan policy is invalid"}), 503
+        stale_days = int(raw_stale_days)
+        if not 1 <= stale_days <= 3650:
+            return jsonify({"error": "evidence rescan policy is invalid"}), 503
+
+        now = datetime.now(timezone.utc)
+        claim_expired_before = utc_text(now - timedelta(minutes=15))
+        stale_before = utc_text(now - timedelta(days=stale_days))
+        with connect() as db:
+            candidate = db.execute(
+                """
+                SELECT id
+                FROM organization_evidence
+                WHERE (scan_token IS NULL OR scan_claimed_at IS NULL OR scan_claimed_at<?)
+                  AND (
+                      scan_status='UNKNOWN'
+                      OR (scan_status='CLEAN' AND (scanned_at IS NULL OR scanned_at<=?))
+                  )
+                ORDER BY CASE WHEN scan_status='UNKNOWN' THEN 0 ELSE 1 END,
+                         created_at ASC, id ASC
+                LIMIT 1
+                """,
+                (claim_expired_before, stale_before),
+            ).fetchone()
+
+        if not candidate:
+            record_worker_heartbeat("evidence_rescan")
+            response = jsonify({"status": "ok", "processed": 0, "reason": "no_due_evidence"})
+            response.headers["Cache-Control"] = "no-store, private"
+            return response, 200
+
+        result = rescan_one(int(candidate["id"]))
+        if result in {"UNKNOWN", "CONFLICT"}:
+            app.logger.warning("Scheduled evidence rescan did not complete: id=%s status=%s",
+                               candidate["id"], result)
+            return jsonify({"status": "retry", "processed": 1, "result": result}), 503
+        record_worker_heartbeat("evidence_rescan")
+        response = jsonify({
+            "status": "ok",
+            "processed": 1,
+            "evidence_id": int(candidate["id"]),
+            "result": result,
+        })
+        response.headers["Cache-Control"] = "no-store, private"
+        return response, 200
+    except Exception:
+        app.logger.exception("Scheduled evidence rescan invocation failed.")
+        return jsonify({"status": "error"}), 500
 
 
 @app.route("/api/cron/escalations", methods=["GET", "POST"])
@@ -718,7 +1074,9 @@ def process_escalations():
 @csrf.exempt
 def vercel_cron_escalations():
     """Authenticated, idempotent escalation trigger for an external scheduler."""
-    expected = os.environ.get("RESCUEIQ_CRON_SECRET", os.environ.get("CRON_SECRET", "")).strip()
+    expected = (os.environ.get("RESCUEIQ_CRON_SECRET") or os.environ.get("CRON_SECRET", "")).strip()
+    if len(expected) < 32:
+        return jsonify({"error": "escalation scheduler is not configured"}), 503
     supplied = request.headers.get("X-RescueIQ-Cron-Secret", "").strip()
     if not supplied:
         supplied = request.headers.get("Authorization", "").strip()
@@ -777,12 +1135,14 @@ def start_escalation_worker():
 # ==========================================
 
 def init_db():
-    """Create/upgrade the schema, one process at a time.
+    """Initialize local SQLite schema; PostgreSQL is migration-managed.
 
-    Without the lock, workers booting together race on ALTER TABLE and crash.
+    Vercel Functions can cold-start and scale horizontally. Production schema
+    DDL must never run during application import or request startup. Apply
+    reviewed PostgreSQL migrations through the authorized cloud migration
+    workflow before deploying code that depends on them.
     """
     if USE_POSTGRES:
-        _init_schema()  # takes a transaction-scoped advisory lock
         return
     lock = sqlite3.connect(f"{DB_PATH}.init-lock", timeout=60)
     try:
@@ -790,6 +1150,7 @@ def init_db():
         _init_schema()
     finally:
         lock.close()
+    init_organization_schema(connect, USE_POSTGRES)
 
 
 def _init_schema():
@@ -1215,6 +1576,23 @@ def superadmin_required(fn):
             return redirect(url_for("users"))
         return fn(*args, **kwargs)
     return wrapper
+
+
+# Register additive organization/dispatch/tracking APIs after the existing
+# authentication decorators and shared database utilities are available.
+install_organization_network(
+    app, connect, login_required, admin_required, utc_text,
+    record_audit_event=record_audit_event,
+    limiter=limiter,
+    rate_limit_key=client_key,
+    csrf=csrf,
+    verify_password=verify_password,
+    generate_csrf=generate_csrf,
+    unprotect_totp_secret=_unprotect_totp_secret,
+    verify_totp=_verify_totp,
+    consume_recovery_code=_consume_recovery_code,
+    admin_mfa_required=ADMIN_MFA_REQUIRED,
+)
 
 
 # ==========================================
@@ -1762,9 +2140,18 @@ def login():
             return render_template("login.html")
 
         with connect() as db:
-            user = db.execute(
-                "SELECT * FROM users WHERE email=?", (email,)
-            ).fetchone()
+            if USE_POSTGRES:
+                # The tenant runtime role intentionally has no direct access to
+                # the legacy users table. This narrowly scoped SECURITY DEFINER
+                # function returns only the matching account needed for login.
+                user = db.execute(
+                    "SELECT * FROM rescueiq_private.find_user_for_login(?)",
+                    (email,),
+                ).fetchone()
+            else:
+                user = db.execute(
+                    "SELECT * FROM users WHERE email=?", (email,)
+                ).fetchone()
 
         if user and verify_password(user["password"], password):
             if user["role"] == "admin" and (ADMIN_MFA_REQUIRED or user["totp_enabled"]):
@@ -2176,6 +2563,78 @@ def reset_password(token):
     response.headers["Referrer-Policy"] = "no-referrer"
     return response
 
+@app.route("/health/schedulers")
+@limiter.exempt
+def health_schedulers():
+    """Expose a minimal health signal for cloud-scheduled background workflows."""
+    def heartbeat_is_fresh(db, worker_name, stale_after):
+        row = db.execute(
+            "SELECT last_seen_at FROM worker_heartbeat WHERE worker_name=?",
+            (worker_name,),
+        ).fetchone()
+        if row is None:
+            return False
+        last_seen = datetime.fromisoformat(row["last_seen_at"])
+        if last_seen.tzinfo is None:
+            last_seen = last_seen.replace(tzinfo=timezone.utc)
+        age_seconds = (utc_now() - last_seen.astimezone(timezone.utc)).total_seconds()
+        return -5 <= age_seconds <= stale_after
+
+    try:
+        raw_threshold = os.environ.get("RESCUEIQ_SCHEDULER_STALE_SECONDS", "90000").strip()
+        if not raw_threshold.isascii() or not raw_threshold.isdecimal():
+            raise RuntimeError("Scheduler heartbeat threshold is invalid.")
+        stale_after = int(raw_threshold)
+        if not 60 <= stale_after <= 172800:
+            raise RuntimeError("Scheduler heartbeat threshold is outside the allowed range.")
+
+        evidence_secret = (
+            os.environ.get("RESCUEIQ_EVIDENCE_CRON_SECRET", "").strip()
+            or os.environ.get("CRON_SECRET", "").strip()
+        )
+        escalation_secret = (
+            os.environ.get("RESCUEIQ_CRON_SECRET", "").strip()
+            or os.environ.get("CRON_SECRET", "").strip()
+        )
+        scanner_url = urlparse(
+            os.environ.get("RESCUEIQ_CLOUD_SCANNER_URL", "").strip()
+        )
+        scanner_token = os.environ.get("RESCUEIQ_CLOUD_SCANNER_TOKEN", "").strip()
+        scanner_configured = bool(
+            scanner_url.scheme == "https"
+            and scanner_url.hostname
+            and not scanner_url.username
+            and not scanner_url.password
+            and not scanner_url.query
+            and not scanner_url.fragment
+            and len(scanner_token) >= 32
+        )
+        configuration = {
+            "evidence_cron_secret": len(evidence_secret) >= 32,
+            "escalation_cron_secret": len(escalation_secret) >= 32,
+            "cloud_scanner": scanner_configured,
+        }
+
+        with connect() as db:
+            heartbeats = {
+                "evidence_rescan": heartbeat_is_fresh(db, "evidence_rescan", stale_after),
+                "sla_escalation": heartbeat_is_fresh(db, "escalation", stale_after),
+            }
+        healthy = all(heartbeats.values()) and all(configuration.values())
+        response = jsonify({
+            "status": "healthy" if healthy else "degraded",
+            "schedulers": heartbeats,
+            "configuration": configuration,
+        })
+        response.status_code = 200 if healthy else 503
+    except Exception:
+        app.logger.exception("RescueIQ cloud scheduler health check failed.")
+        response = jsonify({"status": "unavailable"})
+        response.status_code = 503
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    return response
+
+
 @app.route("/health/worker")
 def health_worker():
     """Report whether the standalone escalation worker has checked in recently."""
@@ -2243,6 +2702,48 @@ def dashboard():
         incidents = db.execute("""
             SELECT * FROM incidents ORDER BY priority DESC, id DESC
         """).fetchall()
+        review_states = {}
+        review_events = db.execute("""
+            SELECT entity_id, details_json
+            FROM audit_events
+            WHERE entity_type='incident' AND action='incident.review_state_changed'
+            ORDER BY id DESC LIMIT 5000
+        """).fetchall()
+        for review_event in review_events:
+            incident_key = review_event["entity_id"]
+            if incident_key in review_states:
+                continue
+            try:
+                review_details = json.loads(review_event["details_json"] or "{}")
+                state_value = str(review_details.get("review_state", "")).upper()
+                if state_value in {"SUSPECTED", "UNVERIFIED", "CONFIRMED"}:
+                    review_states[incident_key] = state_value
+            except (TypeError, ValueError, AttributeError):
+                continue
+        triage_assignments = {}
+        assignment_events = db.execute("""
+            SELECT entity_id, details_json
+            FROM audit_events
+            WHERE entity_type='incident' AND action='incident.triage_owner_changed'
+            ORDER BY id DESC LIMIT 5000
+        """).fetchall()
+        for assignment_event in assignment_events:
+            incident_key = assignment_event["entity_id"]
+            if incident_key in triage_assignments:
+                continue
+            try:
+                assignment_details = json.loads(assignment_event["details_json"] or "{}")
+                assigned_id = assignment_details.get("assigned_user_id")
+                assigned_name = assignment_details.get("assigned_user_name")
+                if assigned_id is None:
+                    triage_assignments[incident_key] = {"id": "", "name": ""}
+                elif isinstance(assigned_id, int) and not isinstance(assigned_id, bool) and isinstance(assigned_name, str):
+                    triage_assignments[incident_key] = {"id": str(assigned_id), "name": assigned_name}
+            except (TypeError, ValueError, AttributeError):
+                continue
+        triage_owners = db.execute(
+            "SELECT id, name FROM users WHERE role='admin' ORDER BY name, id"
+        ).fetchall()
         stats = {
             "total": db.execute("SELECT COUNT(*) FROM incidents").fetchone()[0],
             "critical": db.execute(
@@ -2262,19 +2763,354 @@ def dashboard():
     return render_template(
         "dashboard.html", incidents=incidents, stats=stats,
         ml_available=ML_AVAILABLE, teams=teams,
-        dashboard_auto_map_enabled=dashboard_auto_map_enabled
+        dashboard_auto_map_enabled=dashboard_auto_map_enabled,
+        review_states=review_states,
+        triage_assignments=triage_assignments,
+        triage_owners=triage_owners
     )
+
+
+@app.route("/admin/triage")
+@login_required
+@admin_required
+def triage_queue():
+    """Paginated administrator triage queue with database-side incident filters."""
+    raw_page = request.args.get("page", "1")
+    try:
+        page = max(1, min(1000000, int(raw_page)))
+    except (TypeError, ValueError):
+        page = 1
+    page_size = 25
+    query = request.args.get("q", "").strip()[:120]
+    severity = request.args.get("severity", "").strip()
+    category = request.args.get("category", "").strip()
+    status = request.args.get("status", "").strip()
+    review = request.args.get("review", "").strip().upper()
+    confidence = request.args.get("confidence", "").strip().lower()
+    sla_filter = request.args.get("sla", "").strip().lower()
+    owner_filter = request.args.get("owner", "").strip()
+    sort = request.args.get("sort", "priority").strip().lower()
+
+    allowed_severity = {"Critical", "High", "Medium", "Low"}
+    allowed_category = {"Fire", "Medical", "Road Accident", "Security", "Flood", "Other"}
+    allowed_status = {"Pending", "Assigned", "In Progress", "Resolved"}
+    allowed_review = {"UNVERIFIED", "SUSPECTED", "CONFIRMED"}
+    allowed_confidence = {"uncertain", "model", "heuristic"}
+    allowed_sla = {"review_approaching", "review_breached", "response_approaching", "response_breached"}
+    if severity not in allowed_severity:
+        severity = ""
+    if category not in allowed_category:
+        category = ""
+    if status not in allowed_status:
+        status = ""
+    if review not in allowed_review:
+        review = ""
+    if confidence not in allowed_confidence:
+        confidence = ""
+    if sla_filter not in allowed_sla:
+        sla_filter = ""
+
+    with connect() as policy_db:
+        sla_policies = load_triage_sla_policies(policy_db)
+        triage_owners = policy_db.execute(
+            "SELECT id, name FROM users WHERE role='admin' ORDER BY name, id"
+        ).fetchall()
+    clauses = []
+    params = []
+    if query:
+        if query.isdecimal():
+            clauses.append("(CAST(i.id AS TEXT)=? OR i.title LIKE ? OR i.category LIKE ? OR i.location LIKE ?)")
+            params.extend((query, "%" + query + "%", "%" + query + "%", "%" + query + "%"))
+        else:
+            clauses.append("(i.title LIKE ? OR i.category LIKE ? OR i.location LIKE ?)")
+            params.extend(("%" + query + "%", "%" + query + "%", "%" + query + "%"))
+    if severity:
+        clauses.append("i.severity=?")
+        params.append(severity)
+    if category:
+        clauses.append("i.category=?")
+        params.append(category)
+    if status:
+        clauses.append("i.status=?")
+        params.append(status)
+    if not status:
+        clauses.append("i.status <> 'Resolved'")
+    if review:
+        if review == "UNVERIFIED":
+            clauses.append("""(
+                NOT EXISTS (
+                    SELECT 1 FROM audit_events rv
+                    WHERE rv.entity_type='incident' AND rv.entity_id=i.id
+                      AND rv.action='incident.review_state_changed'
+                )
+                OR EXISTS (
+                    SELECT 1 FROM audit_events rv
+                    WHERE rv.entity_type='incident' AND rv.entity_id=i.id
+                      AND rv.action='incident.review_state_changed'
+                      AND rv.id=(SELECT MAX(rv2.id) FROM audit_events rv2
+                        WHERE rv2.entity_type='incident' AND rv2.entity_id=i.id
+                          AND rv2.action='incident.review_state_changed')
+                      AND rv.details_json LIKE ?
+                )
+            )""")
+            params.append('%"review_state":"UNVERIFIED"%')
+        else:
+            clauses.append("""EXISTS (
+                SELECT 1 FROM audit_events rv
+                WHERE rv.entity_type='incident' AND rv.entity_id=i.id
+                  AND rv.action='incident.review_state_changed'
+                  AND rv.id=(SELECT MAX(rv2.id) FROM audit_events rv2
+                    WHERE rv2.entity_type='incident' AND rv2.entity_id=i.id
+                      AND rv2.action='incident.review_state_changed')
+                  AND rv.details_json LIKE ?
+            )""")
+            params.append('%"review_state":"' + review + '"%')
+    if owner_filter == "unassigned":
+        clauses.append("""(
+            NOT EXISTS (
+                SELECT 1 FROM audit_events own
+                WHERE own.entity_type='incident' AND own.entity_id=i.id
+                  AND own.action='incident.triage_owner_changed'
+            )
+            OR EXISTS (
+                SELECT 1 FROM audit_events own
+                WHERE own.entity_type='incident' AND own.entity_id=i.id
+                  AND own.action='incident.triage_owner_changed'
+                  AND own.id=(SELECT MAX(own2.id) FROM audit_events own2
+                    WHERE own2.entity_type='incident' AND own2.entity_id=i.id
+                      AND own2.action='incident.triage_owner_changed')
+                  AND own.details_json LIKE ?
+            )
+        )""")
+        params.append('%"assigned_user_id":null%')
+    elif owner_filter.isascii() and owner_filter.isdecimal() and len(owner_filter) <= 19:
+        owner_id = int(owner_filter)
+        if owner_id > 0 and any(str(owner["id"]) == owner_filter for owner in triage_owners):
+            clauses.append("""EXISTS (
+                SELECT 1 FROM audit_events own
+                WHERE own.entity_type='incident' AND own.entity_id=i.id
+                  AND own.action='incident.triage_owner_changed'
+                  AND own.id=(SELECT MAX(own2.id) FROM audit_events own2
+                    WHERE own2.entity_type='incident' AND own2.entity_id=i.id
+                      AND own2.action='incident.triage_owner_changed')
+                  AND (
+                      own.details_json LIKE ?
+                      OR own.details_json LIKE ?
+                  )
+            )""")
+            owner_json_prefix = '%"assigned_user_id":' + str(owner_id)
+            params.extend((owner_json_prefix + ',%', owner_json_prefix + '}%'))
+        else:
+            owner_filter = ""
+    elif owner_filter != "unassigned":
+        owner_filter = ""
+
+    if confidence == "uncertain":
+        clauses.append("i.ai_reason LIKE ?")
+        params.append("%Uncertain prediction:%")
+    elif confidence == "model":
+        clauses.append("i.ai_reason LIKE ?")
+        params.append("%Confidence method: uncalibrated model probability.%")
+    elif confidence == "heuristic":
+        clauses.append("i.ai_reason LIKE ?")
+        params.append("%Confidence method: rule based heuristic not calibrated.%")
+    if sla_filter:
+        kind, stage = sla_filter.split("_", 1)
+        sla_groups = []
+        now_value = utc_now()
+        for severity_name, policy in sla_policies.items():
+            minutes = policy["review" if kind == "review" else "response"]
+            breach_cutoff = utc_text(now_value - timedelta(minutes=minutes))
+            approach_cutoff = utc_text(now_value - timedelta(minutes=max(1, int(minutes * 0.8))))
+            if stage == "breached":
+                sla_groups.append("(i.severity=? AND i.created_at<=?)")
+                params.extend((severity_name, breach_cutoff))
+            else:
+                sla_groups.append("(i.severity=? AND i.created_at>? AND i.created_at<=?)")
+                params.extend((severity_name, breach_cutoff, approach_cutoff))
+        clauses.append("i.status<>'Resolved'")
+        if kind == "review":
+            clauses.append("""NOT EXISTS (
+                SELECT 1 FROM audit_events rv
+                WHERE rv.entity_type='incident' AND rv.entity_id=i.id
+                  AND rv.action='incident.review_state_changed'
+                  AND rv.id=(SELECT MAX(rv2.id) FROM audit_events rv2
+                    WHERE rv2.entity_type='incident' AND rv2.entity_id=i.id
+                      AND rv2.action='incident.review_state_changed')
+                  AND rv.details_json LIKE ?
+            )""")
+            params.append('%"review_state":"CONFIRMED"%')
+        clauses.append("(" + " OR ".join(sla_groups) + ")")
+
+    where = " WHERE " + " AND ".join(clauses) if clauses else ""
+    order_by = {
+        "priority": "i.priority DESC, i.created_at ASC, i.id ASC",
+        "oldest": "i.created_at ASC, i.id ASC",
+        "newest": "i.created_at DESC, i.id DESC",
+        "sla": "CASE WHEN i.status='Resolved' THEN 2 ELSE 0 END ASC, i.created_at ASC, i.id ASC",
+    }.get(sort, "i.priority DESC, i.created_at ASC, i.id ASC")
+
+    with connect() as db:
+        total = db.execute("SELECT COUNT(*) FROM incidents i" + where, params).fetchone()[0]
+        pages = max(1, (int(total) + page_size - 1) // page_size)
+        page = min(page, pages)
+        offset = (page - 1) * page_size
+        incidents = db.execute("""
+            SELECT i.id, i.title, i.category, i.severity, i.priority,
+                   i.location, i.status, i.created_at, i.ai_reason,
+                   (SELECT rv.details_json FROM audit_events rv
+                    WHERE rv.entity_type='incident' AND rv.entity_id=i.id
+                      AND rv.action='incident.review_state_changed'
+                    ORDER BY rv.id DESC LIMIT 1) AS review_details,
+                   (SELECT own.details_json FROM audit_events own
+                    WHERE own.entity_type='incident' AND own.entity_id=i.id
+                      AND own.action='incident.triage_owner_changed'
+                    ORDER BY own.id DESC LIMIT 1) AS owner_details
+            FROM incidents i
+        """ + where + " ORDER BY " + order_by + " LIMIT ? OFFSET ?", params + [page_size, offset]).fetchall()
+    now_utc = datetime.now(timezone.utc)
+    rows = []
+    for incident in incidents:
+        review_state = "UNVERIFIED"
+        owner_name = ""
+        try:
+            if incident["review_details"]:
+                value = json.loads(incident["review_details"] or "{}").get("review_state")
+                if value in {"UNVERIFIED", "SUSPECTED", "CONFIRMED"}:
+                    review_state = value
+        except (TypeError, ValueError, AttributeError):
+            pass
+        try:
+            if incident["owner_details"]:
+                owner_name = json.loads(incident["owner_details"] or "{}").get("assigned_user_name") or ""
+        except (TypeError, ValueError, AttributeError):
+            pass
+        review_sla = response_sla = "unknown"
+        review_deadline = response_deadline = None
+        try:
+            created = datetime.fromisoformat(str(incident["created_at"]).replace("Z", "+00:00"))
+            if created.tzinfo is None:
+                created = created.replace(tzinfo=timezone.utc)
+            created = created.astimezone(timezone.utc)
+            policy = sla_policies.get(incident["severity"], DEFAULT_TRIAGE_SLA_MINUTES["Low"])
+            review_due = created + timedelta(minutes=policy["review"])
+            response_due = created + timedelta(minutes=policy["response"])
+            review_deadline = review_due.isoformat()
+            response_deadline = response_due.isoformat()
+            if incident["status"] == "Resolved" or review_state == "CONFIRMED":
+                review_sla = "resolved"
+            elif now_utc >= review_due:
+                review_sla = "breached"
+            elif now_utc >= created + (review_due - created) * 0.8:
+                review_sla = "approaching"
+            else:
+                review_sla = "pending"
+            if incident["status"] == "Resolved":
+                response_sla = "resolved"
+            elif now_utc >= response_due:
+                response_sla = "breached"
+            elif now_utc >= created + (response_due - created) * 0.8:
+                response_sla = "approaching"
+            else:
+                response_sla = "pending"
+        except (TypeError, ValueError, OverflowError):
+            pass
+        rows.append({
+            "incident": incident, "review_state": review_state,
+            "owner_name": owner_name, "review_sla": review_sla,
+            "response_sla": response_sla, "review_deadline": review_deadline,
+            "response_deadline": response_deadline,
+        })
+
+    return render_template(
+        "triage_queue.html", rows=rows, total=total, page=page, pages=pages,
+        query=query, severity=severity, category=category, status=status,
+        review=review, confidence=confidence, sla_filter=sla_filter,
+        owner_filter=owner_filter, triage_owners=triage_owners, sort=sort,
+    )
+
+
+DEFAULT_TRIAGE_SLA_MINUTES = {
+    "Critical": {"review": 5, "response": 10},
+    "High": {"review": 15, "response": 30},
+    "Medium": {"review": 60, "response": 120},
+    "Low": {"review": 240, "response": 480},
+}
+
+
+def load_triage_sla_policies(db):
+    policies = {key: dict(value) for key, value in DEFAULT_TRIAGE_SLA_MINUTES.items()}
+    rows = db.execute(
+        "SELECT setting_key, setting_value FROM app_settings WHERE setting_key LIKE 'triage_sla:%'"
+    ).fetchall()
+    for row in rows:
+        severity = row["setting_key"].split(":", 1)[1]
+        if severity not in policies:
+            continue
+        try:
+            value = json.loads(row["setting_value"])
+            review_minutes = value.get("review_minutes")
+            response_minutes = value.get("response_minutes")
+            if (isinstance(review_minutes, int) and not isinstance(review_minutes, bool)
+                    and 1 <= review_minutes <= 10080
+                    and isinstance(response_minutes, int) and not isinstance(response_minutes, bool)
+                    and 1 <= response_minutes <= 10080):
+                policies[severity] = {"review": review_minutes, "response": response_minutes}
+        except (TypeError, ValueError, AttributeError):
+            continue
+    return policies
+
+
+@app.route("/admin/triage/sla", methods=["GET", "POST"])
+@login_required
+@admin_required
+@limiter.limit("30 per hour", key_func=report_rate_limit_key, methods=["POST"])
+def triage_sla_settings():
+    """Administrator-controlled review and response targets for each severity."""
+    severities = ("Critical", "High", "Medium", "Low")
+    with connect() as db:
+        if request.method == "POST":
+            submitted = {}
+            for severity in severities:
+                try:
+                    review_minutes = int(request.form.get(f"{severity}_review", ""))
+                    response_minutes = int(request.form.get(f"{severity}_response", ""))
+                except (TypeError, ValueError):
+                    flash("SLA values must be whole minutes.", "error")
+                    return redirect(url_for("triage_sla_settings"))
+                if not (1 <= review_minutes <= 10080 and 1 <= response_minutes <= 10080):
+                    flash("Each SLA deadline must be between 1 and 10,080 minutes.", "error")
+                    return redirect(url_for("triage_sla_settings"))
+                submitted[severity] = {
+                    "review": review_minutes,
+                    "response": response_minutes,
+                }
+            db.execute("BEGIN IMMEDIATE")
+            for severity, policy in submitted.items():
+                db.execute("""
+                    INSERT INTO app_settings(setting_key, setting_value)
+                    VALUES (?, ?)
+                    ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value
+                """, (
+                    "triage_sla:" + severity,
+                    json.dumps({
+                        "review_minutes": policy["review"],
+                        "response_minutes": policy["response"],
+                    }, sort_keys=True, separators=(",", ":")),
+                ))
+            record_audit_event(
+                db, "triage.sla_policy_updated", "triage_policy", None,
+                {"policies_minutes": submitted, "updated_by": session.get("user_id")},
+            )
+            flash("Triage SLA policies saved. Existing incidents retain their original creation time; deadlines are recalculated using the current policy.", "success")
+            return redirect(url_for("triage_sla_settings"))
+        policies = load_triage_sla_policies(db)
+    return render_template("triage_sla.html", policies=policies)
 
 
 # ==========================================
 # REPORT INCIDENT
 # ==========================================
-
-def report_rate_limit_key():
-    """Apply citizen-report limits per signed-in account, not shared public IP."""
-    user_id = session.get("user_id")
-    return f"account:{user_id}" if user_id is not None else get_remote_address()
-
 
 @app.route("/report", methods=["GET", "POST"])
 @login_required
@@ -2372,6 +3208,23 @@ def report():
 
         with connect() as db:
             db.execute("BEGIN IMMEDIATE")
+            intelligence = build_incident_assessment(
+                db=db,
+                title=title,
+                description=description,
+                location=location,
+                reporter_id=session.get("user_id"),
+                created_at=created_at,
+                category=ai_category,
+                reported_category=reported_category or None,
+                severity=severity,
+                priority=score,
+                classifier=classifier,
+                use_model=not cloud_ai_consent,
+                latitude=latitude,
+                longitude=longitude,
+            )
+            reason = format_assessment_reason(reason, intelligence)
             team = (
                 find_nearest_available_team(db, latitude, longitude, category)
                 if latitude is not None and longitude is not None
@@ -2424,6 +3277,14 @@ def report():
                     "status": incident_status,
                     "assigned_team": assigned_team,
                     "reporter_user_id": session.get("user_id"),
+                    "ai_confidence": {
+                        "category": intelligence["category_confidence"],
+                        "severity": intelligence["severity_confidence"],
+                        "method": intelligence["method"],
+                        "uncertain": intelligence["uncertain"],
+                    },
+                    "report_risk_indicators": intelligence["risk_indicators"],
+                    "review_state": intelligence["review_state"],
                 },
             )
 
@@ -2537,16 +3398,26 @@ def incident_detail(incident_id):
             SELECT team_name, team_type, status
             FROM response_teams ORDER BY team_name
         """).fetchall()
+        triage_owners = db.execute(
+            "SELECT id, name FROM users WHERE role='admin' ORDER BY name, id"
+        ).fetchall()
 
     if not incident:
         flash("Incident not found.", "error")
         return redirect(url_for("dashboard"))
 
     audit_events = []
+    review_state = "UNVERIFIED"
+    review_state_loaded = False
+    triage_owner_id = None
+    triage_owner_name = None
+    triage_owner_loaded = False
     audit_labels = {
         "incident.created": "Incident created",
         "incident.updated": "Incident updated",
         "incident.deleted": "Incident deleted",
+        "incident.review_state_changed": "Incident verification decision",
+        "incident.triage_owner_changed": "Triage ownership changed",
     }
     field_labels = {
         "category": "Category",
@@ -2554,12 +3425,33 @@ def incident_detail(incident_id):
         "status": "Status",
         "assigned_team": "Response team",
         "reporter_user_id": "Reporter account",
+        "previous_state": "Previous verification state",
+        "review_state": "Verification state",
+        "note": "Operator review note",
+        "decision_source": "Decision source",
+        "previous_assigned_user_id": "Previous triage owner ID",
+        "assigned_user_id": "Triage owner ID",
+        "assigned_user_name": "Triage owner",
+        "assigned_by_user_id": "Assigned by administrator ID",
     }
     for row in audit_history:
         try:
             details = json.loads(row["details_json"] or "{}")
         except (TypeError, ValueError):
             details = {}
+        if (
+            not review_state_loaded
+            and row["action"] == "incident.review_state_changed"
+            and isinstance(details, dict)
+        ):
+            candidate_state = str(details.get("review_state", "")).upper()
+            if candidate_state in {"SUSPECTED", "UNVERIFIED", "CONFIRMED"}:
+                review_state = candidate_state
+                review_state_loaded = True
+        if not triage_owner_loaded and row["action"] == "incident.triage_owner_changed" and isinstance(details, dict):
+            triage_owner_id = details.get("assigned_user_id")
+            triage_owner_name = details.get("assigned_user_name")
+            triage_owner_loaded = True
         changes = []
         before = details.get("before") if isinstance(details, dict) else None
         after = details.get("after") if isinstance(details, dict) else None
@@ -2587,7 +3479,9 @@ def incident_detail(incident_id):
 
     return render_template(
         "incident.html", incident=incident,
-        escalation_history=history, audit_history=audit_events, teams=teams
+        escalation_history=history, audit_history=audit_events, teams=teams,
+        review_state=review_state, triage_owners=triage_owners,
+        triage_owner_id=triage_owner_id, triage_owner_name=triage_owner_name
     )
 
 
@@ -2651,6 +3545,38 @@ def update_incident(incident_id):
             SET status=?, assigned_to=?, category=?
             WHERE id=?
         """, (status, assigned or None, new_category, incident_id))
+
+        # A resolved incident must not leave Network offers or confirmed units
+        # active. Keep this cleanup in the same transaction as the incident
+        # status change so dispatch state and unit availability cannot diverge.
+        if status == "Resolved":
+            dispatch_lock = " FOR UPDATE OF d" if USE_POSTGRES else ""
+            active_network_dispatches = db.execute(f"""
+                SELECT d.id, d.status, d.unit_id
+                FROM dispatch_requests d
+                WHERE d.incident_id=? AND d.status IN ('PENDING', 'ACCEPTED', 'CONFIRMED')
+                ORDER BY d.id{dispatch_lock}
+            """, (incident_id,)).fetchall()
+            for network_offer in active_network_dispatches:
+                cancelled = db.execute("""
+                    UPDATE dispatch_requests
+                    SET status='CANCELLED', confirmation_note=?
+                    WHERE id=? AND status IN ('PENDING', 'ACCEPTED', 'CONFIRMED')
+                """, ("Incident resolved by administrator.", network_offer["id"]))
+                if cancelled.rowcount != 1:
+                    continue
+                if network_offer["unit_id"] is not None:
+                    # Do not mark the unit available automatically. Offline
+                    # requires an operator to review its real-world condition.
+                    db.execute("""
+                        UPDATE organization_units SET availability='OFFLINE'
+                        WHERE id=? AND availability='BUSY'
+                    """, (network_offer["unit_id"],))
+                record_audit_event(
+                    db, "dispatch.offer_cancelled", "dispatch_request", network_offer["id"],
+                    {"incident_id": incident_id, "reason": "incident_resolved",
+                     "previous_status": network_offer["status"]},
+                )
 
         # Clear escalation timestamp when assigned or no longer Pending.
         if assigned or status != "Pending":
@@ -2719,6 +3645,263 @@ def update_incident(incident_id):
 
     flash("Incident updated. Team availability refreshed.", "success")
     return redirect(url_for("incident_detail", incident_id=incident_id))
+
+
+@app.route("/api/incidents/<int:incident_id>/review", methods=["POST"])
+@login_required
+@admin_required
+@limiter.limit("30 per hour", key_func=report_rate_limit_key, methods=["POST"])
+def review_incident(incident_id):
+    """Allow an administrator to record an explicit incident verification state."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"success": False, "message": "A JSON review decision is required."}), 400
+
+    review_state = str(data.get("review_state", "")).strip().upper()
+    if review_state not in {"SUSPECTED", "UNVERIFIED", "CONFIRMED"}:
+        return jsonify({
+            "success": False,
+            "message": "Review state must be SUSPECTED, UNVERIFIED or CONFIRMED.",
+        }), 400
+
+    note = str(data.get("note", "")).strip()
+    if len(note) > 500:
+        return jsonify({"success": False, "message": "Review note must be 500 characters or fewer."}), 400
+    if review_state in {"SUSPECTED", "CONFIRMED"} and not note:
+        return jsonify({
+            "success": False,
+            "message": "An evidence-based operator note is required when marking a report suspected or confirmed.",
+        }), 400
+
+    allowed_categories = {"Fire", "Medical", "Road Accident", "Security", "Flood", "Other"}
+    verified_category = str(data.get("verified_category", "")).strip()
+    if verified_category and verified_category not in allowed_categories:
+        return jsonify({"success": False, "message": "Choose a valid human-reviewed incident category."}), 400
+    if review_state == "CONFIRMED" and not verified_category:
+        return jsonify({
+            "success": False,
+            "message": "Choose the category verified by the human operator before confirming this report.",
+        }), 400
+
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        lock_clause = " FOR UPDATE" if USE_POSTGRES else ""
+        incident = db.execute(
+            f"SELECT id, ai_category, ai_reason FROM incidents WHERE id=?{lock_clause}",
+            (incident_id,),
+        ).fetchone()
+        if not incident:
+            return jsonify({"success": False, "message": "Incident not found."}), 404
+
+        latest = db.execute(
+            """
+            SELECT details_json FROM audit_events
+            WHERE entity_type='incident' AND entity_id=?
+              AND action='incident.review_state_changed'
+            ORDER BY id DESC LIMIT 1
+            """,
+            (incident_id,),
+        ).fetchone()
+        previous_state = "UNVERIFIED"
+        if latest:
+            try:
+                previous_details = json.loads(latest["details_json"] or "{}")
+                candidate = str(previous_details.get("review_state", "")).upper()
+                if candidate in {"SUSPECTED", "UNVERIFIED", "CONFIRMED"}:
+                    previous_state = candidate
+            except (TypeError, ValueError, AttributeError):
+                pass
+
+        if previous_state != review_state or note:
+            record_audit_event(
+                db,
+                "incident.review_state_changed",
+                "incident",
+                incident_id,
+                {
+                    "previous_state": previous_state,
+                    "review_state": review_state,
+                    "note": note or None,
+                    "verified_category": verified_category or None,
+                    # Preserve the model output at decision time. Later incident
+                    # edits must not rewrite the evidence used by calibration.
+                    "ai_category_snapshot": incident["ai_category"],
+                    "ai_reason_snapshot": incident["ai_reason"],
+                    "ai_confidence_snapshot": (
+                        int(confidence_match.group(1))
+                        if (confidence_match := re.search(
+                            r"AI confidence: category (\d{1,3})%",
+                            str(incident["ai_reason"] or ""),
+                        ))
+                        else None
+                    ),
+                    "ai_confidence_method_snapshot": (
+                        method_match.group(1).strip()
+                        if (method_match := re.search(
+                            r"Confidence method: ([^\.]+)\.",
+                            str(incident["ai_reason"] or ""),
+                        ))
+                        else "unspecified"
+                    ),
+                    "operator_user_id": session.get("user_id"),
+                    "decision_source": "authorized_human_operator",
+                },
+            )
+
+    response = jsonify({
+        "success": True,
+        "incident_id": incident_id,
+        "review_state": review_state,
+        "message": "Incident review decision recorded.",
+    })
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    return response
+
+
+@app.route("/api/incidents/<int:incident_id>/triage-assignment", methods=["POST"])
+@login_required
+@admin_required
+@limiter.limit("60 per hour", key_func=report_rate_limit_key, methods=["POST"])
+def assign_incident_triage_owner(incident_id):
+    """Record an explicit administrator-to-administrator triage ownership handoff."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"success": False, "message": "A JSON assignment is required."}), 400
+    raw_user_id = data.get("assigned_user_id")
+    if isinstance(raw_user_id, bool) or not isinstance(raw_user_id, int) or not 0 <= raw_user_id <= 9223372036854775807:
+        return jsonify({"success": False, "message": "Choose an active administrator or clear the assignment."}), 400
+    note = data.get("note", "")
+    if not isinstance(note, str) or len(note.strip()) > 500:
+        return jsonify({"success": False, "message": "Assignment note must be 500 characters or fewer."}), 400
+    note = note.strip()
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        lock_clause = " FOR UPDATE" if USE_POSTGRES else ""
+        incident = db.execute(
+            f"SELECT id, status FROM incidents WHERE id=?{lock_clause}", (incident_id,)
+        ).fetchone()
+        if not incident:
+            return jsonify({"success": False, "message": "Incident not found."}), 404
+        if incident["status"] == "Resolved":
+            return jsonify({"success": False, "message": "Resolved incidents cannot receive a triage owner."}), 409
+        assignee = None
+        if raw_user_id:
+            assignee = db.execute(
+                "SELECT id, name FROM users WHERE id=? AND role='admin'", (raw_user_id,)
+            ).fetchone()
+            if not assignee:
+                return jsonify({"success": False, "message": "The selected triage owner is not an active administrator."}), 400
+        latest = db.execute("""
+            SELECT details_json FROM audit_events
+            WHERE entity_type='incident' AND entity_id=?
+              AND action='incident.triage_owner_changed'
+            ORDER BY id DESC LIMIT 1
+        """, (incident_id,)).fetchone()
+        previous_id = None
+        if latest:
+            try:
+                previous_id = json.loads(latest["details_json"] or "{}").get("assigned_user_id")
+            except (TypeError, ValueError, AttributeError):
+                previous_id = None
+        new_id = assignee["id"] if assignee else None
+        if previous_id != new_id or note:
+            record_audit_event(
+                db, "incident.triage_owner_changed", "incident", incident_id,
+                {
+                    "previous_assigned_user_id": previous_id,
+                    "assigned_user_id": new_id,
+                    "assigned_user_name": assignee["name"] if assignee else None,
+                    "note": note or None,
+                    "assigned_by_user_id": session.get("user_id"),
+                    "decision_source": "authorized_human_administrator",
+                },
+            )
+    response = jsonify({
+        "success": True, "incident_id": incident_id,
+        "assigned_user_id": assignee["id"] if assignee else None,
+        "assigned_user_name": assignee["name"] if assignee else None,
+        "message": "Triage ownership updated.",
+    })
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    return response
+
+
+@app.route("/admin/triage/calibration.csv", methods=["GET"])
+@login_required
+@admin_required
+@limiter.limit("10 per hour", key_func=report_rate_limit_key)
+def export_incident_calibration_labels():
+    """Export only explicitly confirmed, human-categorized incidents for offline calibration."""
+    allowed_categories = {"Fire", "Medical", "Road Accident", "Security", "Flood", "Other"}
+    with connect() as db:
+        events = db.execute("""
+            SELECT ae.entity_id, ae.details_json, ae.created_at
+            FROM audit_events ae
+            WHERE ae.entity_type='incident'
+              AND ae.action='incident.review_state_changed'
+              AND ae.id = (
+                  SELECT MAX(latest.id)
+                  FROM audit_events latest
+                  WHERE latest.entity_type='incident'
+                    AND latest.entity_id=ae.entity_id
+                    AND latest.action='incident.review_state_changed'
+              )
+            ORDER BY ae.id DESC
+        """).fetchall()
+
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow([
+        "incident_id", "reviewer_id", "reviewed_at", "label_source",
+        "true_category", "predicted_category", "confidence", "confidence_method",
+    ])
+    for event in events:
+        incident_id = event["entity_id"]
+        try:
+            details = json.loads(event["details_json"] or "{}")
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(details, dict) or details.get("review_state") != "CONFIRMED":
+            continue
+        true_category = details.get("verified_category")
+        predicted_category = details.get("ai_category_snapshot")
+        if true_category not in allowed_categories or predicted_category not in allowed_categories:
+            continue
+        confidence = details.get("ai_confidence_snapshot")
+        if isinstance(confidence, bool) or not isinstance(confidence, int):
+            continue
+        if not 0 <= confidence <= 100:
+            continue
+        confidence_method = details.get("ai_confidence_method_snapshot")
+        if not isinstance(confidence_method, str) or not confidence_method.strip():
+            confidence_method = "unspecified"
+        try:
+            reviewed = datetime.fromisoformat(str(event["created_at"]).replace("Z", "+00:00"))
+            if reviewed.tzinfo is None:
+                reviewed = reviewed.replace(tzinfo=timezone.utc)
+            reviewed_at = reviewed.astimezone(timezone.utc).isoformat()
+        except (TypeError, ValueError):
+            continue
+        operator_id = details.get("operator_user_id")
+        if isinstance(operator_id, bool) or not isinstance(operator_id, int) or operator_id <= 0:
+            continue
+        reviewer_id = hmac.new(
+            str(app.secret_key).encode("utf-8"), str(operator_id).encode("ascii"), hashlib.sha256
+        ).hexdigest()[:20]
+        writer.writerow([
+            str(incident_id), reviewer_id, reviewed_at, "administrator_confirmed",
+            true_category, predicted_category, confidence,
+            confidence_method,
+        ])
+
+    response = app.response_class(output.getvalue(), mimetype="text/csv")
+    response.headers["Content-Disposition"] = 'attachment; filename="rescueiq-incident-calibration-labels.csv"'
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 @app.route("/api/csrf-token", methods=["GET"])
@@ -2847,7 +4030,8 @@ def _check_sqlite_dependency(path, required_tables):
 @app.route("/health/ready")
 @limiter.exempt
 def health_ready():
-    """Verify the primary store, auxiliary simulation stores and Redis."""
+    """Verify core service readiness and report optional evidence-validation readiness."""
+    evidence_validation_ready = None
     try:
         with connect() as db:
             db.execute("SELECT 1").fetchone()
@@ -2855,22 +4039,148 @@ def health_ready():
                 "users", "incidents", "response_teams",
                 "audit_events", "password_reset_tokens",
             }
+            network_required_tables = {
+                "organizations", "organization_members", "organization_units",
+                "dispatch_requests", "vehicle_location_history",
+                "organization_unit_devices",
+                "organization_device_telemetry_receipts",
+                "network_conversations", "network_messages",
+                "organization_conversation_reads", "organization_evidence", "organization_invitations",
+            }
             if USE_POSTGRES:
-                required_tables = primary_required_tables | {
+                required_tables = primary_required_tables | network_required_tables | {
                     "butterfly_runs", "drone_missions",
                     "rescue_drones", "simulated_victims",
                 }
+                if RATE_LIMIT_STORAGE_URI.startswith("rescueiq-postgres://"):
+                    required_tables.add("rate_limit_counters")
+                # information_schema.tables filters rows by the current
+                # role's table privileges. The tenant runtime role deliberately
+                # has no privileges on legacy core tables, so use PostgreSQL's
+                # catalog for metadata-only readiness checks instead of granting
+                # unnecessary access to those tables.
                 existing_tables = {
                     row["table_name"]
                     for row in db.execute("""
-                        SELECT table_name FROM information_schema.tables
-                        WHERE table_schema = current_schema()
+                        SELECT relation.relname AS table_name
+                        FROM pg_catalog.pg_class AS relation
+                        JOIN pg_catalog.pg_namespace AS namespace
+                          ON namespace.oid = relation.relnamespace
+                        WHERE namespace.nspname = 'public'
+                          AND relation.relkind IN ('r', 'p')
                     """).fetchall()
                 }
                 missing = required_tables - existing_tables
                 if missing:
                     raise RuntimeError(
                         "Required database tables are missing: " + ", ".join(sorted(missing))
+                    )
+
+                # The Network tables are private to this server-side Flask
+                # backend. Support two deployment modes:
+                # (1) a least-privilege rescueiq_app_runtime role with FORCE RLS;
+                # (2) Supabase's server-only service_role, whose BYPASSRLS
+                # privilege is intentional. In mode (2), tenant authorization is
+                # enforced by organization_network.py before every data action.
+                # Browser/mobile clients must never receive the service key.
+                runtime_role = db.execute("""
+                    WITH RECURSIVE inherited_roles(role_oid, path) AS (
+                        SELECT role.oid, ARRAY[role.oid]
+                        FROM pg_catalog.pg_roles AS role
+                        WHERE role.rolname = current_user
+                        UNION ALL
+                        SELECT membership.roleid,
+                               inherited.path || membership.roleid
+                        FROM inherited_roles AS inherited
+                        JOIN pg_catalog.pg_auth_members AS membership
+                          ON membership.member = inherited.role_oid
+                        WHERE NOT membership.roleid = ANY(inherited.path)
+                    ),
+                    effective_roles AS (
+                        SELECT role.rolname, role.rolsuper
+                        FROM inherited_roles AS inherited
+                        JOIN pg_catalog.pg_roles AS role
+                          ON role.oid = inherited.role_oid
+                    )
+                    SELECT current_user AS role_name,
+                           NOT EXISTS (
+                               SELECT 1 FROM effective_roles WHERE rolsuper
+                           ) AS not_superuser,
+                           EXISTS (
+                               SELECT 1 FROM effective_roles
+                               WHERE rolname = 'rescueiq_app_runtime'
+                           ) AS has_runtime_role,
+                           EXISTS (
+                               SELECT 1 FROM effective_roles
+                               WHERE rolname = 'service_role'
+                           ) AS has_service_role
+                """).fetchone()
+                if (
+                    not runtime_role
+                    or not runtime_role["not_superuser"]
+                    or not (
+                        runtime_role["has_runtime_role"]
+                        or runtime_role["has_service_role"]
+                    )
+                ):
+                    raise RuntimeError(
+                        "The application must run as rescueiq_app_runtime or the "
+                        "server-only Supabase service_role. The database login "
+                        "must not execute application queries as a superuser."
+                    )
+
+                network_rls = db.execute("""
+                    SELECT
+                        COUNT(*) FILTER (
+                            WHERE relation.relrowsecurity
+                              AND relation.relforcerowsecurity
+                        ) AS protected_tables,
+                        COUNT(*) FILTER (WHERE backend_policy.present) AS policy_tables
+                    FROM pg_catalog.pg_class AS relation
+                    JOIN pg_catalog.pg_namespace AS namespace
+                      ON namespace.oid = relation.relnamespace
+                    LEFT JOIN LATERAL (
+                        SELECT EXISTS (
+                            SELECT 1
+                            FROM pg_catalog.pg_policies AS policy
+                            WHERE policy.schemaname = 'public'
+                              AND policy.tablename = relation.relname
+                              AND EXISTS (
+                                  SELECT 1
+                                  FROM pg_catalog.pg_roles AS backend_role
+                                  WHERE backend_role.rolname = ANY(policy.roles)
+                                    AND backend_role.rolname IN (
+                                        'rescueiq_app_runtime', 'service_role'
+                                    )
+                                    AND (
+                                        current_user = backend_role.rolname
+                                        OR pg_catalog.pg_has_role(
+                                            current_user, backend_role.oid, 'MEMBER'
+                                        )
+                                    )
+                              )
+                        ) AS present
+                    ) AS backend_policy ON true
+                    WHERE namespace.nspname = 'public'
+                      AND relation.relkind IN ('r', 'p')
+                      AND relation.relname IN (
+                          'organizations', 'organization_members',
+                          'organization_invitations', 'organization_units',
+                          'dispatch_requests', 'vehicle_location_history',
+                          'organization_unit_devices',
+                          'organization_device_telemetry_receipts',
+                          'network_conversations', 'network_messages',
+                          'organization_conversation_reads', 'organization_evidence'
+                      )
+                """).fetchone()
+                if (
+                    not network_rls
+                    or network_rls["protected_tables"] != 12
+                    or network_rls["policy_tables"] != 12
+                ):
+                    raise RuntimeError(
+                        "All 12 Network tables require FORCE RLS and an explicit "
+                        "policy for the configured server-side backend role."
                     )
             else:
                 existing_tables = {
@@ -2879,7 +4189,7 @@ def health_ready():
                         "SELECT name FROM sqlite_master WHERE type='table'"
                     ).fetchall()
                 }
-                missing = primary_required_tables - existing_tables
+                missing = (primary_required_tables | network_required_tables) - existing_tables
                 if missing:
                     raise RuntimeError(
                         "Required database tables are missing: " + ", ".join(sorted(missing))
@@ -2903,12 +4213,50 @@ def health_ready():
         # Redis is configured, readiness must reflect its actual availability.
         if rate_limit_redis is not None:
             rate_limit_redis.ping()
+
+        # Evidence validation needs no antivirus provider. Existing Supabase
+        # Storage may be used when fully configured; otherwise the no-cost
+        # database fallback requires migration 019 on PostgreSQL.
+        storage_configured = (
+            os.environ.get("RESCUEIQ_EVIDENCE_STORAGE_PROVIDER", "").strip().lower() == "supabase"
+            and all(os.environ.get(name, "").strip() for name in (
+                "RESCUEIQ_EVIDENCE_S3_BUCKET",
+                "RESCUEIQ_EVIDENCE_S3_ENDPOINT_URL",
+                "RESCUEIQ_EVIDENCE_S3_REGION",
+                "RESCUEIQ_EVIDENCE_S3_ACCESS_KEY_ID",
+                "RESCUEIQ_EVIDENCE_S3_SECRET_ACCESS_KEY",
+            ))
+        )
+        if storage_configured:
+            evidence_validation_ready = "supabase_storage_configured"
+        elif USE_POSTGRES:
+            with connect() as db:
+                has_database_fallback = bool(db.execute(
+                    """
+                    SELECT EXISTS (
+                        SELECT 1 FROM information_schema.columns
+                        WHERE table_schema = 'public'
+                          AND table_name = 'organization_evidence'
+                          AND column_name = 'content_bytes'
+                    )
+                    """
+                ).fetchone()[0])
+            evidence_validation_ready = (
+                "database_fallback" if has_database_fallback else "migration_required"
+            )
+        else:
+            evidence_validation_ready = "database_fallback"
     except Exception:
         app.logger.exception("RescueIQ readiness check failed.")
         response = jsonify({"status": "not_ready"})
         response.status_code = 503
     else:
-        response = jsonify({"status": "ready"})
+        response_payload = {"status": "ready"}
+        if evidence_validation_ready is not None:
+            response_payload["features"] = {
+                "evidence_validation": evidence_validation_ready
+            }
+        response = jsonify(response_payload)
     response.headers["Cache-Control"] = "no-store, max-age=0"
     return response
 
@@ -3207,13 +4555,16 @@ def mark_all_notifications_read():
 @login_required
 @admin_required
 def api_audit_events():
-    """Return recent append-only audit events to authorized administrators."""
+    """Return a bounded page of append-only audit events to authorized administrators."""
     try:
         limit = int(request.args.get("limit", "50"))
+        offset = int(request.args.get("offset", "0"))
     except (TypeError, ValueError):
-        return jsonify({"error": "limit must be an integer"}), 400
+        return jsonify({"error": "limit and offset must be integers"}), 400
     if not 1 <= limit <= 200:
         return jsonify({"error": "limit must be between 1 and 200"}), 400
+    if not 0 <= offset <= 10000000:
+        return jsonify({"error": "offset must be between 0 and 10000000"}), 400
 
     with connect() as db:
         rows = db.execute("""
@@ -3221,9 +4572,12 @@ def api_audit_events():
                    details_json, created_at
             FROM audit_events
             ORDER BY id DESC
-            LIMIT ?
-        """, (limit,)).fetchall()
+            LIMIT ? OFFSET ?
+        """, (limit + 1, offset)).fetchall()
+        total_count = db.execute("SELECT COUNT(*) FROM audit_events").fetchone()[0]
 
+    has_more = len(rows) > limit
+    rows = rows[:limit]
     events = []
     for row in rows:
         event = dict(row)
@@ -3234,7 +4588,13 @@ def api_audit_events():
             event.pop("details_json", None)
         events.append(event)
 
-    response = jsonify({"events": events})
+    response = jsonify({
+        "events": events,
+        "limit": limit,
+        "offset": offset,
+        "has_more": has_more,
+        "total_count": int(total_count or 0),
+    })
     response.headers["Cache-Control"] = "no-store, max-age=0"
     return response
 
@@ -3390,9 +4750,106 @@ def analytics():
         categories = db.execute("SELECT category, COUNT(*) AS total FROM incidents" + where + " GROUP BY category ORDER BY total DESC", params).fetchall()
         statuses = db.execute("SELECT status, COUNT(*) AS total FROM incidents" + where + " GROUP BY status ORDER BY total DESC", params).fetchall()
         priorities = db.execute("SELECT severity, COUNT(*) AS total FROM incidents" + where + " GROUP BY severity ORDER BY total DESC", params).fetchall()
+        active_triage_owners = db.execute(
+            "SELECT id, name FROM users WHERE role='admin' ORDER BY name, id"
+        ).fetchall()
+        resource_cutoff = utc_text(datetime.now(timezone.utc) - timedelta(minutes=2))
+        resource_regions = db.execute("""
+            SELECT o.province, o.district, COUNT(u.id) AS total_units,
+                   SUM(CASE WHEN u.availability='AVAILABLE'
+                                 AND u.last_seen_at IS NOT NULL
+                                 AND u.last_seen_at>=? THEN 1 ELSE 0 END) AS fresh_available,
+                   SUM(CASE WHEN u.availability='BUSY' THEN 1 ELSE 0 END) AS busy_units,
+                   SUM(CASE WHEN u.id IS NOT NULL
+                                 AND (u.availability<>'AVAILABLE'
+                                      OR u.last_seen_at IS NULL
+                                      OR u.last_seen_at<?)
+                            THEN 1 ELSE 0 END) AS not_fresh_available
+            FROM organizations o
+            LEFT JOIN organization_units u ON u.organization_id=o.id
+            WHERE o.status='ACTIVE'
+            GROUP BY o.province, o.district
+            ORDER BY o.province, o.district
+            LIMIT 500
+        """, (resource_cutoff, resource_cutoff)).fetchall()
+        resource_totals = db.execute("""
+            SELECT COUNT(DISTINCT o.id) AS active_organizations,
+                   COUNT(u.id) AS total_units,
+                   SUM(CASE WHEN u.availability='AVAILABLE'
+                                 AND u.last_seen_at IS NOT NULL
+                                 AND u.last_seen_at>=? THEN 1 ELSE 0 END) AS fresh_available,
+                   SUM(CASE WHEN u.availability='BUSY' THEN 1 ELSE 0 END) AS busy_units
+            FROM organizations o
+            LEFT JOIN organization_units u ON u.organization_id=o.id
+            WHERE o.status='ACTIVE'
+        """, (resource_cutoff,)).fetchone()
+        active_rows = db.execute(
+            """
+            SELECT i.id, i.created_at,
+                   (SELECT ae.details_json FROM audit_events ae
+                    WHERE ae.entity_type='incident' AND ae.entity_id=i.id
+                      AND ae.action='incident.review_state_changed'
+                    ORDER BY ae.id DESC LIMIT 1) AS review_details,
+                   (SELECT ae.details_json FROM audit_events ae
+                    WHERE ae.entity_type='incident' AND ae.entity_id=i.id
+                      AND ae.action='incident.triage_owner_changed'
+                    ORDER BY ae.id DESC LIMIT 1) AS assignment_details
+            FROM incidents i
+            """ + where + (" AND " if where else " WHERE ") + "i.status <> 'Resolved'",
+            params,
+        ).fetchall()
+
+    # SLA indicators are operational-age buckets, not promises or automatic
+    # escalation. They never change verification state or dispatch decisions.
+    triage_sla = {"unverified": 0, "suspected": 0, "confirmed": 0,
+                  "over_15m": 0, "over_60m": 0, "over_4h": 0,
+                  "oldest_minutes": None}
+    triage_workload = {}
+    active_owner_ids = {str(owner["id"]): owner["name"] for owner in active_triage_owners}
+    for item in active_rows:
+        if not item["assignment_details"]:
+            continue
+        try:
+            assignment = json.loads(item["assignment_details"] or "{}")
+            owner_id = assignment.get("assigned_user_id")
+            owner_name = assignment.get("assigned_user_name")
+            if isinstance(owner_id, int) and not isinstance(owner_id, bool) and owner_id > 0:
+                key = str(owner_id)
+                if key in active_owner_ids:
+                    if key not in triage_workload:
+                        triage_workload[key] = {"name": active_owner_ids[key], "active_count": 0}
+                    triage_workload[key]["active_count"] += 1
+        except (TypeError, ValueError, AttributeError):
+            continue
+    triage_unassigned = max(0, len(active_rows) - sum(item["active_count"] for item in triage_workload.values()))
+    now = datetime.now()
+    for item in active_rows:
+        state = "UNVERIFIED"
+        if item["review_details"]:
+            try:
+                details = json.loads(item["review_details"] or "{}")
+                candidate = str(details.get("review_state", "")).upper()
+                if candidate in {"UNVERIFIED", "SUSPECTED", "CONFIRMED"}:
+                    state = candidate
+            except (TypeError, ValueError, AttributeError):
+                pass
+        triage_sla[state.lower()] += 1
+        try:
+            created = datetime.strptime(str(item["created_at"]), "%Y-%m-%d %H:%M")
+            age_minutes = max(0, int((now - created).total_seconds() // 60))
+        except (TypeError, ValueError, OverflowError):
+            continue
+        triage_sla["over_15m"] += int(age_minutes >= 15)
+        triage_sla["over_60m"] += int(age_minutes >= 60)
+        triage_sla["over_4h"] += int(age_minutes >= 240)
+        oldest = triage_sla["oldest_minutes"]
+        triage_sla["oldest_minutes"] = age_minutes if oldest is None else max(oldest, age_minutes)
+
     return render_template("analytics.html", total=total, resolved=resolved,
         categories=categories, statuses=statuses, priorities=priorities,
-        date_from=date_from, date_to=date_to)
+        triage_sla=triage_sla, triage_workload=triage_workload,
+        triage_unassigned=triage_unassigned, resource_regions=resource_regions,
+        resource_totals=resource_totals, date_from=date_from, date_to=date_to)
 
 
 def _csv_safe_cell(value):
@@ -3824,20 +5281,14 @@ def delete_team(team_id):
 # ==========================================
 
 init_db()
+_require_production_admin_account()
 
 # Gunicorn imports this module as WSGI (not as __main__). Start the
 # escalation poller in the single configured production worker as well.
-if IS_PRODUCTION and __name__ != "__main__" and os.environ.get("VERCEL", "").strip() != "1":
+if (IS_PRODUCTION and __name__ != "__main__"
+        and os.environ.get("VERCEL", "").strip() != "1"
+        and os.environ.get("RESCUEIQ_DISABLE_EMBEDDED_ESCALATION_WORKER", "").strip() != "1"):
     start_escalation_worker()
-
-if __name__ == "__main__" and IS_PRODUCTION:
-    raise RuntimeError(
-        "Do not use Flask's development server in production. "
-        "Serve the app through a production WSGI server and run worker.py separately."
-    )
-
-if IS_PRODUCTION and PUBLIC_BASE_URL and urlparse(PUBLIC_BASE_URL).scheme != "https":
-    raise RuntimeError("RESCUEIQ_PUBLIC_BASE_URL must use HTTPS in production.")
 
 if __name__ == "__main__":
     start_escalation_worker()

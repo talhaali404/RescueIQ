@@ -38,10 +38,10 @@
 
 <div class="intake-wrap">
   <div class="intake-head">
-    <div><div class="eyebrow">RESCUEIQ / INCIDENT INTAKE</div><h1>Report an <span>emergency.</span></h1><p class="report-subtitle">Share details so teams can assess and respond.</p></div>
+    <div><div class="eyebrow">RESCUEIQ / SHOWCASE INCIDENT INTAKE</div><h1>Create a <span>demo incident.</span></h1><p class="report-subtitle">Submit a sample scenario to demonstrate AI-assisted assessment and human review.</p></div>
   </div>
   <form class="intake-panel" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <div class="intake-top"><div class="intake-icon">🚨</div><div><strong>Incident information</strong><small>Complete each section carefully before submitting</small><div class="form-progress"><span id="reportProgress"></span></div><small id="reportProgressLabel">0% complete</small></div></div>
+    <div class="intake-top"><div class="intake-icon">🚨</div><div><strong>Showcase incident details</strong><small>Enter a sample scenario for the RescueIQ demonstration</small><div class="form-progress"><span id="reportProgress"></span></div><small id="reportProgressLabel">0% complete</small></div></div>
     <div class="intake-grid">
       <div class="intake-field"><label for="title">INCIDENT TITLE *</label><input id="title" name="title" required maxlength="100" placeholder="e.g. Road accident near university"></div>
       <div class="intake-field"><label for="category">YOUR CATEGORY (OPTIONAL)</label><select id="category" name="category"><option value="">Let RescueIQ suggest a category</option><option>Fire</option><option>Medical</option><option>Road Accident</option><option>Security</option><option>Flood</option><option>Other</option></select><small>If you are unsure, leave this blank. RescueIQ will suggest a category from the description; an administrator must review it.</small></div>
@@ -54,7 +54,7 @@
     </div>
     <section class="report-review" aria-live="polite"><div class="panel-kicker">REPORT REVIEW</div><strong id="reviewTitle">Incident title will appear here</strong><p id="reviewMeta">Category and location will appear as you complete the form.</p></section>
     <div class="intake-note"><b>Important:</b> AI provides an initial assessment only. A human administrator must verify emergency details and response decisions. In a real emergency, contact local emergency services directly.</div>
-    <div class="intake-actions"><small style="color:#8195aa">Please review your details before submitting.</small><button class="btn primary" type="submit">Analyze & submit report →</button></div>
+    <div class="intake-actions"><small style="color:#8195aa">Required details: title, description and location. GPS coordinates are optional.</small><button class="btn primary" type="submit">Analyze demo incident →</button></div>
   </form>
 </div>
 <script>
@@ -96,7 +96,7 @@ function getLocation() {
 // Live form progress, character guidance and pre-submit summary.
 (function(){
  const form=document.querySelector('.intake-panel');if(!form)return;
- const fields=['title','description','location','latitude','longitude'];
+ const fields=['title','description','location'];
  const update=()=>{
   let done=0;fields.forEach(id=>{const el=document.getElementById(id);if(el&&el.value.trim())done++;});
   const pct=Math.round(done/fields.length*100);
@@ -114,6 +114,18 @@ function getLocation() {
  fields.concat(['category']).forEach(id=>document.getElementById(id)?.addEventListener('input',update));
  fields.concat(['category']).forEach(id=>document.getElementById(id)?.addEventListener('change',update));
  update();
+ // Desktop-only submit feedback prevents accidental repeat submissions while
+ // the server performs the incident assessment. Mobile behavior is unchanged.
+ if(window.matchMedia&&window.matchMedia('(min-width: 901px)').matches){
+  form.addEventListener('submit',()=>{
+   if(!form.reportValidity())return;
+   const submit=form.querySelector('button[type="submit"]');
+   if(!submit)return;
+   submit.disabled=true;
+   submit.setAttribute('aria-busy','true');
+   submit.textContent='Analyzing demo incident…';
+  });
+ }
 })();
 </script>
 {% endblock %}

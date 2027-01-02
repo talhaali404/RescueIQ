@@ -11,9 +11,9 @@
     <div>
       <p class="sim-eyebrow">RESCUEIQ / OPERATIONS</p>
       <h1>3D Simulation Center</h1>
-      <p class="sim-subtitle">Geographic terrain workspace · Swat Valley, Pakistan</p>
+      <p class="sim-subtitle">Interactive disaster training · illustrative scenarios across Pakistan</p>
     </div>
-    <div class="sim-status"><span></span> Terrain workspace ready</div>
+    <div class="sim-status"><span></span> Showcase simulation ready</div>
   </header>
 
   <div class="sim-layout">
@@ -39,7 +39,7 @@
           <option value="gilgit">Gilgit</option>
         </select>
         <button class="sim-primary-btn" id="sim-load-area" type="button">Load selected terrain</button>
-        <p class="sim-note">Terrain, scenario overlays and incident intelligence are training and operational visualizations. Only database-backed incident/team records are shown as live system data.</p>
+        <p class="sim-note">Terrain, disaster overlays and moving assets are illustrative training visuals. Saved incident and demo-team records are loaded from the RescueIQ database; they are not live emergency feeds.</p>
       </div>
 
       <div class="sim-panel">
@@ -48,10 +48,10 @@
         <label class="sim-toggle"><input id="layer-satellite" type="checkbox"><span>Satellite imagery</span></label>
         <label class="sim-toggle"><input id="layer-hillshade" type="checkbox"><span>Terrain shading</span></label>
         <div class="sim-asset-controls">
-          <div class="sim-asset-heading">Live operational data · database</div>
-          <label class="sim-toggle"><input id="layer-live-incidents" type="checkbox"><span>Real open incidents</span></label>
-          <label class="sim-toggle"><input id="layer-live-teams" type="checkbox"><span>Registered response teams</span></label>
-          <p class="sim-note">Only saved GPS coordinates are shown. No simulated or estimated positions are used in this layer.</p>
+          <div class="sim-asset-heading">Saved showcase records · database</div>
+          <label class="sim-toggle"><input id="layer-live-incidents" type="checkbox"><span>Saved open incidents</span></label>
+          <label class="sim-toggle"><input id="layer-live-teams" type="checkbox"><span>Demo response teams</span></label>
+          <p class="sim-note">Only coordinates saved in the demo database are shown. These records do not represent verified emergency-service vehicles or live agency feeds.</p>
         </div>
       </div>
       <div class="sim-panel">
@@ -80,8 +80,8 @@
         <div class="sim-data-row"><span>Map tiles</span><b id="status-map">Connecting…</b></div>
         <div class="sim-data-row"><span>Elevation terrain</span><b id="status-terrain">Loading…</b></div>
         <div class="sim-data-row"><span>3D buildings</span><b id="status-buildings" class="muted">Not loaded</b></div>
-        <div class="sim-data-row"><span>Live incidents</span><b id="status-live-incidents" class="muted">Loading…</b></div>
-        <div class="sim-data-row"><span>Rescue units</span><b id="status-live-teams" class="muted">Loading…</b></div>
+        <div class="sim-data-row"><span>Saved incidents</span><b id="status-live-incidents" class="muted">Loading…</b></div>
+        <div class="sim-data-row"><span>Demo units</span><b id="status-live-teams" class="muted">Loading…</b></div>
       </div>
     </aside>
 
@@ -97,8 +97,8 @@
       <div id="rescueiq-terrain-map"></div>
       <div class="sim-map-legend">
         <span><i class="legend-terrain"></i>Elevation terrain</span>
-        <span><i style="background:#ef4444"></i>Real open incidents</span>
-        <span><i style="background:#22c55e"></i>Registered response teams</span>
+        <span><i style="background:#ef4444"></i>Saved open incidents</span>
+        <span><i style="background:#22c55e"></i>Demo response teams</span>
         <span><i class="legend-road"></i>Training roads</span>
         <span><i style="background:#ef6548"></i>Inside training zone</span>
         <span><i style="background:#3d9b7b"></i>Outside training zone</span>
@@ -116,8 +116,8 @@
         <div class="sim-brief-tag">TRAINING WORKSPACE · NOT LIVE</div>
       </div>
       <div class="sim-panel sim-dispatch-panel">
-        <div class="sim-panel-title"><span>06</span><h2>Incident intelligence & dispatch</h2></div>
-        <label class="sim-field-label" for="dispatch-incident-select">Select a real open incident</label>
+        <div class="sim-panel-title"><span>06</span><h2>AI incident intelligence & simulated response</h2></div>
+        <label class="sim-field-label" for="dispatch-incident-select">Select a saved showcase incident</label>
         <select id="dispatch-incident-select" class="sim-select">
           <option value="">Waiting for mapped incidents…</option>
         </select>
@@ -125,7 +125,7 @@
         <p class="sim-note" id="dispatch-analysis-status">Select an incident with saved GPS coordinates. Gemini requires Cloud AI consent in your profile.</p>
         <div class="sim-dispatch-result" id="dispatch-analysis-result" aria-live="polite">No incident selected.</div>
         <div class="sim-dispatch-recommendation" id="dispatch-team-recommendation" hidden></div>
-        <a class="sim-primary-btn sim-review-dispatch" id="dispatch-review-link" href="#" hidden>Review & approve dispatch</a>
+        <a class="sim-primary-btn sim-review-dispatch" id="dispatch-review-link" href="#" hidden>Review incident workflow</a>
         <p class="sim-note">AI advice is not a dispatch order. Review the incident and approve assignment through the existing incident workflow.</p>
       </div>
       <div class="sim-panel">

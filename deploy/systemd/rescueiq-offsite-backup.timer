@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily RescueIQ encrypted off-site backup replication
+
+[Timer]
+OnCalendar=*-*-* 03:17:00 UTC
+Persistent=true
+RandomizedDelaySec=20m
+Unit=rescueiq-offsite-backup.service
+
+[Install]
+WantedBy=timers.target

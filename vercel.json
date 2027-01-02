@@ -4,8 +4,16 @@
   "functions": {
     "app.py": {
       "maxDuration": 60,
-      "regions": ["bom1"],
-      "includeFiles": "{templates/**,static/**,migrations/**,*.py}"
+      "regions": [
+        "bom1"
+      ],
+      "includeFiles": "{templates/**,static/**,migrations/**,scripts/**,*.py}"
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/evidence-rescan",
+      "schedule": "15 0 * * *"
+    }
+  ]
 }
