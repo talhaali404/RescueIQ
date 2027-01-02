@@ -1,6 +1,6 @@
 # Supabase RLS and Production Security Gap Analysis
 
-Inspection date: 2026-12-31. Read-only inspection of the existing RescueIQ Supabase project. No SQL, schema, bucket, policy, role, secret, or data was changed.
+Supabase inspection baseline: 2026-12-31; Vercel environment metadata rechecked: 2027-01-02. All inspections were read-only. No SQL, schema, bucket, policy, role, secret value, or application data was changed.
 
 ## Project state
 
@@ -77,6 +77,14 @@ psql "$RESCUEIQ_DATABASE_URL" --set ON_ERROR_STOP=1 --file scripts/audit_supabas
 The output records the login/effective role (never its password), superuser and BYPASSRLS flags, inherited role attributes, transaction-local RescueIQ identity context, effective search_path, public-table RLS/ FORCE RLS flags, effective table and sequence privileges, installed public policies, and application-function search_path settings. Capture the output in the security review; redact any unrelated environment metadata before sharing it.
 
 This preflight is intentionally read-only. It does not prove that the configured Vercel secret uses this identity unless run against the exact deployed environment connection, and it does not replace isolated multi-tenant policy acceptance. Do not run it against production without an approved read-only access window. No role, grant, policy, migration or live data was changed.
+
+## 2027-01-02 follow-up inventory
+
+- The Vercel project environment metadata was rechecked without decrypting any secret values. The SMTP variable names are present in both Preview and Production; credential validity and actual delivery remain unverified.
+- The project configuration still includes one shared evidence bucket/endpoint/region set across Development, Preview and Production. New application object keys now include a deployment-environment namespace, but this does not create independent bucket permissions or prevent cross-environment database access.
+- The exact Vercel PostgreSQL login role is still not established by the environment-name inventory. The database URL and password were not decrypted or queried.
+- The production malware-scanner URL/token configuration is still absent from the reviewed Vercel environment inventory. Evidence upload therefore remains fail-closed in production as intended.
+- These findings do not change the original tenant-RLS release gate: no Network tenant policy or dedicated non-BYPASSRLS runtime role has been applied or accepted in the live database.
 
 ## Required next work
 
