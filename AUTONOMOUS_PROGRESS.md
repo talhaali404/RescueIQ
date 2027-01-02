@@ -36,8 +36,8 @@ PR: #53 — keep OPEN and DRAFT.
 
 ### Evidence and intelligence
 - [x] Private Supabase Storage integration and bounded PDF/JPEG/PNG validation; the application rejects AWS S3 and Cloudflare R2 providers to preserve the approved Vercel + Supabase boundary.
-- [x] SHA-256 integrity checks, scan-state gating, quarantine and scheduled rescan source.
-- [x] Authenticated cloud-scanner adapter validates scanner readiness, signature freshness and exact uploaded-byte digest.
+- [x] Built-in PDF/JPEG/PNG format, structure and SHA-256 validation; private evidence review and quarantine remain available without an external scanner.
+- [x] Optional authenticated cloud-scanner adapter remains for a future advanced deployment, but it is not required for the university demonstration. Built-in validation is explicitly not antivirus.
 - [x] GraphHopper road-distance/duration estimates with bounded provider responses.
 - [x] Existing AI triage and incident intelligence remain integrated with the existing application.
 
@@ -49,12 +49,19 @@ PR: #53 — keep OPEN and DRAFT.
 
 ## Remaining implementation / acceptance work
 
-1. [blocked] Production malware scanning: the authenticated cloud-scanner adapter is implemented, but no approved scanner endpoint and credentials exist inside the Vercel + Supabase-only footprint. Production evidence upload remains fail-closed until a compatible scanner is approved and configured. Local ClamAV is development-only.
-2. [pending] Verify SMTP authentication and actual invitation email delivery. Read-only Vercel inventory now shows all six SMTP configuration entries in both Preview and Production; secret values were not decrypted, no credentials were changed, and no email was sent.
-3. [pending] Confirm private evidence bucket policy, encryption-at-rest settings and provider-backed upload/download behavior.
-4. [pending] Confirm Vercel Preview/Production environment separation and runtime connectivity without exposing secrets.
-5. [pending] Complete browser, integration, performance, reliability and operational acceptance in an approved non-production environment when checks are authorized.
-6. [pending] Confirm agency identity and operating agreements before representing any organization as a real authorized emergency-service partner.
+1. [pending] Confirm existing Supabase private-bucket credentials and provider-backed evidence upload/download. This uses the already provisioned project; no paid scanner or new provider is required.
+2. [optional] Verify SMTP delivery. Invitation creation already has a private one-time token fallback, so email delivery is not required for the university demonstration.
+3. [pending] Confirm Vercel Preview/Production environment separation and runtime connectivity without exposing secrets.
+4. [pending] Complete browser and integration acceptance when explicitly requested; no tests/builds/QA have been run under the current instruction.
+5. [out of demo scope] Real agency identity and operating agreements. Government/agency planning remains clearly labelled as a concept and no external agency is represented as connected.
+
+## University demonstration scope — 2027-01-02
+
+- The project is being kept at a practical university-presentation level, not advanced production certification.
+- External malware-scanning services, paid scanner hosting, Cloud Run/GCP, independent backup/DR, managed key escrow, real agency agreements and other advanced integrations are not demo requirements.
+- Evidence uploads use built-in PDF/JPEG/PNG format, structure and SHA-256 checks. The UI states that these checks are not antivirus protection; they do not guarantee a file is malware-free.
+- SMTP is optional. If email delivery is unavailable, organization invitations still provide a one-time private token for manual sharing.
+- Optional real-time gateway, routing provider and advanced cloud-scanner adapters do not block the core university demo; existing REST polling and built-in validation remain the fallbacks.
 
 ## Latest implementation notes
 
