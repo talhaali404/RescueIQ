@@ -3078,14 +3078,15 @@ def install_organization_network(
             return json_error("A valid device bearer token is required.", 401)
         raw_after = request.args.get("after_id", "0")
         raw_offer_after = request.args.get("after_offer_id", "0")
-        if (not raw_after.isascii() or not raw_after.isdecimal() or len(raw_after) > 19
-                or not raw_offer_after.isascii() or not raw_offer_after.isdecimal()
-                or len(raw_offer_after) > 19):
-            return json_error("Dispatch and offer cursors must be non-negative 64-bit decimal integers.")
-        after_id = int(raw_after)
-        after_offer_id = int(raw_offer_after)
-        if after_id > 9223372036854775807 or after_offer_id > 9223372036854775807:
-            return json_error("Dispatch or offer cursor exceeds the supported 64-bit range.")
+        raw_status_after = request.args.get("after_status_id", "9223372036854775807")
+        cursors = (raw_after, raw_offer_after, raw_status_after)
+        if any(not value.isascii() or not value.isdecimal() or len(value) > 19
+               for value in cursors):
+            return json_error("Dispatch, offer and status cursors must be non-negative 64-bit decimal integers.")
+        after_id, after_offer_id, after_status_id = map(int, cursors)
+        if any(value > 9223372036854775807 for value in
+               (after_id, after_offer_id, after_status_id)):
+            return json_error("Dispatch, offer or status cursor exceeds the supported 64-bit range.")
         token_hash = hashlib.sha256(supplied_token.encode("utf-8")).hexdigest()
         with connect() as db:
             if not lock_device_scope(db, device_id, token_hash):
@@ -3132,15 +3133,21 @@ def install_organization_network(
                        dr.unit_id, i.status AS incident_status
                 FROM dispatch_requests dr
                 JOIN incidents i ON i.id=dr.incident_id
-                WHERE dr.organization_id=?
-                ORDER BY dr.id DESC LIMIT 100
-            """, (device["organization_id"],)).fetchall()
+                WHERE dr.organization_id=? AND dr.id<?
+                ORDER BY dr.id DESC LIMIT 101
+            """, (device["organization_id"], after_status_id)).fetchall()
         has_more = len(rows) > 20
         selected = rows[:20]
         next_after = selected[-1]["dispatch_id"] if selected else after_id
         has_more_offers = len(offer_rows) > 20
         selected_offers = offer_rows[:20]
         next_offer_after = selected_offers[-1]["offer_id"] if selected_offers else after_offer_id
+        has_more_offer_statuses = len(offer_status_rows) > 100
+        selected_offer_statuses = offer_status_rows[:100]
+        next_status_after = (
+            selected_offer_statuses[-1]["offer_id"]
+            if selected_offer_statuses else after_status_id
+        )
         response = jsonify({
             "device_id": device_id,
             "unit_id": device["unit_id"],
@@ -3150,7 +3157,9 @@ def install_organization_network(
             "pending_offers": [dict(row) for row in selected_offers],
             "next_offer_after_id": next_offer_after,
             "has_more_offers": has_more_offers,
-            "offer_statuses": [dict(row) for row in offer_status_rows],
+            "offer_statuses": [dict(row) for row in selected_offer_statuses],
+            "next_status_after_id": next_status_after,
+            "has_more_offer_statuses": has_more_offer_statuses,
             "dispatch_acceptance_required": "human_dispatcher_confirmation_already_recorded",
             "offer_decision_required": "authorized_human_organization_membership",
         })
