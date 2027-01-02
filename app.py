@@ -4035,11 +4035,20 @@ def health_ready():
                 }
                 if RATE_LIMIT_STORAGE_URI.startswith("rescueiq-postgres://"):
                     required_tables.add("rate_limit_counters")
+                # information_schema.tables filters rows by the current
+                # role's table privileges. The tenant runtime role deliberately
+                # has no privileges on legacy core tables, so use PostgreSQL's
+                # catalog for metadata-only readiness checks instead of granting
+                # unnecessary access to those tables.
                 existing_tables = {
                     row["table_name"]
                     for row in db.execute("""
-                        SELECT table_name FROM information_schema.tables
-                        WHERE table_schema = current_schema()
+                        SELECT relation.relname AS table_name
+                        FROM pg_catalog.pg_class AS relation
+                        JOIN pg_catalog.pg_namespace AS namespace
+                          ON namespace.oid = relation.relnamespace
+                        WHERE namespace.nspname = 'public'
+                          AND relation.relkind IN ('r', 'p')
                     """).fetchall()
                 }
                 missing = required_tables - existing_tables
