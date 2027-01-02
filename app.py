@@ -2502,8 +2502,8 @@ def forgot_password():
                         # Leave the token unusable if delivery failed.
                         with connect() as db:
                             db.execute(
-                                "SELECT rescueiq_private.consume_password_reset_token(?, ?, ?)",
-                                (issued_hash, "invalidated-by-delivery-failure", utc_text()),
+                                "SELECT rescueiq_private.invalidate_password_reset_token(?, ?)",
+                                (issued_hash, utc_text()),
                             )
                     else:
                         with connect() as db:
@@ -2526,9 +2526,10 @@ def reset_password(token):
     with connect() as db:
         if USE_POSTGRES:
             valid_token = db.execute(
-                "SELECT id FROM password_reset_tokens WHERE token_hash=? AND used_at IS NULL AND expires_at>?",
+                "SELECT rescueiq_private.password_reset_token_is_valid(?, ?) AS is_valid",
                 (token_hash, utc_text()),
             ).fetchone()
+            valid_token = valid_token if valid_token and valid_token["is_valid"] else None
         else:
             valid_token = _valid_password_reset_token(db, token)
     if not valid_token:
