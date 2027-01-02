@@ -95,6 +95,42 @@ BEGIN
 END
 $function$;
 
+CREATE OR REPLACE FUNCTION rescueiq_private.password_reset_token_is_valid(target_token_hash TEXT, target_now TEXT)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+    SELECT EXISTS (
+        SELECT 1 FROM public.password_reset_tokens
+         WHERE token_hash = target_token_hash
+           AND used_at IS NULL
+           AND expires_at > target_now
+    )
+$function$;
+
+CREATE OR REPLACE FUNCTION rescueiq_private.invalidate_password_reset_token(target_token_hash TEXT, target_now TEXT)
+RETURNS VOID
+LANGUAGE sql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+    UPDATE public.password_reset_tokens
+       SET used_at = target_now
+     WHERE token_hash = target_token_hash AND used_at IS NULL
+$function$;
+
+REVOKE ALL ON FUNCTION rescueiq_private.password_reset_token_is_valid(TEXT, TEXT)
+    FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION rescueiq_private.invalidate_password_reset_token(TEXT, TEXT)
+    FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION rescueiq_private.password_reset_token_is_valid(TEXT, TEXT)
+    TO rescueiq_app_runtime;
+GRANT EXECUTE ON FUNCTION rescueiq_private.invalidate_password_reset_token(TEXT, TEXT)
+    TO rescueiq_app_runtime;
+
 REVOKE ALL ON FUNCTION rescueiq_private.issue_password_reset_token(TEXT, TEXT, TEXT, TEXT)
     FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION rescueiq_private.consume_password_reset_token(TEXT, TEXT, TEXT)
