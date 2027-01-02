@@ -176,6 +176,7 @@ DROP POLICY IF EXISTS rescueiq_runtime_org_select ON public.organizations;
 CREATE POLICY rescueiq_runtime_org_select ON public.organizations FOR SELECT TO rescueiq_app_runtime
 USING (
     rescueiq_private.has_org_access(id)
+    OR rescueiq_private.can_accept_org_invitation(id)
     OR EXISTS (
         SELECT 1 FROM public.organization_units u
         WHERE u.organization_id = id
@@ -189,6 +190,7 @@ DROP POLICY IF EXISTS rescueiq_runtime_org_update ON public.organizations;
 CREATE POLICY rescueiq_runtime_org_update ON public.organizations FOR UPDATE TO rescueiq_app_runtime
 USING (
     rescueiq_private.has_org_role(id, ARRAY['OWNER','ADMIN'])
+    OR rescueiq_private.can_accept_org_invitation(id)
     OR EXISTS (
         SELECT 1 FROM public.organization_units u
         WHERE u.organization_id = id
@@ -197,6 +199,7 @@ USING (
 )
 WITH CHECK (
     rescueiq_private.has_org_role(id, ARRAY['OWNER','ADMIN'])
+    OR rescueiq_private.can_accept_org_invitation(id)
     OR EXISTS (
         SELECT 1 FROM public.organization_units u
         WHERE u.organization_id = id
