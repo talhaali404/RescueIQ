@@ -481,6 +481,32 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     )
     assert oversized_organization_filter.status_code == 403
 
+    # Dispatch inbox filtering is organization-scoped and reports totals over
+    # the full matching set rather than only the current page.
+    filtered_inbox = client.get(
+        f"/api/network/dispatch-requests?organization_id={organization_id}"
+        "&q=Please%20review&status=PENDING&limit=1&offset=0"
+    )
+    assert filtered_inbox.status_code == 200
+    assert filtered_inbox.get_json()["pagination"]["total_count"] == 1
+    assert filtered_inbox.get_json()["dispatch_requests"][0]["id"] == request_id
+    empty_inbox = client.get(
+        f"/api/network/dispatch-requests?organization_id={organization_id}"
+        "&q=does-not-match&status=ALL"
+    )
+    assert empty_inbox.status_code == 200
+    assert empty_inbox.get_json()["pagination"]["total_count"] == 0
+    assert empty_inbox.get_json()["dispatch_requests"] == []
+    invalid_inbox_status = client.get(
+        f"/api/network/dispatch-requests?organization_id={organization_id}&status=UNKNOWN"
+    )
+    assert invalid_inbox_status.status_code == 400
+    unrelated_inbox = unrelated_client.get(
+        f"/api/network/dispatch-requests?organization_id={organization_id}"
+    )
+    assert unrelated_inbox.status_code == 403
+
+
     accepted = client.post(
         f"/api/network/dispatch-requests/{request_id}/decision",
         json={"decision": "ACCEPT", "note": "Unit available for dispatcher coordination."},
