@@ -102,12 +102,17 @@ def test_database_initialization():
 
 def test_nearest_fire_team():
     with rescueiq.connect() as db:
+        db.execute("""
+            INSERT INTO response_teams(team_name, team_type, latitude, longitude, status)
+            VALUES (?, ?, ?, ?, ?)
+        """, ("Test Fire Brigade", "Fire Brigade", 25.3960, 68.3578, "Available"))
         team = rescueiq.find_nearest_available_team(
             db, 25.3960, 68.3578, "Fire"
         )
 
     assert team is not None
     assert team["team_type"] == "Fire Brigade"
+    assert team["team_name"] == "Test Fire Brigade"
 
 
 def test_invalid_category_has_no_team():
@@ -217,6 +222,10 @@ def test_response_team_delete_is_blocked_while_active(monkeypatch):
         session["name"] = "Test Admin"
 
     with rescueiq.connect() as db:
+        db.execute("""
+            INSERT INTO response_teams(team_name, team_type, latitude, longitude, status)
+            VALUES ('Response Team A', 'Medical Unit', 25.3960, 68.3578, 'Available')
+        """)
         db.execute("""
             INSERT INTO incidents(
                 title, description, category, severity, priority, location,
