@@ -341,3 +341,10 @@
 .nen-live-status-breakdown .nen-audit-table{min-width:360px}
 .nen-live-status-breakdown .nen-audit-table td:last-child{text-align:right;font-variant-numeric:tabular-nums;color:#8ee1e7}
 }
+
+@media(min-width:901px){
+.nen-live-dispatch .nen-audit-table td:last-child{min-width:220px}
+.nen-live-dispatch .nen-audit-table td:last-child .nen-action-btn{margin:3px 5px 3px 0;white-space:nowrap}
+.nen-live-dispatch .nen-audit-table td:last-child small{display:block;margin:3px 0;color:#91adbd;font-size:9px}
+.nen-live-dispatch .nen-audit-table td:last-child select{max-width:180px;min-width:145px;margin:3px 5px 3px 0}
+}
