@@ -229,7 +229,8 @@ CREATE TABLE IF NOT EXISTS public.organization_evidence (
     scan_claimed_at TEXT,
     scan_provider TEXT,
     scan_signature_version TEXT,
-    scan_signature_updated_at TEXT
+    scan_signature_updated_at TEXT,
+    content_bytes BYTEA
 );
 
 ALTER TABLE public.organization_evidence
