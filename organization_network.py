@@ -1363,19 +1363,33 @@ def install_organization_network(
                     ).fetchone()
                 if not evidence_organization(db, organization_id):
                     raise PermissionError("Organization access changed during upload.")
-                row = db.execute("""
-                    INSERT INTO organization_evidence(
-                        organization_id, uploaded_by, object_key, original_filename,
-                        content_type, size_bytes, sha256, status, created_at, scan_status, scanned_at,
-                        scan_provider, scan_signature_version, scan_signature_updated_at, content_bytes
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?, ?, ?, ?, ?) RETURNING id
-                """, (organization_id, session["user_id"], object_key, original,
-                      content_type, size, digest, utc_text(),
-                      initial_scan_status, initial_scanned_at,
-                      _scan_metadata(scan_result).get("provider"),
-                      _scan_metadata(scan_result).get("signature_version"),
-                      _scan_metadata(scan_result).get("signature_updated_at"),
-                      content_bytes)).fetchone()
+                if storage_client is None:
+                    row = db.execute("""
+                        INSERT INTO organization_evidence(
+                            organization_id, uploaded_by, object_key, original_filename,
+                            content_type, size_bytes, sha256, status, created_at, scan_status, scanned_at,
+                            scan_provider, scan_signature_version, scan_signature_updated_at, content_bytes
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?, ?, ?, ?, ?) RETURNING id
+                    """, (organization_id, session["user_id"], object_key, original,
+                          content_type, size, digest, utc_text(),
+                          initial_scan_status, initial_scanned_at,
+                          _scan_metadata(scan_result).get("provider"),
+                          _scan_metadata(scan_result).get("signature_version"),
+                          _scan_metadata(scan_result).get("signature_updated_at"),
+                          content_bytes)).fetchone()
+                else:
+                    row = db.execute("""
+                        INSERT INTO organization_evidence(
+                            organization_id, uploaded_by, object_key, original_filename,
+                            content_type, size_bytes, sha256, status, created_at, scan_status, scanned_at,
+                            scan_provider, scan_signature_version, scan_signature_updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?, ?, ?, ?) RETURNING id
+                    """, (organization_id, session["user_id"], object_key, original,
+                          content_type, size, digest, utc_text(),
+                          initial_scan_status, initial_scanned_at,
+                          _scan_metadata(scan_result).get("provider"),
+                          _scan_metadata(scan_result).get("signature_version"),
+                          _scan_metadata(scan_result).get("signature_updated_at"))).fetchone()
                 if record_audit_event:
                     record_audit_event(db, "organization.evidence_uploaded", "organization_evidence", row[0],
                                        {"organization_id": organization_id, "size_bytes": size,
@@ -1487,7 +1501,7 @@ def install_organization_network(
             lock_clause = " FOR UPDATE" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
             evidence = db.execute(f"""
                 SELECT id, organization_id, object_key, size_bytes, sha256, status,
-                       scan_token, scan_claimed_at, content_bytes
+                       scan_token, scan_claimed_at
                 FROM organization_evidence WHERE id=?{lock_clause}
             """, (evidence_id,)).fetchone()
             if not evidence:
@@ -1519,8 +1533,14 @@ def install_organization_network(
 
         try:
             if str(evidence["object_key"]).startswith("database://"):
-                raw = bytes(evidence["content_bytes"] or b"")
-                storage_metadata_mismatch = evidence["content_bytes"] is None
+                with connect() as db:
+                    content_row = db.execute(
+                        "SELECT content_bytes FROM organization_evidence WHERE id=?",
+                        (evidence_id,),
+                    ).fetchone()
+                stored_bytes = content_row["content_bytes"] if content_row else None
+                raw = bytes(stored_bytes or b"")
+                storage_metadata_mismatch = stored_bytes is None
             else:
                 _, bucket, client = _evidence_store()
                 response = client.get_object(Bucket=bucket, Key=evidence["object_key"])
@@ -1629,7 +1649,7 @@ def install_organization_network(
         with connect() as db:
             evidence = db.execute("""
                 SELECT id, organization_id, object_key, original_filename, content_type,
-                       size_bytes, sha256, scan_status, status, content_bytes
+                       size_bytes, sha256, scan_status, status
                 FROM organization_evidence WHERE id=?
             """, (evidence_id,)).fetchone()
             if not evidence or not evidence_organization(db, evidence["organization_id"]):
@@ -1638,8 +1658,14 @@ def install_organization_network(
                 return json_error("Evidence is quarantined pending successful file and integrity validation.", 423)
         try:
             if str(evidence["object_key"]).startswith("database://"):
-                raw = bytes(evidence["content_bytes"] or b"")
-                storage_metadata_mismatch = evidence["content_bytes"] is None
+                with connect() as db:
+                    content_row = db.execute(
+                        "SELECT content_bytes FROM organization_evidence WHERE id=?",
+                        (evidence_id,),
+                    ).fetchone()
+                stored_bytes = content_row["content_bytes"] if content_row else None
+                raw = bytes(stored_bytes or b"")
+                storage_metadata_mismatch = stored_bytes is None
             else:
                 _, bucket, client = _evidence_store()
                 stored = client.get_object(Bucket=bucket, Key=evidence["object_key"])
