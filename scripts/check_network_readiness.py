@@ -63,6 +63,15 @@ def check_storage() -> tuple[bool, str]:
     access = os.environ.get("RESCUEIQ_EVIDENCE_S3_ACCESS_KEY_ID", "").strip() or None
     secret = os.environ.get("RESCUEIQ_EVIDENCE_S3_SECRET_ACCESS_KEY", "") or None
 
+    # A partially specified Supabase endpoint is a configuration error,
+    # not a reason to silently fall back to PostgreSQL. This catches missing
+    # project-region/endpoint settings while preserving the database fallback
+    # when optional S3 credentials are simply not provisioned.
+    if provider == "supabase" and bucket and endpoint and not region:
+        return False, "Supabase Storage project region is required when an endpoint and bucket are configured"
+    if provider == "supabase" and bucket and region and not endpoint:
+        return False, "Supabase Storage HTTPS endpoint is required when a bucket and region are configured"
+
     # The university demo does not require Supabase Storage S3 keys. If the
     # optional provider is not fully configured, verify the existing database
     # fallback column instead of failing the preflight.
