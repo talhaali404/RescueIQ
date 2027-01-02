@@ -60,5 +60,41 @@
 </div>
 {% endblock %}
 {% block scripts %}<script>
-function toggleTeamEdit(id){const form=document.getElementById('team-edit-'+id);form.classList.toggle('open');}
+function toggleTeamEdit(id){
+ const form=document.getElementById('team-edit-'+id);
+ if(form)form.classList.toggle('open');
+}
+(()=>{
+ const grid=document.getElementById('teamGrid');
+ const search=document.getElementById('teamSearch');
+ const status=document.getElementById('teamStatusFilter');
+ const type=document.getElementById('teamTypeFilter');
+ const count=document.getElementById('teamFilterCount');
+ if(!grid||!search||!status||!type||!count)return;
+ const cards=Array.from(grid.querySelectorAll('.team-card'));
+ const empty=document.createElement('p');
+ empty.className='empty team-filter-empty';
+ empty.hidden=true;
+ empty.textContent='No response units match these filters.';
+ grid.appendChild(empty);
+ const applyFilters=()=>{
+  const query=search.value.trim().toLocaleLowerCase();
+  const selectedStatus=status.value.toLocaleLowerCase();
+  const selectedType=type.value.toLocaleLowerCase();
+  let visible=0;
+  cards.forEach(card=>{
+   const matches=(!query||card.textContent.toLocaleLowerCase().includes(query))
+    &&(!selectedStatus||(card.dataset.status||'').toLocaleLowerCase()===selectedStatus)
+    &&(!selectedType||(card.dataset.type||'').toLocaleLowerCase()===selectedType);
+   card.hidden=!matches;
+   if(matches)visible++;
+  });
+  empty.hidden=visible!==0||cards.length===0;
+  count.textContent='Showing '+visible+' of '+cards.length+' units';
+ };
+ search.addEventListener('input',applyFilters);
+ status.addEventListener('change',applyFilters);
+ type.addEventListener('change',applyFilters);
+ applyFilters();
+})();
 </script>{% endblock %}
