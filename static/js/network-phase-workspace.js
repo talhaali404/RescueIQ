@@ -62,10 +62,6 @@ const securityChecks=[...root.querySelectorAll('.nen-security-check')];
 function updateSecurityProgress(){const done=securityChecks.filter(item=>item.checked).length;$('nenSecurityProgress').textContent=done+' / '+securityChecks.length+' reviewed';$('nenSecurityProgress').setAttribute('aria-label',done+' of '+securityChecks.length+' security acceptance requirements reviewed');}
 securityChecks.forEach(item=>item.addEventListener('change',updateSecurityProgress));
 updateSecurityProgress();
-$('nenAuditExport')?.addEventListener('click',()=>{const safeCell=value=>{const text=String(value).trim(),protectedText=/^[=+\-@\t\r]/.test(text)?"'"+text:text;return '"'+protectedText.replace(/"/g,'""')+'"';};const rows=[...$('nenAuditRows').querySelectorAll('tr:not([hidden])')].map(row=>[...row.cells].map(cell=>safeCell(cell.textContent)).join(','));if(!rows.length)return;const csv=['Event,Actor,Resource,Result,Time',...rows].join('\r\n');const url=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8;'}));const link=document.createElement('a');link.href=url;link.download='rescueiq-sample-audit.csv';link.hidden=true;root.append(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);});
-function filterAuditRows(){const q=($('nenAuditSearch')?.value||'').trim().toLowerCase(),type=$('nenAuditType')?.value||'';let visible=0;$('nenAuditRows').querySelectorAll('tr').forEach(row=>{const show=(!q||row.textContent.toLowerCase().includes(q))&&(!type||row.dataset.eventType===type);row.hidden=!show;if(show)visible++;});$('nenAuditEmpty').hidden=visible>0;$('nenAuditResultCount').textContent=visible+' sample '+(visible===1?'event':'events')+' shown';$('nenAuditExport').disabled=visible===0;$('nenAuditExport').title=visible?'Export the visible sample audit rows':'No visible audit rows to export';}
-$('nenAuditSearch')?.addEventListener('input',filterAuditRows);
-$('nenAuditType')?.addEventListener('change',filterAuditRows);
-filterAuditRows();
+
 tabs.forEach(tab=>{tab.setAttribute('aria-selected',String(tab.classList.contains('is-active')));tab.tabIndex=tab.classList.contains('is-active')?0:-1;});
 })();
