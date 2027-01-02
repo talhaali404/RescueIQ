@@ -1294,7 +1294,7 @@ def install_organization_network(
             except EvidenceMalwareScanUnavailable:
                 return json_error("Built-in evidence validation is unavailable; upload was not stored.", 503)
             if _scan_verdict(scan_result) != "CLEAN":
-                return json_error("The uploaded document failed file validation and was not stored.", 400)
+                return json_error("The uploaded document was flagged by file validation and was not stored.", 400)
             initial_scan_status = "CLEAN"
             initial_scanned_at = utc_text()
             object_prefix = "private/organization-evidence"
@@ -3125,8 +3125,8 @@ def install_organization_network(
                 JOIN organizations o ON o.id=u.organization_id
                 WHERE d.id=? AND d.token_hash=?
             """, (device_id, token_hash)).fetchone()
-            if not device:
-                return json_error("Device credential is invalid.", 401)
+            if not device or device["status"] != "ACTIVE" or device["revoked_at"]:
+                return json_error("Device credential is invalid or revoked.", 401)
             if device["organization_status"] != "ACTIVE":
                 return json_error("Device telemetry is disabled while the organization is not active.", 403)
         response = jsonify({
