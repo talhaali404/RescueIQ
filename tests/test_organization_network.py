@@ -477,16 +477,15 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     assert received.status_code == 200
     assert received.get_json()["dispatch_requests"][0]["status"] == "PENDING"
 
-    # The filtered total must count all matches, not just the requested page.
-    for index in range(2):
-        extra_incident = rescueiq.create_incident_for_test if hasattr(rescueiq, "create_incident_for_test") else None
-        with rescueiq.connect() as db:
-            extra = db.execute("""
+    # The filtered total must count all matching offers, not just one page.
+    with rescueiq.connect() as db:
+        for index in range(2):
+            db.execute("""
                 INSERT INTO dispatch_requests(
                     incident_id, organization_id, requested_by, status, message, created_at
-                ) VALUES (?, ?, ?, 'PENDING', ?, ?) RETURNING id
-            """, (incident_id, organization_id, user_id, f"Please review follow-up {index}", rescueiq.utc_text())).fetchone()
-        assert extra is not None
+                ) VALUES (?, ?, ?, 'PENDING', ?, ?)
+            """, (incident_id, organization_id, user_id, f"Please review follow-up {index}", rescueiq.utc_text()))
+
     filtered_inbox = client.get(
         f"/api/network/dispatch-requests?organization_id={organization_id}"
         "&q=Please%20review&status=PENDING&limit=1&offset=0"
