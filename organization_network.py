@@ -2250,6 +2250,8 @@ def install_organization_network(
             """, (invitation_id, organization_id)).fetchone()
             if not invitation:
                 return json_error("Organization invitation not found.", 404)
+            if actor["member_role"] == "ADMIN" and invitation["member_role"] == "ADMIN":
+                return json_error("Only the organization owner can revoke administrator invitations.", 403)
             if invitation["accepted_at"] is not None:
                 return json_error("An accepted invitation cannot be revoked; revoke the membership instead.", 409)
             if invitation["revoked_at"] is not None:
