@@ -245,3 +245,7 @@
 /* Phase 05 selected agency readiness card */
 .nen-agency-card.is-selected{border-color:#3b9db0;background:linear-gradient(135deg,rgba(24,92,112,.22),rgba(8,27,42,.96));box-shadow:0 0 0 1px rgba(59,157,176,.12) inset}
 .nen-agency-card.is-selected button{border-color:#4aa6b8;color:#dffaff}
+
+/* Phase 02 operator review draft actions */
+.nen-review-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
+.nen-review-actions .nen-action-btn{font-size:8px;padding:7px 10px}
