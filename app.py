@@ -4186,21 +4186,38 @@ def health_ready():
         if rate_limit_redis is not None:
             rate_limit_redis.ping()
 
-        # Evidence validation and the no-cost database fallback use the existing
-        # application database; no external scanner or object-storage service is
-        # required. PostgreSQL needs migration 019 before the BYTEA fallback is
-        # usable, so report that feature gate without taking core APIs offline.
-        with connect() as db:
-            evidence_validation_ready = bool(db.execute(
-                """
-                SELECT EXISTS (
-                    SELECT 1 FROM information_schema.columns
-                    WHERE table_schema = 'public'
-                      AND table_name = 'organization_evidence'
-                      AND column_name = 'content_bytes'
-                )
-                """
-            ).fetchone()[0]) if USE_POSTGRES else True
+        # Evidence validation needs no antivirus provider. Existing Supabase
+        # Storage may be used when fully configured; otherwise the no-cost
+        # database fallback requires migration 019 on PostgreSQL.
+        storage_configured = (
+            os.environ.get("RESCUEIQ_EVIDENCE_STORAGE_PROVIDER", "").strip().lower() == "supabase"
+            and all(os.environ.get(name, "").strip() for name in (
+                "RESCUEIQ_EVIDENCE_S3_BUCKET",
+                "RESCUEIQ_EVIDENCE_S3_ENDPOINT_URL",
+                "RESCUEIQ_EVIDENCE_S3_REGION",
+                "RESCUEIQ_EVIDENCE_S3_ACCESS_KEY_ID",
+                "RESCUEIQ_EVIDENCE_S3_SECRET_ACCESS_KEY",
+            ))
+        )
+        if storage_configured:
+            evidence_validation_ready = "supabase_storage_configured"
+        elif USE_POSTGRES:
+            with connect() as db:
+                has_database_fallback = bool(db.execute(
+                    """
+                    SELECT EXISTS (
+                        SELECT 1 FROM information_schema.columns
+                        WHERE table_schema = 'public'
+                          AND table_name = 'organization_evidence'
+                          AND column_name = 'content_bytes'
+                    )
+                    """
+                ).fetchone()[0])
+            evidence_validation_ready = (
+                "database_fallback" if has_database_fallback else "migration_required"
+            )
+        else:
+            evidence_validation_ready = "database_fallback"
     except Exception:
         app.logger.exception("RescueIQ readiness check failed.")
         response = jsonify({"status": "not_ready"})
@@ -4209,7 +4226,7 @@ def health_ready():
         response_payload = {"status": "ready"}
         if evidence_validation_ready is not None:
             response_payload["features"] = {
-                "evidence_validation": "ready" if evidence_validation_ready else "migration_required"
+                "evidence_validation": evidence_validation_ready
             }
         response = jsonify(response_payload)
     response.headers["Cache-Control"] = "no-store, max-age=0"
