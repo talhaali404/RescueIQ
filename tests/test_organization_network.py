@@ -509,6 +509,22 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     )
     assert unrelated_inbox.status_code == 403
 
+    # Active members with read-only roles must not see dispatch messages or
+    # response notes; the UI and backend now share the same role boundary.
+    viewer_id = _create_user()
+    with rescueiq.connect() as db:
+        db.execute(
+            "INSERT INTO organization_members(organization_id, user_id, member_role, status, created_at) "
+            "VALUES (?, ?, 'VIEWER', 'ACTIVE', ?)",
+            (organization_id, viewer_id, rescueiq.utc_text()),
+        )
+    viewer = rescueiq.app.test_client()
+    _session(viewer, viewer_id, "user", "Network Viewer")
+    viewer_dispatch_access = viewer.get(
+        f"/api/network/dispatch-requests?organization_id={organization_id}"
+    )
+    assert viewer_dispatch_access.status_code == 403
+
     oversized_organization_filter = client.get(
         "/api/network/dispatch-requests?organization_id=9223372036854775808"
     )
