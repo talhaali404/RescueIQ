@@ -21,7 +21,8 @@ def test_database_outage_keeps_liveness_up_but_readiness_down_and_recovers(monke
     monkeypatch.setattr(rescueiq, "connect", original_connect)
     ready_recovered = client.get("/health/ready")
     assert ready_recovered.status_code == 200
-    assert ready_recovered.get_json() == {"status": "ready"}
+    assert ready_recovered.get_json()["status"] == "ready"
+    assert ready_recovered.get_json()["features"]["evidence_validation"] == "database_fallback"
 
 
 def test_redis_outage_marks_readiness_down_then_recovers(monkeypatch):
@@ -46,7 +47,8 @@ def test_redis_outage_marks_readiness_down_then_recovers(monkeypatch):
     probe.available = True
     recovered = client.get("/health/ready")
     assert recovered.status_code == 200
-    assert recovered.get_json() == {"status": "ready"}
+    assert recovered.get_json()["status"] == "ready"
+    assert recovered.get_json()["features"]["evidence_validation"] == "database_fallback"
 
 
 def test_readiness_fails_when_drone_simulation_database_is_missing(monkeypatch, tmp_path):
@@ -69,7 +71,8 @@ def test_readiness_fails_when_drone_simulation_database_is_missing(monkeypatch, 
 
     recovered = client.get("/health/ready")
     assert recovered.status_code == 200
-    assert recovered.get_json() == {"status": "ready"}
+    assert recovered.get_json()["status"] == "ready"
+    assert recovered.get_json()["features"]["evidence_validation"] == "database_fallback"
 
 
 def test_readiness_fails_when_butterfly_schema_is_incomplete(monkeypatch, tmp_path):
