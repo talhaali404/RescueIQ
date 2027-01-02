@@ -142,3 +142,15 @@ PR: #53 — keep OPEN and DRAFT.
 - GitHub Actions test run for the test commit was cancelled before jobs started; the latest source commit has a new test workflow queued. Browser E2E and full integration acceptance have not completed.
 - No deployment exists for the current feature-branch head. The latest Vercel deployments are from earlier commits; no deployment was triggered. Hosted Preview acceptance is therefore still pending.
 - Supabase's live catalog currently reports 29/29 public base tables with RLS enabled, 12 core Network tables present, and the escalation function pinned to `search_path=pg_catalog, public`. These checks do not establish tenant-aware RLS, which remains a separate security limitation.
+
+## Verified branch status — 2027-01-02 (latest commit)
+
+- Latest feature-branch commit: `5c74faccdd1eebc27ba5b6d8e9ea2af4271120b7`.
+- All GitHub Actions workflows on this exact commit completed successfully: both RescueIQ test runs (including PostgreSQL migration/runtime and ML-enabled coverage), Browser E2E, CodeQL, Cloud Infrastructure, Production Hardening, Production verification, and Visual capture.
+- The PostgreSQL tenant-visibility isolation test now passes after fixtures were moved to the trusted setup path and tenant reads were verified separately through the non-bypass runtime role.
+- Migration `020_tenant_aware_runtime_rls.sql` is committed in the feature branch but has **not** been applied to the live Supabase project. No live schema changes were made by migration 020.
+- PR #53 remains OPEN and DRAFT. Its description reflects the latest branch head and passing CI.
+- The existing Preview deployment still serves earlier commit `507bdf75f47903e6b6766d1e559987f333e3025f`; the latest feature branch has not been deployed. Production remains unchanged.
+- Authenticated hosted Preview acceptance (Network onboarding, evidence upload, rescan and download) remains pending because the current branch head has no approved Preview deployment. No authenticated write actions were performed.
+- Live migration 020 review/application, merge and deployment remain gated on explicit owner approval.
+- Current code-source estimates: frontend 99%, backend 99%, integration 98%, overall 97%. These are estimates, not hosted acceptance or production-certification claims.
