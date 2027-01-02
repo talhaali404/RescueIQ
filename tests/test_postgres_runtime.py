@@ -159,7 +159,7 @@ def test_tenant_rls_filters_organizations_by_request_user():
             db.execute("""
                 INSERT INTO organization_members(
                     organization_id, user_id, member_role, status, created_at
-                ) VALUES (?, ?, 'OWNER', 'ACTIVE', '2027-01-02T00:00:00+00:00')
+                ) VALUES (?, ?, 'OWNER', 'PENDING', '2027-01-02T00:00:00+00:00')
             """, (organization_id, user_id))
 
         db.execute(
