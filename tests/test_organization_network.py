@@ -478,13 +478,24 @@ def test_organization_registration_requires_document_review_and_dispatcher_confi
     assert received.get_json()["dispatch_requests"][0]["status"] == "PENDING"
 
     # The filtered total must count all matching offers, not just one page.
+    # Dispatch requests are unique per incident/organization, so use two
+    # separate incidents rather than inserting duplicate offers for one incident.
     with rescueiq.connect() as db:
         for index in range(2):
+            followup_incident = db.execute("""
+                INSERT INTO incidents(
+                    title, description, category, severity, priority, location,
+                    latitude, longitude, status, created_at
+                ) VALUES (?, ?, 'Medical', 'Low', 10, 'Hyderabad',
+                          25.40, 68.36, 'Pending', ?) RETURNING id
+            """, (f"Follow-up network incident {index}", "Pagination test incident.",
+                  rescueiq.utc_text())).fetchone()
             db.execute("""
                 INSERT INTO dispatch_requests(
                     incident_id, organization_id, requested_by, status, message, created_at
                 ) VALUES (?, ?, ?, 'PENDING', ?, ?)
-            """, (incident_id, organization_id, user_id, f"Please review follow-up {index}", rescueiq.utc_text()))
+            """, (followup_incident[0], organization_id, user_id,
+                  f"Please review follow-up {index}", rescueiq.utc_text()))
 
     filtered_inbox = client.get(
         f"/api/network/dispatch-requests?organization_id={organization_id}"
@@ -844,13 +855,23 @@ def test_evidence_upload_fails_closed_without_storage_and_rejects_unknown_file_t
         content_type="multipart/form-data",
     )
     assert invalid.status_code == 400
-    unavailable = client.post(
+    # Supabase Storage is optional for the university demo. With no S3
+    # credentials, the bounded evidence bytes are stored in the existing DB.
+    fallback_upload = client.post(
         f"/api/network/organizations/{organization_id}/evidence",
-        data={"document": (io.BytesIO(_minimal_pdf_bytes("Storage unavailable test")), "document.pdf")},
+        data={"document": (io.BytesIO(_minimal_pdf_bytes("Database fallback test")), "document.pdf")},
         content_type="multipart/form-data",
     )
-    assert unavailable.status_code == 503
-    assert "key" not in unavailable.get_json()
+    assert fallback_upload.status_code == 201
+    evidence_id = fallback_upload.get_json()["evidence_id"]
+    with rescueiq.connect() as db:
+        saved_evidence = db.execute(
+            "SELECT object_key, content_bytes, sha256 FROM organization_evidence WHERE id=?",
+            (evidence_id,),
+        ).fetchone()
+    assert saved_evidence["object_key"].startswith("database://")
+    assert saved_evidence["content_bytes"]
+    assert saved_evidence["sha256"]
 
 
 def test_evidence_upload_fails_closed_when_malware_scanner_is_unavailable(monkeypatch):
@@ -974,7 +995,7 @@ def test_organization_review_rejects_invalid_state_transition(monkeypatch):
     organization_id = created.get_json()["organization_id"]
     rejected = admin.post(
         f"/api/network/admin/organizations/{organization_id}/review",
-        json={"decision": "REJECT"},
+        json={"decision": "REJECT", "note": "Registration evidence was not accepted."},
     )
     assert rejected.status_code == 200
     reactivate_rejected = admin.post(
