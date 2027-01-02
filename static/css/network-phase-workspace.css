@@ -438,3 +438,9 @@
   .nen-workspace .nen-agency-draft-toolbar .nen-action-btn{min-height:30px;padding:6px 9px;font-size:9px}
   .nen-workspace .nen-agency-draft-toolbar .nen-action-btn:disabled{opacity:.45}
 }
+
+/* Per-user unread conversation indicators — desktop workspace only. */
+@media(min-width:901px){
+  .nen-workspace .nen-chat-thread-copy{flex:1;min-width:0}
+  .nen-workspace .nen-chat-unread{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:#0e7490;color:#ecfeff;font-size:9px;font-weight:800;line-height:1}
+}
