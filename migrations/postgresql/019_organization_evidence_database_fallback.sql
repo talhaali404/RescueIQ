@@ -1,8 +1,8 @@
 -- RescueIQ National Emergency Network
 -- Add bounded database-backed evidence storage for the no-cost university demo.
--- Apply through the approved Supabase migration workflow before deploying code
--- that reads/writes organization_evidence.content_bytes. This file is source-only;
--- it has not been executed against the live project.
+-- Applied to the existing RescueIQ Supabase project on 2027-01-02.
+-- The live nullable BYTEA column was verified after application. Keep this
+-- migration in source control so fresh and existing environments stay aligned.
 
 ALTER TABLE public.organization_evidence
     ADD COLUMN IF NOT EXISTS content_bytes BYTEA;
