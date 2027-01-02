@@ -2820,9 +2820,12 @@ def install_organization_network(
                     WHERE unit_id=? ORDER BY id DESC LIMIT ?
                 )
             """, (device["unit_id"], device["unit_id"], MAX_LOCATION_HISTORY_PER_UNIT))
-        return jsonify({"device_id": device_id, "unit_id": device["unit_id"],
-                        "sequence": sequence, "stored": True,
-                        "updated_current_location": is_current, "recorded_at": recorded_at})
+        response = jsonify({"device_id": device_id, "unit_id": device["unit_id"],
+                            "sequence": sequence, "stored": True,
+                            "updated_current_location": is_current, "recorded_at": recorded_at})
+        response.headers["Cache-Control"] = "no-store, private"
+        response.headers["Pragma"] = "no-cache"
+        return response
 
     @bp.post("/api/network/devices/<int(min=1,max=9223372036854775807):device_id>/locations/batch")
     @network_limit("30 per minute", key_func=device_rate_limit_key)
@@ -2988,12 +2991,15 @@ def install_organization_network(
                     )
                 """, (device["unit_id"], device["unit_id"], MAX_LOCATION_HISTORY_PER_UNIT))
 
-        return jsonify({
+        response = jsonify({
             "device_id": device_id, "unit_id": device["unit_id"],
             "stored_count": len(new_points),
             "duplicate_count": len(prepared) - len(new_points),
             "last_sequence": watermark, "results": results,
         })
+        response.headers["Cache-Control"] = "no-store, private"
+        response.headers["Pragma"] = "no-cache"
+        return response
 
     @bp.get("/api/network/devices/<int(min=1,max=9223372036854775807):device_id>/status")
     @network_limit("180 per minute", methods=("GET",), key_func=device_rate_limit_key)
