@@ -128,7 +128,7 @@
   const count=document.getElementById('incidentFilterCount');
   if(count)count.textContent=visible+' of '+total+' incidents';
   const body=document.getElementById('recentIncidentsBody');
-  if(body){
+  if(body&&window.matchMedia&&window.matchMedia('(min-width: 761px)').matches){
    let noMatches=body.querySelector('#incidentNoMatches');
    if(!noMatches){
     noMatches=document.createElement('tr');
