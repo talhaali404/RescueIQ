@@ -2005,6 +2005,10 @@ def install_organization_network(
     @member_required({"OWNER", "ADMIN"})
     @network_limit("60 per minute", methods=("GET",))
     def list_organization_invitations(organization_id):
+        page = page_window()
+        if page is None:
+            return json_error("limit must be 1–500 and offset must be between 0 and 1000000.")
+        limit, offset = page
         with connect() as db:
             rows = db.execute("""
                 SELECT id, CAST(id AS TEXT) AS id_string,
@@ -2012,9 +2016,9 @@ def install_organization_network(
                        expires_at, revoked_at, accepted_at, accepted_by
                 FROM organization_invitations
                 WHERE organization_id=?
-                ORDER BY id DESC LIMIT 200
-            """, (organization_id,)).fetchall()
-        return jsonify({"invitations": [dict(row) for row in rows]})
+                ORDER BY id DESC LIMIT ? OFFSET ?
+            """, (organization_id, limit + 1, offset)).fetchall()
+        return page_response("invitations", rows, limit, offset)
 
     @bp.post("/api/network/organizations/<int(min=1,max=9223372036854775807):organization_id>/invitations")
     @login_required
