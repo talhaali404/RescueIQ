@@ -25,17 +25,33 @@ class CloudIdentityUnavailable(RuntimeError):
 
 
 def _json_response(response: requests.Response, service: str) -> dict:
-    if response.status_code != 200 or len(response.content) > _MAX_RESPONSE_BYTES:
-        raise CloudIdentityUnavailable(f"{service} token exchange failed.")
-    if not response.headers.get("Content-Type", "").lower().startswith("application/json"):
-        raise CloudIdentityUnavailable(f"{service} returned an invalid content type.")
+    """Read token-exchange JSON with a hard memory bound and always close the response."""
     try:
-        data = response.json()
-    except ValueError as exc:
-        raise CloudIdentityUnavailable(f"{service} returned invalid JSON.") from exc
-    if not isinstance(data, dict):
-        raise CloudIdentityUnavailable(f"{service} returned an invalid response.")
-    return data
+        if response.status_code != 200:
+            raise CloudIdentityUnavailable(f"{service} token exchange failed.")
+        if not response.headers.get("Content-Type", "").lower().startswith("application/json"):
+            raise CloudIdentityUnavailable(f"{service} returned an invalid content type.")
+        body = bytearray()
+        try:
+            for chunk in response.iter_content(chunk_size=4096):
+                if not chunk:
+                    continue
+                body.extend(chunk)
+                if len(body) > _MAX_RESPONSE_BYTES:
+                    raise CloudIdentityUnavailable(f"{service} response exceeded the allowed size.")
+        except CloudIdentityUnavailable:
+            raise
+        except requests.RequestException as exc:
+            raise CloudIdentityUnavailable(f"{service} response could not be read.") from exc
+        try:
+            data = requests.compat.json.loads(bytes(body))
+        except (UnicodeDecodeError, ValueError, TypeError) as exc:
+            raise CloudIdentityUnavailable(f"{service} returned invalid JSON.") from exc
+        if not isinstance(data, dict):
+            raise CloudIdentityUnavailable(f"{service} returned an invalid response.")
+        return data
+    finally:
+        response.close()
 
 
 def _vercel_subject_token(timeout: float, audience: str) -> str:
@@ -51,6 +67,7 @@ def _vercel_subject_token(timeout: float, audience: str) -> str:
             headers={"Accept": "application/json"},
             timeout=(3, timeout),
             allow_redirects=False,
+            stream=True,
         )
     except requests.RequestException as exc:
         raise CloudIdentityUnavailable("Vercel OIDC token exchange is unreachable.") from exc
@@ -126,6 +143,7 @@ def _google_id_token(timeout: float, scanner_url: str) -> str:
             headers={"Accept": "application/json"},
             timeout=(3, timeout),
             allow_redirects=False,
+            stream=True,
         )
     except requests.RequestException as exc:
         raise CloudIdentityUnavailable("Google Security Token Service is unreachable.") from exc
@@ -154,6 +172,7 @@ def _google_id_token(timeout: float, scanner_url: str) -> str:
             headers={"Authorization": f"Bearer {access_token}", "Accept": "application/json"},
             timeout=(3, timeout),
             allow_redirects=False,
+            stream=True,
         )
     except requests.RequestException as exc:
         raise CloudIdentityUnavailable("Google IAM Credentials service is unreachable.") from exc
