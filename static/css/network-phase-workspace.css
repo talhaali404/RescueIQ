@@ -355,3 +355,12 @@
 .nen-unit-directory .nen-audit-table td:last-child .nen-action-btn{margin:3px 5px 3px 0;white-space:nowrap}
 .nen-unit-directory .nen-audit-table td:last-child select:disabled{opacity:.55;cursor:not-allowed}
 }
+
+@media(min-width:901px){
+.nen-membership-panel .nen-audit-table td:last-child{min-width:180px}
+.nen-membership-panel .nen-audit-table td:last-child select{max-width:112px;margin:3px 6px 3px 0;padding:7px 8px;border:1px solid #31546a;border-radius:6px;background:#0b1b2a;color:#d8edf5;font-size:10px}
+.nen-membership-panel .nen-audit-table td:last-child .nen-action-btn{margin:3px 5px 3px 0;white-space:nowrap}
+.nen-org-unit-panel .nen-audit-table td:last-child{white-space:normal}
+.nen-org-unit-panel .nen-audit-table td:last-child .nen-action-btn{margin:3px 4px 3px 0}
+.nen-invitation-panel .nen-audit-table td:last-child .nen-action-btn{white-space:nowrap}
+}
