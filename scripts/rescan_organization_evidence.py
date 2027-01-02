@@ -61,18 +61,35 @@ def rescan_one(evidence_id: int) -> str:
     storage_client = None
     promoted_key = None
     try:
-        _provider, bucket, storage_client = network._evidence_store()
-        stored = storage_client.get_object(Bucket=bucket, Key=evidence["object_key"])
-        body = stored["Body"]
-        metadata = stored.get("Metadata") or {}
-        try:
-            raw = body.read(network.MAX_EVIDENCE_BYTES + 1)
-        finally:
-            body.close()
+        storage_metadata_mismatch = False
+        if str(evidence["object_key"]).startswith("database://"):
+            # The database fallback is the supported storage path when optional
+            # Supabase Storage S3 credentials are not configured. Read bytes
+            # through the same claim-fenced DB path as the interactive rescan.
+            with rescueiq.connect() as db:
+                content_row = db.execute(
+                    "SELECT content_bytes FROM organization_evidence WHERE id=?",
+                    (evidence_id,),
+                ).fetchone()
+            stored_bytes = content_row["content_bytes"] if content_row else None
+            raw = bytes(stored_bytes or b"")
+            storage_metadata_mismatch = stored_bytes is None
+        else:
+            _provider, bucket, storage_client = network._evidence_store()
+            stored = storage_client.get_object(Bucket=bucket, Key=evidence["object_key"])
+            body = stored["Body"]
+            metadata = stored.get("Metadata") or {}
+            try:
+                raw = body.read(network.MAX_EVIDENCE_BYTES + 1)
+            finally:
+                body.close()
+            storage_metadata_mismatch = (
+                stored.get("ContentLength") != evidence["size_bytes"]
+                or metadata.get("sha256") != evidence["sha256"]
+            )
 
         digest = hashlib.sha256(raw).hexdigest()
-        if (stored.get("ContentLength") != evidence["size_bytes"]
-                or metadata.get("sha256") != evidence["sha256"]
+        if (storage_metadata_mismatch
                 or len(raw) != evidence["size_bytes"]
                 or len(raw) > network.MAX_EVIDENCE_BYTES
                 or digest != evidence["sha256"]):
