@@ -1614,7 +1614,7 @@ def install_organization_network(
                         reviewed_at=?, review_note=?
                     WHERE id=? AND status='ACTIVE'
                 """, (session["user_id"], utc_text(),
-                      "An approved verification document failed malware or integrity rescan.",
+                      "An approved verification document failed file validation or integrity rescan.",
                       evidence["organization_id"]))
                 if suspended.rowcount == 1:
                     db.execute("""
@@ -1627,7 +1627,7 @@ def install_organization_network(
                     """, (utc_text(), evidence["organization_id"]))
                     cancel_organization_dispatches(
                         db, evidence["organization_id"],
-                        "Organization suspended after an approved verification document failed malware or integrity rescan.",
+                        "Organization suspended after an approved verification document failed file validation or integrity rescan.",
                     )
                     if record_audit_event:
                         record_audit_event(
