@@ -57,7 +57,12 @@ def apply_request_identity(connection):
 
     value = ""
     if has_request_context():
-        raw = session.get("user_id")
+        # Administrator login deliberately keeps the account in a pending
+        # MFA session until the authenticator challenge/enrollment is complete.
+        # RLS still needs that verified server-side identity while those routes
+        # read the matching administrator row; otherwise the self-select policy
+        # sees NULL and the MFA setup route silently redirects back to login.
+        raw = session.get("user_id") or session.get("mfa_pending_user_id")
         if not isinstance(raw, bool) and isinstance(raw, (int, str)):
             candidate = str(raw)
             if candidate.isascii() and candidate.isdecimal():
