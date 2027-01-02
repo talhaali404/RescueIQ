@@ -364,3 +364,9 @@
 .nen-org-unit-panel .nen-audit-table td:last-child .nen-action-btn{margin:3px 4px 3px 0}
 .nen-invitation-panel .nen-audit-table td:last-child .nen-action-btn{white-space:nowrap}
 }
+
+@media(min-width:901px){
+.nen-live-dispatch .nen-audit-table td:last-child small[role="status"]{display:block;max-width:300px;margin:5px 0;color:#9fc5d4;font-size:10px;line-height:1.5;white-space:normal}
+.nen-live-dispatch .nen-audit-table td:last-child select{margin:3px 6px 3px 0}
+.nen-live-dispatch .nen-audit-table td:last-child .nen-action-btn{margin:3px 5px 3px 0}
+}
