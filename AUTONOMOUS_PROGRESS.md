@@ -49,7 +49,7 @@ PR: #53 — keep OPEN and DRAFT.
 
 ## Remaining implementation / acceptance work
 
-1. [pending] Confirm existing Supabase private-bucket credentials and provider-backed evidence upload/download. This uses the already provisioned project; no paid scanner or new provider is required.
+1. [pending] Complete authorized evidence upload/download acceptance. The source now falls back to storing bounded evidence bytes in the existing database when Supabase Storage S3 credentials are absent, so separate storage keys are not a university-demo prerequisite.
 2. [optional] Verify SMTP delivery. Invitation creation already has a private one-time token fallback, so email delivery is not required for the university demonstration.
 3. [pending] Confirm Vercel Preview/Production environment separation and runtime connectivity without exposing secrets.
 4. [pending] Complete browser and integration acceptance when explicitly requested; no tests/builds/QA have been run under the current instruction.
@@ -134,5 +134,7 @@ PR: #53 — keep OPEN and DRAFT.
 - 2027-01-02 university-demo simplification: organization evidence uploads now use built-in PDF/JPEG/PNG format, structure and SHA-256 checks when no optional scanner is configured. Hosted Vercel/production deployments automatically use this inline validator even if the legacy deferred-local mode is set; no workstation worker or paid scanner is needed.
 - The evidence portal now labels the result "BASIC CHECKS PASSED" and explicitly discloses that antivirus scanning is not included. Approval, rescan and download messages describe file validation accurately.
 - The dependency preflight no longer fails because a cloud scanner URL/token is absent. The environment guide and cloud architecture document now classify external antivirus as optional future scope rather than a university-demo blocker.
-- The implementation still relies on the existing private Supabase evidence bucket and its server-side access credentials. No new storage provider, paid plan, service, environment secret or deployment was created.
+- Supabase Storage remains the preferred evidence backend when configured. If its S3-compatible credentials are absent, bounded evidence files are stored in the existing PostgreSQL/SQLite database and remain protected by the same organization authorization, validation, integrity and download checks. No separate storage service or S3 key setup is required for the small university demo.
 - Static template review after the evidence UI edit found two ordinary Flask `url_for` expressions, no Jinja block tags, no unmatched Jinja delimiters, and no template delimiters in inline JavaScript/CSS. No test/build/browser QA was run.
+
+- Added a database-backed evidence storage fallback for the university demo. Existing Supabase Storage objects remain supported; new uploads use the existing database when Storage credentials are not configured. Rescan and download detect the storage type and verify size plus SHA-256 before releasing content. The fallback is bounded by the existing 3 MiB Vercel upload limit.
