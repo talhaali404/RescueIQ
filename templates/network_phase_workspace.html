@@ -363,7 +363,7 @@ if(input)input.addEventListener('input',()=>{$('nenChatCharCount').textContent=i
 $('nenChatSearch')?.addEventListener('input',()=>{const q=$('nenChatSearch').value.toLowerCase();let count=0;root.querySelectorAll('#nenChatMessages .nen-chat-message').forEach(node=>{node.hidden=!node.textContent.toLowerCase().includes(q);if(!node.hidden)count++;});$('nenChatEmpty').hidden=count>0;$('nenChatEmpty').textContent='No messages match your search.';$('nenChatResultCount').textContent=count+' matching messages';});
 if(admin)$('conversationCreateForm')?.addEventListener('submit',async event=>{event.preventDefault();const incident=$('conversationIncidentId').value,organization=$('conversationOrganizationId').value;if(!incident||!organization)return;try{await post('/api/network/incidents/'+encodeURIComponent(incident)+'/conversations',{organization_id:organization});note('Incident conversation created.');event.currentTarget.reset();await loadConversations();}catch(error){note('Conversation could not be created: '+error.message);}});
 root.querySelector('[data-nen-tab="communications"]')?.addEventListener('click',()=>void loadConversations());
-window.setInterval(()=>{if(document.visibilityState==='visible'&&state.active)void loadMessages(state.active);},15000);
+window.setInterval(()=>{if(document.visibilityState==='visible'&&state.active&&root.querySelector('.nen-phase-panel.is-active')?.dataset.nenPanel==='communications')void loadMessages(state.active);},15000);
 void loadConversations();
 })();
 </script>
