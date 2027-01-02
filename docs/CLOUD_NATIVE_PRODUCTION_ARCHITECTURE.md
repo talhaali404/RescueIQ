@@ -59,7 +59,7 @@ The university demonstration does not require a paid malware-scanning provider, 
 Evidence uploads use the built-in Flask validator:
 - Only PDF, JPEG and PNG files are accepted, with bounded file size.
 - File signatures, document structure, PDF active-content markers, image decoding/dimensions and SHA-256 integrity are checked before storage.
-- Existing private Supabase Storage is used when its server-side credentials are configured. For the small university demo, a database-backed fallback stores bounded evidence bytes in the existing PostgreSQL/SQLite database when those optional S3-compatible credentials are absent. No separate storage service is provisioned.
+- Existing private Supabase Storage is used when its server-side credentials are configured. For the small university demo, a database-backed fallback stores bounded evidence bytes in the existing PostgreSQL/SQLite database when those optional S3-compatible credentials are absent. SQLite adds the column through its existing schema initializer; PostgreSQL migration `019_organization_evidence_database_fallback.sql` is prepared but has not been applied to the live project. No separate storage service is provisioned.
 - Rescan and download enforce organization authorization and verify the stored size and SHA-256 digest.
 - Administrator review is still required before an organization can be activated.
 - The UI clearly labels this as **basic file validation**, not antivirus scanning. A file passing these checks is not guaranteed malware-free.
