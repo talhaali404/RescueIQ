@@ -100,36 +100,15 @@ PR: #53 — keep OPEN and DRAFT.
 - Start Phase 2 only after Phase 1 completion has been established. Then complete Phase 2 before starting Phase 3, and Phase 3 before Phase 4.
 - Keep PR #53 OPEN and DRAFT. No tests/builds/QA unless requested, and no merge/deployment without explicit approval.
 
-## Phase 1 cloud-scope consistency fixes
+## Phase 1 cloud-scope consistency and university-demo updates
 
-- Updated `scripts/check_network_readiness.py` so evidence storage preflight accepts only the approved Supabase Storage provider and validates its endpoint/region rather than allowing AWS S3 or Cloudflare R2.
-- Updated the staging acceptance runbook to keep malware scanning explicitly fail-closed within the existing Vercel + Supabase boundary; it no longer instructs operators to provision a different cloud scanner provider.
-- Removed Android physical-device acceptance as a Phase 1 requirement, consistent with the explicit removal of the native Android application and its build pipeline.
-- These changes align readiness tooling and operational instructions with the agreed Phase 1 scope. They do not resolve external provider configuration or constitute operational acceptance.
-
-- Evidence storage now requires both dedicated server-side Supabase S3 access-key values in the application configuration; ambient/default AWS credential-chain fallback is no longer accepted for the Supabase bucket.
-- The readiness preflight enforces the same explicit credential requirement, and the obsolete Cloudflare R2 region-selection branch was removed from the Supabase-only storage client.
-- Reworked the Network dependency preflight to check authenticated HTTPS cloud-scanner configuration rather than requiring a local ClamAV daemon on the developer PC. It reports configuration presence only and explicitly does not claim scanner runtime health; no scanner provider was provisioned.
-- Corrected the dependency preflight so Redis/WebSocket infrastructure is optional when the approved REST polling fallback is in use; it only requires Redis ticket/origin configuration and connectivity when the optional gateway is explicitly enabled.
-
-- Fixed a core production-readiness coupling: an unavailable cloud malware scanner previously caused the entire Flask service readiness endpoint to return 503, taking incidents, dispatch, dashboards and organization workflows offline even though only evidence operations require a clean scan.
-- Core readiness now remains independent of scanner availability while reporting `features.evidence_scanning=blocked`; evidence upload/review/download continue to enforce their own fail-closed scanner requirement. Supabase evidence storage connectivity remains a required production dependency.
-- No runtime checks or tests were run.
-- Tightened evidence-storage endpoint validation in both the upload backend and dependency preflight: only the canonical HTTPS `PROJECT_REF.storage.supabase.co/storage/v1/s3` endpoint is accepted, with no credentials, custom port, query or fragment. This prevents a configuration labelled `supabase` from silently targeting an unrelated S3-compatible host.
-- The production readiness endpoint now separates core service availability from the optional evidence-scanning capability: a missing/unhealthy scanner reports `features.evidence_scanning=blocked` without returning 503 for the entire application. Evidence upload, approval and download remain scanner-gated and fail-closed. Updated the cloud architecture document to describe this degraded-feature behavior accurately.
-
-- Corrected the desktop evidence-upload guidance to match the enforced request-body limit: 3 MiB on Vercel and 10 MiB on other hosts. The previous static 10 MiB label could mislead Vercel users even though the backend correctly rejected oversized uploads. Source-only change; no tests, builds, lint, QA, merge or deployment were run.
-
-- Aligned the evidence-scanner health endpoint with the actual scan policy: production/Vercel now reports scanner unavailable when the authenticated cloud scanner is not configured, even if local ClamAV variables are present. Local ClamAV health remains available only outside production. This prevents the health probe from falsely advertising a development-only scanner as production-ready. Source-only change; no tests, builds, lint, QA, merge or deployment were run.
-
-- Removed the obsolete Vercel/Hobby example that suggested `deferred_local` scanning in production. The example now explicitly states that production evidence uploads require an approved authenticated cloud scanner and remain fail-closed until configured; it also warns against per-instance ephemeral rate limiting for real production traffic.
-- Corrected the Network operations guide to document Supabase Storage as the only supported evidence provider and to describe the current readiness preflight accurately: it checks cloud-scanner configuration presence, not ClamAV runtime health. These changes remove conflicting operator instructions; they do not provision credentials or claim external acceptance.
-
-- Read-only Vercel environment inventory (values not decrypted) confirms the project has placeholders for Supabase Storage access keys but the sensitive access-key entries are empty; the SMTP password entry is empty; and no cloud-scanner URL/token entries are present. These are genuine external configuration blockers, not missing source-code tasks. The existing `RESCUEIQ_ALLOW_EPHEMERAL_RATE_LIMIT=1` setting is also present for Preview and Production and must be reviewed before real production traffic; it was not changed because changing live environment behavior requires owner authorization. No environment values were decrypted, edited or exposed.
-
-- Read-only Supabase inspection on the existing RescueIQ project confirms the live migration history includes `national_emergency_network_schema`, and the public schema inventory contains the National Emergency Network tables (including organizations, memberships, invitations, units, dispatch, telemetry, conversations and evidence). Updated the cloud architecture document to remove the stale claim that Network migrations 003–005 are still unapplied and that Network tables are absent. This is schema-presence confirmation only, not end-to-end acceptance; no database writes or migrations were run.
-
-- Read-only Supabase Storage inspection confirms the existing `rescueiq-organization-evidence` bucket is private (`public=false`), has a 10 MiB object limit, and allows only PDF, JPEG and PNG. The bucket itself therefore meets the basic privacy, size and MIME policy configuration. Provider-backed application upload/download acceptance remains blocked because the Vercel Supabase S3 access-key values are empty; no test object was uploaded and no bucket settings were changed.
+- The application remains within the existing Vercel + Supabase boundary. No paid scanner, new storage provider, Cloud Run/GCP service, additional cloud project or PC-dependent worker is required for the university demonstration.
+- Evidence validation uses built-in PDF/JPEG/PNG format, structure and SHA-256 checks. This is not antivirus scanning and must never be described as malware detection.
+- Existing private Supabase Storage remains supported when fully configured. When its optional S3-compatible credentials are absent, the bounded database fallback uses the existing PostgreSQL database; migration 019 is required on the current PostgreSQL schema.
+- The readiness endpoint and preflight now report the selected evidence-storage mode or the exact migration prerequisite without making the whole incident/dispatch application dependent on an antivirus service.
+- SMTP remains optional with a private one-time invitation-token fallback. REST polling remains the no-extra-service fallback for realtime communication.
+- The earlier production scanner and mandatory S3-key statements below have been superseded by this university-demo scope and must not be treated as current setup instructions.
+- Read-only environment inventory and earlier provider inspections did not decrypt or change secrets, upload evidence, alter bucket settings, or execute migrations.
 
 - 2027-01-02 university-demo simplification: organization evidence uploads now use built-in PDF/JPEG/PNG format, structure and SHA-256 checks when no optional scanner is configured. Hosted Vercel/production deployments automatically use this inline validator even if the legacy deferred-local mode is set; no workstation worker or paid scanner is needed.
 - The evidence portal now labels the result "BASIC CHECKS PASSED" and explicitly discloses that antivirus scanning is not included. Approval, rescan and download messages describe file validation accurately.
