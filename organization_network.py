@@ -65,6 +65,17 @@ class InvitationAcceptanceConflict(RuntimeError):
     """Raised to roll back membership changes if an invitation claim is lost."""
 
 
+def _evidence_environment_namespace():
+    """Keep new evidence object keys distinct across Vercel environments."""
+    vercel_environment = os.environ.get("VERCEL_ENV", "").strip().lower()
+    if vercel_environment in {"production", "preview", "development"}:
+        return vercel_environment
+    configured_environment = os.environ.get("RESCUEIQ_ENV", "").strip().lower()
+    if configured_environment in {"production", "preview", "development"}:
+        return configured_environment
+    return "development"
+
+
 def _evidence_storage_config():
     provider = os.environ.get("RESCUEIQ_EVIDENCE_STORAGE_PROVIDER", "").strip().lower()
     bucket = os.environ.get("RESCUEIQ_EVIDENCE_S3_BUCKET", "").strip()
@@ -1279,6 +1290,7 @@ def install_organization_network(
             object_prefix = "private/organization-evidence-pending"
         else:
             return json_error("Evidence scanning mode is invalid; upload was not stored.", 503)
+        object_prefix = f"{object_prefix}/{_evidence_environment_namespace()}"
         original = secure_filename(uploaded.filename) or "organization-evidence"
         stem = os.path.splitext(original)[0][:120] or "organization-evidence"
         original = f"{stem}.{extension}"
