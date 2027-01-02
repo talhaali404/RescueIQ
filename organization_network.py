@@ -3300,10 +3300,11 @@ def install_organization_network(
         cutoff = utc_text(datetime.now(timezone.utc) - timedelta(minutes=2))
         with connect() as db:
             route = db.execute("""
-                SELECT i.id AS incident_id, i.latitude AS incident_latitude,
-                       i.longitude AS incident_longitude, u.id AS unit_id,
-                       u.latitude AS unit_latitude, u.longitude AS unit_longitude,
-                       u.last_seen_at, u.availability, o.status AS organization_status
+                SELECT i.id AS incident_id, i.status AS incident_status,
+                       i.latitude AS incident_latitude, i.longitude AS incident_longitude,
+                       u.id AS unit_id, u.latitude AS unit_latitude,
+                       u.longitude AS unit_longitude, u.last_seen_at,
+                       u.availability, o.status AS organization_status
                 FROM incidents i
                 JOIN organization_units u ON u.id=?
                 JOIN organizations o ON o.id=u.organization_id
@@ -3313,6 +3314,8 @@ def install_organization_network(
             return json_error("Incident or response unit not found.", 404)
         if route["organization_status"] != "ACTIVE":
             return json_error("The response unit's organization is not verified and active.", 409)
+        if str(route["incident_status"]).casefold() in {"resolved", "closed", "cancelled"}:
+            return json_error("Road routing is unavailable for a closed incident.", 409)
         if route["availability"] != "AVAILABLE" or not route["last_seen_at"] or route["last_seen_at"] < cutoff:
             return json_error("Road routing requires a fresh GPS location from an available unit.", 409)
         coords = (
