@@ -290,6 +290,32 @@ def _cloud_scanner_signature(data, max_age):
     return version.strip(), updated_at.astimezone(timezone.utc)
 
 
+def _cloud_scanner_response_json(response):
+    """Read a scanner response with a strict memory bound before JSON parsing."""
+    body = bytearray()
+    try:
+        for chunk in response.iter_content(chunk_size=4096):
+            if not chunk:
+                continue
+            body.extend(chunk)
+            if len(body) > 16384:
+                raise EvidenceMalwareScanUnavailable(
+                    "Cloud malware scanner response exceeded the allowed size."
+                )
+    except EvidenceMalwareScanUnavailable:
+        raise
+    except requests.RequestException as exc:
+        raise EvidenceMalwareScanUnavailable(
+            "Cloud malware scanner response could not be read."
+        ) from exc
+    try:
+        return json.loads(bytes(body))
+    except (UnicodeDecodeError, json.JSONDecodeError, TypeError) as exc:
+        raise EvidenceMalwareScanUnavailable(
+            "Cloud malware scanner response is invalid."
+        ) from exc
+
+
 def _cloud_scanner_health():
     """Check authenticated cloud scanner readiness and signature freshness."""
     base_url, token, timeout, max_age = _cloud_scanner_config()
@@ -301,17 +327,20 @@ def _cloud_scanner_health():
             headers=headers,
             timeout=(3, timeout),
             allow_redirects=False,
+            stream=True,
         )
     except CloudIdentityUnavailable as exc:
         raise EvidenceMalwareScanUnavailable("Cloud malware scanner identity is unavailable.") from exc
     except requests.RequestException as exc:
         raise EvidenceMalwareScanUnavailable("Cloud malware scanner is unreachable.") from exc
-    if response.status_code != 200 or len(response.content) > 16384:
-        raise EvidenceMalwareScanUnavailable("Cloud malware scanner is not ready.")
     try:
-        data = response.json()
-    except ValueError as exc:
-        raise EvidenceMalwareScanUnavailable("Cloud malware scanner health response is invalid.") from exc
+        if response.status_code != 200:
+            raise EvidenceMalwareScanUnavailable("Cloud malware scanner is not ready.")
+        if not response.headers.get("Content-Type", "").lower().startswith("application/json"):
+            raise EvidenceMalwareScanUnavailable("Cloud malware scanner health response type is invalid.")
+        data = _cloud_scanner_response_json(response)
+    finally:
+        response.close()
     if not isinstance(data, dict) or data.get("status") != "ready":
         raise EvidenceMalwareScanUnavailable("Cloud malware scanner is not ready.")
     _cloud_scanner_signature(data, max_age)
@@ -349,6 +378,7 @@ def _scan_evidence_cloud(stream, expected_sha256=None):
             headers=headers,
             timeout=(3, timeout),
             allow_redirects=False,
+            stream=True,
         )
     except CloudIdentityUnavailable as exc:
         raise EvidenceMalwareScanUnavailable("Cloud malware scanner identity is unavailable.") from exc
@@ -356,14 +386,14 @@ def _scan_evidence_cloud(stream, expected_sha256=None):
         raise EvidenceMalwareScanUnavailable("Cloud malware scanner is unreachable.") from exc
     finally:
         stream.seek(0)
-    if response.status_code != 200 or len(response.content) > 16384:
-        raise EvidenceMalwareScanUnavailable("Cloud malware scanner did not return an accepted verdict.")
-    if not response.headers.get("Content-Type", "").lower().startswith("application/json"):
-        raise EvidenceMalwareScanUnavailable("Cloud malware scanner response type is invalid.")
     try:
-        data = response.json()
-    except ValueError as exc:
-        raise EvidenceMalwareScanUnavailable("Cloud malware scanner response is invalid.") from exc
+        if response.status_code != 200:
+            raise EvidenceMalwareScanUnavailable("Cloud malware scanner did not return an accepted verdict.")
+        if not response.headers.get("Content-Type", "").lower().startswith("application/json"):
+            raise EvidenceMalwareScanUnavailable("Cloud malware scanner response type is invalid.")
+        data = _cloud_scanner_response_json(response)
+    finally:
+        response.close()
     signature_version, signature_updated_at = _cloud_scanner_signature(data, max_age)
     verdict = data.get("verdict") if isinstance(data, dict) else None
     if verdict not in {"CLEAN", "INFECTED"}:
