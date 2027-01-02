@@ -174,14 +174,35 @@ $enable$;
 
 DROP POLICY IF EXISTS rescueiq_runtime_org_select ON public.organizations;
 CREATE POLICY rescueiq_runtime_org_select ON public.organizations FOR SELECT TO rescueiq_app_runtime
-USING (rescueiq_private.has_org_access(id));
+USING (
+    rescueiq_private.has_org_access(id)
+    OR EXISTS (
+        SELECT 1 FROM public.organization_units u
+        WHERE u.organization_id = id
+          AND rescueiq_private.has_unit_device_token(u.id, id)
+    )
+);
 DROP POLICY IF EXISTS rescueiq_runtime_org_insert ON public.organizations;
 CREATE POLICY rescueiq_runtime_org_insert ON public.organizations FOR INSERT TO rescueiq_app_runtime
 WITH CHECK (created_by = rescueiq_private.current_user_id() OR rescueiq_private.is_platform_admin());
 DROP POLICY IF EXISTS rescueiq_runtime_org_update ON public.organizations;
 CREATE POLICY rescueiq_runtime_org_update ON public.organizations FOR UPDATE TO rescueiq_app_runtime
-USING (rescueiq_private.has_org_role(id, ARRAY['OWNER','ADMIN']))
-WITH CHECK (rescueiq_private.has_org_role(id, ARRAY['OWNER','ADMIN']));
+USING (
+    rescueiq_private.has_org_role(id, ARRAY['OWNER','ADMIN'])
+    OR EXISTS (
+        SELECT 1 FROM public.organization_units u
+        WHERE u.organization_id = id
+          AND rescueiq_private.has_unit_device_token(u.id, id)
+    )
+)
+WITH CHECK (
+    rescueiq_private.has_org_role(id, ARRAY['OWNER','ADMIN'])
+    OR EXISTS (
+        SELECT 1 FROM public.organization_units u
+        WHERE u.organization_id = id
+          AND rescueiq_private.has_unit_device_token(u.id, id)
+    )
+);
 
 DROP POLICY IF EXISTS rescueiq_runtime_member_select ON public.organization_members;
 CREATE POLICY rescueiq_runtime_member_select ON public.organization_members FOR SELECT TO rescueiq_app_runtime

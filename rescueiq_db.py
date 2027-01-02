@@ -32,16 +32,14 @@ if USE_POSTGRES and (psycopg is None or ConnectionPool is None):
 def apply_request_identity(connection):
     """Select a server-only backend role and set transaction-local session identity.
 
-    Supabase's service_role is intentionally privileged and bypasses RLS. It is
-    used only inside the trusted Flask server process; browser and Android
-    clients never receive its credentials. Organization-level authorization
-    remains enforced by the Flask Network access helpers. A dedicated
-    non-BYPASSRLS rescueiq_app_runtime role is preferred when provisioned.
+    Prefer the dedicated non-BYPASSRLS rescueiq_app_runtime role whenever the
+    database login has membership. Keep service_role only as a compatibility
+    fallback for databases that have not yet applied the tenant-RLS migration.
+    Both roles remain server-only; browser and Android clients never receive
+    database credentials.
     """
-    # Supabase's standard direct database login is commonly postgres. When
-    # that login can assume service_role, switch the current transaction into
-    # the server-only role so Network table grants/policies match the actual
-    # backend access model. A dedicated runtime role is left unchanged.
+    # Supabase's database login can assume the dedicated role after migration.
+    # Prefer it over service_role so the Network policies are actually enforced.
     connection.execute(
         """
         SELECT pg_catalog.set_config('role', backend_role.rolname, true)
