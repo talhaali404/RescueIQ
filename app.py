@@ -1452,7 +1452,7 @@ def _init_schema():
             if demo_admin:
                 raise RuntimeError(
                     "A reserved local administrator account still exists in this database. "
-                    "Use a clean production database or remove that demo account securely."
+                    "Use a clean production database or remove that reserved local account securely."
                 )
             admin_count = db.execute(
                 "SELECT COUNT(*) FROM users WHERE role='admin'"
