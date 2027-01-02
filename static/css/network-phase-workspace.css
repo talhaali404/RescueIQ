@@ -219,3 +219,7 @@
 .nen-security-acceptance{padding:15px}
 .nen-security-acceptance .nen-checklist{grid-template-columns:1fr 1fr;gap:11px 18px}
 .nen-security-acceptance .nen-disclaimer{margin-bottom:0}
+
+/* Phase 02 dispatch queue empty state */
+.nen-empty-state{margin:0;padding:18px;border:1px dashed #31556a;border-radius:10px;background:#0a1b2a;color:#91adbc;font-size:10px;line-height:1.5}
+.nen-empty-state[hidden]{display:none!important}
