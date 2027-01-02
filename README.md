@@ -47,13 +47,11 @@ A hardware-free exhibition MVP built with Flask, SQLite/PostgreSQL, scikit-learn
 
 8. Open `http://127.0.0.1:5000` in your browser.
 
-## Demo admin account
-- Email: `admin@rescueiq.local`
-- Password: `RescueIQ@123`
+## Production configuration
 
-The included credentials and sample records are for local exhibition demonstration only.
+The application does not create demo accounts, sample incidents or sample response teams. Create administrator accounts through the secure production bootstrap configuration and register other users through the account registration flow.
 
-## Production configuration (initial hardening)
+
 
 The application now uses a random, process-local signing key for local development when no `SECRET_KEY` is set. This means development sessions may expire after a restart. Production startup refuses to run without an explicitly configured secret key.
 
@@ -74,7 +72,7 @@ For PostgreSQL runtime support, install the optional database driver profile bef
 python -m pip install -r requirements-postgres.txt
 ```
 
-Set `RESCUEIQ_DATABASE_URL` only after completing the SQLite-to-PostgreSQL copy and verification procedure in [docs/POSTGRESQL_MIGRATION.md](docs/POSTGRESQL_MIGRATION.md). When this variable is absent, the app continues to use SQLite for local demos. When it contains a PostgreSQL URL, the primary RescueIQ database uses PostgreSQL. Butterfly and Drone simulation modules continue to use their separate SQLite databases. PostgreSQL runtime behavior is covered by a PostgreSQL 16 CI smoke test; this is not by itself a nationwide production certification.
+Set `RESCUEIQ_DATABASE_URL` only after completing the SQLite-to-PostgreSQL copy and verification procedure in [docs/POSTGRESQL_MIGRATION.md](docs/POSTGRESQL_MIGRATION.md). When this variable is absent, the app uses SQLite for local development. When it contains a PostgreSQL URL, the primary RescueIQ database uses PostgreSQL. Butterfly and Drone simulation modules continue to use their separate SQLite databases. PostgreSQL runtime behavior is covered by a PostgreSQL 16 CI smoke test; this is not by itself a nationwide production certification.
 
 On Linux, install Gunicorn separately and run the web server and escalation worker as separate managed processes:
 ```bash
@@ -101,7 +99,7 @@ In production mode:
 - Fictional sample incidents and sample response teams are not seeded.
 - On first startup, an administrator is created only when both production admin environment variables are supplied. If no admin exists, configure these values and restart.
 
-Important: use a fresh, access-controlled production database. If a database already contains the published demo administrator, changing environment variables does not remove that existing account or its password. This initial hardening is not a complete production deployment recipe: use a production WSGI server, HTTPS, managed database, CSRF protection, monitoring and backups before exposing the system.
+Important: use a fresh, access-controlled production database. If a database already contains a reserved local administrator account, changing environment variables does not remove that existing account or its password. This initial hardening is not a complete production deployment recipe: use a production WSGI server, HTTPS, managed database, CSRF protection, monitoring and backups before exposing the system.
 
 ## Included features
 - User registration and login
@@ -114,25 +112,21 @@ Important: use a fresh, access-controlled production database. If a database alr
 - Notification inbox with unread/read controls
 - Admin response team management
 - Map markers for incidents with coordinates
-- Sample incidents for immediate demonstration
 
-## Demo flow
-1. Sign in with the demo admin account.
-2. Open Dashboard and inspect sample incidents.
-3. Click New Report and submit a sample emergency.
-4. Add latitude and longitude to place the incident on the map.
-5. Open the incident and change status / assign a team.
-6. Register a regular user to demonstrate the reporting workflow.
-
-Suggested test description:
-"A car crash happened near the university. One person is unconscious and two people are injured."
+## Operational workflow
+1. Sign in with an authorized account.
+2. Review incident records and triage information.
+3. Submit a new emergency report when required.
+4. Add verified coordinates to map an incident.
+5. Review the incident and update its status or response assignment.
+6. Register regular users through the account registration flow.
 
 ## Important limitations
-- This is an academic demonstration prototype, not a real emergency dispatch service.
+- This platform includes simulated response workflows and must not be treated as a certified emergency dispatch service.
 - AI predictions and priority scores can be wrong. They must be reviewed by a trained human.
 - Do not submit real people's sensitive information.
 - Maps and external libraries need an internet connection.
-- The ML training examples are small demonstration data, not a validated operational dataset.
+- The ML training examples are limited and are not a validated operational dataset.
 
 ## Butterfly Effect Engine
 The admin navigation includes a separate Butterfly Effect Engine. It stores its
