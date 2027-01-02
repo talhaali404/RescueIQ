@@ -3111,7 +3111,7 @@ def install_organization_network(
                 FROM dispatch_requests dr
                 JOIN incidents i ON i.id=dr.incident_id
                 WHERE dr.organization_id=? AND dr.status='PENDING'
-                  AND dr.id>? AND LOWER(i.status) NOT IN ('resolved','closed','cancelled')
+                  AND dr.id>? AND LOWER(TRIM(COALESCE(i.status, ''))) NOT IN ('resolved', 'closed', 'cancelled')
                 ORDER BY dr.id ASC LIMIT 21
             """, (device["organization_id"], after_offer_id)).fetchall()
             offer_status_rows = db.execute("""
@@ -3525,7 +3525,7 @@ def install_organization_network(
                   AND EXISTS (
                       SELECT 1 FROM incidents i
                       WHERE i.id=dispatch_requests.incident_id
-                        AND LOWER(i.status) NOT IN ('resolved', 'closed', 'cancelled')
+                        AND LOWER(TRIM(COALESCE(i.status, ''))) NOT IN ('resolved', 'closed', 'cancelled')
                   )
             """, (status, note or None, utc_text(), request_id))
             if updated.rowcount != 1:
