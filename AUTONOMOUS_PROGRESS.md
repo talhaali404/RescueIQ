@@ -49,10 +49,10 @@ PR: #53 — keep OPEN and DRAFT.
 
 ## Remaining implementation / acceptance work
 
-1. [pending runtime acceptance] Confirm evidence upload, rescan and download in the existing Preview environment. If Supabase Storage S3 credentials are absent, apply migration 019 first; if Storage is fully configured, the existing Storage path does not require migration 019. No live migration or evidence test object has been run.
+1. [pending runtime acceptance] Confirm evidence upload, rescan and download in an approved Preview environment. Migration 019 has been applied to the existing Supabase project and its nullable BYTEA column was verified. No live evidence test object has been uploaded.
 2. [optional / out of demo scope] SMTP delivery verification. Invitation creation has a private one-time token fallback, so email is not required for the university demonstration.
 3. [production-only] Preview/Production isolation and runtime connectivity review. The university demo does not require a production-grade multi-environment setup.
-4. [pending acceptance] Browser and integration acceptance remains unrun under the user's no-tests/no-QA instruction.
+4. [pending acceptance] Automated test and browser E2E workflows have been triggered from the feature branch; results are not yet available. Hosted Preview acceptance still requires a current deployment, which has not been authorized.
 5. [out of demo scope] Real agency identity and operating agreements. Government/agency planning remains clearly labelled as a concept and no external agency is represented as connected.
 
 ## University demonstration scope — 2027-01-02
@@ -118,9 +118,9 @@ PR: #53 — keep OPEN and DRAFT.
 
 - Added a database-backed evidence storage fallback for the university demo. Existing Supabase Storage objects remain supported; new uploads use the existing database when Storage credentials are not configured. Rescan and download detect the storage type and verify size plus SHA-256 before releasing content. The fallback is bounded by the existing 3 MiB Vercel upload limit.
 
-- PostgreSQL migration `019_organization_evidence_database_fallback.sql` adds the nullable `content_bytes BYTEA` column needed only by the database fallback. Supabase Storage uploads do not read or write this column. The migration is committed to this feature branch but has **not** been applied to the live Supabase project. Applying it and deploying the source still require the existing explicit owner approvals.
+- PostgreSQL migration `019_organization_evidence_database_fallback.sql` adds the nullable `content_bytes BYTEA` column needed only by the database fallback. Supabase Storage uploads do not read or write this column. The migration was applied to the existing RescueIQ Supabase project on 2027-01-02 and the nullable BYTEA column was verified. Deploying source still requires the existing explicit owner approval.
 
-- Core readiness no longer requires cloud antivirus or Supabase Storage S3 credentials. It reports the evidence feature as `migration_required` until PostgreSQL migration 019 is present, while keeping the main incident, dispatch and dashboard readiness independent.
+- Core readiness no longer requires cloud antivirus or Supabase Storage S3 credentials. It reports the database evidence fallback as available when migration 019 is present, while keeping the main incident, dispatch and dashboard readiness independent.
 - The desktop workspace is now labelled as a university demo, not a production launch checklist. Agency integrations are explicitly concept-only, and the security panel focuses on core demo quality checks rather than backup/DR and enterprise acceptance.
 - Static Jinja/template review after the latest UI update found exactly two standard Flask `url_for` expressions, no Jinja control blocks, and no Jinja delimiter collisions in inline script/style bodies.
 
@@ -134,3 +134,11 @@ PR: #53 — keep OPEN and DRAFT.
 - Evidence and database fallback integration source: approximately 98%.
 - Overall university-demo source implementation: approximately 98%.
 - These are code-completion estimates only. They are not runtime acceptance or production-readiness claims.
+
+## 2027-01-02 runtime acceptance follow-up
+
+- Applied Supabase migration `organization_evidence_database_fallback` to the existing RescueIQ project. Read-only SQL verification confirmed `public.organization_evidence.content_bytes BYTEA NULL`; migration history records version `20270102121358`.
+- Added `test_evidence_database_fallback_upload_rescan_and_download` to exercise the no-storage-credentials path, built-in validation, database-backed rescan and authenticated download.
+- GitHub Actions test run for the test commit was cancelled before jobs started; the latest source commit has a new test workflow queued. Browser E2E and full integration acceptance have not completed.
+- No deployment exists for the current feature-branch head. The latest Vercel deployments are from earlier commits; no deployment was triggered. Hosted Preview acceptance is therefore still pending.
+- Supabase's live catalog currently reports 29/29 public base tables with RLS enabled, 12 core Network tables present, and the escalation function pinned to `search_path=pg_catalog, public`. These checks do not establish tenant-aware RLS, which remains a separate security limitation.
