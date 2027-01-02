@@ -2772,9 +2772,14 @@ def install_organization_network(
             """, (device["unit_id"], latitude, longitude, accuracy, recorded_at))
             is_current = not device["last_seen_at"] or recorded_at >= device["last_seen_at"]
             if is_current:
-                db.execute("""
-                    UPDATE organization_units SET latitude=?, longitude=?, last_seen_at=? WHERE id=?
-                """, (latitude, longitude, recorded_at, device["unit_id"]))
+                location_update = db.execute("""
+                    UPDATE organization_units
+                    SET latitude=?, longitude=?, last_seen_at=?
+                    WHERE id=? AND (last_seen_at IS NULL OR last_seen_at <= ?)
+                """, (latitude, longitude, recorded_at, device["unit_id"], recorded_at))
+                # Another device may have committed a newer fix after our read.
+                # Only acknowledge this point as current when the guarded update wins.
+                is_current = location_update.rowcount == 1
             # Persist the idempotency receipt in the same transaction as the
             # sequence watermark and location history so exact retries can be
             # acknowledged safely.
@@ -2931,10 +2936,16 @@ def install_organization_network(
                 """, (device["unit_id"], latitude, longitude, accuracy, recorded_at))
                 is_current = not current_seen or recorded_at >= current_seen
                 if is_current:
-                    db.execute("""
-                        UPDATE organization_units SET latitude=?, longitude=?, last_seen_at=? WHERE id=?
-                    """, (latitude, longitude, recorded_at, device["unit_id"]))
-                    current_seen = recorded_at
+                    location_update = db.execute("""
+                        UPDATE organization_units
+                        SET latitude=?, longitude=?, last_seen_at=?
+                        WHERE id=? AND (last_seen_at IS NULL OR last_seen_at <= ?)
+                    """, (latitude, longitude, recorded_at, device["unit_id"], recorded_at))
+                    # A concurrent device can advance the unit watermark between
+                    # this batch's initial read and its update.
+                    is_current = location_update.rowcount == 1
+                    if is_current:
+                        current_seen = recorded_at
                 db.execute("""
                     INSERT INTO organization_device_telemetry_receipts(
                         device_id, sequence, payload_hash, recorded_at,
