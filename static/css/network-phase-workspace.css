@@ -417,3 +417,24 @@
     transform:none;
   }
 }
+
+/* Government engagement draft register controls — desktop only. */
+@media(min-width:901px){
+  .nen-workspace .nen-agency-draft-toolbar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    flex-wrap:wrap;
+    margin-top:9px;
+  }
+  .nen-workspace .nen-agency-draft-toolbar>div{
+    display:flex;
+    align-items:center;
+    gap:7px;
+    flex-wrap:wrap;
+  }
+  .nen-workspace .nen-agency-draft-toolbar .nen-agency-draft-count{margin:0}
+  .nen-workspace .nen-agency-draft-toolbar .nen-action-btn{min-height:30px;padding:6px 9px;font-size:9px}
+  .nen-workspace .nen-agency-draft-toolbar .nen-action-btn:disabled{opacity:.45}
+}
