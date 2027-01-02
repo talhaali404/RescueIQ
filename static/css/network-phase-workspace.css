@@ -292,3 +292,13 @@
 .nen-live-overview-panel .nen-stat-card small{line-height:1.5}
 .nen-live-overview-panel .nen-stat-card small span{color:#b8dce8;font-weight:800}
 }
+
+@media(min-width:901px){
+.nen-dispatch-inbox{display:grid;gap:12px;margin:12px 0;border-color:#24506a;background:linear-gradient(145deg,#102b40,#0a1c2d)}
+.nen-dispatch-inbox .nen-panel-head{margin-bottom:0}
+.nen-dispatch-inbox h4{margin:4px 0 0;color:#e6f1f7;font:700 15px 'Space Grotesk',sans-serif}
+.nen-dispatch-inbox>.nen-field{max-width:440px}
+.nen-dispatch-inbox .nen-audit-table{min-width:780px}
+.nen-dispatch-inbox .nen-audit-table td:last-child{min-width:150px}
+.nen-dispatch-inbox .nen-audit-table td .nen-action-btn{margin:2px 5px 2px 0}
+}
