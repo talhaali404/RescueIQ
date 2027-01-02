@@ -3112,7 +3112,7 @@ def install_organization_network(
                 JOIN incidents i ON i.id=dr.incident_id
                 WHERE dr.unit_id=? AND dr.status='CONFIRMED'
                   AND dr.id>?
-                  AND LOWER(COALESCE(i.status, '')) NOT IN ('resolved', 'closed', 'cancelled')
+                  AND LOWER(TRIM(COALESCE(i.status, ''))) NOT IN ('resolved', 'closed', 'cancelled')
                 ORDER BY dr.id ASC LIMIT 21
             """, (device["unit_id"], after_id)).fetchall()
             offer_rows = db.execute("""
