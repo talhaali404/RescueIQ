@@ -3882,9 +3882,23 @@ def install_organization_network(
         page = page_window(default_limit=200)
         if page is None:
             return json_error("limit must be 1–500 and offset must be between 0 and 1000000.")
+        raw_search = request.args.get("q", "")
+        if not isinstance(raw_search, str) or len(raw_search) > 200:
+            return json_error("Dispatch inbox search must be 200 characters or fewer.")
+        search = raw_search.strip().lower()
+        status = str(request.args.get("status", "ALL")).strip().upper()
+        if status not in {"ALL", "PENDING", "ACCEPTED", "REJECTED", "CONFIRMED", "CANCELLED"}:
+            return json_error("Invalid dispatch inbox status.")
         limit, offset = page
+        where = ["d.organization_id=?", "(?='ALL' OR d.status=?)"]
+        params = [organization_id, status, status]
+        if search:
+            pattern = f"%{search}%"
+            where.append("(LOWER(COALESCE(i.title, '')) LIKE ? OR LOWER(COALESCE(i.location, '')) LIKE ? OR LOWER(COALESCE(i.category, '')) LIKE ? OR LOWER(COALESCE(d.message, '')) LIKE ?)")
+            params.extend((pattern, pattern, pattern, pattern))
+        where_sql = " AND ".join(where)
         with connect() as db:
-            rows = db.execute("""
+            rows = db.execute(f"""
                 SELECT d.id, CAST(d.id AS TEXT) AS id_string,
                        d.incident_id, CAST(d.incident_id AS TEXT) AS incident_id_string,
                        d.status, d.message, d.response_note, d.created_at,
@@ -3892,9 +3906,13 @@ def install_organization_network(
                        d.confirmed_at, d.confirmation_note, i.title, i.category,
                        i.severity, i.location
                 FROM dispatch_requests d JOIN incidents i ON i.id=d.incident_id
-                WHERE d.organization_id=? ORDER BY d.id DESC LIMIT ? OFFSET ?
-            """, (organization_id, limit + 1, offset)).fetchall()
-        return page_response("dispatch_requests", rows, limit, offset)
+                WHERE {where_sql} ORDER BY d.id DESC LIMIT ? OFFSET ?
+            """, (*params, limit + 1, offset)).fetchall()
+            total_count = db.execute(f"""
+                SELECT COUNT(*) AS total_count FROM dispatch_requests d
+                JOIN incidents i ON i.id=d.incident_id WHERE {where_sql}
+            """, tuple(params)).fetchone()["total_count"]
+        return page_response("dispatch_requests", rows, limit, offset, {"total_count": int(total_count)})
 
     @bp.get("/api/network/admin/dispatch-requests")
     @login_required
