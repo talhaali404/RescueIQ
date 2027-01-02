@@ -27,6 +27,7 @@ from urllib.parse import urlsplit
 import boto3
 import requests
 from rescueiq_cloud_auth import CloudIdentityUnavailable, cloud_scanner_request_headers
+from rescueiq_db import set_device_rls_context
 from botocore.config import Config
 from flask import Blueprint, Response, jsonify, render_template, request, session, stream_with_context
 from werkzeug.utils import secure_filename
@@ -2852,6 +2853,7 @@ def install_organization_network(
         payload_hash = hashlib.sha256(payload_fingerprint).hexdigest()
         with connect() as db:
             begin_network_write(db)
+            set_device_rls_context(db, token_hash)
             if not lock_device_scope(db, device_id, token_hash):
                 return json_error("Device credential is invalid or revoked.", 401)
             device = db.execute("""
@@ -3011,6 +3013,7 @@ def install_organization_network(
 
         with connect() as db:
             begin_network_write(db)
+            set_device_rls_context(db, token_hash)
             if not lock_device_scope(db, device_id, token_hash):
                 return json_error("Device credential is invalid or revoked.", 401)
             device = db.execute("""
