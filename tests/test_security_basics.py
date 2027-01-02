@@ -297,7 +297,7 @@ def test_drone_scan_rejects_coordinates_outside_mission_boundary():
     assert "mission boundary" in scan_response.get_json()["message"]
 
 
-def test_report_without_coordinates_is_saved_pending():
+def test_report_without_coordinates_remains_unlocated_and_pending():
     client = app.test_client()
     token = csrf_token(client, "/login")
     client.post("/login", data={"csrf_token": token, "email": os.environ["RESCUEIQ_ADMIN_EMAIL"], "password": os.environ["RESCUEIQ_ADMIN_PASSWORD"]})
@@ -315,8 +315,8 @@ def test_report_without_coordinates_is_saved_pending():
     with app.app_context():
         with connect() as db:
             row = db.execute("SELECT latitude, longitude, status, assigned_to FROM incidents ORDER BY id DESC LIMIT 1").fetchone()
-    assert row["latitude"] == pytest.approx(25.396)
-    assert row["longitude"] == pytest.approx(68.3578)
+    assert row["latitude"] is None
+    assert row["longitude"] is None
     assert row["status"] == "Pending"
     assert row["assigned_to"] is None
 
