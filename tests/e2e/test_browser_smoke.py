@@ -1,6 +1,6 @@
 """Browser smoke and core workflow tests for the local RescueIQ Flask app.
 
-This suite uses isolated temporary SQLite databases and demo-only credentials.
+This suite uses isolated temporary SQLite databases and explicitly provisioned test-only accounts.
 It never touches a developer's local database or external AI provider.
 """
 import json
@@ -29,7 +29,9 @@ def running_app(tmp_path_factory):
     env = os.environ.copy()
     env.update({
         "RESCUEIQ_ENV": "development",
-        "RESCUEIQ_DEMO_MODE": "1",
+        "RESCUEIQ_DEMO_MODE": "0",
+        "RESCUEIQ_ADMIN_EMAIL": "admin@rescueiq.test",
+        "RESCUEIQ_ADMIN_PASSWORD": "Browser-E2E-Admin-Password-123!",
         "SECRET_KEY": "browser-e2e-only-secret-key-not-for-production",
         "FLASK_DEBUG": "0",
         "RESCUEIQ_DB_PATH": str(data_dir / "rescueiq.db"),
@@ -107,8 +109,8 @@ def test_browser_public_admin_citizen_and_simulation_workflows(running_app):
 
         # Sign in with the isolated demo administrator.
         page.goto(base_url + "/login", wait_until="domcontentloaded")
-        page.locator('input[name="email"]').fill("admin@rescueiq.local")
-        page.locator('input[name="password"]').fill("RescueIQ@123")
+        page.locator('input[name="email"]').fill("admin@rescueiq.test")
+        page.locator('input[name="password"]').fill("Browser-E2E-Admin-Password-123!")
         page.locator(".auth-form button").click()
         page.wait_for_url("**/dashboard")
         assert page.locator("#rescueiq-ai-launch").is_visible()
