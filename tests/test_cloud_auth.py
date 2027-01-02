@@ -14,6 +14,8 @@ def _response(payload):
         status_code=200,
         content=body,
         headers={"Content-Type": "application/json"},
+        iter_content=lambda chunk_size: iter((body,)),
+        close=lambda: None,
         json=lambda: payload,
     )
 
