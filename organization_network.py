@@ -2027,15 +2027,31 @@ def install_organization_network(
         if page is None:
             return json_error("limit must be 1–500 and offset must be between 0 and 1000000.")
         limit, offset = page
+        raw_search = request.args.get("q", "")
+        if not isinstance(raw_search, str) or len(raw_search) > 200:
+            return json_error("Invitation search must be 200 characters or fewer.")
+        search = raw_search.strip().lower()
         with connect() as db:
-            rows = db.execute("""
-                SELECT id, CAST(id AS TEXT) AS id_string,
-                       invited_email, member_role, invited_by, created_at,
-                       expires_at, revoked_at, accepted_at, accepted_by
-                FROM organization_invitations
-                WHERE organization_id=?
-                ORDER BY id DESC LIMIT ? OFFSET ?
-            """, (organization_id, limit + 1, offset)).fetchall()
+            if search:
+                pattern = f"%{search}%"
+                rows = db.execute("""
+                    SELECT id, CAST(id AS TEXT) AS id_string,
+                           invited_email, member_role, invited_by, created_at,
+                           expires_at, revoked_at, accepted_at, accepted_by
+                    FROM organization_invitations
+                    WHERE organization_id=?
+                      AND (LOWER(invited_email) LIKE ? OR LOWER(member_role) LIKE ?)
+                    ORDER BY id DESC LIMIT ? OFFSET ?
+                """, (organization_id, pattern, pattern, limit + 1, offset)).fetchall()
+            else:
+                rows = db.execute("""
+                    SELECT id, CAST(id AS TEXT) AS id_string,
+                           invited_email, member_role, invited_by, created_at,
+                           expires_at, revoked_at, accepted_at, accepted_by
+                    FROM organization_invitations
+                    WHERE organization_id=?
+                    ORDER BY id DESC LIMIT ? OFFSET ?
+                """, (organization_id, limit + 1, offset)).fetchall()
         return page_response("invitations", rows, limit, offset)
 
     @bp.post("/api/network/organizations/<int(min=1,max=9223372036854775807):organization_id>/invitations")
