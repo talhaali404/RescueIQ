@@ -2767,12 +2767,15 @@ def install_organization_network(
                     WHERE device_id=? AND sequence=?
                 """, (device_id, sequence)).fetchone()
                 if receipt and receipt["payload_hash"] == payload_hash:
-                    return jsonify({
+                    response = jsonify({
                         "device_id": device_id, "unit_id": device["unit_id"],
                         "sequence": sequence, "stored": True, "duplicate": True,
                         "updated_current_location": bool(receipt["updated_current_location"]),
                         "recorded_at": receipt["recorded_at"],
                     })
+                    response.headers["Cache-Control"] = "no-store, private"
+                    response.headers["Pragma"] = "no-cache"
+                    return response
                 return json_error("Telemetry sequence was already received with different data or is out of order.", 409)
             sequence_update = db.execute("""
                 UPDATE organization_unit_devices
