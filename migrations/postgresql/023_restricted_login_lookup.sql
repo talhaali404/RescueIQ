@@ -30,4 +30,15 @@ REVOKE ALL ON FUNCTION rescueiq_private.find_user_for_login(TEXT)
 GRANT EXECUTE ON FUNCTION rescueiq_private.find_user_for_login(TEXT)
     TO rescueiq_app_runtime;
 
+-- After authentication, allow the runtime to read only the signed-in account.
+-- This supports the shared navigation/account context without exposing the
+-- users table or other accounts to the tenant runtime role.
+GRANT SELECT ON TABLE public.users TO rescueiq_app_runtime;
+DROP POLICY IF EXISTS rescueiq_runtime_user_self_select ON public.users;
+CREATE POLICY rescueiq_runtime_user_self_select
+    ON public.users
+    FOR SELECT
+    TO rescueiq_app_runtime
+    USING (id = rescueiq_private.current_user_id());
+
 COMMIT;
