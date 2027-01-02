@@ -370,3 +370,50 @@
 .nen-live-dispatch .nen-audit-table td:last-child select{margin:3px 6px 3px 0}
 .nen-live-dispatch .nen-audit-table td:last-child .nen-action-btn{margin:3px 5px 3px 0}
 }
+
+/* Unified desktop interaction polish across all seven phase workspaces. */
+@media(min-width:901px){
+  .nen-workspace .nen-phase-nav{
+    position:sticky;
+    top:78px;
+    z-index:18;
+    padding:9px 10px;
+    border:1px solid rgba(51,112,139,.42);
+    border-radius:11px;
+    background:rgba(7,20,33,.94);
+    box-shadow:0 12px 28px rgba(0,0,0,.22);
+    backdrop-filter:blur(14px);
+  }
+  .nen-workspace .nen-phase-tab{
+    min-height:38px;
+    border-radius:7px;
+    transition:background .16s ease,border-color .16s ease,color .16s ease,transform .16s ease;
+  }
+  .nen-workspace .nen-phase-tab:hover{transform:translateY(-1px)}
+  .nen-workspace .nen-phase-tab.is-active{
+    border-color:rgba(83,211,226,.58);
+    background:linear-gradient(135deg,rgba(24,105,126,.36),rgba(19,57,82,.52));
+    color:#e8fbff;
+    box-shadow:0 0 0 1px rgba(83,211,226,.08) inset;
+  }
+  .nen-workspace :is(button,a,input,select,textarea,[tabindex]):focus-visible{
+    outline:2px solid #65dce9;
+    outline-offset:3px;
+    box-shadow:0 0 0 4px rgba(52,190,211,.13);
+  }
+  .nen-workspace .nen-phase-panel[hidden]{display:none!important}
+  .nen-workspace .nen-audit-table tbody tr{
+    transition:background .14s ease;
+  }
+  .nen-workspace .nen-audit-table tbody tr:hover:not([hidden]){
+    background:rgba(48,126,153,.10);
+  }
+  .nen-workspace .nen-audit-table tbody tr[hidden]{display:none!important}
+  .nen-workspace :is(.nen-feedback,[role="status"]){
+    overflow-wrap:anywhere;
+  }
+  .nen-workspace .nen-action-btn:disabled{
+    cursor:not-allowed;
+    transform:none;
+  }
+}
