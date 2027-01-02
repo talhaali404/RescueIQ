@@ -3868,6 +3868,47 @@ def install_organization_network(
             """, (session["user_id"], limit + 1, offset)).fetchall()
         return page_response("conversations", rows, limit, offset)
 
+    @bp.get("/api/network/my/conversations")
+    @login_required
+    @network_limit("120 per minute", methods=("GET",))
+    def my_conversations():
+        """List conversations visible to the signed-in user's active organizations."""
+        page = page_window(default_limit=100)
+        if page is None:
+            return json_error("limit must be 1–500 and offset must be between 0 and 1000000.")
+        limit, offset = page
+        with connect() as db:
+            rows = db.execute("""
+                SELECT c.id, CAST(c.id AS TEXT) AS id_string,
+                       c.incident_id, CAST(c.incident_id AS TEXT) AS incident_id_string,
+                       c.organization_id, CAST(c.organization_id AS TEXT) AS organization_id_string,
+                       c.created_by, c.created_at,
+                       i.title AS incident_title, o.name AS organization_name,
+                       (SELECT MAX(m.id) FROM network_messages m
+                        WHERE m.conversation_id=c.id) AS last_message_id,
+                       (SELECT MAX(m.created_at) FROM network_messages m
+                        WHERE m.conversation_id=c.id) AS last_message_at,
+                       (SELECT COUNT(*) FROM network_messages unread
+                        WHERE unread.conversation_id=c.id
+                          AND unread.sender_user_id<>?
+                          AND unread.id > COALESCE((
+                              SELECT r.last_read_message_id
+                              FROM organization_conversation_reads r
+                              WHERE r.conversation_id=c.id AND r.user_id=?
+                          ), 0)) AS unread_count
+                FROM network_conversations c
+                JOIN incidents i ON i.id=c.incident_id
+                JOIN organizations o ON o.id=c.organization_id
+                JOIN organization_members membership
+                  ON membership.organization_id=c.organization_id
+                 AND membership.user_id=? AND membership.status='ACTIVE'
+                WHERE o.status='ACTIVE'
+                ORDER BY COALESCE(last_message_id, 0) DESC, c.id DESC
+                LIMIT ? OFFSET ?
+            """, (session["user_id"], session["user_id"], session["user_id"],
+                  limit + 1, offset)).fetchall()
+        return page_response("conversations", rows, limit, offset)
+
     @bp.get("/api/network/organizations/<int(min=1,max=9223372036854775807):organization_id>/conversations")
     @login_required
     @member_required()
