@@ -265,14 +265,14 @@ function renderUnitDirectory(){
 }
 function applyUnitFilters(){const q=$('nenUnitSearch').value.toLowerCase().trim(),region=$('nenUnitRegion').value,status=$('nenUnitStatus').value;let shown=0;[...$('nenUnitRows').querySelectorAll('tr')].forEach(row=>{const match=(!q||row.textContent.toLowerCase().includes(q))&&(!region||row.dataset.region===region)&&(!status||row.dataset.unitStatus===status);row.hidden=!match;if(match)shown++;});$('nenUnitEmpty').hidden=shown>0;}
 async function loadUnits(){try{const data=await api('/api/network/units/live');state.units=data.units||[];renderUnitDirectory();}catch(e){announce('nenMapSelection','Live telemetry unavailable: '+e.message);}}
-let analyticsLoadVersion=0,auditLoadVersion=0;
+let analyticsLoadVersion=0,auditLoadVersion=0,latestAnalyticsRows=[];
 async function loadAnalyticsAndAudit(){
  const analyticsVersion=++analyticsLoadVersion,auditVersion=++auditLoadVersion;
  try{
   const data=await api('/api/dashboard-data');
   if(analyticsVersion!==analyticsLoadVersion)return;
   const items=data.incidents||[],period=$('nenAnalyticsPeriod').value,region=$('nenAnalyticsRegion').value,days=period==='Last 7 days'?7:period==='Last 90 days'?90:30,cutoff=Date.now()-days*86400000;
-  const filtered=items.filter(i=>{const date=Date.parse(i.created_at||'');const withinPeriod=Number.isFinite(date)&&date>=cutoff;const location=String(i.location||'').toLowerCase();const withinRegion=region==='All Pakistan'||(region==='ICT & other'?/islamabad|ict/i.test(location):location.includes(region.toLowerCase()));return withinPeriod&&withinRegion;});
+  const filtered=items.filter(i=>{const date=Date.parse(i.created_at||'');const withinPeriod=Number.isFinite(date)&&date>=cutoff;const location=String(i.location||'').toLowerCase();const withinRegion=region==='All Pakistan'||(region==='ICT & other'?/islamabad|ict/i.test(location):location.includes(region.toLowerCase()));return withinPeriod&&withinRegion;});latestAnalyticsRows=filtered;const exportButton=$('nenAnalyticsExport');if(exportButton){exportButton.disabled=!filtered.length;exportButton.textContent=filtered.length?'Export '+filtered.length+' filtered incident(s)':'Export filtered incidents';}
   const cards=root.querySelectorAll('[data-nen-analytics-value]');
   if(cards[0])cards[0].textContent=filtered.length;
   if(cards[1])cards[1].textContent=filtered.filter(i=>String(i.status||'').toLowerCase()==='resolved').length;
@@ -289,10 +289,10 @@ async function loadAnalyticsAndAudit(){
   const hotspots=[...locationCounts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,root.querySelectorAll('[data-nen-city]').length);
   root.querySelectorAll('[data-nen-city]').forEach((node,index)=>{const place=hotspots[index],label=node.firstChild,level=node.querySelector('b');if(place){if(label)label.textContent=place[0];if(level)level.textContent=place[1]+' incident'+(place[1]===1?'':'s');node.hidden=false;node.setAttribute('aria-label',place[0]+': '+place[1]+' live incidents in the selected period');}else{node.hidden=true;}});
   announce('nenAnalyticsFeedback',period+' · '+region+' · '+filtered.length+' live incidents. Category distribution and hotspots use returned incident records; response-time estimates are omitted.');
- }catch(e){if(analyticsVersion===analyticsLoadVersion){root.querySelectorAll('[data-nen-analytics-value]').forEach(node=>node.textContent='—');root.querySelectorAll('[data-nen-category]').forEach(row=>{const value=row.querySelector('strong'),bar=row.querySelector('i');if(value)value.textContent='—';if(bar)bar.style.setProperty('--bar','0%');});root.querySelectorAll('[data-nen-city]').forEach(node=>{node.hidden=true;});announce('nenAnalyticsFeedback','Live dashboard API unavailable: '+e.message+' · Previous results cleared; no stale metrics are being displayed.');}
+ }catch(e){if(analyticsVersion===analyticsLoadVersion){latestAnalyticsRows=[];const exportButton=$('nenAnalyticsExport');if(exportButton){exportButton.disabled=true;exportButton.textContent='Export filtered incidents';}root.querySelectorAll('[data-nen-analytics-value]').forEach(node=>node.textContent='—');root.querySelectorAll('[data-nen-category]').forEach(row=>{const value=row.querySelector('strong'),bar=row.querySelector('i');if(value)value.textContent='—';if(bar)bar.style.setProperty('--bar','0%');});root.querySelectorAll('[data-nen-city]').forEach(node=>{node.hidden=true;});announce('nenAnalyticsFeedback','Live dashboard API unavailable: '+e.message+' · Previous results cleared; no stale metrics are being displayed.');}
  }
 }
-async function loadNetworkOverview(){
+function exportFilteredAnalytics(){if(!latestAnalyticsRows.length)return;const fields=['id','title','category','ai_category','severity','status','location','created_at'];const quote=value=>{let text=String(value??'');if(/^[=+@-]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"';};const csv='\uFEFF'+[fields.join(','),...latestAnalyticsRows.map(item=>fields.map(field=>quote(item[field])).join(','))].join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='rescueiq-incidents-'+new Date().toISOString().slice(0,10)+'.csv';document.body.append(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);announce('nenAnalyticsFeedback',latestAnalyticsRows.length+' filtered incident record(s) exported.');}\n$('nenAnalyticsExport')?.addEventListener('click',exportFilteredAnalytics);\nasync function loadNetworkOverview(){
  const version=++overviewLoadVersion,host=$('nenOverviewLiveCards'),refresh=$('nenOverviewRefresh');
  if(refresh)refresh.disabled=true;
  announce('nenOverviewFeedback','Refreshing authenticated network metrics…');
