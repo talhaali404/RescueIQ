@@ -2050,3 +2050,71 @@ def test_sse_event_frame_uses_real_protocol_delimiters():
         'data: {"conversation_id":12,"message_id":88}\n\n'
     )
     assert r"\n" not in frame
+
+def test_evidence_database_fallback_upload_rescan_and_download(monkeypatch):
+    monkeypatch.setitem(rescueiq.app.config, "WTF_CSRF_ENABLED", False)
+
+    def unavailable_storage():
+        raise network.EvidenceStorageUnavailable("Storage credentials are not configured.")
+
+    monkeypatch.setattr(network, "_evidence_store", unavailable_storage)
+    validated_payloads = []
+
+    def validate_database_payload(stream, expected_sha256=None):
+        raw = stream.read()
+        validated_payloads.append(raw)
+        return network._scan_evidence_basic(io.BytesIO(raw), expected_sha256)
+
+    monkeypatch.setattr(network, "_scan_evidence", validate_database_payload)
+
+    user_id = _create_user()
+    client = rescueiq.app.test_client()
+    _session(client, user_id, "user", "Database Fallback User")
+    created = client.post("/api/network/organizations", json={
+        "name": "Database Fallback Rescue",
+        "organization_type": "RESCUE_SERVICE",
+        "province": "Sindh",
+        "district": "Hyderabad",
+        "contact_email": "fallback@example.test",
+        "authorized_representative": "Fallback Test Representative",
+        "representative_designation": "Coordinator",
+        "authorization_basis": "OWNER",
+        "authorization_confirmed": True,
+        "registration_number": "DB-FALLBACK-001",
+    })
+    assert created.status_code == 201, created.get_json()
+    organization_id = created.get_json()["organization_id"]
+    pdf_bytes = _minimal_pdf_bytes("Database fallback evidence")
+
+    uploaded = client.post(
+        f"/api/network/organizations/{organization_id}/evidence",
+        data={"document": (io.BytesIO(pdf_bytes), "fallback-license.pdf")},
+        content_type="multipart/form-data",
+    )
+    assert uploaded.status_code == 201, uploaded.get_json()
+    evidence_id = uploaded.get_json()["evidence_id"]
+
+    with rescueiq.connect() as db:
+        stored = db.execute("""
+            SELECT object_key, content_bytes, sha256, scan_status, scan_provider
+            FROM organization_evidence WHERE id=?
+        """, (evidence_id,)).fetchone()
+    assert stored["object_key"].startswith("database://")
+    assert bytes(stored["content_bytes"]) == pdf_bytes
+    assert stored["sha256"] == hashlib.sha256(pdf_bytes).hexdigest()
+    assert stored["scan_status"] == "CLEAN"
+    assert stored["scan_provider"] == "builtin_validation"
+
+    admin = rescueiq.app.test_client()
+    _session(admin, 1, "admin", "Test Admin")
+    rescanned = admin.post(
+        f"/api/network/admin/evidence/{evidence_id}/rescan", json={}
+    )
+    assert rescanned.status_code == 200, rescanned.get_json()
+    assert rescanned.get_json()["scan_status"] == "CLEAN"
+    assert validated_payloads[-1] == pdf_bytes
+
+    downloaded = admin.get(f"/api/network/evidence/{evidence_id}/download")
+    assert downloaded.status_code == 200
+    assert downloaded.data == pdf_bytes
+    assert downloaded.headers["X-Content-Type-Options"] == "nosniff"
