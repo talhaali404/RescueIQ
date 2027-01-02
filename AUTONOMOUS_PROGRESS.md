@@ -140,3 +140,7 @@ PR: #53 — keep OPEN and DRAFT.
 - Added a database-backed evidence storage fallback for the university demo. Existing Supabase Storage objects remain supported; new uploads use the existing database when Storage credentials are not configured. Rescan and download detect the storage type and verify size plus SHA-256 before releasing content. The fallback is bounded by the existing 3 MiB Vercel upload limit.
 
 - PostgreSQL migration `019_organization_evidence_database_fallback.sql` adds the nullable `content_bytes BYTEA` column needed by the database fallback. It is committed to this feature branch but has **not** been applied to the live Supabase project. Applying it and deploying the source still require the existing explicit owner approvals.
+
+- Core readiness no longer requires cloud antivirus or Supabase Storage S3 credentials. It reports the evidence feature as `migration_required` until PostgreSQL migration 019 is present, while keeping the main incident, dispatch and dashboard readiness independent.
+- The desktop workspace is now labelled as a university demo, not a production launch checklist. Agency integrations are explicitly concept-only, and the security panel focuses on core demo quality checks rather than backup/DR and enterprise acceptance.
+- Static Jinja/template review after the latest UI update found exactly two standard Flask `url_for` expressions, no Jinja control blocks, and no Jinja delimiter collisions in inline script/style bodies.
