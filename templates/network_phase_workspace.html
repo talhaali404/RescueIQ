@@ -278,10 +278,10 @@ async function loadAnalyticsAndAudit(){
   if(cards[1])cards[1].textContent=filtered.filter(i=>String(i.status||'').toLowerCase()==='resolved').length;
   if(cards[2])cards[2].textContent=filtered.filter(i=>!['resolved','closed','cancelled'].includes(String(i.status||'').toLowerCase())).length;
   if(cards[3])cards[3].textContent='—';
-  const categoryCounts=new Map();
-  filtered.forEach(item=>{const category=String(item.category||item.ai_category||'Other').trim()||'Other';categoryCounts.set(category,(categoryCounts.get(category)||0)+1);});
   const categoryRows=[...root.querySelectorAll('[data-nen-category]')],categoryTotal=filtered.length;
-  const categoryValues=categoryRows.map(row=>({row,count:categoryCounts.get(row.dataset.nenCategory)||0}));
+  const categoryKeys=new Set(categoryRows.map(row=>row.dataset.nenCategory.toLowerCase())),categoryCounts=new Map();
+  filtered.forEach(item=>{const raw=String(item.category||item.ai_category||'Other').trim().toLowerCase()||'other';const category=categoryKeys.has(raw)?raw:(categoryKeys.has('other')?'other':raw);categoryCounts.set(category,(categoryCounts.get(category)||0)+1);});
+  const categoryValues=categoryRows.map(row=>({row,count:categoryCounts.get(row.dataset.nenCategory.toLowerCase())||0}));
   const maxCategory=Math.max(1,...categoryValues.map(item=>item.count));
   categoryValues.forEach(({row,count})=>{const percent=categoryTotal?Math.round(count/categoryTotal*100):0;const strong=row.querySelector('strong'),bar=row.querySelector('i');if(strong)strong.textContent=percent+'%';if(bar)bar.style.setProperty('--bar',(count?Math.max(4,count/maxCategory*100):0)+'%');row.setAttribute('aria-label',row.dataset.nenCategory+': '+count+' live incidents ('+percent+' percent)');});
   const locationCounts=new Map();
