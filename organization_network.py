@@ -2567,7 +2567,10 @@ def install_organization_network(
                     "organization_unit_device", device_id,
                     {"unit_id": device["unit_id"], "device_name": device_name},
                 )
-        return jsonify({"device_id": device_id, "device_name": device_name, "status": "ACTIVE"})
+        response = jsonify({"device_id": device_id, "device_name": device_name, "status": "ACTIVE"})
+        response.headers["Cache-Control"] = "no-store, private"
+        response.headers["Pragma"] = "no-cache"
+        return response
 
     @bp.post("/api/network/devices/<int(min=1,max=9223372036854775807):device_id>/rotate-token")
     @login_required
@@ -2666,7 +2669,10 @@ def install_organization_network(
                     or not (can_revoke_while_active or can_revoke_while_suspended)):
                 return json_error("Only an active operator, or an operator suspended with the organization, can revoke this device.", 403)
             if device["status"] == "REVOKED":
-                return jsonify({"device_id": device_id, "status": "REVOKED"})
+                response = jsonify({"device_id": device_id, "status": "REVOKED"})
+                response.headers["Cache-Control"] = "no-store, private"
+                response.headers["Pragma"] = "no-cache"
+                return response
             updated = db.execute("""
                 UPDATE organization_unit_devices
                 SET status='REVOKED', revoked_at=?
@@ -2677,7 +2683,10 @@ def install_organization_network(
             if record_audit_event:
                 record_audit_event(db, "organization.unit_device_revoked", "organization_unit_device",
                                    device_id, {"unit_id": device["unit_id"]})
-        return jsonify({"device_id": device_id, "status": "REVOKED"})
+        response = jsonify({"device_id": device_id, "status": "REVOKED"})
+        response.headers["Cache-Control"] = "no-store, private"
+        response.headers["Pragma"] = "no-cache"
+        return response
 
     def device_location_update(device_id):
         authorization = request.headers.get("Authorization", "")
