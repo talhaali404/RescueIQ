@@ -6,6 +6,7 @@ No long-lived Google key or service-account JSON is stored by RescueIQ.
 """
 from __future__ import annotations
 
+import json
 import os
 import threading
 import time
@@ -44,7 +45,7 @@ def _json_response(response: requests.Response, service: str) -> dict:
         except requests.RequestException as exc:
             raise CloudIdentityUnavailable(f"{service} response could not be read.") from exc
         try:
-            data = requests.compat.json.loads(bytes(body))
+            data = json.loads(bytes(body))
         except (UnicodeDecodeError, ValueError, TypeError) as exc:
             raise CloudIdentityUnavailable(f"{service} returned invalid JSON.") from exc
         if not isinstance(data, dict):
