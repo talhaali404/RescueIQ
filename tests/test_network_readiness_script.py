@@ -130,15 +130,15 @@ def test_storage_preflight_rejects_noncanonical_or_insecure_endpoint(monkeypatch
     assert "HTTPS" in detail
 
 
-def test_cloud_scanner_preflight_fails_closed_when_unconfigured(monkeypatch):
+def test_builtin_evidence_validation_is_available_without_antivirus(monkeypatch):
     for key in (
         "RESCUEIQ_CLOUD_SCANNER_URL",
         "RESCUEIQ_CLOUD_SCANNER_TOKEN",
     ):
         monkeypatch.delenv(key, raising=False)
-    ok, detail = readiness.check_cloud_scanner_configuration()
-    assert not ok
-    assert "not configured" in detail
+    ok, detail = readiness.check_evidence_validation()
+    assert ok
+    assert "not antivirus" in detail
 
 
 def test_optional_graphhopper_routing_does_not_block_readiness(monkeypatch):
