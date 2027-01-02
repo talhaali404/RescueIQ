@@ -4509,13 +4509,16 @@ def mark_all_notifications_read():
 @login_required
 @admin_required
 def api_audit_events():
-    """Return recent append-only audit events to authorized administrators."""
+    """Return a bounded page of append-only audit events to authorized administrators."""
     try:
         limit = int(request.args.get("limit", "50"))
+        offset = int(request.args.get("offset", "0"))
     except (TypeError, ValueError):
-        return jsonify({"error": "limit must be an integer"}), 400
+        return jsonify({"error": "limit and offset must be integers"}), 400
     if not 1 <= limit <= 200:
         return jsonify({"error": "limit must be between 1 and 200"}), 400
+    if not 0 <= offset <= 10000000:
+        return jsonify({"error": "offset must be between 0 and 10000000"}), 400
 
     with connect() as db:
         rows = db.execute("""
@@ -4523,9 +4526,12 @@ def api_audit_events():
                    details_json, created_at
             FROM audit_events
             ORDER BY id DESC
-            LIMIT ?
-        """, (limit,)).fetchall()
+            LIMIT ? OFFSET ?
+        """, (limit + 1, offset)).fetchall()
+        total_count = db.execute("SELECT COUNT(*) FROM audit_events").fetchone()[0]
 
+    has_more = len(rows) > limit
+    rows = rows[:limit]
     events = []
     for row in rows:
         event = dict(row)
@@ -4536,7 +4542,13 @@ def api_audit_events():
             event.pop("details_json", None)
         events.append(event)
 
-    response = jsonify({"events": events})
+    response = jsonify({
+        "events": events,
+        "limit": limit,
+        "offset": offset,
+        "has_more": has_more,
+        "total_count": int(total_count or 0),
+    })
     response.headers["Cache-Control"] = "no-store, max-age=0"
     return response
 
