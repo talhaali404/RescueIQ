@@ -518,10 +518,20 @@
  const chartCanvas=document.getElementById('statusChart');
  const chartEmpty=document.getElementById('statusChartEmpty');
  const chartNote=document.getElementById('chartNote');
- const statusChart=new Chart(chartCanvas,{type:'doughnut',data:{labels:['Pending','Assigned','In Progress','Resolved'],datasets:[{data:[{{ incidents|selectattr('status','equalto','Pending')|list|length }},{{ incidents|selectattr('status','equalto','Assigned')|list|length }},{{ incidents|selectattr('status','equalto','In Progress')|list|length }},{{ stats.resolved }}],backgroundColor:['#ff647c','#5d9cff','#f6b94b','#4ed6ad'],borderWidth:0}]},options:{plugins:{legend:{position:'bottom',labels:{color:'#aab7c8',padding:18}}},cutout:'68%',maintainAspectRatio:false}});
+ let statusChart=null;
+ if(typeof window.Chart==='function'){
+  statusChart=new Chart(chartCanvas,{type:'doughnut',data:{labels:['Pending','Assigned','In Progress','Resolved'],datasets:[{data:[{{ incidents|selectattr('status','equalto','Pending')|list|length }},{{ incidents|selectattr('status','equalto','Assigned')|list|length }},{{ incidents|selectattr('status','equalto','In Progress')|list|length }},{{ stats.resolved }}],backgroundColor:['#ff647c','#5d9cff','#f6b94b','#4ed6ad'],borderWidth:0}]},options:{plugins:{legend:{position:'bottom',labels:{color:'#aab7c8',padding:18}}},cutout:'68%',maintainAspectRatio:false}});
+ }else{
+  chartCanvas.hidden=true;
+  chartEmpty.hidden=false;
+  chartEmpty.querySelector('h3').textContent='Chart unavailable';
+  chartEmpty.querySelector('p').textContent='The chart library could not load. Incident records and live dashboard updates are still available below.';
+  chartNote.textContent='Chart library unavailable; incident data remains accessible in the table.';
+ }
  function updateStatusChart(counts){
   const values=[Number(counts.Pending||0),Number(counts.Assigned||0),Number(counts['In Progress']||0),Number(counts.Resolved||0)];
   const hasIncidents=values.some(value=>value>0);
+  if(!statusChart)return;
   chartCanvas.hidden=!hasIncidents;
   chartEmpty.hidden=hasIncidents;
   chartNote.textContent=hasIncidents?'Status distribution from the local incident database.':'Waiting for the first emergency report.';
