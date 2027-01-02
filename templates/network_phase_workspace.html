@@ -273,10 +273,31 @@ async function loadAnalyticsAndAudit(){
  try{const data=await api('/api/audit-events?limit=100');if(auditVersion!==auditLoadVersion)return;const rows=$('nenAuditRows');rows.replaceChildren();(data.events||[]).forEach(event=>{const tr=document.createElement('tr');tr.dataset.eventType=event.action||'';[event.action,event.actor_user_id??'System',(event.entity_type||'')+' '+(event.entity_id??''),event.created_at].forEach(value=>{const td=document.createElement('td');td.textContent=String(value??'');tr.append(td);});rows.append(tr);});$('nenAuditEmpty').hidden=(data.events||[]).length>0;$('nenAuditExport').disabled=!(data.events||[]).length;applyAuditFilters();}
  catch(e){announce('nenAuditResultCount','Live audit API unavailable: '+e.message);}
 }
+let overviewLoadVersion=0;
 async function loadNetworkOverview(){
- try{const data=await api('/api/network/admin/overview'),cards=[['Organizations',data.organizations.total,data.organizations.active+' active · '+data.organizations.pending+' pending'],['Response units',data.units.total,data.units.available+' available · '+data.units.busy+' busy'],['Dispatch offers',data.dispatches.total,data.dispatches.pending+' pending · '+data.dispatches.confirmed+' confirmed'],['Coordination',data.coordination.conversations,data.coordination.messages_24h+' messages in 24h'],['Fresh GPS units',data.units.fresh_telemetry,'Fresh telemetry'],['Stale GPS units',data.units.stale_telemetry,'Not currently fresh'],['Offline / maintenance',data.units.offline+' / '+data.units.maintenance,'Operational availability'],['Suspended partners',data.organizations.suspended,'Suspended access']];$('nenOverviewLiveCards')?.replaceChildren(...cards.map(row=>{const card=document.createElement('article');card.className='nen-stat-card';card.innerHTML='<span>'+esc(row[0])+'</span><strong>'+esc(row[1])+'</strong><small>'+esc(row[2])+'</small>';return card;}));announce('nenOverviewFeedback','Live operational overview updated.');}
- catch(e){announce('nenOverviewFeedback','Network overview unavailable: '+e.message);}
+ const version=++overviewLoadVersion,host=$('nenOverviewLiveCards'),refresh=$('nenOverviewRefresh');
+ if(refresh)refresh.disabled=true;
+ announce('nenOverviewFeedback','Refreshing authenticated network metrics…');
+ try{
+  const data=await api('/api/network/admin/overview');
+  if(version!==overviewLoadVersion)return;
+  const organizations=data.organizations||{},units=data.units||{},dispatches=data.dispatches||{},coordination=data.coordination||{};
+  const cards=[
+   ['Organizations',organizations.total??0,(organizations.active??0)+' active · '+(organizations.pending??0)+' pending'],
+   ['Response units',units.total??0,(units.available??0)+' available · '+(units.busy??0)+' busy'],
+   ['Dispatch offers',dispatches.total??0,(dispatches.pending??0)+' pending · '+(dispatches.confirmed??0)+' confirmed'],
+   ['Coordination',coordination.conversations??0,(coordination.messages_24h??0)+' messages in 24h'],
+   ['Fresh GPS units',units.fresh_telemetry??0,'Fresh authenticated telemetry'],
+   ['Stale GPS units',units.stale_telemetry??0,'Outside freshness window'],
+   ['Offline / maintenance',(units.offline??0)+' / '+(units.maintenance??0),'Operational availability'],
+   ['Suspended partners',organizations.suspended??0,'Suspended organization access']
+  ];
+  host?.replaceChildren(...cards.map(row=>{const card=document.createElement('article');card.className='nen-stat-card';const label=document.createElement('span'),value=document.createElement('strong'),detail=document.createElement('small');label.textContent=row[0];value.textContent=String(row[1]);detail.textContent=row[2];card.append(label,value,detail);return card;}));
+  announce('nenOverviewFeedback','Live operational overview updated from the authenticated network API.');
+ }catch(e){if(version===overviewLoadVersion)announce('nenOverviewFeedback','Network overview unavailable: '+e.message+' · Other phase workspaces remain available.');}
+ finally{if(version===overviewLoadVersion&&refresh)refresh.disabled=false;}
 }
+$('nenOverviewRefresh')?.addEventListener('click',()=>void loadNetworkOverview());
 async function loadDispatch(){
  try{const data=await api('/api/network/admin/dispatch-requests');state.dispatches=data.dispatch_requests||[];const host=$('nenLiveDispatchList');if(host){host.replaceChildren();if(!state.dispatches.length)host.textContent='No dispatch offers recorded.';state.dispatches.forEach(item=>{const card=document.createElement('article');card.className='nen-stat-card';card.innerHTML='<span>#'+esc(item.incident_id)+' · '+esc(item.organization_name)+'</span><strong>'+esc(item.status)+'</strong><small>'+esc(item.incident_title)+' · '+esc(item.incident_location)+'</small>';host.append(card);});}}
  catch(e){announce('nenDispatchFeedback','Live dispatch records could not be loaded: '+e.message);}
