@@ -191,6 +191,79 @@ async function refreshAnalytics(){
   const filtered=incidentRows.filter(item=>region==='All Pakistan'||String(item.location||'').toLowerCase().includes(region==='ICT & other'?'islamabad':region.toLowerCase()));
   const cards=root.querySelectorAll('[data-nen-analytics-value]');
   if(cards[0])cards[0].textContent=filtered.length;
+<script>
+(()=>{'use strict';
+const root=document.getElementById('nationalNetworkWorkspace');if(!root||root.dataset.networkApiV2==='true')return;root.dataset.networkApiV2='true';
+const $=id=>root.querySelector('#'+id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const state={units:[],incidents:[],organizations:[],dispatches:[],conversations:[],selectedIncident:null,csrf:''};
+async function api(url,opts={}){const response=await fetch(url,{credentials:'same-origin',cache:'no-store',...opts,headers:{Accept:'application/json',...(opts.body?{'Content-Type':'application/json'}:{}),...(opts.headers||{})}});const type=response.headers.get('content-type')||'',data=type.includes('json')?await response.json():{};if(!response.ok)throw new Error(data.error||data.message||'Request failed ('+response.status+')');return data;}
+async function send(url,body){if(!state.csrf){const token=await api('/api/csrf-token');state.csrf=token.csrf_token||'';}return api(url,{method:'POST',headers:{'X-CSRFToken':state.csrf},body:JSON.stringify(body||{})});}
+function announce(id,msg){const n=$(id);if(n)n.textContent=msg;}
+function visiblePanel(){return root.querySelector('.nen-phase-panel.is-active')?.dataset.nenPanel||'overview';}
+function renderIncidentQueue(){
+ const list=$('nenIncidentList');if(!list)return;list.replaceChildren();
+ if(!state.incidents.length){list.innerHTML='<p class="nen-empty-state">No live incident records are available to this account.</p>';$('nenDispatchDetail').hidden=true;$('nenDispatchEmpty').hidden=false;announce('nenDispatchResultCount','0 live incidents');return;}
+ state.incidents.forEach(item=>{const b=document.createElement('button');b.type='button';b.className='nen-incident-row'+(String(state.selectedIncident)===String(item.id)?' is-selected':'');b.dataset.incident=item.id;b.dataset.severity=String(item.severity||'Low').toLowerCase();b.dataset.status=item.status||'Pending';b.innerHTML='<span class="nen-severity-dot '+esc(b.dataset.severity)+'"></span><span><b>#'+esc(item.id)+' · '+esc(item.title)+'</b><small>'+esc(item.location)+' · '+esc(item.created_at)+'</small></span><em>'+esc(item.severity||'UNRATED')+'</em>';b.addEventListener('click',()=>selectIncident(item));list.append(b);});
+ $('nenDispatchEmpty').hidden=true;announce('nenDispatchResultCount',state.incidents.length+' live incidents loaded from RescueIQ');
+}
+function selectIncident(item){
+ state.selectedIncident=String(item.id);const detail=$('nenDispatchDetail');if(!detail)return;detail.hidden=false;
+ detail.querySelector('.nen-detail-top .nen-eyebrow').textContent='LIVE INCIDENT · #'+item.id;
+ detail.querySelector('h4').textContent=item.title||'Incident #'+item.id;
+ detail.querySelector('p').textContent=(item.description||'No description supplied')+' · '+(item.location||'Location not supplied');
+ const metrics=detail.querySelectorAll('.nen-detail-metrics b');
+ if(metrics[0])metrics[0].textContent=(item.ai_category||item.category||'Pending')+' · '+(item.priority??'—')+' priority';
+ if(metrics[1])metrics[1].textContent=(item.severity||'Unknown')+' · operational severity';
+ if(metrics[2])metrics[2].textContent=item.status||'Unknown';
+ const chip=detail.querySelector('.nen-state-chip');chip.textContent=item.severity||'UNKNOWN';chip.className='nen-state-chip '+String(item.severity||'').toLowerCase();
+ const recommendation=detail.querySelector('.nen-recommendation>b');if(recommendation)recommendation.textContent='Human operator review required';
+ const note=detail.querySelector('.nen-recommendation>small');if(note)note.textContent='No AI output automatically dispatches a team. Use the verified Network portal for human-approved offers.';
+ announce('nenDispatchFeedback','Live incident #'+item.id+' selected. This view is read-only; dispatch remains a separate authorized workflow.');
+}
+async function loadIncidents(){
+ try{const data=await api('/api/incidents');state.incidents=Array.isArray(data)?data:(data.incidents||[]);renderIncidentQueue();const selected=state.incidents.find(i=>String(i.id)===state.selectedIncident);if(selected)selectIncident(selected);else if(state.incidents[0])selectIncident(state.incidents[0]);announce('nenDispatchFeedback','Live incident data connected. Sample incident records have been replaced by authenticated records.');}
+ catch(e){announce('nenDispatchFeedback','Could not load live incidents: '+e.message);}
+}
+function renderUnitDirectory(){
+ const body=$('nenUnitRows');if(!body)return;body.replaceChildren();
+ const counts={Available:0,Busy:0,Stale:0};
+ state.units.forEach(unit=>{const availability=unit.availability||'OFFLINE',bucket=availability==='AVAILABLE'?'Available':availability==='BUSY'?'Busy':'Stale';counts[bucket]++;const tr=document.createElement('tr');tr.dataset.region=unit.province||'';tr.dataset.unitStatus=bucket;const cells=[unit.unit_name,unit.organization_name,(unit.district||'')+', '+(unit.province||''),unit.unit_type,availability,unit.last_seen_at||'No telemetry'];cells.forEach(v=>{const td=document.createElement('td');td.textContent=String(v??'');tr.append(td);});body.append(tr);});
+ $('nenUnitAvailableCount').textContent=counts.Available;$('nenUnitBusyCount').textContent=counts.Busy;$('nenUnitStaleCount').textContent=counts.Stale;$('nenUnitMatchCount').textContent=state.units.length;$('nenUnitEmpty').hidden=state.units.length>0;
+ announce('nenMapSelection',state.units.length+' live units from verified organizations. The map preview remains illustrative; this table is the authoritative telemetry listing.');
+ const regions=[...new Set(state.units.map(u=>u.province).filter(Boolean))].sort(),select=$('nenUnitRegion'),current=select.value;select.replaceChildren(new Option('All provinces',''),...regions.map(r=>new Option(r,r)));select.value=regions.includes(current)?current:'';
+ applyUnitFilters();
+}
+function applyUnitFilters(){const q=$('nenUnitSearch').value.toLowerCase().trim(),region=$('nenUnitRegion').value,status=$('nenUnitStatus').value;let shown=0;[...$('nenUnitRows').querySelectorAll('tr')].forEach(row=>{const match=(!q||row.textContent.toLowerCase().includes(q))&&(!region||row.dataset.region===region)&&(!status||row.dataset.unitStatus===status);row.hidden=!match;if(match)shown++;});$('nenUnitEmpty').hidden=shown>0;}
+async function loadUnits(){try{const data=await api('/api/network/units/live');state.units=data.units||[];renderUnitDirectory();}catch(e){announce('nenMapSelection','Live telemetry unavailable: '+e.message);}}
+async function loadAnalyticsAndAudit(){
+ try{const data=await api('/api/dashboard-data'),items=data.incidents||[],period=$('nenAnalyticsPeriod').value,region=$('nenAnalyticsRegion').value;const filtered=items.filter(i=>region==='All Pakistan'||(region==='ICT & other'?/islamabad|ict/i.test(i.location||''):(i.location||'').toLowerCase().includes(region.toLowerCase())));const cards=root.querySelectorAll('[data-nen-analytics-value]');if(cards[0])cards[0].textContent=filtered.length;if(cards[1])cards[1].textContent=filtered.filter(i=>i.status==='Resolved').length;if(cards[2])cards[2].textContent=filtered.filter(i=>i.status!=='Resolved').length;if(cards[3])cards[3].textContent='—';announce('nenAnalyticsFeedback',period+' · '+region+' · '+filtered.length+' incidents in live database response. Unsupported response-time/statistical estimates are not shown.');}
+ catch(e){announce('nenAnalyticsFeedback','Live dashboard API unavailable: '+e.message);}
+ try{const data=await api('/api/audit-events?limit=100'),rows=$('nenAuditRows');rows.replaceChildren();(data.events||[]).forEach(event=>{const tr=document.createElement('tr');tr.dataset.eventType=event.action||'';[event.action,event.actor_user_id??'System',(event.entity_type||'')+' '+(event.entity_id??''),event.created_at].forEach(value=>{const td=document.createElement('td');td.textContent=String(value??'');tr.append(td);});rows.append(tr);});$('nenAuditEmpty').hidden=(data.events||[]).length>0;$('nenAuditResultCount').textContent=(data.events||[]).length+' live audit events';$('nenAuditExport').disabled=!(data.events||[]).length;}
+ catch(e){announce('nenAuditResultCount','Live audit API unavailable: '+e.message);}
+}
+async function loadNetworkOverview(){
+ try{const data=await api('/api/network/admin/overview'),cards=[['Organizations',data.organizations.total,data.organizations.active+' active · '+data.organizations.pending+' pending'],['Response units',data.units.total,data.units.available+' available · '+data.units.busy+' busy'],['Dispatch offers',data.dispatches.total,data.dispatches.pending+' pending · '+data.dispatches.confirmed+' confirmed'],['Coordination',data.coordination.conversations,data.coordination.messages_24h+' messages in 24h'],['Fresh GPS units',data.units.fresh_telemetry,'Fresh telemetry'],['Stale GPS units',data.units.stale_telemetry,'Not currently fresh'],['Offline / maintenance',data.units.offline+' / '+data.units.maintenance,'Operational availability'],['Suspended partners',data.organizations.suspended,'Suspended access']];$('nenOverviewLiveCards')?.replaceChildren(...cards.map(row=>{const card=document.createElement('article');card.className='nen-stat-card';card.innerHTML='<span>'+esc(row[0])+'</span><strong>'+esc(row[1])+'</strong><small>'+esc(row[2])+'</small>';return card;}));announce('nenOverviewFeedback','Live operational overview updated.');}
+ catch(e){announce('nenOverviewFeedback','Network overview unavailable: '+e.message);}
+}
+async function loadDispatch(){
+ try{const data=await api('/api/network/admin/dispatch-requests');state.dispatches=data.dispatch_requests||[];const host=$('nenLiveDispatchList');if(host){host.replaceChildren();if(!state.dispatches.length)host.textContent='No dispatch offers recorded.';state.dispatches.forEach(item=>{const card=document.createElement('article');card.className='nen-stat-card';card.innerHTML='<span>#'+esc(item.incident_id)+' · '+esc(item.organization_name)+'</span><strong>'+esc(item.status)+'</strong><small>'+esc(item.incident_title)+' · '+esc(item.incident_location)+'</small>';host.append(card);});}}
+ catch(e){announce('nenDispatchFeedback','Live dispatch records could not be loaded: '+e.message);}
+}
+root.querySelectorAll('[data-nen-tab]').forEach(tab=>tab.addEventListener('click',()=>{const name=tab.dataset.nenTab;if(name==='dispatch')void loadIncidents();if(name==='tracking')void loadUnits();if(name==='intelligence')void loadAnalyticsAndAudit();if(name==='overview')void loadNetworkOverview();if(name==='foundation'||name==='communications')void loadDispatch();}));
+$('nenUnitSearch')?.addEventListener('input',applyUnitFilters);$('nenUnitRegion')?.addEventListener('change',applyUnitFilters);$('nenUnitStatus')?.addEventListener('change',applyUnitFilters);
+$('nenUnitReset')?.addEventListener('click',()=>{['nenUnitSearch','nenUnitRegion','nenUnitStatus'].forEach(id=>$(id).value='');applyUnitFilters();});
+$('nenAnalyticsPeriod')?.addEventListener('change',loadAnalyticsAndAudit);$('nenAnalyticsRegion')?.addEventListener('change',loadAnalyticsAndAudit);
+$('nenDispatchSearch')?.addEventListener('input',()=>{const q=$('nenDispatchSearch').value.toLowerCase().trim();let count=0;root.querySelectorAll('.nen-incident-row').forEach(row=>{row.hidden=!row.textContent.toLowerCase().includes(q);if(!row.hidden)count++;});$('nenDispatchEmpty').hidden=count>0;announce('nenDispatchResultCount',count+' live incidents shown');});
+$('nenDispatchSeverity')?.addEventListener('change',()=>{const value=$('nenDispatchSeverity').value.toLowerCase();let count=0;root.querySelectorAll('.nen-incident-row').forEach(row=>{row.hidden=Boolean(value)&&row.dataset.severity!==value;if(!row.hidden)count++;});$('nenDispatchEmpty').hidden=count>0;});
+$('nenDispatchStatus')?.addEventListener('change',()=>{const value=$('nenDispatchStatus').value;let count=0;root.querySelectorAll('.nen-incident-row').forEach(row=>{row.hidden=Boolean(value)&&row.dataset.status!==value;if(!row.hidden)count++;});$('nenDispatchEmpty').hidden=count>0;});
+$('nenDispatchReset')?.addEventListener('click',()=>{['nenDispatchSearch','nenDispatchSeverity','nenDispatchStatus'].forEach(id=>$(id).value='');void loadIncidents();});
+$('nenAuditSearch')?.addEventListener('input',()=>{const q=$('nenAuditSearch').value.toLowerCase();root.querySelectorAll('#nenAuditRows tr').forEach(row=>row.hidden=!row.textContent.toLowerCase().includes(q));});
+$('nenAuditType')?.addEventListener('change',()=>{const value=$('nenAuditType').value;root.querySelectorAll('#nenAuditRows tr').forEach(row=>row.hidden=Boolean(value)&&row.dataset.eventType!==value);});
+let poll=null;function startPolling(){if(poll)return;poll=window.setInterval(()=>{if(document.visibilityState!=='visible')return;const panel=visiblePanel();if(panel==='dispatch')void loadIncidents();if(panel==='tracking')void loadUnits();if(panel==='intelligence')void loadAnalyticsAndAudit();if(panel==='overview')void loadNetworkOverview();},30000);}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')startPolling();});
+void loadIncidents();void loadUnits();void loadAnalyticsAndAudit();void loadNetworkOverview();void loadDispatch();startPolling();
+})();
+</script>
   if(cards[1])cards[1].textContent=filtered.filter(i=>i.status==='Resolved').length;
   if(cards[2])cards[2].textContent=filtered.filter(i=>i.status!=='Resolved').length;
   if(cards[3])cards[3].textContent='—';
