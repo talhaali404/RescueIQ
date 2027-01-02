@@ -45,7 +45,7 @@ IS_PRODUCTION_RUNTIME = (
 if not IS_PRODUCTION_RUNTIME and os.environ.get("VERCEL", "").strip() != "1":
     load_dotenv()
 
-# SQLite is a local-development/demo backend only. Every production deployment,
+# SQLite is a local-development backend only. Every production deployment,
 # regardless of hosting provider, must connect to the existing Supabase database.
 DATABASE_URL = os.environ.get("RESCUEIQ_DATABASE_URL", "").strip()
 USE_POSTGRES = bool(DATABASE_URL)
@@ -276,9 +276,7 @@ app.register_blueprint(legal_bp)
 # Never use a predictable signing key. Production must provide a secret
 # through its environment/secret manager; local development gets an ephemeral key.
 IS_PRODUCTION = os.environ.get("RESCUEIQ_ENV", "development").strip().lower() == "production"
-DEMO_MODE = os.environ.get("RESCUEIQ_DEMO_MODE", "1" if not IS_PRODUCTION else "0").strip().lower() in {"1", "true", "yes"}
-if IS_PRODUCTION and DEMO_MODE:
-    raise RuntimeError("RESCUEIQ_DEMO_MODE must be disabled in production.")
+DEMO_MODE = False  # Demo accounts, fixtures and sample-data seeding are disabled.
 _secret_key = os.environ.get("SECRET_KEY", "").strip() or None
 if IS_PRODUCTION and (not _secret_key or len(_secret_key) < 32):
     raise RuntimeError(
@@ -361,7 +359,7 @@ def _resolve_rate_limit_storage_uri(configured_uri, is_production, use_postgres,
     ):
         raise RuntimeError(
             "Production requires shared Redis or Supabase PostgreSQL rate-limit storage. "
-            "In-memory limits are permitted only for an explicitly enabled Vercel demo."
+            "In-memory limits are not permitted in production."
         )
     return uri
 
@@ -550,7 +548,7 @@ def _require_production_admin_account():
         ).fetchone()
         if demo_admin:
             raise RuntimeError(
-                "The demo administrator account must be removed before production startup."
+                "A reserved local administrator account must be removed before production startup."
             )
         row = db.execute("SELECT COUNT(*) FROM users WHERE role='admin'").fetchone()
         admin_count = int(row[0]) if row else 0
@@ -1414,8 +1412,7 @@ def _init_schema():
                 ) VALUES (?, ?, ?, ?, ?)
             """, teams)
 
-        # Demo credentials are created only in explicit demo mode.
-        # Production bootstrap credentials must be supplied securely via env vars.
+        # Administrator bootstrap credentials must be supplied securely via environment variables.
         admin_email = (
             "admin@rescueiq.local" if DEMO_MODE
             else os.environ.get("RESCUEIQ_ADMIN_EMAIL", "").strip().lower()
@@ -1454,7 +1451,7 @@ def _init_schema():
             ).fetchone()
             if demo_admin:
                 raise RuntimeError(
-                    "The published demo administrator still exists in this database. "
+                    "A reserved local administrator account still exists in this database. "
                     "Use a clean production database or remove that demo account securely."
                 )
             admin_count = db.execute(
@@ -1473,7 +1470,7 @@ def _init_schema():
 
         if not seeded:
             count = db.execute("SELECT COUNT(*) FROM incidents").fetchone()[0]
-            # Demo incidents are fictional and must not enter production datasets.
+            # No sample incidents are generated; records must come from submitted reports.
             if DEMO_MODE and count == 0:
                 samples = [
                     (
