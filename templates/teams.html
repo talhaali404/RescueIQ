@@ -71,6 +71,7 @@ function toggleTeamEdit(id){
  const type=document.getElementById('teamTypeFilter');
  const count=document.getElementById('teamFilterCount');
  if(!grid||!search||!status||!type||!count)return;
+ if(!window.matchMedia||!window.matchMedia('(min-width: 761px)').matches)return;
  const cards=Array.from(grid.querySelectorAll('.team-card'));
  const empty=document.createElement('p');
  empty.className='empty team-filter-empty';
