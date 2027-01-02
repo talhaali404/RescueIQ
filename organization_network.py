@@ -776,6 +776,9 @@ def init_organization_schema(connect, use_postgres=False):
             "scan_provider": "TEXT",
             "scan_signature_version": "TEXT",
             "scan_signature_updated_at": "TEXT",
+            # Keep small university-demo evidence files in the existing database
+            # when dedicated Supabase Storage S3 credentials are not configured.
+            "content_bytes": "BYTEA" if use_postgres else "BLOB",
         }
         if use_postgres:
             for column, definition in evidence_columns.items():
@@ -1315,24 +1318,40 @@ def install_organization_network(
         original = secure_filename(uploaded.filename) or "organization-evidence"
         stem = os.path.splitext(original)[0][:120] or "organization-evidence"
         original = f"{stem}.{extension}"
-        object_key = f"{object_prefix}/{organization_id}/{uuid.uuid4().hex}.{extension}"
+        evidence_nonce = uuid.uuid4().hex
+        storage_client = None
+        storage_bucket = None
+        content_bytes = None
         try:
-            provider, bucket, client = _evidence_store()
+            _provider, storage_bucket, storage_client = _evidence_store()
         except EvidenceStorageUnavailable:
-            return json_error("Private evidence storage is not configured or unavailable.", 503)
-        upload_args = {
-            "Bucket": bucket,
-            "Key": object_key,
-            "Body": uploaded.stream,
-            "ContentLength": size,
-            "ContentType": content_type,
-            "CacheControl": "private, no-store",
-            "Metadata": {"sha256": digest},
-        }
-        # Supabase Storage encrypts objects at rest. Keep evidence private;
-        # the application never assigns public ACLs or returns public URLs.
+            # No extra storage service or S3 access-key setup is needed for a
+            # small university demo: keep the bounded evidence bytes in the
+            # existing PostgreSQL/SQLite database behind the same auth checks.
+            uploaded.stream.seek(0)
+            content_bytes = uploaded.stream.read(MAX_EVIDENCE_BYTES + 1)
+            uploaded.stream.seek(0)
+            if (len(content_bytes) != size or len(content_bytes) > MAX_EVIDENCE_BYTES
+                    or hashlib.sha256(content_bytes).hexdigest() != digest):
+                return json_error("Evidence integrity check failed before database storage.", 400)
+        if storage_client is None:
+            object_key = f"database://{_evidence_environment_namespace()}/{organization_id}/{evidence_nonce}.{extension}"
+        else:
+            object_key = f"{object_prefix}/{organization_id}/{evidence_nonce}.{extension}"
+            upload_args = {
+                "Bucket": storage_bucket,
+                "Key": object_key,
+                "Body": uploaded.stream,
+                "ContentLength": size,
+                "ContentType": content_type,
+                "CacheControl": "private, no-store",
+                "Metadata": {"sha256": digest},
+            }
+        # Supabase Storage remains preferred when configured. Otherwise the
+        # bounded bytes are stored privately in the existing application DB.
         try:
-            client.put_object(**upload_args)
+            if storage_client is not None:
+                storage_client.put_object(**upload_args)
             with connect() as db:
                 begin_network_write(db)
                 # Serialize the final authorization check with organization
@@ -1348,14 +1367,15 @@ def install_organization_network(
                     INSERT INTO organization_evidence(
                         organization_id, uploaded_by, object_key, original_filename,
                         content_type, size_bytes, sha256, status, created_at, scan_status, scanned_at,
-                        scan_provider, scan_signature_version, scan_signature_updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?, ?, ?, ?) RETURNING id
+                        scan_provider, scan_signature_version, scan_signature_updated_at, content_bytes
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?, ?, ?, ?, ?) RETURNING id
                 """, (organization_id, session["user_id"], object_key, original,
                       content_type, size, digest, utc_text(),
                       initial_scan_status, initial_scanned_at,
                       _scan_metadata(scan_result).get("provider"),
                       _scan_metadata(scan_result).get("signature_version"),
-                      _scan_metadata(scan_result).get("signature_updated_at"))).fetchone()
+                      _scan_metadata(scan_result).get("signature_updated_at"),
+                      content_bytes)).fetchone()
                 if record_audit_event:
                     record_audit_event(db, "organization.evidence_uploaded", "organization_evidence", row[0],
                                        {"organization_id": organization_id, "size_bytes": size,
@@ -1366,16 +1386,18 @@ def install_organization_network(
                                         "scan_signature_version": _scan_metadata(scan_result).get("signature_version"),
                                         "scan_signature_updated_at": _scan_metadata(scan_result).get("signature_updated_at")})
         except PermissionError:
-            try:
-                client.delete_object(Bucket=bucket, Key=object_key)
-            except Exception:
-                app.logger.exception("Could not remove an uncommitted organization evidence object")
+            if storage_client is not None:
+                try:
+                    storage_client.delete_object(Bucket=storage_bucket, Key=object_key)
+                except Exception:
+                    app.logger.exception("Could not remove an uncommitted organization evidence object")
             return json_error("Organization access changed during upload. Retry after refreshing.", 403)
         except Exception:
-            try:
-                client.delete_object(Bucket=bucket, Key=object_key)
-            except Exception:
-                app.logger.exception("Could not remove an uncommitted organization evidence object")
+            if storage_client is not None:
+                try:
+                    storage_client.delete_object(Bucket=storage_bucket, Key=object_key)
+                except Exception:
+                    app.logger.exception("Could not remove an uncommitted organization evidence object")
             app.logger.exception("Organization evidence upload failed")
             return json_error("Evidence upload could not be completed.", 503)
         message = (
@@ -1465,7 +1487,7 @@ def install_organization_network(
             lock_clause = " FOR UPDATE" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
             evidence = db.execute(f"""
                 SELECT id, organization_id, object_key, size_bytes, sha256, status,
-                       scan_token, scan_claimed_at
+                       scan_token, scan_claimed_at, content_bytes
                 FROM organization_evidence WHERE id=?{lock_clause}
             """, (evidence_id,)).fetchone()
             if not evidence:
@@ -1496,20 +1518,24 @@ def install_organization_network(
                 """, (evidence_id, scan_token))
 
         try:
-            _, bucket, client = _evidence_store()
-            response = client.get_object(Bucket=bucket, Key=evidence["object_key"])
-            body = response["Body"]
-            metadata = response.get("Metadata") or {}
-            try:
-                raw = body.read(MAX_EVIDENCE_BYTES + 1)
-            finally:
-                body.close()
-            if (response.get("ContentLength") != evidence["size_bytes"]
-                    or metadata.get("sha256") != evidence["sha256"]):
-                raw = b""
-                storage_metadata_mismatch = True
+            if str(evidence["object_key"]).startswith("database://"):
+                raw = bytes(evidence["content_bytes"] or b"")
+                storage_metadata_mismatch = evidence["content_bytes"] is None
             else:
-                storage_metadata_mismatch = False
+                _, bucket, client = _evidence_store()
+                response = client.get_object(Bucket=bucket, Key=evidence["object_key"])
+                body = response["Body"]
+                metadata = response.get("Metadata") or {}
+                try:
+                    raw = body.read(MAX_EVIDENCE_BYTES + 1)
+                finally:
+                    body.close()
+                storage_metadata_mismatch = (
+                    response.get("ContentLength") != evidence["size_bytes"]
+                    or metadata.get("sha256") != evidence["sha256"]
+                )
+                if storage_metadata_mismatch:
+                    raw = b""
         except EvidenceStorageUnavailable:
             release_scan_claim()
             return json_error("Private evidence storage is not configured or unavailable.", 503)
@@ -1603,7 +1629,7 @@ def install_organization_network(
         with connect() as db:
             evidence = db.execute("""
                 SELECT id, organization_id, object_key, original_filename, content_type,
-                       size_bytes, sha256, scan_status, status
+                       size_bytes, sha256, scan_status, status, content_bytes
                 FROM organization_evidence WHERE id=?
             """, (evidence_id,)).fetchone()
             if not evidence or not evidence_organization(db, evidence["organization_id"]):
@@ -1611,16 +1637,23 @@ def install_organization_network(
             if evidence["scan_status"] != "CLEAN":
                 return json_error("Evidence is quarantined pending successful file and integrity validation.", 423)
         try:
-            _, bucket, client = _evidence_store()
-            stored = client.get_object(Bucket=bucket, Key=evidence["object_key"])
-            body = stored["Body"]
-            metadata = stored.get("Metadata") or {}
-            try:
-                raw = body.read(MAX_EVIDENCE_BYTES + 1)
-            finally:
-                body.close()
-            if (stored.get("ContentLength") != evidence["size_bytes"]
+            if str(evidence["object_key"]).startswith("database://"):
+                raw = bytes(evidence["content_bytes"] or b"")
+                storage_metadata_mismatch = evidence["content_bytes"] is None
+            else:
+                _, bucket, client = _evidence_store()
+                stored = client.get_object(Bucket=bucket, Key=evidence["object_key"])
+                body = stored["Body"]
+                metadata = stored.get("Metadata") or {}
+                try:
+                    raw = body.read(MAX_EVIDENCE_BYTES + 1)
+                finally:
+                    body.close()
+                storage_metadata_mismatch = (
+                    stored.get("ContentLength") != evidence["size_bytes"]
                     or metadata.get("sha256") != evidence["sha256"]
+                )
+            if (storage_metadata_mismatch
                     or len(raw) != evidence["size_bytes"]
                     or len(raw) > MAX_EVIDENCE_BYTES
                     or hashlib.sha256(raw).hexdigest() != evidence["sha256"]):
