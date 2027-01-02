@@ -1022,7 +1022,10 @@ def install_organization_network(
                       "next_offset": offset + limit if has_more else None,
                   }}
         if extra:
-            result.update(extra)
+            # Pagination metadata belongs under the pagination object so API
+            # clients can consume one consistent envelope across all paged
+            # network endpoints.
+            result["pagination"].update(extra)
         return jsonify(result)
 
     def begin_network_write(db):
