@@ -386,7 +386,7 @@ BEGIN
     FOREACH t IN ARRAY ARRAY['butterfly_runs','drone_missions','rescue_drones','simulated_victims'] LOOP
         EXECUTE format('DROP POLICY IF EXISTS rescueiq_runtime_simulation_access ON public.%I', t);
         EXECUTE format(
-            'CREATE POLICY rescueiq_runtime_simulation_access ON public.%I FOR ALL TO rescueiq_app_runtime USING (rescueiq_private.current_user_id() IS NOT NULL OR rescueiq_private.is_platform_admin()) WITH CHECK (rescueiq_private.current_user_id() IS NOT NULL OR rescueiq_private.is_platform_admin())',
+            'CREATE POLICY rescueiq_runtime_simulation_access ON public.%I FOR ALL TO rescueiq_app_runtime USING (rescueiq_private.is_platform_admin()) WITH CHECK (rescueiq_private.is_platform_admin())',
             t
         );
     END LOOP;
