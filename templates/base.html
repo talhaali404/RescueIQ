@@ -53,21 +53,9 @@
 <div class="page-loading" id="pageLoading" aria-hidden="true"></div><main class="page">
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% if messages %}{% for category, message in messages %}<div class="flash toast-notification {{ category }}" role="{% if category == 'error' %}alert{% else %}status{% endif %}" aria-live="{% if category == 'error' %}assertive{% else %}polite{% endif %}"><span>{{ message }}</span><button class="toast-close" type="button" aria-label="Dismiss notification">×</button><i class="toast-progress" aria-hidden="true"></i></div>{% endfor %}{% endif %}
-  {% endwith %}
-  {% if session.get('user_id') %}
-  <div class="showcase-mode-banner" role="note" aria-label="Academic showcase mode">
-    <span class="showcase-mode-indicator" aria-hidden="true"></span>
-    <strong>SHOWCASE MODE</strong>
-    <span>Academic demonstration · simulated coordination · not for real emergency dispatch</span>
-  </div>
-  {% endif %}
-  {% block content %}{% endblock %}
+  {% endwith %}  {% block content %}{% endblock %}
 </main>
 <style>
-.showcase-mode-banner{display:flex;align-items:center;gap:10px;margin:0 0 18px;padding:10px 14px;border:1px solid rgba(56,189,248,.24);border-radius:10px;background:linear-gradient(90deg,rgba(8,145,178,.12),rgba(30,41,59,.48));color:#c7d9e9;font-size:11px;letter-spacing:.02em}
-.showcase-mode-banner strong{color:#67e8f9;font-size:10px;letter-spacing:.12em;white-space:nowrap}
-.showcase-mode-indicator{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#38bdf8;box-shadow:0 0 10px rgba(56,189,248,.7)}
-
 .mobile-quick-profile-link{display:flex;align-items:center;gap:12px}
 .mobile-quick-profile-photo,.mobile-quick-profile-initial{width:42px;height:42px;flex:0 0 42px;border-radius:50%;object-fit:cover;display:grid;place-items:center;border:1px solid rgba(75,213,229,.4);background:#14283d;color:#b8eaf0;font-weight:800}
 .mfa-management-panel{max-width:100%;margin-top:16px}

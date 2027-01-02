@@ -12,7 +12,9 @@ from _servers import ROOT, start, stop
 
 OUT = os.path.join(ROOT, "reports", "visuals")
 os.makedirs(OUT, exist_ok=True)
-procs, urls, _ = start(1, RESCUEIQ_DEMO_MODE="1")
+procs, urls, _ = start(1, RESCUEIQ_DEMO_MODE="0",
+                      RESCUEIQ_ADMIN_EMAIL="visual-capture@rescueiq.test",
+                      RESCUEIQ_ADMIN_PASSWORD="Visual-Capture-Test-Password-123!")
 base = urls[0]
 problems = []
 
@@ -38,8 +40,8 @@ try:
                 if m.type == "error" and "Failed to load resource:" not in m.text else None)
 
         page.goto(base + "/login")
-        page.locator('input[name="email"]').fill("admin@rescueiq.local")
-        page.locator('input[name="password"]').fill("RescueIQ@123")
+        page.locator('input[name="email"]').fill("visual-capture@rescueiq.test")
+        page.locator('input[name="password"]').fill("Visual-Capture-Test-Password-123!")
         page.locator(".auth-form button").click()
         page.wait_for_load_state("networkidle")
 

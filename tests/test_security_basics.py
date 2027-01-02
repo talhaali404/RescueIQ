@@ -191,6 +191,13 @@ def test_busy_response_team_cannot_be_assigned_twice():
 
     with app.app_context():
         with connect() as db:
+            db.execute(
+                """
+                INSERT INTO response_teams(team_name, team_type, latitude, longitude, status)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                ("Response Team C", "Medical Unit", 25.3960, 68.3578, "Available"),
+            )
             team = db.execute(
                 "SELECT team_name FROM response_teams WHERE team_name=?",
                 ("Response Team C",),
@@ -290,7 +297,7 @@ def test_drone_scan_rejects_coordinates_outside_mission_boundary():
     assert "mission boundary" in scan_response.get_json()["message"]
 
 
-def test_report_without_coordinates_is_saved_pending():
+def test_report_without_coordinates_remains_unlocated_and_pending():
     client = app.test_client()
     token = csrf_token(client, "/login")
     client.post("/login", data={"csrf_token": token, "email": os.environ["RESCUEIQ_ADMIN_EMAIL"], "password": os.environ["RESCUEIQ_ADMIN_PASSWORD"]})
@@ -427,7 +434,7 @@ def test_production_rejects_short_secret_key():
     assert "at least 32 characters" in result.stderr
 
 
-def test_production_refuses_demo_mode():
+def test_production_refuses_sqlite_even_when_legacy_demo_flag_is_set():
     repo_root = Path(__file__).resolve().parents[1]
     temp_dir = tempfile.mkdtemp(prefix="rescueiq-demo-mode-")
     env = os.environ.copy()
@@ -451,7 +458,7 @@ def test_production_refuses_demo_mode():
         timeout=30,
     )
     assert result.returncode != 0
-    assert "RESCUEIQ_DEMO_MODE must be disabled" in result.stderr
+    assert "RESCUEIQ_DATABASE_URL" in result.stderr
 
 
 def test_production_refuses_to_start_without_secret_key():
