@@ -38,8 +38,8 @@
 - Existing application data is present. This project is not a staging or restore target.
 - A second inactive project exists but is not identified/approved as RescueIQ staging; do not use it without owner confirmation.
 - Existing private bucket `rescueiq-organization-evidence` is already provisioned (`public=false`, 10 MiB limit, PDF/JPEG/PNG allowlist).
-- The Network schema is absent from the live public schema. Migration 003 has not been applied.
-- All 16 existing public tables have RLS enabled, but only broad `service_role` policies exist. `anon` and `authenticated` have no SELECT table grants. `postgres` and `service_role` bypass RLS.
+- The National Emergency Network schema is present in the live public schema. Supabase migration `national_emergency_network_schema` (version `20261231181900`) is recorded as applied; the 12 core Network tables are present.
+- All 29 public base tables currently have RLS enabled (29/29). The existing backend authorization model still relies on the custom Flask/Psycopg service connection and broad `service_role` policies; tenant-aware Supabase Auth RLS is not implemented. `anon` and `authenticated` have no SELECT table grants. `postgres` and `service_role` bypass RLS.
 - The Flask application uses custom BIGINT user IDs and a direct Psycopg pool, not Supabase Auth JWTs. The exact Vercel DB login role was not verified because its secret was not decrypted. Existing RLS is not yet organization-aware.
 - No application tables are present in `pg_publication_tables`; no custom `realtime.messages` policies were found.
 - `pg_cron` 1.6.4 and `pg_net` 0.20.4 are installed.
@@ -50,7 +50,7 @@
 - Command: `SELECT public.rescueiq_process_escalations();`.
 - The 10 most recent executions inspected on 2026-12-31 all reported `succeeded`.
 - This is the production-cloud scheduler for escalation processing; no Windows Task Scheduler or developer-PC worker is required for this path.
-- The function has an open mutable-search-path security finding: live `pg_proc.proconfig` is NULL. The function is not SECURITY DEFINER. A new forward migration must pin its search path and verify the resulting catalog state.
+- The function is not SECURITY DEFINER. Its live `pg_proc.proconfig` was rechecked on 2027-01-02 and confirms the pinned `search_path=pg_catalog, public` setting.
 
 ## 3. Evidence validation — university demonstration scope
 
@@ -59,7 +59,7 @@ The university demonstration does not require a paid malware-scanning provider, 
 Evidence uploads use the built-in Flask validator:
 - Only PDF, JPEG and PNG files are accepted, with bounded file size.
 - File signatures, document structure, PDF active-content markers, image decoding/dimensions and SHA-256 integrity are checked before storage.
-- Existing private Supabase Storage is used when its server-side credentials are configured. For the small university demo, a database-backed fallback stores bounded evidence bytes in the existing PostgreSQL/SQLite database when those optional S3-compatible credentials are absent. SQLite adds the column through its existing schema initializer. The PostgreSQL fallback requires migration `019_organization_evidence_database_fallback.sql` only when Supabase Storage S3 credentials are absent; the migration is prepared but has not been applied to the live project. When Supabase Storage is configured, the existing object-storage path does not depend on this column. No separate storage service is provisioned.
+- Existing private Supabase Storage is used when its server-side credentials are configured. For the small university demo, a database-backed fallback stores bounded evidence bytes in the existing PostgreSQL/SQLite database when those optional S3-compatible credentials are absent. SQLite adds the column through its existing schema initializer. The PostgreSQL fallback requires migration `019_organization_evidence_database_fallback.sql` only when Supabase Storage S3 credentials are absent. The migration was applied to the existing RescueIQ Supabase project on 2027-01-02, and the nullable `content_bytes BYTEA` column was verified in the live schema. When Supabase Storage is configured, the existing object-storage path does not depend on this column. No separate storage service is provisioned.
 - Rescan and download enforce organization authorization and verify the stored size and SHA-256 digest.
 - Administrator review is still required before an organization can be activated.
 - The UI clearly labels this as **basic file validation**, not antivirus scanning. A file passing these checks is not guaranteed malware-free.
