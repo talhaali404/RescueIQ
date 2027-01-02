@@ -195,3 +195,9 @@
 .nen-review-notes textarea{width:100%;min-height:74px;resize:vertical;padding:9px;border:1px solid #29465c;border-radius:7px;background:#071625;color:#e4f1f7;font:10px/1.5 'DM Sans',sans-serif}
 .nen-review-notes textarea:focus{outline:2px solid rgba(74,199,216,.3);border-color:#4ac7d8}
 .nen-review-workspace>.nen-action-btn{justify-self:start}
+
+/* Phase 03 resource directory */
+.nen-unit-directory{padding:15px}
+.nen-unit-search input{min-width:210px;min-height:35px;padding:8px 10px;border:1px solid #29465c;border-radius:8px;background:#071625;color:#e4f1f7;font:10px 'DM Sans',sans-serif}
+.nen-unit-search input:focus{outline:2px solid rgba(74,199,216,.25);border-color:#4ac7d8}
+.nen-unit-directory .nen-audit-table td:first-child{font-weight:800;color:#d2edf1;letter-spacing:.3px}
