@@ -3774,16 +3774,34 @@ def install_organization_network(
             return json_error("Cancellation note must not exceed 1000 characters.")
         with connect() as db:
             begin_network_write(db)
-            # Serialize cancellation with confirmation by locking the same
-            # dispatch row first. Otherwise cancellation could race after a
-            # confirmation has claimed a unit but before its offer is saved.
-            lock_clause = " FOR UPDATE OF d" if app.config.get("RESCUEIQ_USE_POSTGRES") else ""
-            offer = db.execute(f"""
-                SELECT d.id, d.organization_id, d.status, d.unit_id, d.confirmation_note
-                FROM dispatch_requests d WHERE d.id=?{lock_clause}
+            # Match confirmation/reassignment lock order: incident -> organization
+            # -> dispatch -> unit. This avoids lock-order inversions under concurrent
+            # cancellation, confirmation, reassignment and incident closure.
+            postgres = app.config.get("RESCUEIQ_USE_POSTGRES")
+            reference = db.execute("""
+                SELECT incident_id, organization_id
+                FROM dispatch_requests WHERE id=?
             """, (request_id,)).fetchone()
-            if not offer:
+            if not reference:
                 return json_error("Dispatch offer not found.", 404)
+            incident_lock = " FOR UPDATE" if postgres else ""
+            incident = db.execute(
+                f"SELECT id, status FROM incidents WHERE id=?{incident_lock}",
+                (reference["incident_id"],),
+            ).fetchone()
+            organization_lock = " FOR UPDATE" if postgres else ""
+            organization = db.execute(
+                f"SELECT id, status FROM organizations WHERE id=?{organization_lock}",
+                (reference["organization_id"],),
+            ).fetchone()
+            dispatch_lock = " FOR UPDATE" if postgres else ""
+            offer = db.execute(f"""
+                SELECT id, organization_id, status, unit_id, confirmation_note
+                FROM dispatch_requests
+                WHERE id=? AND incident_id=? AND organization_id=?{dispatch_lock}
+            """, (request_id, reference["incident_id"], reference["organization_id"])).fetchone()
+            if not incident or not organization or not offer:
+                return json_error("Dispatch offer lifecycle records no longer exist.", 404)
             if offer["status"] == "CANCELLED":
                 if (offer["confirmation_note"] or "") == (note or ""):
                     return jsonify({"request_id": request_id, "status": "CANCELLED"}), 200
@@ -3801,8 +3819,8 @@ def install_organization_network(
                 # available. A member must explicitly set it available again.
                 db.execute("""
                     UPDATE organization_units SET availability='OFFLINE'
-                    WHERE id=? AND availability='BUSY'
-                """, (offer["unit_id"],))
+                    WHERE id=? AND organization_id=? AND availability='BUSY'
+                """, (offer["unit_id"], offer["organization_id"]))
             if record_audit_event:
                 record_audit_event(db, "dispatch.offer_cancelled", "dispatch_request", request_id,
                                    {"organization_id": offer["organization_id"], "before": offer["status"],
