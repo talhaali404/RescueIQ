@@ -138,3 +138,5 @@ PR: #53 — keep OPEN and DRAFT.
 - Static template review after the evidence UI edit found two ordinary Flask `url_for` expressions, no Jinja block tags, no unmatched Jinja delimiters, and no template delimiters in inline JavaScript/CSS. No test/build/browser QA was run.
 
 - Added a database-backed evidence storage fallback for the university demo. Existing Supabase Storage objects remain supported; new uploads use the existing database when Storage credentials are not configured. Rescan and download detect the storage type and verify size plus SHA-256 before releasing content. The fallback is bounded by the existing 3 MiB Vercel upload limit.
+
+- PostgreSQL migration `019_organization_evidence_database_fallback.sql` adds the nullable `content_bytes BYTEA` column needed by the database fallback. It is committed to this feature branch but has **not** been applied to the live Supabase project. Applying it and deploying the source still require the existing explicit owner approvals.
