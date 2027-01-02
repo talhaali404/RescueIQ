@@ -1802,7 +1802,17 @@ def install_organization_network(
                 SELECT id, CAST(id AS TEXT) AS id_string,
                        name, organization_type, registration_number, province,
                        district, service_area, contact_email, contact_phone,
-                       status, created_by, created_at, review_note
+                       authorized_representative, representative_designation,
+                       authorization_basis, authorization_confirmed,
+                       status, created_by, created_at, review_note,
+                       (SELECT COUNT(*) FROM organization_evidence e
+                        WHERE e.organization_id=organizations.id) AS evidence_count,
+                       (SELECT COUNT(*) FROM organization_evidence e
+                        WHERE e.organization_id=organizations.id
+                          AND e.status='APPROVED' AND e.scan_status='CLEAN') AS verified_evidence_count,
+                       (SELECT COUNT(*) FROM organization_evidence e
+                        WHERE e.organization_id=organizations.id
+                          AND (e.scan_status<>'CLEAN' OR e.status<>'APPROVED')) AS outstanding_evidence_count
                 FROM organizations
                 WHERE (?='ALL' OR status=?)
                 ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?
