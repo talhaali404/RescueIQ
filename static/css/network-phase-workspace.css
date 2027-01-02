@@ -201,3 +201,8 @@
 .nen-unit-search input{min-width:210px;min-height:35px;padding:8px 10px;border:1px solid #29465c;border-radius:8px;background:#071625;color:#e4f1f7;font:10px 'DM Sans',sans-serif}
 .nen-unit-search input:focus{outline:2px solid rgba(74,199,216,.25);border-color:#4ac7d8}
 .nen-unit-directory .nen-audit-table td:first-child{font-weight:800;color:#d2edf1;letter-spacing:.3px}
+
+/* Phase 04 conversation search */
+.nen-chat-main>header .nen-chat-search{width:170px;min-width:120px;min-height:32px;padding:7px 9px;border:1px solid #29465c;border-radius:7px;background:#071625;color:#e4f1f7;font:9px 'DM Sans',sans-serif}
+.nen-chat-main>header .nen-chat-search:focus{outline:2px solid rgba(74,199,216,.24);border-color:#4ac7d8}
+.nen-chat-message[hidden]{display:none}
