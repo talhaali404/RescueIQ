@@ -176,79 +176,82 @@
 
 @media(min-width:901px){.nen-leaflet-wrap{position:relative;min-height:365px;background:#0d2939}.nen-leaflet-map{width:100%;height:365px;min-height:365px;background:radial-gradient(ellipse at 55% 44%,rgba(22,91,108,.26),transparent 60%),linear-gradient(145deg,#0d2939,#091b2c)}.nen-map-watermark{position:absolute;right:12px;bottom:10px;z-index:450;padding:5px 7px;border-radius:5px;background:rgba(5,19,30,.78);color:#8aa8b7;font-size:8px;letter-spacing:.7px;pointer-events:none}.nen-leaflet-wrap .leaflet-container{font-family:'DM Sans',sans-serif}.nen-leaflet-wrap .leaflet-control-attribution{font-size:8px;background:rgba(5,19,30,.78);color:#a5bdca}.nen-leaflet-wrap .leaflet-control-attribution a{color:#79c9d6}.nen-leaflet-wrap .leaflet-popup-content-wrapper,.nen-leaflet-wrap .leaflet-popup-tip{background:#10283a;color:#e5f2f7}.nen-leaflet-wrap .leaflet-popup-content{font:10px/1.5 'DM Sans',sans-serif}.nen-map-pin-icon{display:block;width:13px;height:13px;border:2px solid #c9fff4;border-radius:50%;background:#19b99a;box-shadow:0 0 0 5px rgba(25,185,154,.18),0 0 14px #19b99a}.nen-map-pin-icon.busy{background:#e7ad58;border-color:#ffe0a3;box-shadow:0 0 0 5px rgba(231,173,88,.17),0 0 14px #e7ad58}.nen-map-pin-icon.offline{background:#788a9b;border-color:#c0ccd5;box-shadow:0 0 0 5px rgba(120,138,155,.17),0 0 14px #788a9b}}
 
+@media(min-width:901px){
 /* Phase 05/06/07 frontend interaction polish */
-.nen-audit-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.nen-audit-tools .nen-audit-search{flex:1;min-width:190px}
-.nen-audit-tools .nen-action-btn{white-space:nowrap}
-.nen-checklist input:checked+span{text-decoration:line-through;opacity:.72}
-.nen-stat-card strong[data-nen-analytics-value]{font-variant-numeric:tabular-nums}
-@media(min-width:901px){.nen-audit-tools{justify-content:flex-end}}
+.nen-workspace .nen-audit-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.nen-workspace .nen-audit-tools .nen-audit-search{flex:1;min-width:190px}
+.nen-workspace .nen-audit-tools .nen-action-btn{white-space:nowrap}
+.nen-workspace .nen-checklist input:checked+span{text-decoration:line-through;opacity:.72}
+.nen-workspace .nen-stat-card strong[data-nen-analytics-value]{font-variant-numeric:tabular-nums}
+.nen-workspace .nen-workspace .nen-audit-tools{justify-content:flex-end}
 
 /* Phase 02 operator review workspace */
-.nen-review-workspace{display:grid;grid-template-columns:1fr 1.15fr;gap:10px;margin:13px 0;padding:12px;border:1px solid #23465c;border-radius:9px;background:#0a1b2a}
-.nen-review-checks{display:grid;align-content:start;gap:9px}
-.nen-review-head{display:flex;justify-content:space-between;gap:8px;color:#d5e8ef;font-size:10px}
-.nen-review-head small{color:#72d4d8;font-size:8px}
-.nen-review-checks label{display:flex;align-items:center;gap:8px;color:#9eb6c4;font-size:9px}
-.nen-review-checks input{accent-color:#38c4c9}
-.nen-review-notes{display:grid;gap:6px;color:#9eb6c4;font-size:9px;font-weight:700}
-.nen-review-notes textarea{width:100%;min-height:74px;resize:vertical;padding:9px;border:1px solid #29465c;border-radius:7px;background:#071625;color:#e4f1f7;font:10px/1.5 'DM Sans',sans-serif}
-.nen-review-notes textarea:focus{outline:2px solid rgba(74,199,216,.3);border-color:#4ac7d8}
-.nen-review-workspace>.nen-action-btn{justify-self:start}
+.nen-workspace .nen-review-workspace{display:grid;grid-template-columns:1fr 1.15fr;gap:10px;margin:13px 0;padding:12px;border:1px solid #23465c;border-radius:9px;background:#0a1b2a}
+.nen-workspace .nen-review-checks{display:grid;align-content:start;gap:9px}
+.nen-workspace .nen-review-head{display:flex;justify-content:space-between;gap:8px;color:#d5e8ef;font-size:10px}
+.nen-workspace .nen-review-head small{color:#72d4d8;font-size:8px}
+.nen-workspace .nen-review-checks label{display:flex;align-items:center;gap:8px;color:#9eb6c4;font-size:9px}
+.nen-workspace .nen-review-checks input{accent-color:#38c4c9}
+.nen-workspace .nen-review-notes{display:grid;gap:6px;color:#9eb6c4;font-size:9px;font-weight:700}
+.nen-workspace .nen-review-notes textarea{width:100%;min-height:74px;resize:vertical;padding:9px;border:1px solid #29465c;border-radius:7px;background:#071625;color:#e4f1f7;font:10px/1.5 'DM Sans',sans-serif}
+.nen-workspace .nen-review-notes textarea:focus{outline:2px solid rgba(74,199,216,.3);border-color:#4ac7d8}
+.nen-workspace .nen-review-workspace>.nen-action-btn{justify-self:start}
 
 /* Phase 03 resource directory */
-.nen-unit-directory{padding:15px}
-.nen-unit-search input{min-width:210px;min-height:35px;padding:8px 10px;border:1px solid #29465c;border-radius:8px;background:#071625;color:#e4f1f7;font:10px 'DM Sans',sans-serif}
-.nen-unit-search input:focus{outline:2px solid rgba(74,199,216,.25);border-color:#4ac7d8}
-.nen-unit-directory .nen-audit-table td:first-child{font-weight:800;color:#d2edf1;letter-spacing:.3px}
+.nen-workspace .nen-unit-directory{padding:15px}
+.nen-workspace .nen-unit-search input{min-width:210px;min-height:35px;padding:8px 10px;border:1px solid #29465c;border-radius:8px;background:#071625;color:#e4f1f7;font:10px 'DM Sans',sans-serif}
+.nen-workspace .nen-unit-search input:focus{outline:2px solid rgba(74,199,216,.25);border-color:#4ac7d8}
+.nen-workspace .nen-unit-directory .nen-audit-table td:first-child{font-weight:800;color:#d2edf1;letter-spacing:.3px}
 
 /* Phase 04 conversation search */
-.nen-chat-main>header .nen-chat-search{width:170px;min-width:120px;min-height:32px;padding:7px 9px;border:1px solid #29465c;border-radius:7px;background:#071625;color:#e4f1f7;font:9px 'DM Sans',sans-serif}
-.nen-chat-main>header .nen-chat-search:focus{outline:2px solid rgba(74,199,216,.24);border-color:#4ac7d8}
-.nen-chat-message[hidden]{display:none}
+.nen-workspace .nen-chat-main>header .nen-chat-search{width:170px;min-width:120px;min-height:32px;padding:7px 9px;border:1px solid #29465c;border-radius:7px;background:#071625;color:#e4f1f7;font:9px 'DM Sans',sans-serif}
+.nen-workspace .nen-chat-main>header .nen-chat-search:focus{outline:2px solid rgba(74,199,216,.24);border-color:#4ac7d8}
+.nen-workspace .nen-chat-message[hidden]{display:none}
 
 /* Phase 05 agency engagement draft history */
-.nen-agency-draft-list{display:grid;gap:7px;margin-top:12px}
-.nen-agency-draft-list>small{color:#6f8da0;font-size:8px}
-.nen-agency-draft{display:grid;gap:4px;padding:9px 10px;border:1px solid #24475c;border-radius:8px;background:#0a1c2b}
-.nen-agency-draft>b{color:#d9edf2;font-size:10px}
-.nen-agency-draft>small{color:#77b9c4;font-size:8px}
-.nen-agency-draft>p{margin:2px 0;color:#a4bac7;font-size:9px;line-height:1.5;overflow-wrap:anywhere}
+.nen-workspace .nen-agency-draft-list{display:grid;gap:7px;margin-top:12px}
+.nen-workspace .nen-agency-draft-list>small{color:#6f8da0;font-size:8px}
+.nen-workspace .nen-agency-draft{display:grid;gap:4px;padding:9px 10px;border:1px solid #24475c;border-radius:8px;background:#0a1c2b}
+.nen-workspace .nen-agency-draft>b{color:#d9edf2;font-size:10px}
+.nen-workspace .nen-agency-draft>small{color:#77b9c4;font-size:8px}
+.nen-workspace .nen-agency-draft>p{margin:2px 0;color:#a4bac7;font-size:9px;line-height:1.5;overflow-wrap:anywhere}
 
 /* Phase 07 security acceptance */
-.nen-security-acceptance{padding:15px}
-.nen-security-acceptance .nen-checklist{grid-template-columns:1fr 1fr;gap:11px 18px}
-.nen-security-acceptance .nen-disclaimer{margin-bottom:0}
+.nen-workspace .nen-security-acceptance{padding:15px}
+.nen-workspace .nen-security-acceptance .nen-checklist{grid-template-columns:1fr 1fr;gap:11px 18px}
+.nen-workspace .nen-security-acceptance .nen-disclaimer{margin-bottom:0}
 
 /* Phase 02 dispatch queue empty state */
-.nen-empty-state{margin:0;padding:18px;border:1px dashed #31556a;border-radius:10px;background:#0a1b2a;color:#91adbc;font-size:10px;line-height:1.5}
-.nen-empty-state[hidden]{display:none!important}
+.nen-workspace .nen-empty-state{margin:0;padding:18px;border:1px dashed #31556a;border-radius:10px;background:#0a1b2a;color:#91adbc;font-size:10px;line-height:1.5}
+.nen-workspace .nen-empty-state[hidden]{display:none!important}
 
 /* Phase 03 unit directory filters */
-.nen-unit-filters{display:flex;align-items:end;gap:8px;flex-wrap:wrap}
-.nen-unit-filters>label{display:grid;gap:4px;color:#83a4b5;font-size:8px;text-transform:uppercase;letter-spacing:.07em}
-.nen-unit-filters select{min-width:105px;max-width:145px;padding:7px 9px;border:1px solid #29495d;border-radius:7px;background:#0a1b2a;color:#d9e9ef;font:inherit;text-transform:none;letter-spacing:normal}
-.nen-unit-filters .nen-unit-search{min-width:150px}
-.nen-unit-filters .nen-unit-search input{width:100%;padding:7px 9px;border:1px solid #29495d;border-radius:7px;background:#0a1b2a;color:#d9e9ef;font:inherit}
+.nen-workspace .nen-unit-filters{display:flex;align-items:end;gap:8px;flex-wrap:wrap}
+.nen-workspace .nen-unit-filters>label{display:grid;gap:4px;color:#83a4b5;font-size:8px;text-transform:uppercase;letter-spacing:.07em}
+.nen-workspace .nen-unit-filters select{min-width:105px;max-width:145px;padding:7px 9px;border:1px solid #29495d;border-radius:7px;background:#0a1b2a;color:#d9e9ef;font:inherit;text-transform:none;letter-spacing:normal}
+.nen-workspace .nen-unit-filters .nen-unit-search{min-width:150px}
+.nen-workspace .nen-unit-filters .nen-unit-search input{width:100%;padding:7px 9px;border:1px solid #29495d;border-radius:7px;background:#0a1b2a;color:#d9e9ef;font:inherit}
 
 /* Phase 04 message composer counter */
-.nen-chat-char-count{align-self:center;color:#64869a;font-size:8px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.nen-workspace .nen-chat-char-count{align-self:center;color:#64869a;font-size:8px;white-space:nowrap;font-variant-numeric:tabular-nums}
 
 /* Human-review gate for dispatch offer preparation */
-.nen-action-btn:disabled,.nen-action-btn[aria-disabled="true"]{opacity:.42;cursor:not-allowed;filter:saturate(.45);box-shadow:none}
-.nen-action-btn:disabled:hover,.nen-action-btn[aria-disabled="true"]:hover{transform:none}
+.nen-workspace .nen-action-btn:disabled,.nen-workspace .nen-action-btn[aria-disabled="true"]{opacity:.42;cursor:not-allowed;filter:saturate(.45);box-shadow:none}
+.nen-workspace .nen-action-btn:disabled:hover,.nen-workspace .nen-action-btn[aria-disabled="true"]:hover{transform:none}
 
 /* Phase 07 audit event-type filter */
-.nen-audit-type select{min-width:112px;padding:7px 9px;border:1px solid #29495d;border-radius:7px;background:#0a1b2a;color:#d9e9ef;font:inherit;font-size:9px}
-.nen-agency-draft .nen-action-btn{justify-self:start;padding:5px 8px;font-size:8px}
+.nen-workspace .nen-audit-type select{min-width:112px;padding:7px 9px;border:1px solid #29495d;border-radius:7px;background:#0a1b2a;color:#d9e9ef;font:inherit;font-size:9px}
+.nen-workspace .nen-agency-draft .nen-action-btn{justify-self:start;padding:5px 8px;font-size:8px}
 
 /* Phase 05 selected agency readiness card */
-.nen-agency-card.is-selected{border-color:#3b9db0;background:linear-gradient(135deg,rgba(24,92,112,.22),rgba(8,27,42,.96));box-shadow:0 0 0 1px rgba(59,157,176,.12) inset}
-.nen-agency-card.is-selected button{border-color:#4aa6b8;color:#dffaff}
+.nen-workspace .nen-agency-card.is-selected{border-color:#3b9db0;background:linear-gradient(135deg,rgba(24,92,112,.22),rgba(8,27,42,.96));box-shadow:0 0 0 1px rgba(59,157,176,.12) inset}
+.nen-workspace .nen-agency-card.is-selected button{border-color:#4aa6b8;color:#dffaff}
 
 /* Phase 02 operator review draft actions */
-.nen-review-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
-.nen-review-actions .nen-action-btn{font-size:8px;padding:7px 10px}
+.nen-workspace .nen-review-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
+.nen-workspace .nen-review-actions .nen-action-btn{font-size:8px;padding:7px 10px}
 
 /* Tracking map fallback when the map library cannot load */
-.nen-leaflet-map:not(:has(.leaflet-container)){display:flex;align-items:center;justify-content:center;padding:28px;color:#9ab4c3;text-align:center;font-size:11px;line-height:1.7}
+.nen-workspace .nen-leaflet-map:not(:has(.leaflet-container)){display:flex;align-items:center;justify-content:center;padding:28px;color:#9ab4c3;text-align:center;font-size:11px;line-height:1.7}
+
+}
