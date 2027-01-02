@@ -27,8 +27,8 @@ Inspection date: 2027-01-02. Only variable names, types and target scopes were i
 | `RESCUEIQ_EVIDENCE_S3_BUCKET` | Development, Preview, Production | One shared bucket value across environments; new object keys are now namespaced by Vercel environment, but this is not a substitute for separate bucket/database isolation or provider acceptance |
 | `RESCUEIQ_EVIDENCE_S3_ENDPOINT_URL` | Development, Preview, Production | Shared endpoint |
 | `RESCUEIQ_EVIDENCE_S3_REGION` | Development, Preview, Production | Shared region |
-| `RESCUEIQ_EVIDENCE_S3_ACCESS_KEY_ID` | Development, Preview, Production (separate entries) | Values not read |
-| `RESCUEIQ_EVIDENCE_S3_SECRET_ACCESS_KEY` | Development, Preview, Production (separate entries) | Values not read |
+| `RESCUEIQ_EVIDENCE_S3_ACCESS_KEY_ID` | Development, Preview, Production (separate entries) | Optional for the university demo; DB-backed evidence fallback is used when absent |
+| `RESCUEIQ_EVIDENCE_S3_SECRET_ACCESS_KEY` | Development, Preview, Production (separate entries) | Optional for the university demo; DB-backed evidence fallback is used when absent |
 | `RESCUEIQ_GATEWAY_SECRET` | Production | Shared secret for the configured origin gateway |
 | `RESCUEIQ_SMTP_HOST`, `PORT`, `USERNAME`, `PASSWORD`, `FROM`, `USE_SSL` | Preview and Production (separate entries) | Current Vercel inventory contains all six names in both environments; secret values were not decrypted and SMTP delivery/authentication has not been verified |
 | `GEMINI_API_KEY` | Preview, Production (separate entries) | Values not read |
@@ -62,7 +62,7 @@ Before any preview or production deployment:
 1. Confirm the Preview and Production `RESCUEIQ_DATABASE_URL` entries point to the intended separate database projects/environments and use the approved connection role. Do not print or paste connection strings.
 2. Split `SECRET_KEY`, cron secrets, and `RESCUEIQ_PUBLIC_BASE_URL` between Preview and Production after explicit authorization and after all callers are inventoried.
 3. Use a separate private evidence bucket (or an explicitly isolated prefix with verified policies) for Preview; production evidence must never be mixed with preview data.
-4. Keep S3 credentials server-only. They bypass Supabase Storage RLS and must never be placed in client bundles.
+4. If Supabase Storage S3 credentials are configured, keep them server-only. If absent, the university demo uses the bounded database-backed evidence fallback.
 5. No cloud scanner configuration is required for the university demo; built-in file validation is the selected scope.
 6. Configure a shared PostgreSQL or managed distributed rate-limit backend before real production traffic; do not use per-instance memory counters.
 7. Keep `RESCUEIQ_DEMO_MODE=0` for both hosted environments and verify the actual value in Vercel without disclosing secrets.
