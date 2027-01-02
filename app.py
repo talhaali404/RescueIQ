@@ -2579,7 +2579,10 @@ def health_schedulers():
         if not 60 <= stale_after <= 172800:
             raise RuntimeError("Scheduler heartbeat threshold is outside the allowed range.")
 
-        evidence_secret = os.environ.get("RESCUEIQ_EVIDENCE_CRON_SECRET", "").strip()
+        evidence_secret = (
+            os.environ.get("RESCUEIQ_EVIDENCE_CRON_SECRET", "").strip()
+            or os.environ.get("CRON_SECRET", "").strip()
+        )
         escalation_secret = (
             os.environ.get("RESCUEIQ_CRON_SECRET", "").strip()
             or os.environ.get("CRON_SECRET", "").strip()
