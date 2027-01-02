@@ -118,7 +118,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   hideLoading();
   // Safari and other browsers can restore a submitted page from the back-forward cache.
   // Clear the stale busy state so forms remain usable after returning to the page.
-  restorePendingSubmitControls();
+  if(window.matchMedia&&window.matchMedia('(min-width: 761px)').matches)restorePendingSubmitControls();
  });
  window.addEventListener('pagehide',()=>window.clearTimeout(clearTimer));
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)hideLoading();});
