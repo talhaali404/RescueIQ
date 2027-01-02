@@ -104,7 +104,7 @@ PR: #53 — keep OPEN and DRAFT.
 
 - The application remains within the existing Vercel + Supabase boundary. No paid scanner, new storage provider, Cloud Run/GCP service, additional cloud project or PC-dependent worker is required for the university demonstration.
 - Evidence validation uses built-in PDF/JPEG/PNG format, structure and SHA-256 checks. This is not antivirus scanning and must never be described as malware detection.
-- Existing private Supabase Storage remains supported when fully configured. When its optional S3-compatible credentials are absent, the bounded database fallback uses the existing PostgreSQL database; migration 019 is required on the current PostgreSQL schema.
+- Existing private Supabase Storage remains supported when fully configured. When its optional S3-compatible credentials are absent, the bounded database fallback uses the existing PostgreSQL database; migration 019 is required only for that fallback and is not needed when Supabase Storage is configured.
 - The readiness endpoint and preflight now report the selected evidence-storage mode or the exact migration prerequisite without making the whole incident/dispatch application dependent on an antivirus service.
 - SMTP remains optional with a private one-time invitation-token fallback. REST polling remains the no-extra-service fallback for realtime communication.
 - The earlier production scanner and mandatory S3-key statements below have been superseded by this university-demo scope and must not be treated as current setup instructions.
@@ -118,8 +118,11 @@ PR: #53 — keep OPEN and DRAFT.
 
 - Added a database-backed evidence storage fallback for the university demo. Existing Supabase Storage objects remain supported; new uploads use the existing database when Storage credentials are not configured. Rescan and download detect the storage type and verify size plus SHA-256 before releasing content. The fallback is bounded by the existing 3 MiB Vercel upload limit.
 
-- PostgreSQL migration `019_organization_evidence_database_fallback.sql` adds the nullable `content_bytes BYTEA` column needed by the database fallback. It is committed to this feature branch but has **not** been applied to the live Supabase project. Applying it and deploying the source still require the existing explicit owner approvals.
+- PostgreSQL migration `019_organization_evidence_database_fallback.sql` adds the nullable `content_bytes BYTEA` column needed only by the database fallback. Supabase Storage uploads do not read or write this column. The migration is committed to this feature branch but has **not** been applied to the live Supabase project. Applying it and deploying the source still require the existing explicit owner approvals.
 
 - Core readiness no longer requires cloud antivirus or Supabase Storage S3 credentials. It reports the evidence feature as `migration_required` until PostgreSQL migration 019 is present, while keeping the main incident, dispatch and dashboard readiness independent.
 - The desktop workspace is now labelled as a university demo, not a production launch checklist. Agency integrations are explicitly concept-only, and the security panel focuses on core demo quality checks rather than backup/DR and enterprise acceptance.
 - Static Jinja/template review after the latest UI update found exactly two standard Flask `url_for` expressions, no Jinja control blocks, and no Jinja delimiter collisions in inline script/style bodies.
+
+- Readiness now distinguishes configured Supabase Storage from the database fallback. The dependency preflight accepts the existing PostgreSQL fallback when optional Storage keys are absent and reports migration 019 as the only prerequisite for that path.
+- Evidence upload inserts and rescan/download reads access `content_bytes` only for `database://` objects. The existing Supabase Storage path remains independent of migration 019.
