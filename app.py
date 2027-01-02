@@ -33,8 +33,6 @@ from incident_intelligence import build_incident_assessment, format_assessment_r
 from rescueiq_db import apply_request_identity
 from organization_network import (
     MAX_EVIDENCE_BYTES,
-    cloud_evidence_storage_ready,
-    cloud_scanner_ready,
     init_organization_schema,
     install_organization_network,
 )
@@ -4013,8 +4011,8 @@ def _check_sqlite_dependency(path, required_tables):
 @app.route("/health/ready")
 @limiter.exempt
 def health_ready():
-    """Verify core service readiness and report fail-closed optional feature state."""
-    evidence_scanning_ready = None
+    """Verify core service readiness and report optional evidence-validation readiness."""
+    evidence_validation_ready = None
     try:
         with connect() as db:
             db.execute("SELECT 1").fetchone()
@@ -4187,28 +4185,31 @@ def health_ready():
         # Redis is configured, readiness must reflect its actual availability.
         if rate_limit_redis is not None:
             rate_limit_redis.ping()
-        if IS_PRODUCTION:
-            cloud_evidence_storage_ready()
-            try:
-                cloud_scanner_ready()
-                evidence_scanning_ready = True
-            except Exception:
-                # Evidence upload/review endpoints remain fail-closed without a
-                # healthy scanner, but this must not take the entire incident,
-                # dispatch, dashboard and organization service offline.
-                evidence_scanning_ready = False
-                app.logger.warning(
-                    "Evidence scanning is unavailable; evidence operations remain blocked."
+
+        # Evidence validation and the no-cost database fallback use the existing
+        # application database; no external scanner or object-storage service is
+        # required. PostgreSQL needs migration 019 before the BYTEA fallback is
+        # usable, so report that feature gate without taking core APIs offline.
+        with connect() as db:
+            evidence_validation_ready = bool(db.execute(
+                """
+                SELECT EXISTS (
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'public'
+                      AND table_name = 'organization_evidence'
+                      AND column_name = 'content_bytes'
                 )
+                """
+            ).fetchone()[0]) if USE_POSTGRES else True
     except Exception:
         app.logger.exception("RescueIQ readiness check failed.")
         response = jsonify({"status": "not_ready"})
         response.status_code = 503
     else:
         response_payload = {"status": "ready"}
-        if evidence_scanning_ready is not None:
+        if evidence_validation_ready is not None:
             response_payload["features"] = {
-                "evidence_scanning": "ready" if evidence_scanning_ready else "blocked"
+                "evidence_validation": "ready" if evidence_validation_ready else "migration_required"
             }
         response = jsonify(response_payload)
     response.headers["Cache-Control"] = "no-store, max-age=0"
