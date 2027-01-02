@@ -228,6 +228,8 @@
  {% endif %}
 </div>
 
+{% include 'network_phase_workspace.html' %}
+
 <script>
 (()=>{
  const IS_ADMIN = {{ 'true' if network_is_admin else 'false' }};
