@@ -33,6 +33,7 @@ function renderThread(key){activeThread=key;const thread=threads[key];$('nenChat
 root.querySelectorAll('[data-thread]').forEach(btn=>btn.addEventListener('click',()=>renderThread(btn.dataset.thread)));
 function filterChatMessages(){const q=($('nenChatSearch')?.value||'').trim().toLowerCase();$('nenChatMessages').querySelectorAll('.nen-chat-message').forEach(message=>{message.hidden=!message.textContent.toLowerCase().includes(q);});}
 $('nenChatSearch')?.addEventListener('input',filterChatMessages);
+$('nenChatInput')?.addEventListener('input',event=>{$('nenChatCharCount').textContent=event.target.value.length+' / 500';});
 $('nenChatForm')?.addEventListener('submit',event=>{event.preventDefault();const input=$('nenChatInput'),message=input.value.trim();if(!message)return;threads[activeThread].messages.push(['Command operator · just now',message,true]);renderThread(activeThread);input.value='';$('nenChatFeedback').textContent='Message added to the local prototype only; it was not sent to an organization.';});
 $('nenVoicePreview')?.addEventListener('click',()=>{$('nenVoiceStatus').textContent='Preview only · provider integration pending';});
 root.querySelectorAll('[data-agency]').forEach(button=>button.addEventListener('click',()=>{$('nenAgencyName').value=button.dataset.agency;$('nenAgencyFeedback').textContent='Readiness workspace selected for '+button.dataset.agency+'. Complete authorization and integration requirements before any connection.';}));
