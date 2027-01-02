@@ -1685,6 +1685,8 @@ def install_organization_network(
             return json_error("Review note must not exceed 1000 characters.")
         if decision not in {"APPROVE", "REJECT", "SUSPEND", "REACTIVATE"}:
             return json_error("Decision must be APPROVE, REJECT, SUSPEND or REACTIVATE.")
+        if decision in {"REJECT", "SUSPEND"} and len(note) < 5:
+            return json_error("A review note of at least 5 characters is required when rejecting or suspending an organization.")
         stamp = utc_text()
         with connect() as db:
             begin_network_write(db)
