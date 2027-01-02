@@ -171,3 +171,5 @@
 .nen-audit-result.warning{border-color:#66522f;background:#382d1c;color:#e9c581}
 .nen-workspace-foot{display:flex;justify-content:space-between;gap:10px;padding-top:12px;border-top:1px solid #1b3448;color:#6f8da0;font-size:8px}
 }
+
+@media(min-width:901px){.nen-phase-tab:focus-visible,.nen-action-btn:focus-visible,.nen-region-row:focus-visible,.nen-incident-row:focus-visible,.nen-chat-thread:focus-visible{outline:2px solid #63dce7;outline-offset:2px}.nen-workspace .nen-phase-panel[hidden]{display:none!important}.nen-workspace .nen-phase-panel:not([hidden]){display:grid}.nen-workspace .nen-phase-tab{white-space:nowrap}.nen-workspace .nen-principle-list button{flex:0 0 auto}.nen-workspace .nen-focus-target{outline:2px solid #56d5df;outline-offset:4px;transition:outline-color .2s}}
