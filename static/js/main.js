@@ -108,7 +108,18 @@ document.addEventListener('DOMContentLoaded',()=>{
  });
  // Clear progress as soon as the destination document finishes loading.
  window.addEventListener('load',hideLoading,{once:true});
- window.addEventListener('pageshow',hideLoading);
+ const restorePendingSubmitControls=()=>{
+  document.querySelectorAll('button[aria-busy="true"]').forEach(button=>{
+   button.disabled=false;
+   button.removeAttribute('aria-busy');
+  });
+ };
+ window.addEventListener('pageshow',()=>{
+  hideLoading();
+  // Safari and other browsers can restore a submitted page from the back-forward cache.
+  // Clear the stale busy state so forms remain usable after returning to the page.
+  restorePendingSubmitControls();
+ });
  window.addEventListener('pagehide',()=>window.clearTimeout(clearTimer));
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)hideLoading();});
  window.addEventListener('popstate',hideLoading);
