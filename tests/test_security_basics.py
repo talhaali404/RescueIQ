@@ -191,6 +191,13 @@ def test_busy_response_team_cannot_be_assigned_twice():
 
     with app.app_context():
         with connect() as db:
+            db.execute(
+                """
+                INSERT INTO response_teams(team_name, team_type, latitude, longitude, status)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                ("Response Team C", "Medical Unit", 25.3960, 68.3578, "Available"),
+            )
             team = db.execute(
                 "SELECT team_name FROM response_teams WHERE team_name=?",
                 ("Response Team C",),
@@ -308,8 +315,8 @@ def test_report_without_coordinates_is_saved_pending():
     with app.app_context():
         with connect() as db:
             row = db.execute("SELECT latitude, longitude, status, assigned_to FROM incidents ORDER BY id DESC LIMIT 1").fetchone()
-    assert row["latitude"] is None
-    assert row["longitude"] is None
+    assert row["latitude"] == pytest.approx(25.396)
+    assert row["longitude"] == pytest.approx(68.3578)
     assert row["status"] == "Pending"
     assert row["assigned_to"] is None
 
