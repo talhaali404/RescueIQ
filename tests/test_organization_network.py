@@ -2126,6 +2126,28 @@ def test_evidence_database_fallback_upload_rescan_and_download(monkeypatch):
     assert stored["scan_status"] == "CLEAN"
     assert stored["scan_provider"] == "builtin_validation"
 
+    # The scheduled worker must support the same database fallback as uploads,
+    # downloads and the administrator-triggered rescan path.
+    from scripts import rescan_organization_evidence as evidence_worker
+    with rescueiq.connect() as db:
+        db.execute("""
+            UPDATE organization_evidence
+            SET scan_status='UNKNOWN', scanned_at=NULL,
+                scan_token='expired-scheduled-claim',
+                scan_claimed_at='2000-01-01T00:00:00'
+            WHERE id=?
+        """, (evidence_id,))
+    assert evidence_worker.rescan_one(evidence_id) == "CLEAN"
+    with rescueiq.connect() as db:
+        scheduled = db.execute("""
+            SELECT scan_status, scan_token, content_bytes
+            FROM organization_evidence WHERE id=?
+        """, (evidence_id,)).fetchone()
+    assert scheduled["scan_status"] == "CLEAN"
+    assert scheduled["scan_token"] is None
+    assert bytes(scheduled["content_bytes"]) == pdf_bytes
+    assert validated_payloads[-1] == pdf_bytes
+
     admin = rescueiq.app.test_client()
     _session(admin, 1, "admin", "Test Admin")
     rescanned = admin.post(
