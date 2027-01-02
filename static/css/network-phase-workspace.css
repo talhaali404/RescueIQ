@@ -258,3 +258,15 @@
 
 @media(min-width:901px){.nen-workspace .nen-chat-result-count{margin:7px 0 0;color:#7898aa;font-size:8px;font-variant-numeric:tabular-nums}.nen-workspace .nen-chat-result-count:empty{display:none}}
 @media(min-width:901px){.nen-workspace .nen-agency-draft-count{margin:9px 0 0;color:#7898aa;font-size:8px;font-variant-numeric:tabular-nums}}
+
+/* Organization membership workspace — desktop-only foundation phase. */
+@media(min-width:901px){
+.nen-membership-panel{display:grid;gap:12px}
+.nen-member-add-form{display:grid;grid-template-columns:minmax(220px,1fr) minmax(180px,.7fr) auto;align-items:end;gap:10px;padding:13px;border:1px solid #1b394f;border-radius:10px;background:#0a1b2b}
+.nen-member-add-form .nen-field{min-width:0}
+.nen-member-add-form select,.nen-audit-table select{min-height:36px;padding:7px 9px;border:1px solid #29465c;border-radius:7px;background:#071625;color:#e4f1f7;font:10px 'DM Sans',sans-serif}
+.nen-member-add-form select:focus,.nen-audit-table select:focus{outline:2px solid rgba(74,199,216,.35);outline-offset:1px}
+.nen-audit-table td .nen-action-btn{margin:2px 4px 2px 0;min-height:30px;padding:6px 9px}
+.nen-audit-table td select{max-width:132px;margin:2px 5px 2px 0}
+.nen-audit-table td:last-child{min-width:190px}
+}
